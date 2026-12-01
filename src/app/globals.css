@@ -24,9 +24,10 @@
   --scrim-modal: rgba(0, 0, 0, 0.72);
   --state-copied: #22c55e;
 
-  /* Scrollbar Tokens (>= 3:1 contrast against track and dark container) */
-  --scrollbar-thumb: #4f535c;
-  --scrollbar-track: #111214;
+  /* Scrollbar Tokens (>= 3:1 WCAG 1.4.11 contrast against #000000 void & #111214 modal) */
+  --scrollbar-thumb: #636772;
+  --scrollbar-track: #000000;
+  --scrollbar-track-surface: #111214;
 
   /* Font Stacks */
   --font-sans: "Google Sans Flex Variable", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -38,6 +39,8 @@ html {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -49,27 +52,32 @@ body {
   min-height: 100dvh;
 }
 
-/* Custom Darkroom Scrollbars with standard + WebKit fallback */
+/* Custom Darkroom Scrollbars (root + modal panes) with standard + WebKit fallback */
 .dark-scroller {
+  --scrollbar-track: var(--scrollbar-track-surface);
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 @supports not (scrollbar-color: auto) {
+  html,
   .dark-scroller {
     scrollbar-width: auto;
   }
 
+  html::-webkit-scrollbar,
   .dark-scroller::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
+  html::-webkit-scrollbar-thumb,
   .dark-scroller::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 4px;
   }
 
+  html::-webkit-scrollbar-track,
   .dark-scroller::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }

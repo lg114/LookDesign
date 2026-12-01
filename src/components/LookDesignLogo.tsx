@@ -9,13 +9,20 @@ interface LookDesignLogoProps {
   size?: "md" | "sm";
 }
 
+/**
+ * 02 · Optical Wordmark calibrated 1:1 to Google Sans Flex Variable (700):
+ * - At 18px: lowercase x-height ~10.1px + ~0.25px round overshoot => 10.6px outer ring diameter
+ * - Stem stroke weight: 2.05px (r = 4.275, 2*r + stroke = 10.6px)
+ * - Inter-ring gap: 1.1px (cx 5.4 & 17.1 inside 22.5x11 viewBox) matching L-o and o-k kerning
+ * - Pupil r = 1.55px, max orbital travel = 1.4px (stays cleanly inside 3.25px inner counter)
+ */
 export function LookDesignLogo({
   interactive = true,
   size = "md",
 }: LookDesignLogoProps) {
   const eyesRef = useRef<SVGSVGElement | null>(null);
   // Default classic rightward optical gaze matching the identity sheet
-  const [gaze, setGaze] = useState<{ x: number; y: number }>({ x: 1.35, y: 0 });
+  const [gaze, setGaze] = useState<{ x: number; y: number }>({ x: 1.05, y: 0 });
 
   useEffect(() => {
     if (!interactive) return;
@@ -40,8 +47,7 @@ export function LookDesignLogo({
       const dist = Math.hypot(dx, dy);
       if (dist < 1) return;
 
-      // Softly map pointer vector onto a max 1.85-unit pupil radius
-      const maxOffset = 1.85;
+      const maxOffset = 1.4;
       const strength = Math.min(1, dist / 260);
       const nx = (dx / dist) * maxOffset * strength;
       const ny = (dy / dist) * maxOffset * strength;
@@ -69,10 +75,10 @@ export function LookDesignLogo({
 
   const isSmall = size === "sm";
   const textClass = isSmall
-    ? "text-[14px] font-bold tracking-[-0.03em]"
-    : "text-[18px] font-bold tracking-[-0.035em]";
-  const svgWidth = isSmall ? 20 : 25;
-  const svgHeight = isSmall ? 11 : 14;
+    ? "text-[14px] font-bold tracking-[-0.025em]"
+    : "text-[18px] font-bold tracking-[-0.03em]";
+  const svgWidth = isSmall ? 17.5 : 22.5;
+  const svgHeight = isSmall ? 8.6 : 11;
 
   return (
     <span
@@ -84,38 +90,40 @@ export function LookDesignLogo({
         ref={eyesRef}
         width={svgWidth}
         height={svgHeight}
-        viewBox="0 0 28 15"
+        viewBox="0 0 22.5 11"
         fill="none"
         aria-hidden="true"
-        className="mx-[0.5px] inline-block translate-y-[1.2px] overflow-visible"
+        className={`mx-[0.5px] inline-block overflow-visible ${
+          isSmall ? "translate-y-[0.4px]" : "translate-y-[0.5px]"
+        }`}
       >
         {/* Left "o" ring + soft optical white pupil */}
         <circle
-          cx="7.2"
-          cy="7.5"
-          r="5.3"
+          cx="5.4"
+          cy="5.5"
+          r="4.275"
           stroke="currentColor"
-          strokeWidth="2.6"
+          strokeWidth="2.05"
         />
         <circle
-          cx={7.2 + gaze.x}
-          cy={7.5 + gaze.y}
-          r="1.9"
+          cx={5.4 + gaze.x}
+          cy={5.5 + gaze.y}
+          r="1.55"
           fill="currentColor"
         />
 
         {/* Right "o" ring + signature darkroom cobalt pupil */}
         <circle
-          cx="20.8"
-          cy="7.5"
-          r="5.3"
+          cx="17.1"
+          cy="5.5"
+          r="4.275"
           stroke="currentColor"
-          strokeWidth="2.6"
+          strokeWidth="2.05"
         />
         <circle
-          cx={20.8 + gaze.x}
-          cy={7.5 + gaze.y}
-          r="1.9"
+          cx={17.1 + gaze.x}
+          cy={5.5 + gaze.y}
+          r="1.55"
           fill="var(--accent-cobalt)"
         />
       </svg>

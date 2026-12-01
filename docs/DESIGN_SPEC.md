@@ -130,7 +130,7 @@ LookDesign 统一围绕核心对象——**样本（Specimen）**，将「高保
 
 ### 1.6 品牌标识（02 · Optical Wordmark 双瞳字标）
 
-- **主字标形态**：采用纯字体双关字标 **`LookDesign`**（`Archivo Bold`，紧密字距 `-0.035em`），将 `Look` 中的两个 `oo` 替换为一对严格对齐 x-height 与笔画粗细的矢量双瞳圆环——左瞳为柔白（`--ink-primary`），右瞳为暗房钴蓝（`--accent-cobalt`）。
+- **主字标形态**：采用纯字体双关字标 **`LookDesign`**（`Google Sans Flex Variable` Bold，紧密字距 `-0.035em`），将 `Look` 中的两个 `oo` 替换为一对严格对齐 x-height 与笔画粗细的矢量双瞳圆环——左瞳为柔白（`--ink-primary`），右瞳为暗房钴蓝（`--accent-cobalt`）。
 - **克制微交互**：顶栏字标内嵌极轻量的指针视线追踪（瞳仁活动半径 ≤ `1.85` SVG 单位，默认向右凝视，严格遵循 `prefers-reduced-motion: reduce`）；页脚保持静态精简版。
 - **Favicon（`32×32` SVG）**：提取纯黑圆角底板（`1px rgba(255,255,255,0.14)` 细框）上的 `oo` 双瞳核心图形，确保浏览器标签页 `16×16` 尺寸下依然清晰可辨。
 
