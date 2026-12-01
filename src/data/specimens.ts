@@ -19,13 +19,6 @@ export interface DesignTokenSwatch {
   hex: string;
 }
 
-export interface SpecimenScreen {
-  id: string;
-  labelZh: string;
-  labelEn: string;
-  progress: number;
-}
-
 export interface Specimen {
   id: string;
   slug: string;
@@ -49,7 +42,6 @@ export interface Specimen {
   skillMd?: string;
   designNotesZh?: string[];
   designNotesEn?: string[];
-  screens?: SpecimenScreen[];
 }
 
 export const SPECIMENS: Specimen[] = [
@@ -59,7 +51,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "kyoto-entrance",
     titleZh: "让元素的入场更精致",
     titleEn: "Refining Element Entrance Choreography",
-    categories: ["skill", "motion"],
+    categories: ["motion"],
     aspectRatio: 1.32,
     hasVideo: true,
     posterProgress: 0.52,
@@ -96,11 +88,6 @@ export const SPECIMENS: Specimen[] = [
       "Stagger sibling text blocks at 45ms so the sheet reads as a single orchestrated reveal.",
       "Keep the floating top mode switcher anchored independently of content transitions.",
     ],
-    screens: [
-      { id: "s1", labelZh: "01 初始入场", labelEn: "01 Entry", progress: 0.14 },
-      { id: "s2", labelZh: "02 段落展开", labelEn: "02 Stagger", progress: 0.52 },
-      { id: "s3", labelZh: "03 悬停标注", labelEn: "03 Focus", progress: 0.84 },
-    ],
   },
   {
     id: "LD-002",
@@ -108,7 +95,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "launch-delay",
     titleZh: "选用正确的延时，让你的悬停与切换更加人性化",
     titleEn: "Intentional Hover Delays for Humane Switching",
-    categories: ["skill", "motion"],
+    categories: ["motion"],
     aspectRatio: 0.82,
     hasVideo: true,
     posterProgress: 0.62,
@@ -151,7 +138,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "ai-dot-matrix",
     titleZh: "AI 生图的点阵等待与出图动效",
     titleEn: "Dot-Matrix Waiting & Reveal for AI Generation",
-    categories: ["skill", "motion"],
+    categories: ["component", "motion"],
     aspectRatio: 0.98,
     hasVideo: true,
     posterProgress: 0.44,
@@ -193,7 +180,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "tangerine-arc",
     titleZh: "景深环形卡片与流体渐变",
     titleEn: "Depth-Arc Carousel & Fluid Gradient Cards",
-    categories: ["skill", "motion", "visual"],
+    categories: ["component", "motion"],
     aspectRatio: 1.24,
     hasVideo: true,
     posterProgress: 0.5,
@@ -235,7 +222,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "four-series-scroll",
     titleZh: "滚动驱动的五种卡片交互",
     titleEn: "Five Scroll-Driven Editorial Card Interactions",
-    categories: ["skill", "visual"],
+    categories: ["component", "motion"],
     aspectRatio: 0.88,
     hasVideo: true,
     posterProgress: 0.56,
@@ -267,11 +254,6 @@ export const SPECIMENS: Specimen[] = [
       "Bind scroll progress 1:1 to image scale and clip-path reveal with zero synthetic lag.",
       "Keep scroll telemetry tucked in a minimal corner pill.",
     ],
-    screens: [
-      { id: "e1", labelZh: "01 报头展开", labelEn: "01 Masthead", progress: 0.12 },
-      { id: "e2", labelZh: "02 视差推近", labelEn: "02 Parallax", progress: 0.56 },
-      { id: "e3", labelZh: "03 卡片叠落", labelEn: "03 Stack", progress: 0.9 },
-    ],
   },
   {
     id: "LD-006",
@@ -279,7 +261,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "toast-notification",
     titleZh: "Toast 和 Notification 怎么选",
     titleEn: "Choosing Between Toast and Notification Patterns",
-    categories: ["skill", "visual"],
+    categories: ["component"],
     aspectRatio: 0.85,
     hasVideo: true,
     posterProgress: 0.65,
@@ -318,7 +300,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "loading-four-states",
     titleZh: "四种等待状态的选型与体验",
     titleEn: "Selecting Across Four Loading State Archetypes",
-    categories: ["skill", "motion"],
+    categories: ["component", "motion"],
     aspectRatio: 0.86,
     hasVideo: true,
     posterProgress: 0.48,
@@ -358,7 +340,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "holo-3d-card",
     titleZh: "会倾斜、能翻转的 3D 镭射卡片",
     titleEn: "Tilting & Flippable 3D Holographic Member Card",
-    categories: ["skill", "motion"],
+    categories: ["component", "motion"],
     aspectRatio: 0.92,
     hasVideo: true,
     posterProgress: 0.42,
@@ -397,7 +379,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "card-delete-exit",
     titleZh: "卡片删除的四种离场动效",
     titleEn: "Four Tactile Card Deletion Exit Animations",
-    categories: ["motion"],
+    categories: ["component", "motion"],
     aspectRatio: 0.84,
     hasVideo: true,
     posterProgress: 0.58,
@@ -429,7 +411,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "cloud-bubbles",
     titleZh: "消息气泡的材质与动效",
     titleEn: "Translucent Message Bubble Materials & Spring Entry",
-    categories: ["motion", "visual"],
+    categories: ["component", "motion"],
     aspectRatio: 1.06,
     hasVideo: true,
     posterProgress: 0.54,
@@ -459,7 +441,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "shockwave-ring",
     titleZh: "有物理质感的冲击波光环",
     titleEn: "Physical Shockwave Pulse Ring on Dark Console",
-    categories: ["skill", "motion"],
+    categories: ["motion"],
     aspectRatio: 1.3,
     hasVideo: true,
     posterProgress: 0.46,
@@ -498,7 +480,7 @@ export const SPECIMENS: Specimen[] = [
     visualId: "library-continuity",
     titleZh: "善用界面连续性，让切换更流畅",
     titleEn: "Spatial Continuity for Seamless Mobile Transitions",
-    categories: ["visual"],
+    categories: ["motion"],
     aspectRatio: 0.85,
     hasVideo: true,
     posterProgress: 0.5,

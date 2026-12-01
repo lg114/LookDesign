@@ -1,30 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Specimen } from "@/data/specimens";
-
-export interface CollectionFolder {
-  id: string;
-  name: string;
-}
 
 interface StoredCollectionsState {
-  folders: CollectionFolder[];
-  /** Map of specimenId -> folderId */
-  saved: Record<string, string>;
-  /** Liked specimen IDs */
-  liked: string[];
+  savedIds: string[];
+  likedIds: string[];
 }
 
 const STORAGE_KEY = "lookdesign_collections_v1";
 
 const DEFAULT_STATE: StoredCollectionsState = {
-  folders: [
-    { id: "default", name: "默认分组" },
-    { id: "motion-ref", name: "动效参考" },
-  ],
-  saved: {},
-  liked: [],
+  savedIds: [],
+  likedIds: [],
 };
 
 export function useCollections() {
@@ -35,14 +22,26 @@ export function useCollections() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<StoredCollectionsState>;
+        const parsed = JSON.parse(raw) as {
+          savedIds?: string[];
+          likedIds?: string[];
+          /** Legacy v1 map format migration */
+          saved?: Record<string, string>;
+          liked?: string[];
+        };
+        const migratedSaved = Array.isArray(parsed.savedIds)
+          ? parsed.savedIds
+          : parsed.saved && typeof parsed.saved === "object"
+            ? Object.keys(parsed.saved)
+            : [];
+        const migratedLiked = Array.isArray(parsed.likedIds)
+          ? parsed.likedIds
+          : Array.isArray(parsed.liked)
+            ? parsed.liked
+            : [];
         setState({
-          folders:
-            Array.isArray(parsed.folders) && parsed.folders.length > 0
-              ? parsed.folders
-              : DEFAULT_STATE.folders,
-          saved: parsed.saved && typeof parsed.saved === "object" ? parsed.saved : {},
-          liked: Array.isArray(parsed.liked) ? parsed.liked : [],
+          savedIds: migratedSaved,
+          likedIds: migratedLiked,
         });
       }
     } catch {
@@ -62,97 +61,55 @@ export function useCollections() {
   }, [state, hydrated]);
 
   const isSaved = useCallback(
-    (specimenId: string) => Boolean(state.saved[specimenId]),
-    [state.saved]
-  );
-
-  const getFolderId = useCallback(
-    (specimenId: string) => state.saved[specimenId] ?? null,
-    [state.saved]
+    (specimenId: string) => state.savedIds.includes(specimenId),
+    [state.savedIds]
   );
 
   const isLiked = useCallback(
-    (specimenId: string) => state.liked.includes(specimenId),
-    [state.liked]
+    (specimenId: string) => state.likedIds.includes(specimenId),
+    [state.likedIds]
   );
 
-  const saveToFolder = useCallback((specimenId: string, folderId = "default") => {
+  const removeSaved = useCallback((specimenId: string) => {
     setState((prev) => ({
       ...prev,
-      saved: { ...prev.saved, [specimenId]: folderId },
+      savedIds: prev.savedIds.filter((id) => id !== specimenId),
     }));
   }, []);
 
-  const removeSaved = useCallback((specimenId: string) => {
+  const toggleSave = useCallback((specimenId: string) => {
     setState((prev) => {
-      const nextSaved = { ...prev.saved };
-      delete nextSaved[specimenId];
-      return { ...prev, saved: nextSaved };
-    });
-  }, []);
-
-  const toggleSave = useCallback((specimenId: string, folderId = "default") => {
-    setState((prev) => {
-      const nextSaved = { ...prev.saved };
-      if (nextSaved[specimenId]) {
-        delete nextSaved[specimenId];
-      } else {
-        nextSaved[specimenId] = folderId;
-      }
-      return { ...prev, saved: nextSaved };
+      const exists = prev.savedIds.includes(specimenId);
+      return {
+        ...prev,
+        savedIds: exists
+          ? prev.savedIds.filter((id) => id !== specimenId)
+          : [...prev.savedIds, specimenId],
+      };
     });
   }, []);
 
   const toggleLike = useCallback((specimenId: string) => {
     setState((prev) => {
-      const exists = prev.liked.includes(specimenId);
+      const exists = prev.likedIds.includes(specimenId);
       return {
         ...prev,
-        liked: exists
-          ? prev.liked.filter((id) => id !== specimenId)
-          : [...prev.liked, specimenId],
+        likedIds: exists
+          ? prev.likedIds.filter((id) => id !== specimenId)
+          : [...prev.likedIds, specimenId],
       };
     });
   }, []);
 
-  const createFolder = useCallback((name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return null;
-    const id = `folder-${Date.now()}`;
-    setState((prev) => ({
-      ...prev,
-      folders: [...prev.folders, { id, name: trimmed }],
-    }));
-    return id;
-  }, []);
-
-  const buildCombinedSkillMarkdown = useCallback((items: Specimen[]) => {
-    const withSkill = items.filter((item) => Boolean(item.skillMd));
-    if (withSkill.length === 0) return "";
-    return withSkill
-      .map(
-        (item) =>
-          `<!-- ${item.id}: ${item.titleZh} / ${item.titleEn} -->\n${item.skillMd}`
-      )
-      .join("\n\n---\n\n");
-  }, []);
-
-  const totalSaved = Object.keys(state.saved).length;
-
   return {
-    folders: state.folders,
-    savedMap: state.saved,
-    likedIds: state.liked,
-    totalSaved,
+    savedIds: state.savedIds,
+    likedIds: state.likedIds,
+    totalSaved: state.savedIds.length,
     hydrated,
     isSaved,
-    getFolderId,
     isLiked,
-    saveToFolder,
     removeSaved,
     toggleSave,
     toggleLike,
-    createFolder,
-    buildCombinedSkillMarkdown,
   };
 }

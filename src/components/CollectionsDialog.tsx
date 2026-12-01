@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, FolderPlus, Trash2, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef } from "react";
+import { Trash2, X } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
-import type { CollectionFolder } from "@/hooks/useCollections";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
@@ -12,34 +11,24 @@ interface CollectionsDialogProps {
   open: boolean;
   locale: Locale;
   specimens: Specimen[];
-  folders: CollectionFolder[];
-  savedMap: Record<string, string>;
+  savedIds: string[];
   onClose: () => void;
-  onCreateFolder: (name: string) => string | null;
   onRemoveSaved: (specimenId: string) => void;
   onOpenSpecimen: (specimen: Specimen) => void;
-  buildCombinedSkillMarkdown: (items: Specimen[]) => string;
 }
 
 export function CollectionsDialog({
   open,
   locale,
   specimens,
-  folders,
-  savedMap,
+  savedIds,
   onClose,
-  onCreateFolder,
   onRemoveSaved,
   onOpenSpecimen,
-  buildCombinedSkillMarkdown,
 }: CollectionsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const gridScrollRef = useRef<HTMLDivElement | null>(null);
-  const [activeFolderId, setActiveFolderId] = useState<string>("__all__");
-  const [creating, setCreating] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [exported, setExported] = useState(false);
 
   const t = MESSAGES[locale];
 
@@ -98,49 +87,10 @@ export function CollectionsDialog({
     };
   }, [onClose]);
 
-  const allSavedSpecimens = useMemo(
-    () => specimens.filter((s) => Boolean(savedMap[s.id])),
-    [specimens, savedMap]
+  const savedSpecimens = useMemo(
+    () => specimens.filter((s) => savedIds.includes(s.id)),
+    [specimens, savedIds]
   );
-
-  const visibleItems = useMemo(() => {
-    if (activeFolderId === "__all__") return allSavedSpecimens;
-    return allSavedSpecimens.filter((s) => savedMap[s.id] === activeFolderId);
-  }, [allSavedSpecimens, savedMap, activeFolderId]);
-
-  const skillCount = useMemo(
-    () => visibleItems.filter((s) => Boolean(s.skillMd)).length,
-    [visibleItems]
-  );
-
-  const handleExport = async () => {
-    const bundle = buildCombinedSkillMarkdown(visibleItems);
-    if (!bundle) return;
-    try {
-      await navigator.clipboard.writeText(bundle);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = bundle;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    setExported(true);
-    window.setTimeout(() => setExported(false), 1800);
-  };
-
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const id = onCreateFolder(newFolderName);
-    if (id) {
-      setActiveFolderId(id);
-      setNewFolderName("");
-      setCreating(false);
-    }
-  };
 
   return (
     <dialog
@@ -152,184 +102,93 @@ export function CollectionsDialog({
       {open ? (
         <div
           ref={panelRef}
-          className="flex h-[80vh] w-[min(760px,90vw)] flex-col overflow-hidden rounded-[12px] border border-[var(--hairline-modal)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
+          className="flex h-[80vh] w-[min(780px,90vw)] flex-col overflow-hidden rounded-[14px] border border-[var(--hairline-modal)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
         >
-          {/* Header */}
-          <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-white/10 px-5">
-            <h1
-              id="collections-dialog-title"
-              className="text-[20px] font-semibold tracking-[-0.02em]"
-            >
-              {t.collections} ({allSavedSpecimens.length})
-            </h1>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCreating((v) => !v)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--ink-primary)] hover:border-white/30"
+          {/* Minimal Header — Title + Count + Close */}
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/[0.06] px-6">
+            <div className="flex items-baseline gap-2">
+              <h1
+                id="collections-dialog-title"
+                className="text-[18px] font-medium tracking-[-0.015em]"
               >
-                <FolderPlus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>{t.newFolder}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t.close}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-white/10 text-[var(--ink-secondary)] hover:border-white/25 hover:text-[var(--ink-primary)]"
-              >
-                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </button>
+                {t.collections}
+              </h1>
+              {savedSpecimens.length > 0 ? (
+                <span className="font-mono text-[12px] text-[var(--ink-muted)] tabular-nums">
+                  {savedSpecimens.length}
+                </span>
+              ) : null}
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.close}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
+            >
+              <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+            </button>
           </header>
 
-          {/* Folder Tabs + Inline Creator */}
-          <div className="shrink-0 border-b border-white/10 px-5 py-3">
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => setActiveFolderId("__all__")}
-                className={`shrink-0 rounded-[6px] px-2.5 py-1 text-[13px] transition-colors ${
-                  activeFolderId === "__all__"
-                    ? "bg-[var(--bg-elevated)] font-medium text-[var(--ink-primary)]"
-                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                }`}
-              >
-                {t.allSaved} ({allSavedSpecimens.length})
-              </button>
-              {folders.map((folder) => {
-                const count = allSavedSpecimens.filter(
-                  (s) => savedMap[s.id] === folder.id
-                ).length;
-                const active = activeFolderId === folder.id;
-                return (
-                  <button
-                    key={folder.id}
-                    type="button"
-                    onClick={() => setActiveFolderId(folder.id)}
-                    className={`shrink-0 rounded-[6px] px-2.5 py-1 text-[13px] transition-colors ${
-                      active
-                        ? "bg-[var(--bg-elevated)] font-medium text-[var(--ink-primary)]"
-                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                    }`}
-                  >
-                    {folder.name} ({count})
-                  </button>
-                );
-              })}
-            </div>
-
-            {creating ? (
-              <form onSubmit={handleCreateSubmit} className="mt-3 flex items-center gap-2">
-                <input
-                  type="text"
-                  value={newFolderName}
-                  onChange={(e) => setNewFolderName(e.target.value)}
-                  placeholder={t.folderNamePlaceholder}
-                  autoFocus
-                  className="h-8 flex-1 rounded-[6px] border border-white/15 bg-black px-3 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-secondary)]"
-                />
-                <button
-                  type="submit"
-                  className="h-8 rounded-[6px] bg-[var(--accent-cobalt-fill)] px-3 text-[13px] font-medium text-white"
-                >
-                  {t.create}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreating(false);
-                    setNewFolderName("");
-                  }}
-                  className="h-8 rounded-[6px] border border-white/15 px-3 text-[13px] text-[var(--ink-secondary)]"
-                >
-                  {t.cancel}
-                </button>
-              </form>
-            ) : null}
-          </div>
-
-          {/* Saved Grid with floating overlay scrollbar */}
+          {/* Flat Saved Grid */}
           <div className="relative min-h-0 flex-1 overflow-hidden">
             <div
               ref={gridScrollRef}
-              className="overlay-scroll-native h-full overflow-y-auto overscroll-contain p-5"
+              className="overlay-scroll-native h-full overflow-y-auto overscroll-contain p-6"
             >
-            {visibleItems.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center text-center">
-                <p className="max-w-sm text-[14px] leading-relaxed text-[var(--ink-secondary)]">
-                  {t.emptyFolderHint}
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                {visibleItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col overflow-hidden rounded-[8px] border border-[var(--hairline-card)] bg-[#0A0B0D]"
-                  >
-                    <div
-                      className="w-full overflow-hidden border-b border-white/8"
-                      style={{ aspectRatio: "16 / 10" }}
-                    >
-                      <SpecimenPreview
-                        specimen={item}
-                        playing={false}
-                        controlledProgress={item.posterProgress}
-                        compact
-                      />
-                    </div>
-                    <div className="flex flex-1 flex-col justify-between p-3">
-                      <div className="line-clamp-2 text-[13px] font-medium text-[var(--ink-primary)]">
-                        {locale === "zh-CN" ? item.titleZh : item.titleEn}
-                      </div>
-                      <div className="mt-3 flex items-center justify-between gap-2">
+              {savedSpecimens.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center text-center">
+                  <p className="max-w-sm text-[13.5px] leading-relaxed text-[var(--ink-muted)]">
+                    {t.emptyCollectionsHint}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3">
+                  {savedSpecimens.map((item) => (
+                    <div key={item.id} className="group flex flex-col">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenSpecimen(item);
+                        }}
+                        className="w-full overflow-hidden rounded-[10px] border border-[var(--hairline-card)] bg-[var(--bg-void)] transition-colors group-hover:border-[var(--hairline-hover)]"
+                        style={{ aspectRatio: "16 / 10" }}
+                      >
+                        <SpecimenPreview
+                          specimen={item}
+                          playing={false}
+                          controlledProgress={item.posterProgress}
+                          compact
+                        />
+                      </button>
+                      <div className="mt-2 flex items-start justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => {
                             onClose();
                             onOpenSpecimen(item);
                           }}
-                          className="rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-2.5 py-1 text-[12px] text-[var(--ink-primary)] hover:border-white/30"
+                          className="line-clamp-2 text-left text-[13px] leading-[1.4] font-medium text-[var(--ink-primary)] hover:opacity-80"
                         >
-                          {t.openDetail}
+                          {locale === "zh-CN" ? item.titleZh : item.titleEn}
                         </button>
                         <button
                           type="button"
                           onClick={() => onRemoveSaved(item.id)}
                           aria-label={t.remove}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-secondary)] hover:bg-white/10 hover:text-[var(--ink-primary)]"
+                          className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--ink-muted)] opacity-70 transition-all hover:text-[var(--ink-primary)] hover:opacity-100"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
             </div>
             <OverlayScrollbar scrollRef={gridScrollRef} insetY={8} />
           </div>
-
-          {/* Footer: Combine Export Group Skills */}
-          <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-5 py-3">
-            <span className="text-[13px] text-[var(--ink-secondary)]">
-              {t.folderSkillCount(skillCount)}
-            </span>
-            <button
-              type="button"
-              disabled={skillCount === 0}
-              onClick={handleExport}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--accent-cobalt-fill)] px-3.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              {exported ? (
-                <Check className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              )}
-              <span>{exported ? t.exportedGroupSkills : t.exportGroupSkills}</span>
-            </button>
-          </footer>
         </div>
       ) : null}
     </dialog>

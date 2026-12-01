@@ -3,34 +3,37 @@
 :root {
   color-scheme: dark;
 
-  /* Core Darkroom Surfaces */
-  --bg-void: #000000;
-  --bg-surface: #111214;
-  --bg-elevated: #1a1c20;
+  /* Deep Carbon Palette (#0B0C0D Canvas + #16181A Elevated Surface) */
+  --bg-void: #0b0c0d;
+  --bg-stage: #0b0c0d;
+  --bg-surface: #16181a;
+  --bg-elevated: #222427;
 
-  /* Calibrated WCAG AA Typography Inks */
-  --ink-primary: #f0f0f2;
-  --ink-muted: #85878d;
-  --ink-secondary: #9ea1a8;
+  /* Warm Archival Stone Ink Scale (WCAG AA/AAA calibrated) */
+  --ink-primary: #f8f7f4;
+  --ink-body: #d3d0c9;
+  --ink-secondary: #b4b0a7;
+  --ink-muted: #9a958a;
 
-  /* Cobalt Accent */
-  --accent-cobalt: #4d7cfe;
+  /* Restrained Spot Accents */
+  --accent-cobalt: #5b86ff;
   --accent-cobalt-fill: #2e5bff;
 
   /* Hairlines & Overlays */
-  --hairline-card: rgba(255, 255, 255, 0.08);
-  --hairline-modal: rgba(255, 255, 255, 0.16);
-  --hairline-hover: rgba(255, 255, 255, 0.24);
-  --scrim-modal: rgba(0, 0, 0, 0.72);
+  --hairline-card: rgba(242, 240, 235, 0.08);
+  --hairline-modal: #2e2f30;
+  --hairline-hover: rgba(242, 240, 235, 0.24);
+  --scrim-modal: rgba(6, 7, 8, 0.8);
   --state-copied: #22c55e;
+  --state-liked: #fb5b7e;
 
-  /* Scrollbar Tokens (>= 3:1 WCAG 1.4.11 contrast against #000000 void & #111214 modal) */
-  --scrollbar-thumb: #636772;
-  --scrollbar-track: #000000;
-  --scrollbar-track-surface: #111214;
+  /* Scrollbar Tokens (Graphite 500 thumb: >= 4.2:1 contrast on #0B0C0D & #16181A) */
+  --scrollbar-thumb: #7b7870;
+  --scrollbar-track: #0b0c0d;
+  --scrollbar-track-surface: #16181a;
 
   /* Font Stacks */
-  --font-sans: "Google Sans Flex Variable", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Google Sans Flex Variable", "Noto Sans SC Variable", "PingFang SC", "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -114,6 +117,8 @@ dialog.look-dialog:modal {
 
 dialog.look-dialog::backdrop {
   background: var(--scrim-modal);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -148,9 +153,9 @@ dialog.look-dialog[open] {
 .skeleton-surface {
   background: linear-gradient(
     90deg,
-    #111214 25%,
-    #181a1f 50%,
-    #111214 75%
+    #252729 25%,
+    #323436 50%,
+    #252729 75%
   );
   background-size: 200% 100%;
   animation: skeleton-sweep 1.8s ease-in-out infinite;

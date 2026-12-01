@@ -204,8 +204,8 @@ export function OverlayScrollbar({
         onPointerDown={handleThumbPointerDown}
         className={`rounded-full transition-[width,background-color] duration-150 ${
           active
-            ? "w-[7px] bg-[#8E93A0]"
-            : "w-[5px] bg-[#636772]/90 hover:w-[7px] hover:bg-[#828794]"
+            ? "w-[7px] bg-[#B4B0A7]"
+            : "w-[5px] bg-[#7B7870]/90 hover:w-[7px] hover:bg-[#9A958A]"
         }`}
         style={{ willChange: "transform" }}
       />

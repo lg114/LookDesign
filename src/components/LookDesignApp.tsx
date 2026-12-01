@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bookmark } from "lucide-react";
 import { SPECIMENS, type Specimen } from "@/data/specimens";
 import { useCollections } from "@/hooks/useCollections";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
@@ -32,6 +33,15 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   const invokerRef = useRef<HTMLElement | null>(null);
   const filterTimerRef = useRef<number | null>(null);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
+  const filterRailRef = useRef<HTMLDivElement | null>(null);
+  const tabButtonRefs = useRef<Record<FilterCategory, HTMLButtonElement | null>>({
+    all: null,
+    component: null,
+    motion: null,
+  });
+  const [dotX, setDotX] = useState<number | null>(null);
+  const [dotAnimated, setDotAnimated] = useState(false);
+  const [authHint, setAuthHint] = useState(false);
 
   const collections = useCollections();
 
@@ -113,6 +123,34 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     };
   }, []);
 
+  // Measure horizontal center of active filter tab for the sliding cobalt optical dot
+  useEffect(() => {
+    const updateDot = () => {
+      const rail = filterRailRef.current;
+      const btn = tabButtonRefs.current[category];
+      if (!rail || !btn) return;
+      const center = btn.offsetLeft + btn.offsetWidth / 2;
+      setDotX(center);
+    };
+
+    updateDot();
+    const raf = requestAnimationFrame(() => {
+      updateDot();
+      setDotAnimated(true);
+    });
+
+    const rail = filterRailRef.current;
+    const ro = new ResizeObserver(updateDot);
+    if (rail) ro.observe(rail);
+    window.addEventListener("resize", updateDot, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", updateDot);
+    };
+  }, [category, locale]);
+
   const handleOpenFromCard = useCallback(
     (specimen: Specimen, rect: DOMRect, invoker: HTMLElement) => {
       invokerRef.current = invoker;
@@ -164,9 +202,8 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
   const filterTabs: { id: FilterCategory; label: string }[] = [
     { id: "all", label: t.filterAll },
-    { id: "skill", label: t.filterSkill },
+    { id: "component", label: t.filterComponent },
     { id: "motion", label: t.filterMotion },
-    { id: "visual", label: t.filterVisual },
   ];
 
   const activeCategoryLabel =
@@ -174,63 +211,118 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
-      {/* Fixed Minimal Top Header (52px desktop / 48px mobile) — never overlaps scrollbar */}
-      <header className="z-30 shrink-0 border-b border-white/[0.06] bg-black">
-        <div className="mx-auto flex h-12 max-w-[2240px] items-center justify-between px-3 sm:px-4 md:h-[52px] md:px-5 xl:px-6 2xl:px-8">
-          <button
-            type="button"
-            onClick={() => {
-              handleCategoryChange("all");
-              feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            aria-label="LookDesign"
-            className="inline-flex items-center rounded-[4px] py-1"
-          >
-            <LookDesignLogo interactive size="md" />
-          </button>
+      {/* Unified Single-Row Top Header (56px on ≥768px; clean 2-row wrap on narrow mobile) */}
+      <header className="z-30 shrink-0 border-b border-white/[0.06] bg-[var(--bg-void)]">
+        <div className="mx-auto flex max-w-[2240px] flex-wrap items-center justify-between px-3 sm:px-4 md:grid md:h-14 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-5 xl:px-6 2xl:px-8">
+          {/* Left: 02 Optical Wordmark */}
+          <div className="order-1 flex h-12 items-center md:h-full md:justify-self-start">
+            <button
+              type="button"
+              onClick={() => {
+                handleCategoryChange("all");
+                feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              aria-label="LookDesign"
+              className="inline-flex items-center rounded-[4px] py-1"
+            >
+              <LookDesignLogo interactive size="md" />
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setCollectionsOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-elevated)] tabular-nums"
+          {/* Center (Desktop) / Second Row (Mobile): Pure 4-Item Single-Level Optical Dot Filter */}
+          <nav
+            aria-label="Category filter"
+            className="no-scrollbar order-3 flex h-10 w-full items-center overflow-x-auto border-t border-white/[0.05] md:order-2 md:h-full md:w-auto md:justify-self-center md:border-t-0"
           >
-            <span>{t.collections}</span>
-            {collections.totalSaved > 0 ? (
-              <span className="text-[var(--ink-muted)]">({collections.totalSaved})</span>
-            ) : null}
-          </button>
+            <div ref={filterRailRef} className="relative flex h-full items-center gap-5 md:gap-6">
+              {filterTabs.map((tab) => {
+                const active = category === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(node) => {
+                      tabButtonRefs.current[tab.id] = node;
+                    }}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleCategoryChange(tab.id)}
+                    className={`group relative flex h-full shrink-0 items-center text-[14px] font-medium transition-colors duration-150 ${
+                      active
+                        ? "text-[var(--ink-primary)]"
+                        : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {!active ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-[7px] left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-white/30 opacity-0 transition-opacity duration-150 group-hover:opacity-100 md:bottom-[9px]"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+
+              {/* Sliding Cobalt Optical Dot */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-[6.5px] left-0 h-[4.5px] w-[4.5px] rounded-full bg-[var(--accent-cobalt)] motion-reduce:transition-none md:bottom-[8.5px]"
+                style={{
+                  opacity: dotX === null ? 0 : 1,
+                  transform: `translate3d(${(dotX ?? 0) - 2.25}px, 0, 0)`,
+                  transition: dotAnimated
+                    ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease"
+                    : "none",
+                }}
+              />
+            </div>
+          </nav>
+
+          {/* Right: Compact Bookmark Icon (Mobile) / Bookmark + Label (Desktop) + Sign In */}
+          <div className="order-2 flex h-12 items-center gap-2.5 md:order-3 md:h-full md:gap-3.5 md:justify-self-end">
+            <button
+              type="button"
+              onClick={() => setCollectionsOpen(true)}
+              aria-label={
+                collections.totalSaved > 0
+                  ? `${t.collections} (${collections.totalSaved})`
+                  : t.collections
+              }
+              className="relative inline-flex h-8 items-center gap-1.5 rounded-[6px] px-1.5 text-[14px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] tabular-nums"
+            >
+              <Bookmark
+                className="h-[16px] w-[16px] shrink-0"
+                strokeWidth={1.6}
+                aria-hidden="true"
+              />
+              <span className="hidden md:inline">{t.collections}</span>
+              {collections.totalSaved > 0 ? (
+                <>
+                  {/* Mobile compact numeric pill next to bookmark icon */}
+                  <span className="text-[12px] text-[var(--ink-primary)] md:hidden">
+                    {collections.totalSaved}
+                  </span>
+                  {/* Desktop inline count */}
+                  <span className="hidden text-[var(--ink-muted)] md:inline">
+                    ({collections.totalSaved})
+                  </span>
+                </>
+              ) : null}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAuthHint(true);
+                window.setTimeout(() => setAuthHint(false), 1600);
+              }}
+              className="inline-flex h-7 items-center rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-2.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-white/30"
+            >
+              {authHint ? t.comingSoon : t.signIn}
+            </button>
+          </div>
         </div>
       </header>
-
-      {/* Fixed Single-Level Filter Bar (48px) — stationary chrome above card viewport */}
-      <nav
-        aria-label="Category filter"
-        className="z-20 shrink-0 border-b border-white/[0.04] bg-black"
-      >
-        <div className="no-scrollbar mx-auto flex h-12 max-w-[2240px] items-center gap-2 overflow-x-auto px-3 sm:px-4 md:px-5 xl:px-6 2xl:px-8">
-          {filterTabs.map((tab) => {
-            const active = category === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => handleCategoryChange(tab.id)}
-                className={`relative shrink-0 rounded-[6px] px-3 py-1.5 text-[14px] font-medium transition-colors ${
-                  active
-                    ? "bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
-                    : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                }`}
-              >
-                {tab.label}
-                {active ? (
-                  <span className="absolute right-3 bottom-0 left-3 h-[2px] bg-[var(--accent-cobalt)]" />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
 
       {/* Dedicated Scrollable Masonry Viewport — floating overlay scrollbar lives ONLY here */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -261,6 +353,9 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                 activeVideoId={spotlight.activeId}
                 hiddenCardId={activeSpecimen && modalSourceRect ? activeSpecimen.id : null}
                 isLiked={collections.isLiked}
+                onToggleLike={(id) => collections.toggleLike(id)}
+                isSaved={collections.isSaved}
+                onToggleSave={(id) => collections.toggleSave(id)}
                 registerCard={spotlight.registerCard}
                 onCardEnter={spotlight.onCardEnter}
                 onCardLeave={spotlight.onCardLeave}
@@ -314,16 +409,11 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         locale={locale}
         isLiked={activeSpecimen ? collections.isLiked(activeSpecimen.id) : false}
         isSaved={activeSpecimen ? collections.isSaved(activeSpecimen.id) : false}
-        currentFolderId={activeSpecimen ? collections.getFolderId(activeSpecimen.id) : null}
-        folders={collections.folders}
         onToggleLike={() => {
           if (activeSpecimen) collections.toggleLike(activeSpecimen.id);
         }}
-        onSaveToFolder={(folderId) => {
-          if (activeSpecimen) collections.saveToFolder(activeSpecimen.id, folderId);
-        }}
-        onRemoveSaved={() => {
-          if (activeSpecimen) collections.removeSaved(activeSpecimen.id);
+        onToggleSave={() => {
+          if (activeSpecimen) collections.toggleSave(activeSpecimen.id);
         }}
         onRequestClose={handleCloseModal}
       />
@@ -333,13 +423,10 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         open={collectionsOpen}
         locale={locale}
         specimens={SPECIMENS}
-        folders={collections.folders}
-        savedMap={collections.savedMap}
+        savedIds={collections.savedIds}
         onClose={() => setCollectionsOpen(false)}
-        onCreateFolder={collections.createFolder}
         onRemoveSaved={collections.removeSaved}
         onOpenSpecimen={handleOpenFromCollections}
-        buildCombinedSkillMarkdown={collections.buildCombinedSkillMarkdown}
       />
     </div>
   );

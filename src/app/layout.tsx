@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono } from "next/font/google";
 import "@fontsource-variable/google-sans-flex";
+import "@fontsource-variable/noto-sans-sc";
 import "./globals.css";
 
 const ibmPlexMono = IBM_Plex_Mono({
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "dark",
-  themeColor: "#000000",
+  themeColor: "#0b0c0d",
 };
 
 export default function RootLayout({
