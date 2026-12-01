@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  /* Core Darkroom Surfaces */
+  --bg-void: #000000;
+  --bg-surface: #111214;
+  --bg-elevated: #1a1c20;
+
+  /* Calibrated WCAG AA Typography Inks */
+  --ink-primary: #f0f0f2;
+  --ink-muted: #85878d;
+  --ink-secondary: #9ea1a8;
+
+  /* Cobalt Accent */
+  --accent-cobalt: #4d7cfe;
+  --accent-cobalt-fill: #2e5bff;
+
+  /* Hairlines & Overlays */
+  --hairline-card: rgba(255, 255, 255, 0.08);
+  --hairline-modal: rgba(255, 255, 255, 0.16);
+  --hairline-hover: rgba(255, 255, 255, 0.24);
+  --scrim-modal: rgba(0, 0, 0, 0.72);
+  --state-copied: #22c55e;
+
+  /* Scrollbar Tokens (>= 3:1 contrast against track and dark container) */
+  --scrollbar-thumb: #4f535c;
+  --scrollbar-track: #111214;
+
+  /* Font Stacks */
+  --font-sans: "Google Sans Flex Variable", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  scrollbar-gutter: stable;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  margin: 0;
+  min-height: 100dvh;
+}
+
+/* Custom Darkroom Scrollbars with standard + WebKit fallback */
+.dark-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .dark-scroller {
+    scrollbar-width: auto;
+  }
+
+  .dark-scroller::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .dark-scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  .dark-scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+/* Hide horizontal scrollbar on mobile filter strip while preserving scroll */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native Modal Dialog: prevent page scroll underneath without mutating body overflow */
+dialog.look-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+
+dialog.look-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.look-dialog::backdrop {
+  background: var(--scrim-modal);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.look-dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Focus ring consistency */
+:focus-visible {
+  outline: 2px solid var(--accent-cobalt);
+  outline-offset: 2px;
+}
+
+/* Tabular numbers utility */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skeleton shimmer */
+@keyframes skeleton-sweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-surface {
+  background: linear-gradient(
+    90deg,
+    #111214 25%,
+    #181a1f 50%,
+    #111214 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.8s ease-in-out infinite;
+}
+
+/* 3D Flip Card Stage */
+.flip-stage {
+  perspective: 1400px;
+}
+
+.flip-card-inner {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-surface {
+    animation: none;
+  }
+}
