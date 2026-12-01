@@ -6,6 +6,7 @@ import type { Specimen } from "@/data/specimens";
 import type { CollectionFolder } from "@/hooks/useCollections";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
+import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
 interface CollectionsDialogProps {
   open: boolean;
@@ -34,6 +35,7 @@ export function CollectionsDialog({
 }: CollectionsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const gridScrollRef = useRef<HTMLDivElement | null>(null);
   const [activeFolderId, setActiveFolderId] = useState<string>("__all__");
   const [creating, setCreating] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -246,8 +248,12 @@ export function CollectionsDialog({
             ) : null}
           </div>
 
-          {/* Saved Grid */}
-          <div className="dark-scroller min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+          {/* Saved Grid with floating overlay scrollbar */}
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            <div
+              ref={gridScrollRef}
+              className="overlay-scroll-native h-full overflow-y-auto overscroll-contain p-5"
+            >
             {visibleItems.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
                 <p className="max-w-sm text-[14px] leading-relaxed text-[var(--ink-secondary)]">
@@ -301,6 +307,8 @@ export function CollectionsDialog({
                 ))}
               </div>
             )}
+            </div>
+            <OverlayScrollbar scrollRef={gridScrollRef} insetY={8} />
           </div>
 
           {/* Footer: Combine Export Group Skills */}

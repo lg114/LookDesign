@@ -7,6 +7,8 @@ interface UseSpotlightPlayerOptions {
   suspended: boolean;
   /** List of currently rendered specimen IDs that support video playback */
   videoSpecimenIds: string[];
+  /** Dedicated scroll container ref for the masonry area */
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
 }
 
 /**
@@ -20,6 +22,7 @@ interface UseSpotlightPlayerOptions {
 export function useSpotlightPlayer({
   suspended,
   videoSpecimenIds,
+  scrollContainerRef,
 }: UseSpotlightPlayerOptions) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [idleId, setIdleId] = useState<string | null>(null);
@@ -168,13 +171,14 @@ export function useSpotlightPlayer({
       }
     }, 250);
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
+    const scrollTarget: EventTarget = scrollContainerRef?.current ?? window;
+    scrollTarget.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.clearTimeout(initTimer);
       if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
-      window.removeEventListener("scroll", handleScroll);
+      scrollTarget.removeEventListener("scroll", handleScroll);
     };
-  }, [isTouchPrimary, suspended, reducedMotion, pickCenterVisibleId]);
+  }, [isTouchPrimary, suspended, reducedMotion, pickCenterVisibleId, scrollContainerRef]);
 
   const registerCard = useCallback((id: string, node: HTMLElement | null) => {
     const existing = elementMapRef.current.get(id);

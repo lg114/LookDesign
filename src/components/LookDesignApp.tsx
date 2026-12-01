@@ -9,6 +9,7 @@ import { MasonrySkeleton, MasonryWall } from "@/components/MasonryWall";
 import { SpecimenModal, type ModalRect } from "@/components/SpecimenModal";
 import { CollectionsDialog } from "@/components/CollectionsDialog";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
+import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
 interface LookDesignAppProps {
   initialSpecimenSlug?: string | null;
@@ -30,6 +31,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
   const invokerRef = useRef<HTMLElement | null>(null);
   const filterTimerRef = useRef<number | null>(null);
+  const feedScrollRef = useRef<HTMLDivElement | null>(null);
 
   const collections = useCollections();
 
@@ -74,6 +76,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   const spotlight = useSpotlightPlayer({
     suspended: Boolean(activeSpecimen) || collectionsOpen || switchingFilter,
     videoSpecimenIds,
+    scrollContainerRef: feedScrollRef,
   });
 
   // Sync browser back/forward navigation with modal URL
@@ -170,15 +173,15 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     filterTabs.find((tab) => tab.id === category)?.label ?? t.filterAll;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-void)] text-[var(--ink-primary)]">
-      {/* Sticky Minimal Top Header (52px desktop / 48px mobile) — ONLY Wordmark + Collections */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-black/90 backdrop-blur-md">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
+      {/* Fixed Minimal Top Header (52px desktop / 48px mobile) — never overlaps scrollbar */}
+      <header className="z-30 shrink-0 border-b border-white/[0.06] bg-black">
         <div className="mx-auto flex h-12 max-w-[2240px] items-center justify-between px-3 sm:px-4 md:h-[52px] md:px-5 xl:px-6 2xl:px-8">
           <button
             type="button"
             onClick={() => {
               handleCategoryChange("all");
-              window.scrollTo({ top: 0, behavior: "smooth" });
+              feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
             }}
             aria-label="LookDesign"
             className="inline-flex items-center rounded-[4px] py-1"
@@ -199,10 +202,10 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         </div>
       </header>
 
-      {/* Sticky Single-Level Filter Bar (48px) */}
+      {/* Fixed Single-Level Filter Bar (48px) — stationary chrome above card viewport */}
       <nav
         aria-label="Category filter"
-        className="sticky top-12 z-20 bg-black/90 backdrop-blur-md md:top-[52px]"
+        className="z-20 shrink-0 border-b border-white/[0.04] bg-black"
       >
         <div className="no-scrollbar mx-auto flex h-12 max-w-[2240px] items-center gap-2 overflow-x-auto px-3 sm:px-4 md:px-5 xl:px-6 2xl:px-8">
           {filterTabs.map((tab) => {
@@ -229,69 +232,79 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         </div>
       </nav>
 
-      {/* Main Darkroom Masonry Wall (Zero Hero — Direct to Specimens) */}
-      <main className="mx-auto w-full max-w-[2240px] flex-1 px-3 pt-4 pb-16 sm:px-4 md:px-5 xl:px-6 2xl:px-8">
-        {switchingFilter ? (
-          <MasonrySkeleton />
-        ) : filteredSpecimens.length === 0 ? (
-          <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-            <p className="text-[15px] text-[var(--ink-secondary)]">
-              {t.emptyCategoryTitle(activeCategoryLabel)}
-            </p>
-            <button
-              type="button"
-              onClick={() => handleCategoryChange("all")}
-              className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:border-white/30"
-            >
-              {t.viewAllSpecimens}
-            </button>
-          </div>
-        ) : (
-          <MasonryWall
-            specimens={filteredSpecimens}
-            locale={locale}
-            activeVideoId={spotlight.activeId}
-            hiddenCardId={activeSpecimen && modalSourceRect ? activeSpecimen.id : null}
-            isLiked={collections.isLiked}
-            registerCard={spotlight.registerCard}
-            onCardEnter={spotlight.onCardEnter}
-            onCardLeave={spotlight.onCardLeave}
-            onOpenSpecimen={handleOpenFromCard}
-          />
-        )}
-      </main>
+      {/* Dedicated Scrollable Masonry Viewport — floating overlay scrollbar lives ONLY here */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div
+          ref={feedScrollRef}
+          className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain"
+        >
+          <main className="mx-auto w-full max-w-[2240px] flex-1 px-3 pt-4 pb-16 sm:px-4 md:px-5 xl:px-6 2xl:px-8">
+            {switchingFilter ? (
+              <MasonrySkeleton />
+            ) : filteredSpecimens.length === 0 ? (
+              <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
+                <p className="text-[15px] text-[var(--ink-secondary)]">
+                  {t.emptyCategoryTitle(activeCategoryLabel)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleCategoryChange("all")}
+                  className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:border-white/30"
+                >
+                  {t.viewAllSpecimens}
+                </button>
+              </div>
+            ) : (
+              <MasonryWall
+                specimens={filteredSpecimens}
+                locale={locale}
+                activeVideoId={spotlight.activeId}
+                hiddenCardId={activeSpecimen && modalSourceRect ? activeSpecimen.id : null}
+                isLiked={collections.isLiked}
+                registerCard={spotlight.registerCard}
+                onCardEnter={spotlight.onCardEnter}
+                onCardLeave={spotlight.onCardLeave}
+                onOpenSpecimen={handleOpenFromCard}
+              />
+            )}
+          </main>
 
-      {/* Minimal Footer with Quiet Bilingual Toggle */}
-      <footer className="border-t border-white/[0.06]">
-        <div className="mx-auto flex h-14 max-w-[2240px] items-center justify-between px-3 text-[13px] text-[var(--ink-muted)] sm:px-4 md:px-5 xl:px-6 2xl:px-8">
-          <LookDesignLogo interactive={false} size="sm" />
-          <div className="flex items-center gap-1.5" role="group" aria-label="Language">
-            <button
-              type="button"
-              onClick={() => handleSetLocale("zh-CN")}
-              className={`rounded px-1.5 py-0.5 transition-colors ${
-                locale === "zh-CN"
-                  ? "font-medium text-[var(--ink-primary)]"
-                  : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              中文
-            </button>
-            <span aria-hidden="true">/</span>
-            <button
-              type="button"
-              onClick={() => handleSetLocale("en-US")}
-              className={`rounded px-1.5 py-0.5 transition-colors ${
-                locale === "en-US"
-                  ? "font-medium text-[var(--ink-primary)]"
-                  : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              EN
-            </button>
-          </div>
+          {/* Minimal Footer with Quiet Bilingual Toggle */}
+          <footer className="border-t border-white/[0.06]">
+            <div className="mx-auto flex h-14 max-w-[2240px] items-center justify-between px-3 text-[13px] text-[var(--ink-muted)] sm:px-4 md:px-5 xl:px-6 2xl:px-8">
+              <LookDesignLogo interactive={false} size="sm" />
+              <div className="flex items-center gap-1.5" role="group" aria-label="Language">
+                <button
+                  type="button"
+                  onClick={() => handleSetLocale("zh-CN")}
+                  className={`rounded px-1.5 py-0.5 transition-colors ${
+                    locale === "zh-CN"
+                      ? "font-medium text-[var(--ink-primary)]"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  中文
+                </button>
+                <span aria-hidden="true">/</span>
+                <button
+                  type="button"
+                  onClick={() => handleSetLocale("en-US")}
+                  className={`rounded px-1.5 py-0.5 transition-colors ${
+                    locale === "en-US"
+                      ? "font-medium text-[var(--ink-primary)]"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+            </div>
+          </footer>
         </div>
-      </footer>
+
+        {/* Auto-hiding Floating Overlay Scrollbar scoped strictly to card area */}
+        <OverlayScrollbar scrollRef={feedScrollRef} insetY={8} />
+      </div>
 
       {/* 180-Degree Flip Floating Specimen Modal */}
       <SpecimenModal

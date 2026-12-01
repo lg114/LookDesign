@@ -38,9 +38,7 @@ html {
   background-color: var(--bg-void);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -49,10 +47,21 @@ body {
   background-color: var(--bg-void);
   color: var(--ink-primary);
   margin: 0;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
-/* Custom Darkroom Scrollbars (root + modal panes) with standard + WebKit fallback */
+/* Native scroll container paired with floating OverlayScrollbar (zero gutter, hidden when idle) */
+.overlay-scroll-native {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.overlay-scroll-native::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom Darkroom Scrollbars (for horizontal code blocks where standard bar is preferred) */
 .dark-scroller {
   --scrollbar-track: var(--scrollbar-track-surface);
   scrollbar-width: thin;
@@ -60,24 +69,20 @@ body {
 }
 
 @supports not (scrollbar-color: auto) {
-  html,
   .dark-scroller {
     scrollbar-width: auto;
   }
 
-  html::-webkit-scrollbar,
   .dark-scroller::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
 
-  html::-webkit-scrollbar-thumb,
   .dark-scroller::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 4px;
+    border-radius: 999px;
   }
 
-  html::-webkit-scrollbar-track,
   .dark-scroller::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }

@@ -16,6 +16,7 @@ import type { Specimen } from "@/data/specimens";
 import type { CollectionFolder } from "@/hooks/useCollections";
 import { formatCompactCount, MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
+import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
 export interface ModalRect {
   left: number;
@@ -93,6 +94,7 @@ export function SpecimenModal({
 }: SpecimenModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const rightPaneScrollRef = useRef<HTMLElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const closingRef = useRef(false);
 
@@ -748,9 +750,13 @@ export function SpecimenModal({
                     ) : null}
                   </div>
 
-                  {/* RIGHT / BOTTOM SKILL & DESIGN BREAKDOWN PANE (independent vertical scroll + sticky CLI) */}
+                  {/* RIGHT / BOTTOM SKILL & DESIGN BREAKDOWN PANE (independent vertical scroll + floating overlay bar) */}
                   {!isSingleColumn ? (
-                    <aside className="dark-scroller min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--bg-surface)]">
+                    <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--bg-surface)]">
+                      <aside
+                        ref={rightPaneScrollRef}
+                        className="overlay-scroll-native h-full overflow-y-auto overscroll-contain bg-[var(--bg-surface)]"
+                      >
                       {/* Sticky Top CLI & Copy Delivery Header (only when specimen has Agent Skill) */}
                       {hasSkill && specimen.cli && specimen.skillMd ? (
                         <div className="sticky top-0 z-10 border-b border-white/10 bg-[var(--bg-surface)]/95 p-4 backdrop-blur-xs">
@@ -910,6 +916,8 @@ export function SpecimenModal({
                         ) : null}
                       </div>
                     </aside>
+                    <OverlayScrollbar scrollRef={rightPaneScrollRef} insetY={8} />
+                  </div>
                   ) : null}
                 </div>
 
