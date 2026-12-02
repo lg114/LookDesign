@@ -951,6 +951,7 @@ export function SpecimenModal({
               {hasSkill ? (
                 <aside
                   aria-hidden={!isSkillView}
+                  inert={!isSkillView}
                   data-testid="back-skill-face"
                   className={`relative shrink-0 overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)] ${
                     metrics.isMobile
@@ -1092,6 +1093,9 @@ export function SpecimenModal({
             <div
               ref={bottomHudRef}
               data-testid="front-controls-bar"
+              /* Hidden while Skill view / chrome choreography: keep the whole dock out of the
+                 focus order & a11y tree instead of leaving invisible but tabbable sliders behind. */
+              inert={!chromeVisible || isSkillView}
               className="fixed z-[60] rounded-[14px] border border-white/[0.11] bg-[#141311]/92 px-5 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.6)] backdrop-blur-md transition-[opacity,transform] duration-200"
               style={{
                 left: `${metrics.dockLeft}px`,
