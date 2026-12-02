@@ -99,12 +99,12 @@ export const SPECIMENS: Specimen[] = [
 
 4. Keep it cheap & Fallbacks
 - Animate only transform and opacity/filter on composited elements; never mutate layout geometry inside rAF. Clear all hold/blocked timers and cancel rAF on unmount or pointercancel/blur.
-- Expose role="spinbutton" with aria-valuemin, aria-valuemax, aria-valuenow. Under prefers-reduced-motion: reduce, disable auto-play, blur, and spring overshoot while keeping instant numeric steps and ± bounds.
+- Expose role="spinbutton" with aria-valuemin, aria-valuemax, aria-valuenow. Keep the pill as the single focusable tab stop: Arrow keys step the value, while the ± buttons stay pointer affordances (tabIndex = -1) so keyboard users never tab through redundant duplicate controls. Under prefers-reduced-motion: reduce, disable auto-play, blur, and spring overshoot while keeping instant numeric steps and ± bounds.
 
 5. Check
 - Tapping ±, holding to accelerate, wheeling, Arrow keys, and dragging far outside the 58px thumb all step cleanly and snap smoothly to center.
 - 9 ↔ 10 rolls tens/ones with staggered 24ms timing and smooth width breathing without clipping; hitting 0 or 14 flashes #FF3B30 and shakes gently.
-- Zero active timers/rAF work after unmount, full keyboard reachability, and crisp behavior with reduced motion on.`,
+- Zero active timers/rAF work after unmount, single-tab-stop Arrow-key stepping on the pill (the ± buttons are intentionally not tab stops), and crisp behavior with reduced motion on.`,
     designNotesZh: [
       "支持单击、长按加速连发，以及按住中间白块左右拖曳连续变速，松手由二阶阻尼弹簧弹回居中。",
       "数字采用逐位垂直滚筒与上下羽化遮罩，24ms 进位错峰，9 ↔ 10 位数宽度平滑伸缩不硬跳。",
@@ -179,7 +179,7 @@ const shake = shakeTime >= 0 ? Math.sin(shakeTime * 48) * Math.exp(-shakeTime * 
 \`\`\`
 
 ## Accessibility, Performance & Check
-- Expose \`role="spinbutton"\` with \`aria-valuemin\`, \`aria-valuemax\`, \`aria-valuenow\`, Arrow stepping, wheel support, and \`touch-action: none\` on the draggable thumb.
+- Expose \`role="spinbutton"\` with \`aria-valuemin\`, \`aria-valuemax\`, \`aria-valuenow\` as the single keyboard tab stop: Arrow keys step the value while the \`±\` buttons stay pointer affordances (\`tabIndex={-1}\`) so keyboard users don't tab through duplicate controls. Add wheel support and \`touch-action: none\` on the draggable thumb.
 - Animate composited transforms/blur only, clean up hold/blocked timers and \`rAF\` on unmount, and switch to instant updates under \`prefers-reduced-motion: reduce\`.
 - **Check**: verify pointer capture works beyond thumb bounds, \`9 ↔ 10\` expands smoothly without clipping, bounds flash \`#FF3B30\` + shake, and \`0\` / \`14\` disable states read clearly.`,
   },
