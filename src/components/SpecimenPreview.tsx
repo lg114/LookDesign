@@ -2,10 +2,15 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Specimen } from "@/data/specimens";
+import type { Locale } from "@/lib/i18n";
 import { TactileRatchetStepper } from "@/components/specimens/TactileRatchetStepper";
+import { OpticalTypeScale } from "@/components/specimens/OpticalTypeScale";
+import { BilingualTextMorph } from "@/components/specimens/BilingualTextMorph";
 
 interface SpecimenPreviewProps {
   specimen: Specimen;
+  /** Active display locale */
+  locale?: Locale;
   /** Whether the demo is actively playing */
   playing: boolean;
   /** Whether interactive pointer controls inside the specimen are enabled */
@@ -91,6 +96,7 @@ const CANONICAL_STAGE_WIDTH = 336;
 
 export function SpecimenPreview({
   specimen,
+  locale = "zh-CN",
   playing,
   interactive = true,
   playbackRate = 1,
@@ -170,6 +176,31 @@ export function SpecimenPreview({
   if (specimen.visualId === "tactile-ratchet-stepper") {
     return (
       <TactileRatchetStepper
+        interactive={interactive && !compact}
+        large={large}
+        playing={playing}
+        compact={compact}
+        params={params}
+      />
+    );
+  }
+
+  if (specimen.visualId === "optical-type-scale") {
+    return (
+      <OpticalTypeScale
+        interactive={interactive && !compact}
+        large={large}
+        playing={playing}
+        compact={compact}
+        locale={locale}
+        params={params}
+      />
+    );
+  }
+
+  if (specimen.visualId === "bilingual-text-morph") {
+    return (
+      <BilingualTextMorph
         interactive={interactive && !compact}
         large={large}
         playing={playing}

@@ -1,12 +1,13 @@
 export type Locale = "zh-CN" | "en-US";
 
-export type FilterCategory = "all" | "component" | "motion";
+export type FilterCategory = "all" | "component" | "typography" | "motion";
 
 export const MESSAGES = {
   "zh-CN": {
     collections: "收藏夹",
     filterAll: "全部",
     filterComponent: "组件",
+    filterTypography: "排版",
     filterMotion: "交互动效",
     copySkill: "复制 SKILL.md",
     copiedSkill: "已复制 SKILL.md",
@@ -25,11 +26,16 @@ export const MESSAGES = {
     remove: "移出",
     emptyCollectionsHint: "还没有收藏任何样本 — 点击卡片或详情里的书签图标即可收藏",
     likesLabel: "点赞",
+    guidesOn: "标尺 ON",
+    guidesOff: "标尺 OFF",
+    resizeWidthHint: "左右拖拽调整容器宽度（双击重置）",
+    exportForAiLabel: "AI 复现与导出",
   },
   "en-US": {
     collections: "Collections",
     filterAll: "All",
     filterComponent: "Components",
+    filterTypography: "Typography",
     filterMotion: "Motion",
     copySkill: "Copy SKILL.md",
     copiedSkill: "Copied SKILL.md",
@@ -48,5 +54,9 @@ export const MESSAGES = {
     remove: "Remove",
     emptyCollectionsHint: "No saved specimens yet — click the bookmark icon on any specimen to save.",
     likesLabel: "Like",
+    guidesOn: "Guides ON",
+    guidesOff: "Guides OFF",
+    resizeWidthHint: "Drag horizontally to resize (double-click to reset)",
+    exportForAiLabel: "Export for AI",
   },
 } as const;

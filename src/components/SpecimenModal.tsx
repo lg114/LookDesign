@@ -132,6 +132,18 @@ function renderCodeSpans(text: string, keyPrefix: string): React.ReactNode {
   });
 }
 
+function renderHighlightItem(text: string, keyPrefix: string): React.ReactNode {
+  const match = text.match(/^([^:`：]{2,22}[：:])\s*(.*)$/);
+  if (!match) return renderCodeSpans(text, keyPrefix);
+  return (
+    <>
+      <strong className="font-medium text-[var(--ink-primary)]">{match[1]}</strong>
+      {match[1].endsWith(":") ? " " : ""}
+      {renderCodeSpans(match[2], keyPrefix)}
+    </>
+  );
+}
+
 function renderInlineCode(text: string): React.ReactNode {
   const boldParts = text.split(/(\*\*[^*]+\*\*)/g);
   return boldParts.map((bp, bIdx) => {
@@ -235,7 +247,7 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
   }
 
   return (
-    <div className="space-y-2.5 text-[13px] leading-[1.68] text-[var(--ink-body)]">
+    <div className="space-y-2.5 text-[12.5px] leading-[1.65] text-[var(--ink-secondary)]">
       {blocks}
     </div>
   );
@@ -569,6 +581,7 @@ export function SpecimenModal({
 
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
   const intro = locale === "zh-CN" ? specimen.introZh : specimen.introEn;
+  const highlights = locale === "zh-CN" ? specimen.designNotesZh : specimen.designNotesEn;
   const isStageSettled = phase === "open";
   const headingId = `specimen-modal-title-${specimen.id}`;
 
@@ -869,6 +882,7 @@ export function SpecimenModal({
               >
                 <SpecimenPreview
                   specimen={specimen}
+                  locale={locale}
                   playing={isStageSettled}
                   interactive={!isSkillView}
                   params={params}
@@ -929,14 +943,48 @@ export function SpecimenModal({
                         ref={skillScrollRef}
                         className="overlay-scroll-native h-full overflow-y-auto overscroll-contain px-6 pt-1 pb-10 md:px-7"
                       >
-                        {intro ? (
-                          <p
-                            data-testid="skill-intro"
-                            className="mb-4 text-[13px] leading-[1.68] text-[var(--ink-secondary)]"
-                          >
-                            {renderCodeSpans(intro, "skill-intro")}
-                          </p>
+                        {intro || (highlights && highlights.length > 0) ? (
+                          <section aria-label="Overview" className="mb-7">
+                            {intro ? (
+                              <p
+                                data-testid="skill-intro"
+                                className="text-[15px] leading-[1.68] text-[var(--ink-primary)]"
+                              >
+                                {renderCodeSpans(intro, "skill-intro")}
+                              </p>
+                            ) : null}
+
+                            {highlights && highlights.length > 0 ? (
+                              <ul
+                                data-testid="skill-highlights"
+                                className="mt-3.5 space-y-2"
+                              >
+                                {highlights.map((item, idx) => (
+                                  <li
+                                    key={idx}
+                                    className="flex items-start gap-2.5 text-[13px] leading-[1.6] text-[var(--ink-body)]"
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className="mt-[8.5px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/35"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                      {renderHighlightItem(item, `highlight-${idx}`)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
+                          </section>
                         ) : null}
+
+                        <h3
+                          data-testid="skill-export-heading"
+                          className="mb-3 font-sans text-[13.5px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
+                        >
+                          {t.exportForAiLabel}
+                        </h3>
+
                         <div className="space-y-4">
                           {hasPrompt && specimen.prompt ? (
                             <SkillDocCard
@@ -953,7 +1001,7 @@ export function SpecimenModal({
                                 })
                               }
                             >
-                              <p className="whitespace-pre-line text-[13px] leading-[1.68] text-[var(--ink-body)] select-text">
+                              <p className="whitespace-pre-line text-[12.5px] leading-[1.65] text-[var(--ink-secondary)] select-text">
                                 {specimen.prompt}
                               </p>
                             </SkillDocCard>

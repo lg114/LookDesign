@@ -5,6 +5,7 @@ import { Bookmark, Heart, Maximize2 } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
+import { MorphLabel } from "@/components/MorphLabel";
 
 interface SpecimenBenchProps {
   specimens: Specimen[];
@@ -52,8 +53,7 @@ export function SpecimenBench({
 
   return (
     <div className={gridClass}>
-      {specimens.map((specimen) => {
-        const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
+      {specimens.map((specimen, idx) => {
         const liked = isLiked(specimen.id);
         const saved = isSaved(specimen.id);
         const isPlaying = activeVideoId === specimen.id;
@@ -76,6 +76,9 @@ export function SpecimenBench({
               if (specimen.hasVideo) onCardLeave(specimen.id);
             }}
             className="group flex flex-col"
+            style={{
+              viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}`,
+            }}
           >
             {/* Interactive Live Bench Canvas — click backdrop to open Focused Stage, or play directly with control */}
             <div
@@ -92,7 +95,7 @@ export function SpecimenBench({
                 opacity: isHiddenDuringExpand ? 0 : 1,
               }}
             >
-              <SpecimenPreview specimen={specimen} playing={isPlaying} />
+              <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} />
             </div>
 
             {/* Minimal Single-Line Bench Caption (zero counters, zero IDs) */}
@@ -112,7 +115,13 @@ export function SpecimenBench({
                 }}
                 className="min-w-0 flex-1 truncate rounded-[4px] text-[14.5px] leading-[1.4] font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-80"
               >
-                {title}
+                <MorphLabel
+                  zh={specimen.titleZh}
+                  en={specimen.titleEn}
+                  lang={locale}
+                  easeWidth={false}
+                  delayMs={idx * 25}
+                />
               </a>
 
               <div className="flex shrink-0 items-center gap-1">

@@ -12,7 +12,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LookDesign — Darkroom UI & Agent Skill Archive",
+  title: "LookDesign",
   description:
     "Curated darkroom gallery of high-craft UI interactions, motion demos, and installable frontend Agent Skills.",
 };
