@@ -80,7 +80,7 @@ export function SpecimenBench({
               viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}`,
             }}
           >
-            {/* Interactive Live Bench Canvas — click backdrop to open Focused Stage, or play directly with control */}
+            {/* Preview Bench Canvas — clicking anywhere on the card opens the Focused Stage */}
             <div
               data-specimen-media
               onClick={(e) => {
@@ -95,7 +95,14 @@ export function SpecimenBench({
                 opacity: isHiddenDuringExpand ? 0 : 1,
               }}
             >
-              <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} />
+              <div className="pointer-events-none h-full w-full">
+                <SpecimenPreview
+                  specimen={specimen}
+                  locale={locale}
+                  playing={isPlaying}
+                  interactive={false}
+                />
+              </div>
             </div>
 
             {/* Minimal Single-Line Bench Caption (zero counters, zero IDs) */}
