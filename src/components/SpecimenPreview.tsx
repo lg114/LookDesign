@@ -1,6 +1,7 @@
 "use client";
 
-import type { Specimen } from "@/data/specimens";
+import type { ReactElement } from "react";
+import type { Specimen, SpecimenVisualId } from "@/data/specimens";
 import type { Locale } from "@/lib/i18n";
 import { TactileRatchetStepper } from "@/components/specimens/TactileRatchetStepper";
 import { OpticalTypeScale } from "@/components/specimens/OpticalTypeScale";
@@ -22,6 +23,56 @@ interface SpecimenPreviewProps {
   compact?: boolean;
 }
 
+/** Props every authored specimen renderer receives. */
+interface SpecimenRendererProps {
+  specimen: Specimen;
+  locale: Locale;
+  playing: boolean;
+  interactive: boolean;
+  params?: Record<string, number>;
+  large: boolean;
+  compact: boolean;
+}
+
+/**
+ * Registry of authored specimens: one entry per `SpecimenVisualId`.
+ * `Record` keeps this exhaustive, so adding a visual id in `specimens.ts` without
+ * wiring a renderer here is a compile-time error — new specimens only touch data + one line.
+ */
+const SPECIMEN_RENDERERS: Record<
+  SpecimenVisualId,
+  (props: SpecimenRendererProps) => ReactElement
+> = {
+  "tactile-ratchet-stepper": (props) => (
+    <TactileRatchetStepper
+      interactive={props.interactive}
+      large={props.large}
+      playing={props.playing}
+      compact={props.compact}
+      params={props.params}
+    />
+  ),
+  "optical-type-scale": (props) => (
+    <OpticalTypeScale
+      interactive={props.interactive}
+      large={props.large}
+      playing={props.playing}
+      compact={props.compact}
+      locale={props.locale}
+      params={props.params}
+    />
+  ),
+  "bilingual-text-morph": (props) => (
+    <BilingualTextMorph
+      interactive={props.interactive}
+      large={props.large}
+      playing={props.playing}
+      compact={props.compact}
+      params={props.params}
+    />
+  ),
+};
+
 /**
  * Dispatches a specimen to its authored interactive implementation.
  * Native specimens bypass CSS zoom so pointer capture & spring coordinates stay 1:1.
@@ -35,39 +86,17 @@ export function SpecimenPreview({
   large = false,
   compact = false,
 }: SpecimenPreviewProps) {
-  switch (specimen.visualId) {
-    case "tactile-ratchet-stepper":
-      return (
-        <TactileRatchetStepper
-          interactive={interactive && !compact}
-          large={large}
-          playing={playing}
-          compact={compact}
-          params={params}
-        />
-      );
-    case "optical-type-scale":
-      return (
-        <OpticalTypeScale
-          interactive={interactive && !compact}
-          large={large}
-          playing={playing}
-          compact={compact}
-          locale={locale}
-          params={params}
-        />
-      );
-    case "bilingual-text-morph":
-      return (
-        <BilingualTextMorph
-          interactive={interactive && !compact}
-          large={large}
-          playing={playing}
-          compact={compact}
-          params={params}
-        />
-      );
-  }
+  const Renderer = SPECIMEN_RENDERERS[specimen.visualId];
 
-  return null;
+  return (
+    <Renderer
+      specimen={specimen}
+      locale={locale}
+      playing={playing}
+      interactive={interactive && !compact}
+      params={params}
+      large={large}
+      compact={compact}
+    />
+  );
 }

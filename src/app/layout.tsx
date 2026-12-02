@@ -12,7 +12,10 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LookDesign",
+  title: {
+    default: "LookDesign",
+    template: "%s · LookDesign",
+  },
   description:
     "Curated darkroom gallery of high-craft UI interactions, motion demos, and installable frontend Agent Skills.",
 };
@@ -28,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" className={ibmPlexMono.variable}>
+    <html lang="zh-CN" className={ibmPlexMono.variable} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

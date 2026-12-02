@@ -32,6 +32,7 @@ export const MESSAGES = {
     exportForAiLabel: "AI 复现与导出",
     expandDoc: "展开全文",
     collapseDoc: "收起",
+    benchLabel: "样本瀑布流",
   },
   "en-US": {
     collections: "Collections",
@@ -62,5 +63,6 @@ export const MESSAGES = {
     exportForAiLabel: "Export for AI",
     expandDoc: "Show full",
     collapseDoc: "Collapse",
+    benchLabel: "Specimen bench",
   },
 } as const;

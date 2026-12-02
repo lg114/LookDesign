@@ -20,6 +20,19 @@ interface LookDesignAppProps {
 
 const LOCALE_STORAGE_KEY = "lookdesign_locale_v1";
 
+/** Resolve the locale before the first client render so English users don't see a zh-CN flash. */
+function getInitialLocale(): Locale {
+  if (typeof window === "undefined") return "zh-CN";
+  try {
+    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (stored === "zh-CN" || stored === "en-US") return stored;
+  } catch {
+    // ignore storage read errors
+  }
+  const navLang = navigator.language?.toLowerCase() ?? "zh-cn";
+  return navLang.startsWith("zh") ? "zh-CN" : "en-US";
+}
+
 function runSmoothTransition(update: () => void) {
   const prefersReduced =
     typeof window !== "undefined" &&
@@ -37,7 +50,7 @@ function runSmoothTransition(update: () => void) {
 }
 
 export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps) {
-  const [locale, setLocale] = useState<Locale>("zh-CN");
+  const [locale, setLocale] = useState<Locale>(getInitialLocale);
   const [category, setCategory] = useState<FilterCategory>("all");
 
   const [activeSpecimen, setActiveSpecimen] = useState<Specimen | null>(() => {
@@ -52,23 +65,11 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
   const collections = useCollections();
 
-  // Detect browser language or persisted locale
+  // Keep <html lang> in sync with the active locale (initial locale is resolved before the
+  // first client render from localStorage / navigator.language to avoid a post-hydration swap).
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-      if (stored === "zh-CN" || stored === "en-US") {
-        setLocale(stored);
-        document.documentElement.lang = stored;
-        return;
-      }
-    } catch {
-      // ignore
-    }
-    const navLang = navigator.language?.toLowerCase() ?? "zh-cn";
-    const detected: Locale = navLang.startsWith("zh") ? "zh-CN" : "en-US";
-    setLocale(detected);
-    document.documentElement.lang = detected;
-  }, []);
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const handleSetLocale = useCallback((next: Locale) => {
     setLocale(next);
@@ -299,9 +300,14 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
       {/* Dedicated Scrollable Bench Viewport */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
+        {/* Scrollable Bench viewport: focusable so keyboard users can scroll (arrow/PageDown)
+            before they reach the first card; `body { overflow: hidden }` otherwise traps them. */}
         <div
           ref={feedScrollRef}
-          className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain"
+          tabIndex={0}
+          role="region"
+          aria-label={t.benchLabel}
+          className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)]"
         >
           <main className="mx-auto flex w-full max-w-[1520px] flex-1 flex-col px-4 pt-6 pb-20 sm:px-6 md:px-10 md:pt-8 md:pb-24 min-[1920px]:max-w-[2240px]">
             <div className="w-full">
