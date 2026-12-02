@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 
@@ -17,6 +17,16 @@ const DEFAULT_WIDTH_PX = 520;
 const MIN_WIDTH_PX = 270;
 const MAX_WIDTH_PX = 700;
 const BODY_MEASURE_CH = 58;
+
+/** Quantized 58ch telemetry so the demo loop can refresh readouts without re-rendering every frame. */
+function computeMeasureTelemetry(widthPx: number, baseBodyPx: number) {
+  const effectiveContentPx = Math.max(180, widthPx - 56);
+  const approxChAtWidth = Math.round(effectiveContentPx / (baseBodyPx * 0.56));
+  return {
+    measureCh: Math.min(BODY_MEASURE_CH, approxChAtWidth),
+    capped: approxChAtWidth > BODY_MEASURE_CH,
+  };
+}
 
 /**
  * Optical Type Scale & Alignment Specimen:
@@ -37,12 +47,22 @@ export function OpticalTypeScale({
   const trackingMult = params?.tracking ?? 1.0;
   const leadingMult = params?.leading ?? 1.0;
 
-  const [frameWidth, setFrameWidth] = useState(DEFAULT_WIDTH_PX);
+  // Body size drives the 58ch telemetry; derive it before state so initial guide values match.
+  const baseBodyPx = large ? 15 : compact ? 7.5 : 10.5;
+
   const [isResizing, setIsResizing] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
   const [userTookControl, setUserTookControl] = useState(false);
+  // Quantized 58ch telemetry (integer ch + cap flag) — updated only when the reading changes,
+  // keeping the rAF demo loop off the React render path.
+  const [telemetry, setTelemetry] = useState(() =>
+    computeMeasureTelemetry(DEFAULT_WIDTH_PX, baseBodyPx)
+  );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const widthRef = useRef(DEFAULT_WIDTH_PX);
+  const telemetryRef = useRef(telemetry);
   const dragStateRef = useRef({
     active: false,
     startX: 0,
@@ -51,11 +71,35 @@ export function OpticalTypeScale({
 
   const runAutoDemo = playing && (!interactive || !userTookControl);
 
-  // Subtle autonomous width breathing to showcase 58ch clamping & balanced wrapping
+  /** Writes the breathing/drag width straight to the frame element via a CSS var (no per-frame state).
+   *  The width formula itself stays declarative in JSX, so SSR and React re-renders never fight the
+   *  imperative writes — a re-render just re-reads the current `--frame-w` value. */
+  const applyFrameWidth = useCallback((widthPx: number) => {
+    widthRef.current = widthPx;
+    frameRef.current?.style.setProperty("--frame-w", `${Math.round(widthPx)}px`);
+  }, []);
+
+  const publishTelemetry = useCallback(
+    (widthPx: number) => {
+      // Telemetry readouts only exist inside the large stage; elsewhere keep render cost at zero.
+      if (!large) return;
+      const next = computeMeasureTelemetry(widthPx, baseBodyPx);
+      const prev = telemetryRef.current;
+      if (prev.measureCh === next.measureCh && prev.capped === next.capped) return;
+      telemetryRef.current = next;
+      setTelemetry(next);
+    },
+    [large, baseBodyPx]
+  );
+
+  // Subtle autonomous width breathing to showcase 58ch clamping & balanced wrapping.
+  // The loop mutates the frame width through the DOM ref (like the physics-driven specimens)
+  // and only pulses quantized telemetry when the 58ch readout actually changes.
   useEffect(() => {
     if (!runAutoDemo) {
       if (!interactive) {
-        setFrameWidth(DEFAULT_WIDTH_PX);
+        applyFrameWidth(DEFAULT_WIDTH_PX);
+        publishTelemetry(DEFAULT_WIDTH_PX);
       }
       return;
     }
@@ -69,13 +113,20 @@ export function OpticalTypeScale({
       // Smooth symmetric oscillation between narrow (~340px) and wide (~640px)
       const wave = 0.5 - 0.5 * Math.cos(t * Math.PI * 2);
       const demoW = 340 + wave * 300;
-      setFrameWidth(Math.round(demoW));
+      applyFrameWidth(demoW);
+      publishTelemetry(demoW);
       rafId = requestAnimationFrame(loop);
     };
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [runAutoDemo, interactive]);
+  }, [runAutoDemo, interactive, applyFrameWidth, publishTelemetry]);
+
+  // Re-apply the live width when the layout mode changes (mount or compact ↔ bench ↔ stage).
+  useLayoutEffect(() => {
+    applyFrameWidth(widthRef.current);
+    publishTelemetry(widthRef.current);
+  }, [applyFrameWidth, publishTelemetry]);
 
   useEffect(() => {
     if (!interactive) {
@@ -95,10 +146,10 @@ export function OpticalTypeScale({
       dragStateRef.current = {
         active: true,
         startX: e.clientX,
-        startW: frameWidth,
+        startW: widthRef.current,
       };
     },
-    [interactive, frameWidth]
+    [interactive]
   );
 
   const handleResizeMove = useCallback(
@@ -114,9 +165,10 @@ export function OpticalTypeScale({
         MIN_WIDTH_PX,
         Math.min(maxAllowed, dragStateRef.current.startW + dx)
       );
-      setFrameWidth(Math.round(clamped));
+      applyFrameWidth(clamped);
+      publishTelemetry(clamped);
     },
-    [interactive]
+    [interactive, applyFrameWidth, publishTelemetry]
   );
 
   const handleResizeEnd = useCallback(
@@ -133,7 +185,6 @@ export function OpticalTypeScale({
   );
 
   // Derived optical type calculations (proportional across compact / card / large stage)
-  const baseBodyPx = large ? 15 : compact ? 7.5 : 10.5;
   const displayRatio = Math.pow(scale, 3.05);
   const displayPx = Math.round(baseBodyPx * displayRatio * 10) / 10;
   const eyebrowPx = Math.max(compact ? 6 : 9, Math.round(baseBodyPx * 0.74 * 10) / 10);
@@ -163,20 +214,15 @@ export function OpticalTypeScale({
   // Optical left-edge hang offsets curved/vertical stems subtly so edges align visually
   const opticalHangEm = Number((-0.03 * (0.6 + scaleNorm * 0.4)).toFixed(3));
 
-  // Approximate character count fitting inside current width vs 58ch cap
-  const effectiveContentPx = Math.max(180, frameWidth - 56);
-  const approxChAtWidth = Math.round(effectiveContentPx / (baseBodyPx * 0.56));
-  const clampedMeasureCh = Math.min(BODY_MEASURE_CH, approxChAtWidth);
-  const isMeasureCapped = approxChAtWidth > BODY_MEASURE_CH;
-
   const guidesVisible = large ? showGuides : false;
 
-  // Compact / Bench non-large proportional preview width (also breathes cleanly on hover play)
-  const previewCardWidthStyle = large
-    ? { width: `min(100%, ${frameWidth}px)` }
+  // Declarative width formulas reading the imperatively-updated --frame-w custom property:
+  // SSR renders the default (520px) fallback, the demo/drag loops only refresh the variable.
+  const frameWidthStyle: React.CSSProperties = large
+    ? { width: "min(100%, var(--frame-w, 520px))" }
     : compact
       ? { width: "86%" }
-      : { width: `min(90%, ${Math.round(frameWidth * 0.76)}px)` };
+      : { width: `min(90%, calc(var(--frame-w, ${DEFAULT_WIDTH_PX}px) * 0.76))` };
 
   return (
     <div
@@ -213,8 +259,9 @@ export function OpticalTypeScale({
         </button>
       ) : null}
 
-      {/* Resizable Typographic Frame */}
+      {/* Resizable Typographic Frame (width is written imperatively by the demo/drag loops) */}
       <div
+        ref={frameRef}
         data-testid="optical-type-frame"
         onClick={(e) => {
           if (interactive) e.stopPropagation();
@@ -226,7 +273,7 @@ export function OpticalTypeScale({
           large ? "px-7 py-6 sm:px-8 sm:py-7" : compact ? "p-3" : "px-6 py-5"
         }`}
         style={{
-          ...previewCardWidthStyle,
+          ...frameWidthStyle,
           border: guidesVisible
             ? isResizing
               ? "1px dashed rgba(91, 134, 255, 0.55)"
@@ -243,12 +290,12 @@ export function OpticalTypeScale({
             style={{
               width: `${BODY_MEASURE_CH}ch`,
               maxWidth: "calc(100% - 56px)",
-              borderRight: isMeasureCapped
+              borderRight: telemetry.capped
                 ? "1px dashed rgba(91, 134, 255, 0.45)"
                 : "1px dashed transparent",
             }}
           >
-            {isMeasureCapped ? (
+            {telemetry.capped ? (
               <span className="absolute -top-2 right-1.5 rounded bg-[#5B86FF]/15 px-1.5 py-0.5 font-mono text-[9.5px] text-[#8CAAFF] tabular-nums">
                 max {BODY_MEASURE_CH}ch
               </span>
@@ -323,7 +370,7 @@ export function OpticalTypeScale({
             letterSpacing: "0.02em",
           }}
         >
-          <span>{guidesVisible ? `scale ${scale.toFixed(2)}× · measure ${clampedMeasureCh}ch` : copy.footerLeft}</span>
+          <span>{guidesVisible ? `scale ${scale.toFixed(2)}× · measure ${telemetry.measureCh}ch` : copy.footerLeft}</span>
           <span>{guidesVisible ? `leading ${bodyLeading}` : copy.footerRight}</span>
         </div>
 
@@ -341,7 +388,8 @@ export function OpticalTypeScale({
             onDoubleClick={(e) => {
               e.stopPropagation();
               setUserTookControl(true);
-              setFrameWidth(DEFAULT_WIDTH_PX);
+              applyFrameWidth(DEFAULT_WIDTH_PX);
+              publishTelemetry(DEFAULT_WIDTH_PX);
             }}
             className="group absolute top-1/2 -right-3 flex h-14 w-6 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#5B86FF]"
             style={{ touchAction: "none" }}
