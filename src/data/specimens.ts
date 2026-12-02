@@ -35,7 +35,9 @@ export interface Specimen {
   posterProgress: number;
   /** Loop duration in milliseconds at 1x speed */
   durationMs: number;
+  /** Reserved analytics counter — the UI renders zero counters by design; keep at 0 until stats ship. */
   views: number;
+  /** Reserved engagement baseline — never rendered; like state lives in local collections, not this field. */
   likes: number;
   /** Optional front-face live motion controls (omit when none exist — never render an empty bar) */
   controls?: SpecimenControl[];

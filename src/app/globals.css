@@ -144,27 +144,6 @@ dialog.look-dialog[open] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Skeleton shimmer */
-@keyframes skeleton-sweep {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.skeleton-surface {
-  background: linear-gradient(
-    90deg,
-    #141311 25%,
-    #1d1c19 50%,
-    #141311 75%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-sweep 1.8s ease-in-out infinite;
-}
-
 /* Rolling digit keyframes for TactileRatchetStepper */
 @keyframes ratchet-digit-in-up {
   0% {
@@ -219,9 +198,6 @@ dialog.look-dialog[open] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-surface {
-    animation: none;
-  }
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {

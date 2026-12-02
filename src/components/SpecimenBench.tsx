@@ -193,25 +193,3 @@ export function SpecimenBench({
     </div>
   );
 }
-
-export function SpecimenBenchSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      aria-label="Loading specimens"
-      className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-8 md:grid-cols-2 lg:gap-10"
-    >
-      {[1.25, 1.25].map((ratio, idx) => (
-        <div key={idx}>
-          <div
-            className="skeleton-surface w-full rounded-[14px] border border-[var(--hairline-card)]"
-            style={{ aspectRatio: `${ratio}` }}
-          />
-          <div className="mt-3.5">
-            <div className="skeleton-surface h-4 w-48 rounded" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
