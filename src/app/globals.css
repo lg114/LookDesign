@@ -168,7 +168,6 @@ dialog.look-dialog[open] {
 
 .flip-card-inner {
   transform-style: preserve-3d;
-  will-change: transform;
 }
 
 .flip-face {

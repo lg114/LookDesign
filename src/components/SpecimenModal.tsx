@@ -5,11 +5,12 @@ import {
   Bookmark,
   Check,
   Copy,
+  FlipHorizontal2,
   Heart,
-  Share2,
+  RotateCcw,
   X,
 } from "lucide-react";
-import type { Specimen } from "@/data/specimens";
+import type { Specimen, SpecimenControl } from "@/data/specimens";
 import { formatCompactCount, MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
@@ -33,22 +34,188 @@ interface SpecimenModalProps {
   onRequestClose: () => void;
 }
 
-type AnimPhase = "idle" | "flipping" | "expanding" | "open" | "closing-fade" | "closing-flip";
+type AnimPhase = "idle" | "entering" | "open" | "flipping" | "closing";
 
-function computeTargetRect(vw: number, vh: number): ModalRect {
-  const w = vw * 0.95;
-  const h = vh * 0.95;
-  return { left: (vw - w) / 2, top: (vh - h) / 2, width: w, height: h };
+const CONTROLS_SINGLE_ROW_H = 56;
+const CONTROLS_WRAPPED_H = 88;
+const MOBILE_HEADER_H = 44;
+
+interface FrontLayoutMetrics {
+  rect: ModalRect;
+  isSplit: boolean;
+  sideW: number;
+  mobileHeaderH: number;
+  mobileDetailsH: number;
+  controlsH: number;
+  wrappedControls: boolean;
 }
 
-/** Pulls edge-hugging cards slightly inward (>= 16px safe margin) so 3D flip never clips */
-function clampSafeSourceRect(rect: ModalRect, vw: number, vh: number): ModalRect {
-  const pad = 16;
-  const width = Math.min(rect.width, vw - pad * 2);
-  const height = Math.min(rect.height, vh - pad * 2);
-  const left = Math.max(pad, Math.min(rect.left, vw - pad - width));
-  const top = Math.max(pad, Math.min(rect.top, vh - pad - height));
-  return { left, top, width, height };
+/**
+ * Computes the centered front modal rect:
+ * - Desktop (>= 768px): Left-Right split. Left column = flush aspect-ratio media (zero black margins)
+ *   + conditional bottom parameter strip; Right column = fixed-width card details panel.
+ * - Mobile (< 768px): Top-Bottom stack preserving exact media aspectRatio edge-to-edge.
+ */
+function computeFrontMetrics(
+  vw: number,
+  vh: number,
+  aspectRatio: number,
+  controlCount: number
+): FrontLayoutMetrics {
+  const hasControls = controlCount > 0;
+  const isSplit = vw >= 768;
+
+  if (isSplit) {
+    const sideW = vw >= 1120 ? 336 : 292;
+    const maxTotalW = Math.min(vw * 0.92, 1260);
+    const maxTotalH = Math.round(vh * 0.88);
+    const maxMediaW = Math.max(300, maxTotalW - sideW);
+
+    const solveSplit = (controlsH: number) => {
+      const maxMediaH = Math.max(240, maxTotalH - controlsH);
+      let mediaW = maxMediaW;
+      let mediaH = mediaW / aspectRatio;
+      if (mediaH > maxMediaH) {
+        mediaH = maxMediaH;
+        mediaW = mediaH * aspectRatio;
+      }
+      if (mediaW > maxMediaW) {
+        mediaW = maxMediaW;
+        mediaH = mediaW / aspectRatio;
+      }
+      return { mediaW, mediaH };
+    };
+
+    let wrappedControls = false;
+    let controlsH = hasControls ? CONTROLS_SINGLE_ROW_H : 0;
+    let { mediaW, mediaH } = solveSplit(controlsH);
+
+    if (hasControls && ((controlCount >= 3 && mediaW < 500) || (controlCount >= 2 && mediaW < 340))) {
+      wrappedControls = true;
+      controlsH = CONTROLS_WRAPPED_H;
+      ({ mediaW, mediaH } = solveSplit(controlsH));
+    }
+
+    const totalW = Math.round(mediaW + sideW);
+    const totalH = Math.round(mediaH + controlsH);
+
+    return {
+      rect: {
+        left: Math.round((vw - totalW) / 2),
+        top: Math.round((vh - totalH) / 2),
+        width: totalW,
+        height: totalH,
+      },
+      isSplit: true,
+      sideW,
+      mobileHeaderH: 0,
+      mobileDetailsH: 0,
+      controlsH,
+      wrappedControls,
+    };
+  }
+
+  // Mobile (< 768px) stacked layout: exact aspect-ratio media on top + optional controls + details below
+  const maxW = Math.round(vw * 0.94);
+  const maxH = Math.round(vh * 0.9);
+  const mobileDetailsH = 190;
+  const wrappedControls = hasControls && controlCount >= 3;
+  const controlsH = hasControls
+    ? wrappedControls
+      ? CONTROLS_WRAPPED_H
+      : CONTROLS_SINGLE_ROW_H
+    : 0;
+  const maxMediaH = Math.max(180, maxH - MOBILE_HEADER_H - controlsH - mobileDetailsH);
+
+  let mediaW = maxW;
+  let mediaH = mediaW / aspectRatio;
+  if (mediaH > maxMediaH) {
+    mediaH = maxMediaH;
+    mediaW = mediaH * aspectRatio;
+  }
+
+  const totalW = Math.round(mediaW);
+  const totalH = Math.round(MOBILE_HEADER_H + mediaH + controlsH + mobileDetailsH);
+
+  return {
+    rect: {
+      left: Math.round((vw - totalW) / 2),
+      top: Math.round((vh - totalH) / 2),
+      width: totalW,
+      height: totalH,
+    },
+    isSplit: false,
+    sideW: 0,
+    mobileHeaderH: MOBILE_HEADER_H,
+    mobileDetailsH,
+    controlsH,
+    wrappedControls,
+  };
+}
+
+/**
+ * Computes an independent editorial reading sheet rect for the flipped back face,
+ * completely decoupled from the front artwork's aspect ratio and sized to the document
+ * length (scrollable when long, never leaving an awkward empty half-page when concise).
+ */
+function computeBackRect(vw: number, vh: number, specimen: Specimen): ModalRect {
+  const width = Math.round(Math.min(680, vw * 0.92));
+  const maxHeight = Math.round(Math.min(720, vh * 0.86));
+  const minHeight = Math.min(380, maxHeight);
+
+  const lineCount = specimen.skillMd
+    ? specimen.skillMd
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean).length
+    : (specimen.designNotesZh?.length ?? 4);
+
+  const estimated = 184 + lineCount * 34;
+  const height = Math.round(Math.max(minHeight, Math.min(maxHeight, estimated)));
+
+  return {
+    left: Math.round((vw - width) / 2),
+    top: Math.round((vh - height) / 2),
+    width,
+    height,
+  };
+}
+
+/**
+ * Wraps the wall card's exact media rect with fixed chrome offsets so the inner media
+ * box aligns pixel-for-pixel with the wall card at t=0 and preserves exact aspectRatio
+ * across every single frame of the translate/expand transition.
+ */
+function makeShellOriginRect(mediaRect: ModalRect, metrics: FrontLayoutMetrics): ModalRect {
+  if (metrics.isSplit) {
+    return {
+      left: mediaRect.left,
+      top: mediaRect.top,
+      width: mediaRect.width + metrics.sideW,
+      height: mediaRect.height + metrics.controlsH,
+    };
+  }
+  return {
+    left: mediaRect.left,
+    top: mediaRect.top - metrics.mobileHeaderH,
+    width: mediaRect.width,
+    height: mediaRect.height + metrics.mobileHeaderH + metrics.controlsH + metrics.mobileDetailsH,
+  };
+}
+
+function buildDefaultParams(controls?: SpecimenControl[]): Record<string, number> {
+  if (!controls || controls.length === 0) return {};
+  const next: Record<string, number> = {};
+  for (const ctrl of controls) {
+    next[ctrl.key] = ctrl.defaultValue;
+  }
+  return next;
+}
+
+function formatParamValue(ctrl: SpecimenControl, value: number): string {
+  const decimals = ctrl.step < 1 ? (String(ctrl.step).split(".")[1]?.length ?? 1) : 0;
+  const formatted = decimals > 0 ? Number(value.toFixed(decimals)).toString() : String(Math.round(value));
+  return ctrl.unit ? `${formatted}${ctrl.unit}` : formatted;
 }
 
 /** Renders inline backtick spans cleanly without heavy boxes */
@@ -65,7 +232,6 @@ function renderInlineCode(text: string): React.ReactNode {
         </code>
       );
     }
-    // Render **bold** subtly
     const boldParts = part.split(/(\*\*[^*]+\*\*)/g);
     return boldParts.map((bp, bIdx) => {
       if (bp.startsWith("**") && bp.endsWith("**")) {
@@ -80,11 +246,11 @@ function renderInlineCode(text: string): React.ReactNode {
   });
 }
 
-/** Lightweight editorial renderer for SKILL.md (replaces heavy bordered <pre> box) */
+/** Lightweight editorial renderer for SKILL.md */
 function EditorialSkillReader({ markdown }: { markdown: string }) {
   const lines = markdown.split("\n");
   return (
-    <div className="space-y-2.5 text-[13.5px] leading-[1.65] text-[var(--ink-body)]">
+    <div className="space-y-2.5 text-[13.5px] leading-[1.68] text-[var(--ink-body)]">
       {lines.map((raw, i) => {
         const line = raw.trim();
         if (!line) return null;
@@ -92,7 +258,7 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
           return (
             <div
               key={i}
-              className="pt-1 text-[13px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
+              className="pt-1 text-[14px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
             >
               {line.slice(2)}
             </div>
@@ -102,7 +268,7 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
           return (
             <div
               key={i}
-              className="pt-3 text-[12px] font-medium text-[var(--ink-secondary)] first:pt-0"
+              className="pt-3.5 text-[12px] font-medium text-[var(--ink-secondary)] first:pt-0"
             >
               {line.slice(3)}
             </div>
@@ -138,47 +304,74 @@ export function SpecimenModal({
 }: SpecimenModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
-  const rightPaneScrollRef = useRef<HTMLElement | null>(null);
+  const detailsScrollRef = useRef<HTMLDivElement | null>(null);
+  const backScrollRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const closingRef = useRef(false);
 
   const [phase, setPhase] = useState<AnimPhase>("idle");
   const [boxRect, setBoxRect] = useState<ModalRect | null>(null);
-  const [rotateDeg, setRotateDeg] = useState(0);
-  const [contentVisible, setContentVisible] = useState(false);
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [closingFromBack, setClosingFromBack] = useState(false);
   const [fadeOnlyMode, setFadeOnlyMode] = useState(false);
-  const [viewportWidth, setViewportWidth] = useState(1440);
+  const [frontMetrics, setFrontMetrics] = useState<FrontLayoutMetrics>({
+    rect: { left: 0, top: 0, width: 960, height: 680 },
+    isSplit: true,
+    sideW: 336,
+    mobileHeaderH: 0,
+    mobileDetailsH: 0,
+    controlsH: 0,
+    wrappedControls: false,
+  });
+
+  // Live motion parameter state (preserved across front <-> back flips)
+  const [params, setParams] = useState<Record<string, number>>({});
 
   // Copy feedback
   const [copiedSkill, setCopiedSkill] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
 
   const t = MESSAGES[locale];
 
+  const controls = specimen?.controls;
+  const hasControls = Boolean(controls && controls.length > 0);
   const hasSkill = Boolean(specimen?.skillMd);
-  const hasNotes = Boolean(specimen?.designNotesZh && specimen.designNotesZh.length > 0);
-  const isSingleColumn = Boolean(specimen && !hasSkill && !hasNotes);
+
+  const isParamsModified = useMemo(() => {
+    if (!controls || controls.length === 0) return false;
+    return controls.some((ctrl) => {
+      const current = params[ctrl.key];
+      return current !== undefined && Math.abs(current - ctrl.defaultValue) > 0.0001;
+    });
+  }, [controls, params]);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
   }, []);
 
+  // Recompute front/back geometry cleanly on viewport resize
   useEffect(() => {
+    if (!specimen) return;
     const handleResize = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      setViewportWidth(vw);
-      if (phase === "open") {
-        setBoxRect(computeTargetRect(vw, vh));
+      const nextFront = computeFrontMetrics(
+        vw,
+        vh,
+        specimen.aspectRatio,
+        specimen.controls?.length ?? 0
+      );
+      setFrontMetrics(nextFront);
+      if (phase === "open" || phase === "flipping") {
+        setBoxRect(flipped ? computeBackRect(vw, vh, specimen) : nextFront.rect);
       }
     };
-    handleResize();
     window.addEventListener("resize", handleResize, { passive: true });
     return () => window.removeEventListener("resize", handleResize);
-  }, [phase]);
+  }, [specimen, phase, flipped]);
 
-  // Open orchestration: 180deg flip (0-240ms) overlapped with expand (190-460ms)
+  // Open orchestration: Translate & expand front card to center first -> settle -> play motion
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!specimen || !dialog) return;
@@ -186,67 +379,107 @@ export function SpecimenModal({
     clearTimers();
     closingRef.current = false;
     setCopiedSkill(false);
-    setCopiedLink(false);
+    setFlipped(false);
+    setClosingFromBack(false);
+    setParams(buildDefaultParams(specimen.controls));
 
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    setViewportWidth(vw);
+    const metrics = computeFrontMetrics(
+      vw,
+      vh,
+      specimen.aspectRatio,
+      specimen.controls?.length ?? 0
+    );
+    setFrontMetrics(metrics);
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const target = computeTargetRect(vw, vh);
 
     if (!dialog.open) {
       dialog.showModal();
+      dialog.focus({ preventScroll: true });
     }
 
     if (prefersReduced || !sourceRect) {
       setFadeOnlyMode(true);
-      setBoxRect(target);
-      setRotateDeg(180);
-      setContentVisible(false);
-      setPhase("expanding");
+      setBoxRect(metrics.rect);
+      setChromeVisible(false);
+      setPhase("entering");
 
-      const t1 = window.setTimeout(() => {
-        setContentVisible(true);
+      const tReveal = window.setTimeout(() => {
+        setChromeVisible(true);
+      }, 24);
+      const tOpen = window.setTimeout(() => {
         setPhase("open");
-      }, 40);
-      timersRef.current.push(t1);
+      }, prefersReduced ? 40 : 220);
+
+      timersRef.current.push(tReveal, tOpen);
       return () => clearTimers();
     }
 
     setFadeOnlyMode(false);
-    const safeStart = clampSafeSourceRect(sourceRect, vw, vh);
-    setBoxRect(safeStart);
-    setRotateDeg(0);
-    setContentVisible(false);
-    setPhase("flipping");
+    const startRect = makeShellOriginRect(sourceRect, metrics);
+    setBoxRect(startRect);
+    setChromeVisible(false);
+    setPhase("entering");
 
-    const raf = requestAnimationFrame(() => {
-      setRotateDeg(180);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setBoxRect(metrics.rect);
+      });
     });
 
-    const tExpand = window.setTimeout(() => {
-      setPhase("expanding");
-      setBoxRect(target);
-    }, 190);
+    const tChrome = window.setTimeout(() => {
+      setChromeVisible(true);
+    }, 150);
 
-    const tReveal = window.setTimeout(() => {
-      setContentVisible(true);
-    }, 340);
-
+    // Strictly start live motion AFTER the 340ms expand animation lands in center
     const tOpen = window.setTimeout(() => {
       setPhase("open");
-    }, 460);
+    }, 360);
 
-    timersRef.current.push(tExpand, tReveal, tOpen);
+    timersRef.current.push(tChrome, tOpen);
 
     return () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
       clearTimers();
     };
   }, [specimen, sourceRect, clearTimers]);
 
-  // Animated reverse close (~320ms)
+  // Toggle between Front (Left live media + controls | Right card details) and Back (SKILL.md)
+  const handleToggleFlip = useCallback(() => {
+    if (!specimen || !hasSkill || closingRef.current) return;
+    clearTimers();
+
+    const nextFlipped = !flipped;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const nextFront = computeFrontMetrics(
+      vw,
+      vh,
+      specimen.aspectRatio,
+      specimen.controls?.length ?? 0
+    );
+    setFrontMetrics(nextFront);
+
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setFlipped(nextFlipped);
+    setBoxRect(nextFlipped ? computeBackRect(vw, vh, specimen) : nextFront.rect);
+    setPhase("flipping");
+
+    if (nextFlipped && backScrollRef.current) {
+      backScrollRef.current.scrollTop = 0;
+    }
+
+    const tSettle = window.setTimeout(() => {
+      setPhase("open");
+    }, prefersReduced ? 30 : 440);
+    timersRef.current.push(tSettle);
+  }, [specimen, hasSkill, flipped, clearTimers]);
+
+  // Reverse shrink close back along the card's origin path
   const triggerClose = useCallback(() => {
     const dialog = dialogRef.current;
     if (!specimen || !dialog || closingRef.current) return;
@@ -255,38 +488,42 @@ export function SpecimenModal({
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const liveOrigin = getLiveOriginRect(specimen.id);
-    const canReverseFlip = !prefersReduced && !fadeOnlyMode && Boolean(liveOrigin);
+    const canShrinkBack = !prefersReduced && !fadeOnlyMode && Boolean(liveOrigin);
 
-    if (!canReverseFlip || !liveOrigin) {
-      setContentVisible(false);
-      setPhase("closing-fade");
+    setChromeVisible(false);
+
+    if (!canShrinkBack || !liveOrigin) {
+      setPhase("closing");
       const tDone = window.setTimeout(() => {
         if (dialog.open) dialog.close();
         setPhase("idle");
         onRequestClose();
-      }, 170);
+      }, prefersReduced ? 40 : 180);
       timersRef.current.push(tDone);
       return;
     }
 
-    setContentVisible(false);
-    setPhase("closing-fade");
+    const wasFlipped = flipped;
+    setClosingFromBack(wasFlipped);
+    setPhase("closing");
 
-    const tFlipBack = window.setTimeout(() => {
-      const safeBack = clampSafeSourceRect(liveOrigin, window.innerWidth, window.innerHeight);
-      setPhase("closing-flip");
-      setBoxRect(safeBack);
-      setRotateDeg(0);
-    }, 80);
+    const backOrigin = makeShellOriginRect(liveOrigin, frontMetrics);
 
+    const raf = requestAnimationFrame(() => {
+      setFlipped(false);
+      setBoxRect(backOrigin);
+    });
+
+    const duration = wasFlipped ? 340 : 280;
     const tDone = window.setTimeout(() => {
+      cancelAnimationFrame(raf);
       if (dialog.open) dialog.close();
       setPhase("idle");
       onRequestClose();
-    }, 320);
+    }, duration);
 
-    timersRef.current.push(tFlipBack, tDone);
-  }, [specimen, fadeOnlyMode, getLiveOriginRect, clearTimers, onRequestClose]);
+    timersRef.current.push(tDone);
+  }, [specimen, fadeOnlyMode, flipped, frontMetrics, getLiveOriginRect, clearTimers, onRequestClose]);
 
   // Intercept native Esc / cancel + light-dismiss pointerdown/pointerup outside shell
   useEffect(() => {
@@ -347,17 +584,6 @@ export function SpecimenModal({
     onDone();
   }, []);
 
-  const isDesktopSplit = viewportWidth >= 960 && !isSingleColumn;
-  const isTablet = viewportWidth >= 640 && viewportWidth < 960;
-  const isMobile = viewportWidth < 640;
-
-  const gridColsStyle = useMemo(() => {
-    if (!isDesktopSplit) return undefined;
-    return viewportWidth >= 1280
-      ? "minmax(0, 1fr) clamp(380px, 32%, 460px)"
-      : "minmax(0, 1fr) 360px";
-  }, [isDesktopSplit, viewportWidth]);
-
   if (!specimen) {
     return (
       <dialog
@@ -371,98 +597,198 @@ export function SpecimenModal({
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
   const notes = locale === "zh-CN" ? specimen.designNotesZh : specimen.designNotesEn;
   const displayLikes = specimen.likes + (isLiked ? 1 : 0);
+  const categoryLabels = specimen.categories
+    .map((cat) => (cat === "component" ? t.filterComponent : t.filterMotion))
+    .join(" · ");
+  const isPlayingFrontMotion = phase === "open" && !flipped;
 
   const shellTransition =
-    phase === "flipping"
-      ? "none"
-      : phase === "expanding"
-        ? "left 270ms cubic-bezier(0.22,1,0.36,1), top 270ms cubic-bezier(0.22,1,0.36,1), width 270ms cubic-bezier(0.22,1,0.36,1), height 270ms cubic-bezier(0.22,1,0.36,1), opacity 180ms ease, transform 180ms ease"
-        : phase === "closing-flip"
-          ? "left 230ms cubic-bezier(0.32,0,0.2,1), top 230ms cubic-bezier(0.32,0,0.2,1), width 230ms cubic-bezier(0.32,0,0.2,1), height 230ms cubic-bezier(0.32,0,0.2,1)"
-          : "opacity 160ms ease, transform 160ms ease";
+    phase === "entering"
+      ? fadeOnlyMode
+        ? "opacity 200ms ease, transform 200ms cubic-bezier(0.22,1,0.36,1)"
+        : "left 340ms cubic-bezier(0.22,1,0.36,1), top 340ms cubic-bezier(0.22,1,0.36,1), width 340ms cubic-bezier(0.22,1,0.36,1), height 340ms cubic-bezier(0.22,1,0.36,1)"
+      : phase === "flipping"
+        ? "left 440ms cubic-bezier(0.22,1,0.36,1), top 440ms cubic-bezier(0.22,1,0.36,1), width 440ms cubic-bezier(0.22,1,0.36,1), height 440ms cubic-bezier(0.22,1,0.36,1)"
+        : phase === "closing"
+          ? fadeOnlyMode
+            ? "opacity 170ms ease, transform 170ms ease"
+            : `left ${closingFromBack ? 320 : 270}ms cubic-bezier(0.32,0,0.2,1), top ${closingFromBack ? 320 : 270}ms cubic-bezier(0.32,0,0.2,1), width ${closingFromBack ? 320 : 270}ms cubic-bezier(0.32,0,0.2,1), height ${closingFromBack ? 320 : 270}ms cubic-bezier(0.32,0,0.2,1)`
+          : "none";
 
   const flipTransition =
-    phase === "flipping" || phase === "expanding"
-      ? "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
-      : phase === "closing-flip"
-        ? "transform 220ms cubic-bezier(0.32, 0, 0.2, 1)"
+    phase === "flipping"
+      ? "transform 440ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : phase === "closing" && closingFromBack
+        ? "transform 320ms cubic-bezier(0.32, 0, 0.2, 1)"
         : "none";
 
   const headingId = `specimen-modal-title-${specimen.id}`;
 
-  /** Shared borderless action icon cluster (Like / Save / Share / Close) */
-  const renderActionIcons = (includeClose = true) => (
-    <div className="flex items-center gap-1">
+  const renderActionCluster = (showCount = true) => (
+    <div className="flex shrink-0 items-center gap-0.5">
       <button
         type="button"
         onClick={onToggleLike}
         aria-label={t.likesLabel}
-        className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2 text-[13px] tabular-nums transition-colors ${
+        title={t.likesLabel}
+        className={`inline-flex h-7 items-center gap-1 rounded-[6px] px-1.5 text-[12px] tabular-nums transition-colors ${
           isLiked
             ? "text-[var(--state-liked)]"
             : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
         }`}
       >
         <Heart
-          className="h-[15px] w-[15px]"
-          strokeWidth={1.6}
+          className="h-[14.5px] w-[14.5px]"
+          strokeWidth={1.65}
           fill={isLiked ? "currentColor" : "none"}
           aria-hidden="true"
         />
-        <span>{formatCompactCount(displayLikes, locale)}</span>
+        {showCount ? <span>{formatCompactCount(displayLikes, locale)}</span> : null}
       </button>
 
-      {/* Direct 1-click Save Toggle */}
       <button
         type="button"
         onClick={onToggleSave}
         aria-label={isSaved ? t.saved : t.save}
         title={isSaved ? t.saved : t.save}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] transition-colors ${
+        className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-colors ${
           isSaved
             ? "text-[var(--accent-cobalt)]"
             : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
         }`}
       >
         <Bookmark
-          className="h-[15px] w-[15px]"
-          strokeWidth={1.6}
+          className="h-[14.5px] w-[14.5px]"
+          strokeWidth={1.65}
           fill={isSaved ? "currentColor" : "none"}
           aria-hidden="true"
         />
       </button>
+    </div>
+  );
 
-      <button
-        type="button"
-        aria-label={t.share}
-        onClick={() => {
-          const url = `${window.location.origin}/s/${specimen.slug}`;
-          copyText(url, () => {
-            setCopiedLink(true);
-            window.setTimeout(() => setCopiedLink(false), 1800);
-          });
+  const renderControlsStrip = () => {
+    if (!hasControls || !controls) return null;
+    return (
+      <div
+        data-testid="front-controls-bar"
+        className={`flex shrink-0 items-center border-t bg-[var(--bg-surface)] px-4 transition-opacity duration-200 ${
+          frontMetrics.wrappedControls
+            ? "flex-wrap content-center gap-x-4 gap-y-1.5 py-2"
+            : "gap-5"
+        }`}
+        style={{
+          height: `${frontMetrics.controlsH}px`,
+          borderColor: chromeVisible ? "rgba(255, 255, 255, 0.06)" : "transparent",
+          opacity: chromeVisible ? 1 : 0,
+          pointerEvents: chromeVisible && !flipped ? "auto" : "none",
         }}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
       >
-        {copiedLink ? (
-          <Check className="h-[15px] w-[15px] text-[var(--state-copied)]" strokeWidth={1.8} aria-hidden="true" />
-        ) : (
-          <Share2 className="h-[15px] w-[15px]" strokeWidth={1.6} aria-hidden="true" />
-        )}
-      </button>
+        {controls.map((ctrl) => {
+          const value = params[ctrl.key] ?? ctrl.defaultValue;
+          const pct = Math.max(
+            0,
+            Math.min(100, ((value - ctrl.min) / (ctrl.max - ctrl.min)) * 100)
+          );
+          const label = locale === "zh-CN" ? ctrl.labelZh : ctrl.labelEn;
+          const inputId = `ctrl-${specimen.id}-${ctrl.key}`;
+          return (
+            <div
+              key={ctrl.key}
+              className={`flex min-w-0 flex-col justify-center gap-1 ${
+                frontMetrics.wrappedControls ? "w-[calc(50%-18px)]" : "flex-1"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
+                <label
+                  htmlFor={inputId}
+                  className="truncate font-medium text-[var(--ink-secondary)]"
+                >
+                  {label}
+                </label>
+                <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--ink-primary)]">
+                  {formatParamValue(ctrl, value)}
+                </span>
+              </div>
+              <div className="relative flex h-4 items-center">
+                <input
+                  id={inputId}
+                  type="range"
+                  min={ctrl.min}
+                  max={ctrl.max}
+                  step={ctrl.step}
+                  value={value}
+                  onChange={(e) => {
+                    const nextVal = Number(e.target.value);
+                    setParams((prev) => ({ ...prev, [ctrl.key]: nextVal }));
+                  }}
+                  className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+                />
+                <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.14]">
+                  <div
+                    className="h-full rounded-full bg-[var(--ink-primary)]"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/40 bg-[var(--ink-primary)] shadow-xs transition-shadow peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-cobalt)] peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-[var(--bg-surface)]"
+                  style={{ left: `${pct}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
 
-      {includeClose ? (
-        <>
-          <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-white/10" />
-          <button
-            type="button"
-            onClick={triggerClose}
-            aria-label={t.close}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
-          >
-            <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={() => setParams(buildDefaultParams(controls))}
+          disabled={!isParamsModified}
+          aria-label={t.resetParams}
+          title={t.resetParams}
+          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-opacity ${
+            isParamsModified
+              ? "text-[var(--ink-secondary)] opacity-100 hover:bg-white/[0.06] hover:text-[var(--ink-primary)]"
+              : "pointer-events-none text-[var(--ink-muted)] opacity-30"
+          }`}
+        >
+          <RotateCcw className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
+          <span className="hidden sm:inline">{t.resetParams}</span>
+        </button>
+      </div>
+    );
+  };
+
+  const renderDetailsContent = () => (
+    <div className="space-y-5">
+      {/* Title (only in split right panel; mobile puts title in compact top header) */}
+      {frontMetrics.isSplit ? (
+        <h1
+          id={headingId}
+          className="text-[18px] leading-[1.35] font-medium tracking-[-0.015em] text-[var(--ink-primary)]"
+        >
+          {title}
+        </h1>
+      ) : null}
+
+      {/* Card Design Notes */}
+      {notes && notes.length > 0 ? (
+        <section className="space-y-2.5">
+          <div className="text-[11px] font-medium tracking-wide text-[var(--ink-muted)]">
+            {t.detailNotes}
+          </div>
+          <ul className="space-y-2.5 text-[13px] leading-[1.65] text-[var(--ink-body)]">
+            {notes.map((line, i) => (
+              <li key={i} className="flex gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="mt-[8.5px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/35"
+                />
+                <span className="min-w-0 flex-1">{line}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
     </div>
   );
@@ -470,8 +796,9 @@ export function SpecimenModal({
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-labelledby={headingId}
-      className="look-dialog"
+      className="look-dialog focus:outline-none"
       {...({ closedby: "any" } as Record<string, string>)}
     >
       {boxRect ? (
@@ -485,11 +812,9 @@ export function SpecimenModal({
             height: `${boxRect.height}px`,
             transition: shellTransition,
             opacity:
-              fadeOnlyMode && (phase === "closing-fade" || (!contentVisible && phase !== "open"))
-                ? 0
-                : 1,
+              fadeOnlyMode && (!chromeVisible || phase === "closing") ? 0 : 1,
             transform:
-              fadeOnlyMode && (phase === "closing-fade" || (!contentVisible && phase !== "open"))
+              fadeOnlyMode && (!chromeVisible || phase === "closing")
                 ? "scale(0.96)"
                 : "scale(1)",
           }}
@@ -497,209 +822,238 @@ export function SpecimenModal({
           <div
             className="flip-card-inner relative h-full w-full"
             style={{
-              transform: `rotateY(${rotateDeg}deg)`,
+              transform: `rotateY(${flipped ? 180 : 0}deg)`,
               transition: flipTransition,
+              willChange:
+                phase === "flipping" || (phase === "closing" && closingFromBack)
+                  ? "transform"
+                  : "auto",
             }}
           >
-            {/* Front Face: pure specimen snapshot shown during 0deg -> 90deg */}
-            <div className="flip-face absolute inset-0 overflow-hidden rounded-[10px] border border-[var(--hairline-hover)] bg-[var(--bg-surface)]">
-              <SpecimenPreview
-                specimen={specimen}
-                playing={false}
-                controlledProgress={specimen.posterProgress}
-              />
-            </div>
-
-            {/* Back Face: Frameless Darkroom Specimen Loupe (90deg -> 180deg) */}
-            <div className="flip-face flip-face-back absolute inset-0 flex flex-col overflow-hidden rounded-[14px] border border-[var(--hairline-modal)] bg-[var(--bg-surface)] text-[var(--ink-primary)]">
-              {/* Quiet backface skeleton visible mid-flip */}
-              {!contentVisible ? (
-                <div className="flex h-full w-full flex-col justify-between p-6">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                      {specimen.id}
-                    </span>
-                    <span className="h-[5px] w-[5px] rounded-full bg-[var(--accent-cobalt)]" />
+            {/* ==================== FRONT FACE ==================== */}
+            <div
+              aria-hidden={flipped}
+              className={`flip-face absolute inset-0 flex overflow-hidden rounded-[12px] ${
+                frontMetrics.isSplit ? "flex-row" : "flex-col"
+              }`}
+              style={{
+                pointerEvents: flipped ? "none" : "auto",
+                backgroundColor: chromeVisible ? "var(--bg-surface)" : "transparent",
+                borderWidth: "1px",
+                borderStyle: "solid",
+                borderColor: chromeVisible ? "var(--hairline-modal)" : "transparent",
+                boxShadow: chromeVisible ? "0 24px 72px rgba(0, 0, 0, 0.52)" : "none",
+                transition:
+                  "background-color 180ms ease, border-color 180ms ease, box-shadow 220ms ease",
+              }}
+            >
+              {/* Mobile Compact Header (< 768px only) */}
+              {!frontMetrics.isSplit ? (
+                <header
+                  className="flex shrink-0 items-center justify-between gap-2 border-b px-3.5 transition-opacity duration-200"
+                  style={{
+                    height: `${frontMetrics.mobileHeaderH}px`,
+                    borderColor: chromeVisible ? "rgba(255, 255, 255, 0.06)" : "transparent",
+                    opacity: chromeVisible ? 1 : 0,
+                    pointerEvents: chromeVisible && !flipped ? "auto" : "none",
+                  }}
+                >
+                  <h1
+                    id={headingId}
+                    className="truncate text-[13.5px] font-medium text-[var(--ink-primary)]"
+                  >
+                    {title}
+                  </h1>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {renderActionCluster(false)}
+                    <button
+                      type="button"
+                      onClick={triggerClose}
+                      aria-label={t.close}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                    >
+                      <X className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
+                    </button>
                   </div>
-                  <div className="font-mono text-[10px] tracking-widest text-white/25">
-                    LOOKDESIGN
-                  </div>
-                </div>
+                </header>
               ) : null}
 
-              {/* Decoupled Content Layer */}
-              <div
-                className="absolute inset-0 flex flex-col overflow-hidden transition-opacity duration-150"
+              {/* LEFT COLUMN (Desktop) / TOP STAGE (Mobile): 100% Flush Live Video + Optional Bottom Controls */}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <div
+                  data-testid="front-media-stage"
+                  className="relative min-h-0 flex-1 overflow-hidden bg-[var(--bg-void)]"
+                  style={{
+                    borderRadius: chromeVisible ? "0px" : "10px",
+                    borderWidth: chromeVisible ? "0px" : "1px",
+                    borderStyle: "solid",
+                    borderColor: chromeVisible ? "transparent" : "var(--hairline-hover)",
+                    transition: "border-radius 200ms ease, border-color 180ms ease",
+                  }}
+                >
+                  <SpecimenPreview
+                    specimen={specimen}
+                    playing={isPlayingFrontMotion}
+                    params={params}
+                    resetOnPause={false}
+                    large
+                  />
+                </div>
+
+                {/* Conditional Parameter Strip directly beneath the video — omitted when specimen has no controls */}
+                {renderControlsStrip()}
+              </div>
+
+              {/* RIGHT COLUMN (Desktop) / BOTTOM DRAWER (Mobile): Card Details Panel */}
+              <aside
+                data-testid="front-details-panel"
+                className={`flex shrink-0 flex-col overflow-hidden bg-[var(--bg-surface)] transition-opacity duration-200 ${
+                  frontMetrics.isSplit ? "border-l" : "border-t"
+                }`}
                 style={{
-                  opacity: contentVisible ? 1 : 0,
-                  pointerEvents: contentVisible ? "auto" : "none",
+                  width: frontMetrics.isSplit ? `${frontMetrics.sideW}px` : "100%",
+                  height: frontMetrics.isSplit ? "100%" : `${frontMetrics.mobileDetailsH}px`,
+                  borderColor: chromeVisible ? "rgba(255, 255, 255, 0.06)" : "transparent",
+                  opacity: chromeVisible ? 1 : 0,
+                  pointerEvents: chromeVisible && !flipped ? "auto" : "none",
                 }}
               >
-                {/* Compact Header ONLY for Tablet/Mobile or Single-Column Pure Media */}
-                {!isDesktopSplit ? (
-                  <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4 md:px-6">
-                    <div className="flex min-w-0 items-baseline gap-2.5">
-                      <h1
-                        id={headingId}
-                        className="truncate text-[16px] font-medium tracking-[-0.015em] text-[var(--ink-primary)] md:text-[18px]"
-                      >
-                        {title}
-                      </h1>
-                      <span className="hidden shrink-0 font-mono text-[11px] text-[var(--ink-muted)] sm:inline">
+                {/* Right Panel Top Action Row (Desktop Split) */}
+                {frontMetrics.isSplit ? (
+                  <header className="flex h-[48px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-5">
+                    <div className="flex min-w-0 items-center gap-2 text-[11.5px]">
+                      <span className="shrink-0 font-mono text-[var(--ink-muted)]">
                         {specimen.id}
                       </span>
+                      <span aria-hidden="true" className="text-white/20">
+                        /
+                      </span>
+                      <span className="truncate text-[var(--ink-secondary)]">
+                        {categoryLabels}
+                      </span>
                     </div>
-                    {isMobile ? (
+
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {renderActionCluster(true)}
+                      <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-white/10" />
                       <button
                         type="button"
                         onClick={triggerClose}
                         aria-label={t.close}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                        title={t.close}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
                       >
-                        <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                        <X className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
                       </button>
-                    ) : (
-                      renderActionIcons(true)
-                    )}
+                    </div>
                   </header>
                 ) : null}
 
-                {/* Main Split / Stacked Body */}
-                <div
-                  className={
-                    isDesktopSplit
-                      ? "grid min-h-0 flex-1 overflow-hidden"
-                      : "flex min-h-0 flex-1 flex-col overflow-hidden"
-                  }
-                  style={gridColsStyle ? { gridTemplateColumns: gridColsStyle } : undefined}
-                >
-                  {/* LEFT / TOP: Pure Darkroom Cinema Stage (No Header Bar Cutting Across!) */}
+                {/* Scrollable Card Details */}
+                <div className="relative min-h-0 flex-1 overflow-hidden">
                   <div
-                    className={`flex flex-col overflow-hidden bg-[var(--bg-stage)] ${
-                      isDesktopSplit
-                        ? "h-full px-7 py-6"
-                        : isSingleColumn
-                          ? "min-h-0 flex-1 px-5 py-5 md:px-8 md:py-6"
-                          : "shrink-0 border-b border-white/[0.06] px-4 py-3.5"
-                    }`}
-                    style={
-                      !isDesktopSplit && !isSingleColumn
-                        ? {
-                            height: isTablet
-                              ? "clamp(240px, 42vh, 390px)"
-                              : "clamp(200px, 36vh, 290px)",
-                          }
-                        : undefined
-                    }
+                    ref={detailsScrollRef}
+                    className="overlay-scroll-native h-full overflow-y-auto overscroll-contain px-5 py-5"
                   >
-                    {/* Artwork Frame centered with symmetrical darkroom breathing room */}
-                    <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-                      <div
-                        className="relative max-h-full max-w-full overflow-hidden rounded-[10px] border border-white/[0.08] bg-[var(--bg-void)]"
-                        style={{
-                          aspectRatio: `${specimen.aspectRatio}`,
-                          height: specimen.aspectRatio < 1 ? "100%" : "auto",
-                          width: specimen.aspectRatio >= 1 ? "100%" : "auto",
-                        }}
-                      >
-                        <SpecimenPreview
-                          specimen={specimen}
-                          playing={phase === "open"}
-                          large
-                        />
-                      </div>
-                    </div>
+                    {renderDetailsContent()}
                   </div>
-
-                  {/* RIGHT / BOTTOM: Quiet Editorial Spec Sheet (Zero Box Clutter) */}
-                  {!isSingleColumn ? (
-                    <div
-                      className={`relative min-h-0 flex-1 overflow-hidden bg-[var(--bg-surface)] ${
-                        isDesktopSplit ? "border-l border-white/[0.06]" : ""
-                      }`}
-                    >
-                      <aside
-                        ref={rightPaneScrollRef}
-                        className="overlay-scroll-native h-full overflow-y-auto overscroll-contain bg-[var(--bg-surface)]"
-                      >
-                        {/* Sticky Editorial Header + Monochrome Copy Delivery */}
-                        <div className="sticky top-0 z-10 border-b border-white/[0.06] bg-[var(--bg-surface)]/95 px-5 pt-4 pb-4 backdrop-blur-md md:px-6 md:pt-5">
-                          {isDesktopSplit ? (
-                            <>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[11px] tracking-wide text-[var(--ink-muted)]">
-                                  {specimen.id}
-                                </span>
-                                {renderActionIcons(true)}
-                              </div>
-                              <h1
-                                id={headingId}
-                                className="mt-2.5 text-[19px] leading-[1.35] font-medium tracking-[-0.015em] text-[var(--ink-primary)]"
-                              >
-                                {title}
-                              </h1>
-                            </>
-                          ) : null}
-
-                          {hasSkill && specimen.skillMd ? (
-                            <div className={isDesktopSplit ? "mt-4" : ""}>
-                              {/* Inverted Gallery White Primary CTA */}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  copyText(specimen.skillMd!, () => {
-                                    setCopiedSkill(true);
-                                    window.setTimeout(() => setCopiedSkill(false), 1800);
-                                  })
-                                }
-                                className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--ink-primary)] px-4 text-[13px] font-medium text-black transition-opacity hover:opacity-90"
-                              >
-                                {copiedSkill ? (
-                                  <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                                ) : (
-                                  <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                )}
-                                <span>{copiedSkill ? t.copiedSkill : t.copySkill}</span>
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
-
-                        {/* Scrollable Editorial Content — Pure SKILL.md or Design Notes */}
-                        <div className="px-5 pt-5 pb-10 md:px-6">
-                          {hasSkill && specimen.skillMd ? (
-                            <EditorialSkillReader markdown={specimen.skillMd} />
-                          ) : notes && notes.length > 0 ? (
-                            <ul className="space-y-3 text-[13.5px] leading-[1.68] text-[var(--ink-body)]">
-                              {notes.map((line, i) => (
-                                <li key={i} className="flex gap-2.5">
-                                  <span
-                                    aria-hidden="true"
-                                    className="mt-[9px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/35"
-                                  />
-                                  <span>{line}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </div>
-                      </aside>
-                      <OverlayScrollbar scrollRef={rightPaneScrollRef} insetY={8} />
-                    </div>
-                  ) : null}
+                  <OverlayScrollbar scrollRef={detailsScrollRef} insetY={8} />
                 </div>
 
-                {/* Mobile Sticky Bottom Bar (< 640px) */}
-                {isMobile ? (
-                  <footer className="flex h-12 shrink-0 items-center justify-between border-t border-white/[0.06] bg-[var(--bg-surface)] px-4">
-                    {renderActionIcons(false)}
-                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                {/* Bottom Restrained Flip Trigger — ONLY when specimen has SKILL.md */}
+                {hasSkill ? (
+                  <div className="shrink-0 border-t border-white/[0.06] px-5 py-3.5">
+                    <button
+                      type="button"
+                      onClick={handleToggleFlip}
+                      className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] border border-white/[0.13] bg-white/[0.03] px-3.5 text-[12.5px] font-medium text-[var(--ink-body)] transition-colors hover:border-white/[0.26] hover:bg-white/[0.07] hover:text-[var(--ink-primary)]"
+                    >
+                      <FlipHorizontal2 className="h-[14px] w-[14px]" strokeWidth={1.65} aria-hidden="true" />
+                      <span>{t.flipToSkillFull}</span>
+                    </button>
+                  </div>
+                ) : null}
+              </aside>
+            </div>
+
+            {/* ==================== BACK FACE: Independent Scrollable Editorial SKILL.md ==================== */}
+            {hasSkill && specimen.skillMd ? (
+              <div
+                aria-hidden={!flipped}
+                className="flip-face flip-face-back absolute inset-0 flex flex-col overflow-hidden rounded-[14px] border border-[var(--hairline-modal)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[0_24px_72px_rgba(0,0,0,0.56)]"
+                style={{
+                  pointerEvents: flipped ? "auto" : "none",
+                }}
+              >
+                {/* Back Sticky Top Bar */}
+                <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleToggleFlip}
+                      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] border border-white/[0.13] bg-white/[0.03] px-2.5 text-[12px] font-medium text-[var(--ink-body)] transition-colors hover:border-white/[0.26] hover:bg-white/[0.07] hover:text-[var(--ink-primary)]"
+                    >
+                      <FlipHorizontal2 className="h-[13px] w-[13px]" strokeWidth={1.65} aria-hidden="true" />
+                      <span>{t.flipToFront}</span>
+                    </button>
+                    <span className="hidden truncate font-mono text-[11px] text-[var(--ink-muted)] sm:inline">
                       {specimen.id}
                     </span>
-                  </footer>
-                ) : null}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    {renderActionCluster(true)}
+                    <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-white/10" />
+                    <button
+                      type="button"
+                      onClick={triggerClose}
+                      aria-label={t.close}
+                      title={t.close}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
+                    >
+                      <X className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
+                    </button>
+                  </div>
+                </header>
+
+                {/* Back Editorial Title + Primary Copy SKILL.md Action */}
+                <div className="shrink-0 border-b border-white/[0.06] px-6 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="min-w-0 flex-1 text-[18px] leading-[1.35] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+                      {title}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(specimen.skillMd!, () => {
+                          setCopiedSkill(true);
+                          window.setTimeout(() => setCopiedSkill(false), 1800);
+                        })
+                      }
+                      className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[7px] bg-[var(--ink-primary)] px-3.5 text-[12.5px] font-medium text-black transition-opacity hover:opacity-90"
+                    >
+                      {copiedSkill ? (
+                        <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>{copiedSkill ? t.copiedSkill : t.copySkill}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Back Independent Scrollable Document Pane */}
+                <div className="relative min-h-0 flex-1 overflow-hidden">
+                  <div
+                    ref={backScrollRef}
+                    className="overlay-scroll-native h-full overflow-y-auto overscroll-contain px-6 pt-5 pb-10"
+                  >
+                    <EditorialSkillReader markdown={specimen.skillMd} />
+                  </div>
+                  <OverlayScrollbar scrollRef={backScrollRef} insetY={8} />
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Specimen } from "@/data/specimens";
 
 interface SpecimenPreviewProps {
@@ -9,6 +9,10 @@ interface SpecimenPreviewProps {
   playing: boolean;
   /** Playback speed multiplier (0.5 or 1) */
   playbackRate?: number;
+  /** Live tunable motion parameters keyed by SpecimenControl.key */
+  params?: Record<string, number>;
+  /** Reset back to posterProgress when paused (true for wall thumbnails, false for modal flip pause) */
+  resetOnPause?: boolean;
   /** Controlled progress [0, 1] when scrubbed in modal or showing a fixed screen */
   controlledProgress?: number | null;
   /** Called on animation frames when playing */
@@ -80,10 +84,14 @@ function StudioCursor({
   );
 }
 
+const CANONICAL_STAGE_WIDTH = 336;
+
 export function SpecimenPreview({
   specimen,
   playing,
   playbackRate = 1,
+  params,
+  resetOnPause = true,
   controlledProgress = null,
   onProgressChange,
   large = false,
@@ -94,6 +102,30 @@ export function SpecimenPreview({
   const onProgressRef = useRef(onProgressChange);
   onProgressRef.current = onProgressChange;
 
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [hostWidth, setHostWidth] = useState<number>(CANONICAL_STAGE_WIDTH);
+
+  useLayoutEffect(() => {
+    if (!large) return;
+    const el = hostRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setHostWidth(w);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [large, specimen.id]);
+
+  const effectiveRate = params?.speed ?? playbackRate;
+
+  useEffect(() => {
+    progressRef.current = specimen.posterProgress;
+    setInternalProgress(specimen.posterProgress);
+  }, [specimen.id, specimen.posterProgress]);
+
   useEffect(() => {
     if (controlledProgress !== null && controlledProgress !== undefined) {
       progressRef.current = controlledProgress;
@@ -103,7 +135,7 @@ export function SpecimenPreview({
 
   useEffect(() => {
     if (!playing) {
-      if (controlledProgress === null || controlledProgress === undefined) {
+      if (resetOnPause && (controlledProgress === null || controlledProgress === undefined)) {
         progressRef.current = specimen.posterProgress;
         setInternalProgress(specimen.posterProgress);
       }
@@ -116,7 +148,7 @@ export function SpecimenPreview({
     const tick = (now: number) => {
       const dt = Math.min(64, now - lastTs);
       lastTs = now;
-      const next = (progressRef.current + (dt * playbackRate) / specimen.durationMs) % 1;
+      const next = (progressRef.current + (dt * effectiveRate) / specimen.durationMs) % 1;
       progressRef.current = next;
       setInternalProgress(next);
       onProgressRef.current?.(next);
@@ -125,13 +157,16 @@ export function SpecimenPreview({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, playbackRate, specimen.durationMs, specimen.posterProgress, controlledProgress]);
+  }, [playing, effectiveRate, resetOnPause, specimen.durationMs, specimen.posterProgress, controlledProgress]);
 
   const p = controlledProgress ?? internalProgress;
-  const scaleCls = large ? "text-[13px]" : "text-[10px]";
+  const scaleCls = "text-[10px]";
 
+  const renderScene = (): React.ReactNode => {
   switch (specimen.visualId) {
     case "kyoto-entrance": {
+      const travel = params?.travel ?? 10;
+      const blurMax = params?.blur ?? 3;
       const s1 = easeOutCubic((p - 0.05) / 0.28);
       const s2 = easeOutCubic((p - 0.18) / 0.28);
       const s3 = easeOutCubic((p - 0.32) / 0.28);
@@ -168,17 +203,13 @@ export function SpecimenPreview({
             <div className="mx-auto max-w-[82%] pt-2">
               <div
                 style={{
-                  opacity: 0.35 + s1 * 0.65,
-                  transform: `translateY(${(1 - s1) * 10}px)`,
-                  filter: `blur(${(1 - s1) * 3}px)`,
+                  opacity: r2(0.35 + s1 * 0.65),
+                  transform: `translateY(${r2((1 - s1) * travel)}px)`,
+                  filter: `blur(${r2((1 - s1) * blurMax)}px)`,
                 }}
               >
                 <div className="text-[7px] text-neutral-400">Travel notes</div>
-                <div
-                  className={`mt-0.5 font-semibold tracking-tight text-neutral-900 ${
-                    large ? "text-lg" : "text-[13px]"
-                  }`}
-                >
+                <div className="mt-0.5 text-[13px] font-semibold tracking-tight text-neutral-900">
                   A week of spring in Kyoto
                 </div>
               </div>
@@ -186,8 +217,9 @@ export function SpecimenPreview({
               <div
                 className="mt-2 space-y-1.5 text-[8px] leading-relaxed text-neutral-500"
                 style={{
-                  opacity: 0.25 + s2 * 0.75,
-                  transform: `translateY(${(1 - s2) * 10}px)`,
+                  opacity: r2(0.25 + s2 * 0.75),
+                  transform: `translateY(${r2((1 - s2) * travel)}px)`,
+                  filter: `blur(${r2((1 - s2) * blurMax * 0.6)}px)`,
                 }}
               >
                 <p>
@@ -203,8 +235,8 @@ export function SpecimenPreview({
               <div
                 className="mt-3 flex gap-1.5"
                 style={{
-                  opacity: 0.2 + s3 * 0.8,
-                  transform: `translateY(${(1 - s3) * 8}px)`,
+                  opacity: r2(0.2 + s3 * 0.8),
+                  transform: `translateY(${r2((1 - s3) * (travel * 0.8))}px)`,
                 }}
               >
                 {["Kyoto", "Spring", "Walks"].map((tag) => (
@@ -225,8 +257,10 @@ export function SpecimenPreview({
     }
 
     case "launch-delay": {
+      const delayMs = Math.round(params?.delay ?? 180);
+      const threshold = r2(0.06 + (delayMs / 360) * 0.36);
       const activeIdx = Math.floor(p * 4) % 4;
-      const showPopover = p > 0.24 && p < 0.88;
+      const showPopover = p > threshold && p < 0.9;
       const cx = 62 + Math.sin(p * Math.PI * 2) * 12;
       const cy = 28 + activeIdx * 11;
       return (
@@ -262,7 +296,7 @@ export function SpecimenPreview({
                 <span>/</span>
                 <span className="text-neutral-700">Launch plan</span>
               </div>
-              <div className={`font-semibold text-neutral-900 ${large ? "text-base" : "text-[12px]"}`}>
+              <div className="text-[12px] font-semibold text-neutral-900">
                 Launch plan
               </div>
               <div className="mt-1.5 flex items-center gap-1">
@@ -304,19 +338,20 @@ export function SpecimenPreview({
                   transform: showPopover ? "translateY(0)" : "translateY(6px)",
                 }}
               >
-                <div className="text-[7px] font-semibold text-blue-600">Intent 180ms</div>
+                <div className="text-[7px] font-semibold text-blue-600">Intent {delayMs}ms</div>
                 <div className="mt-0.5 text-[7px] text-neutral-500">
                   Warm switch window active (0ms)
                 </div>
               </div>
             </div>
           </div>
-          <StudioCursor x={cx} y={cy} label="180ms" compact={compact} />
+          <StudioCursor x={cx} y={cy} label={`${delayMs}ms`} compact={compact} />
         </div>
       );
     }
 
     case "ai-dot-matrix": {
+      const contrast = params?.contrast ?? 2.2;
       const patterns = [
         "Radial",
         "Sweep",
@@ -348,7 +383,7 @@ export function SpecimenPreview({
                         ? (row + col) * 0.38
                         : Math.atan2(row - 2, col - 2) + dist * 0.35;
                   const wave = 0.5 + 0.5 * Math.sin(p * Math.PI * 2 - phase + tileIdx * 0.5);
-                  const opacity = r2(0.14 + Math.pow(wave, 2.2) * 0.86);
+                  const opacity = r2(0.14 + Math.pow(wave, contrast) * 0.86);
                   return (
                     <span
                       key={dotIdx}
@@ -366,6 +401,8 @@ export function SpecimenPreview({
     }
 
     case "tangerine-arc": {
+      const arcDeg = params?.arc ?? 18;
+      const depthPx = params?.depth ?? 28;
       const gradients = [
         "linear-gradient(150deg, #FF7B89 0%, #FFB199 55%, #FFE3B3 100%)",
         "linear-gradient(150deg, #9C7BFF 0%, #E0A3FF 55%, #FFD1DC 100%)",
@@ -383,13 +420,13 @@ export function SpecimenPreview({
           >
             {gradients.map((bg, i) => {
               const offset = r2(i - 2 + shift);
-              const rotY = r2(offset * -18);
-              const z = r2(-Math.abs(offset) * 28);
+              const rotY = r2(offset * -arcDeg);
+              const z = r2(-Math.abs(offset) * depthPx);
               const scale = r2(1 - Math.abs(offset) * 0.055);
               return (
                 <div
                   key={i}
-                  className={`${large ? "h-44 w-28" : "h-24 w-14"} shrink-0 rounded-lg border border-black/5`}
+                  className="h-24 w-14 shrink-0 rounded-lg border border-black/5"
                   style={{
                     background: bg,
                     transform: `translateZ(${z}px) rotateY(${rotY}deg) scale(${scale})`,
@@ -410,6 +447,8 @@ export function SpecimenPreview({
     }
 
     case "four-series-scroll": {
+      const zoom = params?.zoom ?? 0.14;
+      const parallax = params?.parallax ?? 8;
       const scrollY = pingPong(p);
       return (
         <div className="relative h-full w-full overflow-hidden bg-[#ECECE7] p-3 text-[#111214] select-none">
@@ -423,10 +462,8 @@ export function SpecimenPreview({
           </div>
 
           <div
-            className={`mt-1 font-serif leading-none tracking-[-0.04em] text-[#0D0E10] ${
-              large ? "text-5xl" : "text-[30px]"
-            }`}
-            style={{ transform: `translateY(${-scrollY * 6}px)` }}
+            className="mt-1 font-serif text-[30px] leading-none tracking-[-0.04em] text-[#0D0E10]"
+            style={{ transform: `translateY(${r2(-scrollY * (parallax * 0.75))}px)` }}
           >
             Four series
           </div>
@@ -450,7 +487,7 @@ export function SpecimenPreview({
                 style={{
                   background:
                     "radial-gradient(circle at 25% 25%, #DCE8F2 0%, #64829E 42%, #243748 78%, #101A24 100%)",
-                  transform: `scale(${1.02 + scrollY * 0.14}) translateY(${-scrollY * 8}px)`,
+                  transform: `scale(${r2(1.02 + scrollY * zoom)}) translateY(${r2(-scrollY * parallax)}px)`,
                 }}
               >
                 {/* Pine vertical stripe texture */}
@@ -605,9 +642,11 @@ export function SpecimenPreview({
     }
 
     case "holo-3d-card": {
+      const tiltMax = params?.tilt ?? 18;
+      const glareAlpha = r2(params?.glare ?? 0.48);
       const angle = p * Math.PI * 2;
-      const rotY = r2(Math.sin(angle) * 18);
-      const rotX = r2(Math.cos(angle) * 10);
+      const rotY = r2(Math.sin(angle) * tiltMax);
+      const rotX = r2(Math.cos(angle) * (tiltMax * 0.56));
       const glareX = r2(50 - rotY * 2.1);
       const glareY = r2(50 + rotX * 2.2);
       return (
@@ -620,9 +659,7 @@ export function SpecimenPreview({
           }}
         >
           <div
-            className={`relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/25 p-3.5 text-white ${
-              large ? "h-64 w-48" : "h-[72%] w-[56%]"
-            }`}
+            className="relative flex h-[72%] w-[56%] flex-col justify-between overflow-hidden rounded-xl border border-white/25 p-3.5 text-white"
             style={{
               background:
                 "linear-gradient(145deg, #2742D8 0%, #162270 55%, #0F1440 100%)",
@@ -633,7 +670,7 @@ export function SpecimenPreview({
             <div
               className="pointer-events-none absolute inset-0"
               style={{
-                background: `radial-gradient(circle at ${glareX}% ${glareY}%, rgba(145,235,255,0.48) 0%, rgba(124,104,255,0.16) 35%, transparent 65%)`,
+                background: `radial-gradient(circle at ${glareX}% ${glareY}%, rgba(145,235,255,${glareAlpha}) 0%, rgba(124,104,255,${r2(glareAlpha * 0.34)}) 35%, transparent 65%)`,
                 mixBlendMode: "screen",
               }}
             />
@@ -665,6 +702,8 @@ export function SpecimenPreview({
     }
 
     case "card-delete-exit": {
+      const slideMax = params?.slide ?? 88;
+      const rotateMax = params?.rotate ?? 4;
       const slide = easeOutCubic((p - 0.22) / 0.36);
       const collapse = easeOutCubic((p - 0.48) / 0.28);
       return (
@@ -684,12 +723,12 @@ export function SpecimenPreview({
               <div
                 className="rounded-lg border border-red-200 bg-white p-2 shadow-xs"
                 style={{
-                  transform: `translateX(${slide * 88}px) rotate(${slide * 4}deg)`,
-                  opacity: 1 - slide,
-                  maxHeight: `${(1 - collapse) * 56}px`,
-                  marginBottom: `${(1 - collapse) * 6}px`,
-                  paddingTop: `${(1 - collapse) * 8}px`,
-                  paddingBottom: `${(1 - collapse) * 8}px`,
+                  transform: `translateX(${r2(slide * slideMax)}px) rotate(${r2(slide * rotateMax)}deg)`,
+                  opacity: r2(1 - slide),
+                  maxHeight: `${r2((1 - collapse) * 56)}px`,
+                  marginBottom: `${r2((1 - collapse) * 6)}px`,
+                  paddingTop: `${r2((1 - collapse) * 8)}px`,
+                  paddingBottom: `${r2((1 - collapse) * 8)}px`,
                 }}
               >
                 <div className="font-medium text-neutral-800">
@@ -778,6 +817,7 @@ export function SpecimenPreview({
     }
 
     case "shockwave-ring": {
+      const radiusMax = params?.radius ?? 150;
       const wave1 = easeOutCubic(p);
       const wave2 = easeOutCubic((p - 0.14) / 0.86);
       return (
@@ -807,20 +847,20 @@ export function SpecimenPreview({
           <div
             className="pointer-events-none absolute top-[54%] left-[64%] rounded-full border border-white/60"
             style={{
-              width: `${28 + wave1 * 150}px`,
-              height: `${28 + wave1 * 150}px`,
+              width: `${r2(28 + wave1 * radiusMax)}px`,
+              height: `${r2(28 + wave1 * radiusMax)}px`,
               transform: "translate(-50%, -50%)",
-              opacity: Math.max(0, 1 - wave1),
-              borderWidth: `${Math.max(0.6, 2.2 - wave1 * 1.6)}px`,
+              opacity: r2(Math.max(0, 1 - wave1)),
+              borderWidth: `${r2(Math.max(0.6, 2.2 - wave1 * 1.6))}px`,
             }}
           />
           <div
             className="pointer-events-none absolute top-[54%] left-[64%] rounded-full border border-sky-200/45"
             style={{
-              width: `${16 + wave2 * 115}px`,
-              height: `${16 + wave2 * 115}px`,
+              width: `${r2(16 + wave2 * (radiusMax * 0.77))}px`,
+              height: `${r2(16 + wave2 * (radiusMax * 0.77))}px`,
               transform: "translate(-50%, -50%)",
-              opacity: Math.max(0, (1 - wave2) * 0.7),
+              opacity: r2(Math.max(0, (1 - wave2) * 0.7)),
             }}
           />
           <StudioCursor x={64} y={54} pressing={p < 0.14} label="Pulse" compact={compact} />
@@ -877,4 +917,26 @@ export function SpecimenPreview({
       );
     }
   }
+  };
+
+  if (!large) {
+    return <>{renderScene()}</>;
+  }
+
+  const canonicalHeight = CANONICAL_STAGE_WIDTH / specimen.aspectRatio;
+  const zoomFactor = hostWidth / CANONICAL_STAGE_WIDTH;
+
+  return (
+    <div ref={hostRef} className="relative h-full w-full overflow-hidden">
+      <div
+        style={{
+          width: `${CANONICAL_STAGE_WIDTH}px`,
+          height: `${r2(canonicalHeight)}px`,
+          zoom: zoomFactor,
+        }}
+      >
+        {renderScene()}
+      </div>
+    </div>
+  );
 }

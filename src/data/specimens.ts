@@ -19,6 +19,17 @@ export interface DesignTokenSwatch {
   hex: string;
 }
 
+export interface SpecimenControl {
+  key: string;
+  labelZh: string;
+  labelEn: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  unit?: string;
+}
+
 export interface Specimen {
   id: string;
   slug: string;
@@ -35,6 +46,8 @@ export interface Specimen {
   durationMs: number;
   views: number;
   likes: number;
+  /** Optional front-face live motion controls (omit when none exist — never render an empty bar) */
+  controls?: SpecimenControl[];
   tokens?: DesignTokenSwatch[];
   typographyMeta?: string;
   layoutMeta?: string;
@@ -58,6 +71,11 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 4200,
     views: 783,
     likes: 11,
+    controls: [
+      { key: "travel", labelZh: "位移", labelEn: "Travel", min: 2, max: 24, step: 1, defaultValue: 10, unit: "px" },
+      { key: "blur", labelZh: "模糊", labelEn: "Blur", min: 0, max: 8, step: 0.5, defaultValue: 3, unit: "px" },
+      { key: "speed", labelZh: "速率", labelEn: "Speed", min: 0.5, max: 2, step: 0.25, defaultValue: 1, unit: "×" },
+    ],
     tokens: [
       { name: "Paper", hex: "#FFFFFF" },
       { name: "Ink", hex: "#141518" },
@@ -102,6 +120,10 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 4600,
     views: 6823,
     likes: 110,
+    controls: [
+      { key: "delay", labelZh: "意图延时", labelEn: "Delay", min: 0, max: 360, step: 20, defaultValue: 180, unit: "ms" },
+      { key: "speed", labelZh: "速率", labelEn: "Speed", min: 0.5, max: 2, step: 0.25, defaultValue: 1, unit: "×" },
+    ],
     tokens: [
       { name: "Doc Paper", hex: "#FFFFFF" },
       { name: "Sidebar", hex: "#F7F6F3" },
@@ -145,6 +167,10 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 4000,
     views: 11400,
     likes: 161,
+    controls: [
+      { key: "speed", labelZh: "波速", labelEn: "Speed", min: 0.4, max: 2.2, step: 0.2, defaultValue: 1, unit: "×" },
+      { key: "contrast", labelZh: "锐度", labelEn: "Contrast", min: 1, max: 4, step: 0.2, defaultValue: 2.2 },
+    ],
     tokens: [
       { name: "Void", hex: "#08080A" },
       { name: "Cell", hex: "#121316" },
@@ -187,6 +213,11 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 4800,
     views: 8025,
     likes: 106,
+    controls: [
+      { key: "arc", labelZh: "弧度", labelEn: "Arc", min: 6, max: 30, step: 2, defaultValue: 18, unit: "°" },
+      { key: "depth", labelZh: "景深", labelEn: "Depth", min: 8, max: 52, step: 4, defaultValue: 28, unit: "px" },
+      { key: "speed", labelZh: "速率", labelEn: "Speed", min: 0.5, max: 2, step: 0.25, defaultValue: 1, unit: "×" },
+    ],
     tokens: [
       { name: "Gallery White", hex: "#FAFAFA" },
       { name: "Coral", hex: "#FF6B57" },
@@ -229,6 +260,10 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 4400,
     views: 4384,
     likes: 82,
+    controls: [
+      { key: "zoom", labelZh: "缩放", labelEn: "Scale", min: 0.04, max: 0.28, step: 0.02, defaultValue: 0.14 },
+      { key: "parallax", labelZh: "视差", labelEn: "Parallax", min: 0, max: 20, step: 2, defaultValue: 8, unit: "px" },
+    ],
     tokens: [
       { name: "Newsprint", hex: "#ECECE7" },
       { name: "Ink Black", hex: "#0E0F11" },
@@ -347,6 +382,11 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 4600,
     views: 10400,
     likes: 158,
+    controls: [
+      { key: "tilt", labelZh: "倾角", labelEn: "Tilt", min: 6, max: 28, step: 2, defaultValue: 18, unit: "°" },
+      { key: "glare", labelZh: "高光", labelEn: "Glare", min: 0.15, max: 0.8, step: 0.05, defaultValue: 0.48 },
+      { key: "speed", labelZh: "速率", labelEn: "Speed", min: 0.5, max: 2, step: 0.25, defaultValue: 1, unit: "×" },
+    ],
     tokens: [
       { name: "Deep Space", hex: "#0B0F24" },
       { name: "Cobalt Foil", hex: "#2844D8" },
@@ -386,6 +426,10 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 4300,
     views: 8363,
     likes: 151,
+    controls: [
+      { key: "slide", labelZh: "滑距", labelEn: "Slide", min: 40, max: 130, step: 10, defaultValue: 88, unit: "px" },
+      { key: "rotate", labelZh: "倾转", labelEn: "Rotate", min: 0, max: 12, step: 1, defaultValue: 4, unit: "°" },
+    ],
     tokens: [
       { name: "Device Bezel", hex: "#0F1012" },
       { name: "Card White", hex: "#FFFFFF" },
@@ -448,6 +492,10 @@ export const SPECIMENS: Specimen[] = [
     durationMs: 3800,
     views: 39200,
     likes: 764,
+    controls: [
+      { key: "radius", labelZh: "波径", labelEn: "Radius", min: 80, max: 220, step: 10, defaultValue: 150, unit: "px" },
+      { key: "speed", labelZh: "波速", labelEn: "Speed", min: 0.5, max: 2, step: 0.25, defaultValue: 1, unit: "×" },
+    ],
     tokens: [
       { name: "Console", hex: "#0D0E11" },
       { name: "Row Surface", hex: "#16181D" },
