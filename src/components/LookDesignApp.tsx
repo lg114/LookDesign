@@ -209,10 +209,14 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         style={{ viewTransitionName: "site-header" }}
       >
         <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10">
-          {/* Left: 02 Optical Wordmark */}
-          <div className="order-1 flex h-12 items-center md:h-full md:justify-self-start">
+          {/* Left: 02 Optical Wordmark. Bench chrome — inert while a detail is open. */}
+          <div
+            className="order-1 flex h-12 items-center md:h-full md:justify-self-start"
+            inert={activeSpecimen ? true : undefined}
+          >
             <button
               type="button"
+              data-testid="site-logo"
               onClick={() => {
                 handleCategoryChange("all");
                 feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -220,13 +224,14 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
               aria-label="LookDesign"
               className="inline-flex items-center rounded-[4px] py-1"
             >
-              <LookDesignLogo interactive size="md" />
+              <LookDesignLogo interactive={!activeSpecimen} size="md" />
             </button>
           </div>
 
           {/* Center: Minimal Optical Dot Filter */}
           <nav
             aria-label="Category filter"
+            inert={activeSpecimen ? true : undefined}
             className="no-scrollbar order-3 flex w-full items-center overflow-x-auto px-1 py-2 md:order-2 md:w-auto md:justify-self-center"
           >
             <div className="relative flex items-center gap-6 px-1 md:gap-7">
@@ -272,22 +277,24 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
               </button>
             ) : null}
 
-            <button
-              type="button"
-              data-testid="locale-toggle"
-              onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
-              aria-label="Toggle language"
-              className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 hover:bg-white/[0.06] hover:text-[var(--ink-primary)] active:scale-[0.94]"
-            >
-              <MorphLabel
-                zh="EN"
-                en="中"
-                lang={locale}
-                easeWidth={false}
-                align="center"
-                className="w-full"
-              />
-            </button>
+            <span inert={activeSpecimen ? true : undefined} className="inline-flex">
+              <button
+                type="button"
+                data-testid="locale-toggle"
+                onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
+                aria-label="Toggle language"
+                className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 hover:bg-white/[0.06] hover:text-[var(--ink-primary)] active:scale-[0.94]"
+              >
+                <MorphLabel
+                  zh="EN"
+                  en="中"
+                  lang={locale}
+                  easeWidth={false}
+                  align="center"
+                  className="w-full"
+                />
+              </button>
+            </span>
           </div>
         </div>
       </header>

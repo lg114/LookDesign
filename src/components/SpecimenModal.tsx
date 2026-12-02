@@ -31,6 +31,9 @@ type Phase = "idle" | "entering" | "open" | "closing";
 type Face = "front" | "back";
 type MotionKind = "none" | "travel" | "flip" | "return" | "fade";
 
+const QUIET_FLIP_BUTTON =
+  "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/[0.18] bg-white/[0.06] px-4 text-[13px] font-medium text-[var(--ink-primary)] transition-[background-color,border-color,transform] duration-150 hover:border-white/30 hover:bg-white/[0.12] active:scale-[0.98] active:bg-white/[0.16] md:min-h-9";
+
 const TRAVEL_MS = 340;
 const FLIP_MS = 440;
 const RETURN_MS = 280;
@@ -762,7 +765,7 @@ export function SpecimenModal({
                     type="button"
                     data-testid="flip-to-front"
                     onClick={() => flipTo("front")}
-                    className="mt-1 inline-flex min-h-10 shrink-0 items-center rounded-md px-2 py-1.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+                    className={`mt-0.5 ${QUIET_FLIP_BUTTON}`}
                   >
                     <MorphLabel
                       zh={MESSAGES["zh-CN"].flipBack}
@@ -866,7 +869,7 @@ export function SpecimenModal({
               type="button"
               data-testid="flip-to-back"
               onClick={() => flipTo("back")}
-              className="inline-flex min-h-11 items-center justify-center rounded-md px-3 text-[13.5px] font-medium text-[var(--ink-body)] transition-colors hover:text-[var(--ink-primary)]"
+              className={QUIET_FLIP_BUTTON}
             >
               {t.flipToDocs}
             </button>
