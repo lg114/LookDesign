@@ -929,7 +929,6 @@ export function SpecimenModal({
                   playing={isStageSettled}
                   interactive={!isSkillView}
                   params={params}
-                  resetOnPause={false}
                   large={!metrics.isMobile || !isSkillView}
                 />
               </div>

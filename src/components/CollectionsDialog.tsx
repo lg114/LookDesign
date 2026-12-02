@@ -158,7 +158,6 @@ export function CollectionsDialog({
                         <SpecimenPreview
                           specimen={item}
                           playing={false}
-                          controlledProgress={item.posterProgress}
                           compact
                         />
                       </button>

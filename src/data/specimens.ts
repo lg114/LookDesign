@@ -3,19 +3,7 @@ import type { FilterCategory } from "@/lib/i18n";
 export type SpecimenVisualId =
   | "tactile-ratchet-stepper"
   | "optical-type-scale"
-  | "bilingual-text-morph"
-  | "kyoto-entrance"
-  | "launch-delay"
-  | "ai-dot-matrix"
-  | "tangerine-arc"
-  | "four-series-scroll"
-  | "toast-notification"
-  | "loading-four-states"
-  | "holo-3d-card"
-  | "card-delete-exit"
-  | "cloud-bubbles"
-  | "shockwave-ring"
-  | "library-continuity";
+  | "bilingual-text-morph";
 
 export interface DesignTokenSwatch {
   name: string;
