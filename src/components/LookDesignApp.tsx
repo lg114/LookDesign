@@ -193,7 +193,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         className="z-30 shrink-0 bg-[var(--bg-void)]"
         style={{ viewTransitionName: "site-header" }}
       >
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10 min-[1920px]:max-w-[2240px]">
           {/* Left: 02 Optical Wordmark */}
           <div className="order-1 flex h-12 items-center md:h-full md:justify-self-start">
             <button
@@ -303,8 +303,8 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
           ref={feedScrollRef}
           className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain"
         >
-          <main className="mx-auto flex w-full max-w-[1520px] flex-1 flex-col px-4 pt-6 pb-20 sm:px-6 md:px-10 md:pt-8 md:pb-24">
-            <div className="my-auto w-full">
+          <main className="mx-auto flex w-full max-w-[1520px] flex-1 flex-col px-4 pt-6 pb-20 sm:px-6 md:px-10 md:pt-8 md:pb-24 min-[1920px]:max-w-[2240px]">
+            <div className="w-full">
             {filteredSpecimens.length === 0 ? (
               <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
                 <p className="text-[14px] text-[var(--ink-muted)]">
