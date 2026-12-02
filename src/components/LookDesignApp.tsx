@@ -149,15 +149,25 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     []
   );
 
+  const pendingFocusRef = useRef<HTMLElement | null>(null);
+
   const handleCloseModal = useCallback(() => {
+    pendingFocusRef.current = invokerRef.current;
     setActiveSpecimen(null);
     setModalSourceRect(null);
     if (window.location.pathname.startsWith("/s/")) {
       window.history.pushState({}, "", "/");
     }
-    invokerRef.current?.focus();
     invokerRef.current = null;
   }, []);
+
+  useEffect(() => {
+    if (activeSpecimen) return;
+    const el = pendingFocusRef.current;
+    if (!el) return;
+    pendingFocusRef.current = null;
+    el.focus();
+  }, [activeSpecimen]);
 
   const getLiveOriginRect = useCallback(
     (specimenId: string): ModalRect | null => {
@@ -283,7 +293,10 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
       </header>
 
       {/* Dedicated Scrollable Bench Viewport */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden"
+        inert={activeSpecimen ? true : undefined}
+      >
         <div
           ref={feedScrollRef}
           className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain"

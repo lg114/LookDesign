@@ -237,6 +237,7 @@ export function SpecimenModal({
   onRegisterClose,
   onRequestClose,
 }: SpecimenModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const frontScaleRef = useRef<HTMLDivElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
@@ -475,6 +476,18 @@ export function SpecimenModal({
   );
 
   useEffect(() => {
+    if (phase !== "open") return;
+    const root = dialogRef.current;
+    if (!root) return;
+    const active = document.activeElement;
+    if (active instanceof Node && root.contains(active)) return;
+    const header = document.querySelector("[data-site-header]");
+    if (active instanceof Node && header?.contains(active)) return;
+    const flip = root.querySelector<HTMLElement>("[data-testid='flip-to-back']");
+    (flip ?? root).focus({ preventScroll: true });
+  }, [phase, specimen?.id]);
+
+  useEffect(() => {
     if (!specimen || phase === "idle") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -555,7 +568,12 @@ export function SpecimenModal({
   // restart motion. Reduced motion is the only thing that stops autoplay.
   const playing = settled && !reducedMotion;
   const showChrome = chromeOn && face === "front" && phase !== "closing";
-  const transition = shellTransitionFor(motionKind, reducedMotion || fadeOnly);
+  // fadeOnly only describes the entrance (no bench origin). A later flip still
+  // resizes the card unless the user actually prefers reduced motion.
+  const transition = shellTransitionFor(
+    motionKind,
+    reducedMotion || (fadeOnly && motionKind !== "flip")
+  );
 
   const renderControls = () => {
     if (!hasControls || !controls) return null;
@@ -635,13 +653,15 @@ export function SpecimenModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
+      tabIndex={-1}
       aria-modal="false"
       aria-labelledby={headingId}
       data-testid="specimen-detail"
       data-face={face}
       data-phase={phase}
-      className="fixed right-0 bottom-0 left-0 z-40"
+      className="fixed right-0 bottom-0 left-0 z-40 outline-none"
       style={{ top: Math.max(0, headerHeight) }}
     >
       <h1 id={headingId} className="sr-only">
@@ -822,6 +842,7 @@ export function SpecimenModal({
         <div
           ref={chromeRef}
           data-testid="detail-front-chrome"
+          inert={showChrome ? undefined : true}
           className="fixed z-50 flex flex-col items-center gap-2.5"
           style={{
             left: frontRect.left,
