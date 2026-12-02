@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Bookmark } from "lucide-react";
+import { X } from "lucide-react";
 import { SPECIMENS, type Specimen } from "@/data/specimens";
-import { useCollections } from "@/hooks/useCollections";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
 import { MESSAGES, type FilterCategory, type Locale } from "@/lib/i18n";
 import { SpecimenBench } from "@/components/SpecimenBench";
 import { SpecimenModal, type ModalRect } from "@/components/SpecimenModal";
-import { CollectionsDialog } from "@/components/CollectionsDialog";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 import { MorphLabel } from "@/components/MorphLabel";
@@ -45,12 +43,12 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     return SPECIMENS.find((s) => s.slug === initialSpecimenSlug || s.id === initialSpecimenSlug) ?? null;
   });
   const [modalSourceRect, setModalSourceRect] = useState<ModalRect | null>(null);
-  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(64);
 
   const invokerRef = useRef<HTMLElement | null>(null);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
-
-  const collections = useCollections();
+  const headerRef = useRef<HTMLElement | null>(null);
+  const closeDetailRef = useRef<(() => void) | null>(null);
 
   // Detect browser language or persisted locale
   useEffect(() => {
@@ -91,10 +89,23 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   );
 
   const spotlight = useSpotlightPlayer({
-    suspended: Boolean(activeSpecimen) || collectionsOpen,
+    suspended: Boolean(activeSpecimen),
     videoSpecimenIds,
     scrollContainerRef: feedScrollRef,
   });
+
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.round(el.getBoundingClientRect().height);
+      setHeaderHeight((prev) => (prev === next ? prev : next));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Sync browser back/forward navigation with modal URL
   useEffect(() => {
@@ -138,13 +149,6 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     []
   );
 
-  const handleOpenFromCollections = useCallback((specimen: Specimen) => {
-    invokerRef.current = null;
-    setModalSourceRect(null);
-    setActiveSpecimen(specimen);
-    window.history.pushState({ specimenSlug: specimen.slug }, "", `/s/${specimen.slug}`);
-  }, []);
-
   const handleCloseModal = useCallback(() => {
     setActiveSpecimen(null);
     setModalSourceRect(null);
@@ -181,16 +185,17 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   const activeCategoryLabel =
     filterTabs.find((tab) => tab.id === category)?.label ?? t.filterAll;
 
-  const validSavedCount = useMemo(
-    () => collections.savedIds.filter((id) => SPECIMENS.some((s) => s.id === id)).length,
-    [collections.savedIds]
-  );
+  const registerClose = useCallback((close: (() => void) | null) => {
+    closeDetailRef.current = close;
+  }, []);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
       {/* Ultra-Clean Header: Wordmark + 4 Pure Category Tabs + Collections + Locale (Zero Fake Login) */}
       <header
-        className="z-30 shrink-0 bg-[var(--bg-void)]"
+        ref={headerRef}
+        data-site-header
+        className="relative z-[70] shrink-0 bg-[var(--bg-void)]"
         style={{ viewTransitionName: "site-header" }}
       >
         <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10">
@@ -212,18 +217,19 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
           {/* Center: Minimal Optical Dot Filter */}
           <nav
             aria-label="Category filter"
-            className="no-scrollbar order-3 flex h-10 w-full items-center overflow-x-auto md:order-2 md:h-full md:w-auto md:justify-self-center"
+            className="no-scrollbar order-3 flex w-full items-center overflow-x-auto px-1 py-2 md:order-2 md:w-auto md:justify-self-center"
           >
-            <div className="relative flex h-full items-center gap-6 md:gap-7">
+            <div className="relative flex items-center gap-6 px-1 md:gap-7">
               {filterTabs.map((tab, idx) => {
                 const active = category === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
+                    data-testid={`filter-${tab.id}`}
                     aria-pressed={active}
                     onClick={() => handleCategoryChange(tab.id)}
-                    className={`relative flex h-full shrink-0 items-center text-[13.5px] font-medium transition-colors duration-150 ${
+                    className={`relative flex shrink-0 items-center rounded-[4px] px-1 py-1 text-[13.5px] font-medium transition-colors duration-150 ${
                       active
                         ? "text-[var(--ink-primary)]"
                         : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
@@ -241,45 +247,24 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
             </div>
           </nav>
 
-          {/* Right: Collections + Quiet Locale Toggle */}
-          <div className="order-2 flex h-12 items-center gap-3 md:order-3 md:h-full md:gap-4 md:justify-self-end">
-            <button
-              type="button"
-              onClick={() => setCollectionsOpen(true)}
-              aria-label={
-                validSavedCount > 0
-                  ? `${t.collections} (${validSavedCount})`
-                  : t.collections
-              }
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-1.5 text-[13.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] tabular-nums"
-            >
-              <Bookmark
-                className="h-[15.5px] w-[15.5px] shrink-0"
-                strokeWidth={1.6}
-                aria-hidden="true"
-              />
-              <span className="hidden md:inline-flex md:items-baseline">
-                <MorphLabel
-                  zh={MESSAGES["zh-CN"].collections}
-                  en={MESSAGES["en-US"].collections}
-                  lang={locale}
-                  delayMs={20}
-                />
-              </span>
-              {validSavedCount > 0 ? (
-                <>
-                  <span className="text-[12px] text-[var(--ink-primary)] md:hidden">
-                    {validSavedCount}
-                  </span>
-                  <span className="hidden text-[var(--ink-muted)] md:inline">
-                    ({validSavedCount})
-                  </span>
-                </>
-              ) : null}
-            </button>
+          {/* Right: close (while a specimen is open) + quiet locale toggle */}
+          <div className="order-2 flex h-12 items-center gap-2 md:order-3 md:h-full md:gap-3 md:justify-self-end">
+            {activeSpecimen ? (
+              <button
+                type="button"
+                data-testid="detail-close"
+                onClick={() => closeDetailRef.current?.()}
+                aria-label={t.close}
+                title={t.close}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink-primary)]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+              </button>
+            ) : null}
 
             <button
               type="button"
+              data-testid="locale-toggle"
               onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
               aria-label="Toggle language"
               className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 hover:bg-white/[0.06] hover:text-[var(--ink-primary)] active:scale-[0.94]"
@@ -327,11 +312,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                 specimens={filteredSpecimens}
                 locale={locale}
                 activeVideoId={spotlight.activeId}
-                hiddenCardId={activeSpecimen && modalSourceRect ? activeSpecimen.id : null}
-                isLiked={collections.isLiked}
-                onToggleLike={(id) => collections.toggleLike(id)}
-                isSaved={collections.isSaved}
-                onToggleSave={(id) => collections.toggleSave(id)}
+                hiddenCardId={activeSpecimen ? activeSpecimen.id : null}
                 registerCard={spotlight.registerCard}
                 onCardEnter={spotlight.onCardEnter}
                 onCardLeave={spotlight.onCardLeave}
@@ -346,32 +327,14 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         <OverlayScrollbar scrollRef={feedScrollRef} insetY={8} />
       </div>
 
-      {/* Focused Stage Modal + Floating HUD Dock + 180-deg Flip to SKILL.md */}
       <SpecimenModal
         specimen={activeSpecimen}
         sourceRect={modalSourceRect}
         getLiveOriginRect={getLiveOriginRect}
         locale={locale}
-        isLiked={activeSpecimen ? collections.isLiked(activeSpecimen.id) : false}
-        isSaved={activeSpecimen ? collections.isSaved(activeSpecimen.id) : false}
-        onToggleLike={() => {
-          if (activeSpecimen) collections.toggleLike(activeSpecimen.id);
-        }}
-        onToggleSave={() => {
-          if (activeSpecimen) collections.toggleSave(activeSpecimen.id);
-        }}
+        headerHeight={headerHeight}
+        onRegisterClose={registerClose}
         onRequestClose={handleCloseModal}
-      />
-
-      {/* LocalStorage Collections Panel */}
-      <CollectionsDialog
-        open={collectionsOpen}
-        locale={locale}
-        specimens={SPECIMENS}
-        savedIds={collections.savedIds}
-        onClose={() => setCollectionsOpen(false)}
-        onRemoveSaved={collections.removeSaved}
-        onOpenSpecimen={handleOpenFromCollections}
       />
     </div>
   );

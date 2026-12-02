@@ -1,20 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Bookmark,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Heart,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import type { Specimen, SpecimenControl } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
+import { MorphLabel } from "@/components/MorphLabel";
+import { readReducedMotion, usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 export interface ModalRect {
   left: number;
@@ -28,85 +21,89 @@ interface SpecimenModalProps {
   sourceRect: ModalRect | null;
   getLiveOriginRect: (specimenId: string) => ModalRect | null;
   locale: Locale;
-  isLiked: boolean;
-  isSaved: boolean;
-  onToggleLike: () => void;
-  onToggleSave: () => void;
+  /** Height of the site header, which stays interactive above this overlay. */
+  headerHeight: number;
+  onRegisterClose: (close: (() => void) | null) => void;
   onRequestClose: () => void;
 }
 
-type AnimPhase = "idle" | "entering" | "open" | "closing";
-type StageView = "demo" | "skill";
+type Phase = "idle" | "entering" | "open" | "closing";
+type Face = "front" | "back";
+type MotionKind = "none" | "travel" | "flip" | "return" | "fade";
 
-const MOBILE_HEADER_H = 52;
-const DESKTOP_TOP_HUD_RESERVE = 64;
+const TRAVEL_MS = 340;
+const FLIP_MS = 440;
+const RETURN_MS = 280;
+const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+const EASE_IN = "cubic-bezier(0.32, 0, 0.2, 1)";
 
-interface StageLayoutMetrics {
-  isMobile: boolean;
-  /** Fixed outer window rect shared identically between Demo and Skill views */
-  stageRect: ModalRect;
-  /** Width of the right SKILL.md panel inside stageRect when activeView === "skill" */
-  skillPaneW: number;
-  dockLeft: number;
-  dockTop: number;
-  dockWidth: number;
-}
-
-/**
- * Computes geometry so the overall modal window size stays completely constant across Demo <-> Skill:
- * - Desktop (>= 768px): Spacious centered frame. Demo uses 100% width for live interaction +
- *   floating parameter dock below; Skill splits the same frame into Left looping video + Right SKILL.md.
- * - Mobile (< 768px): 100vw x 100vh full-screen frame in both Demo and Skill views.
- */
-function computeStageMetrics(
+function computeFrontRect(
   vw: number,
   vh: number,
-  hasControls: boolean
-): StageLayoutMetrics {
+  aspect: number,
+  hasControls: boolean,
+  headerH: number
+): ModalRect {
   const isMobile = vw < 768;
+  const side = isMobile ? 16 : 80;
+  const topGap = isMobile ? 14 : 28;
+  const bottomGap = isMobile ? 16 : 32;
+  const dockH = hasControls ? (isMobile ? 156 : 86) : 0;
+  const flipH = 40;
+  const chromeGap = 12;
+  const regionTop = headerH + topGap;
+  const regionH = Math.max(220, vh - regionTop - bottomGap);
+  const chromeH = dockH + flipH + chromeGap + (hasControls ? 8 : 0);
+  const availW = Math.max(160, vw - side * 2);
+  const availH = Math.max(140, regionH - chromeH);
+  const maxW = isMobile ? availW : Math.min(availW, 1040);
+  const maxH = isMobile ? availH : Math.min(availH, 760);
+  const safeAspect = Math.max(aspect, 0.2);
 
-  if (isMobile) {
-    return {
-      isMobile: true,
-      stageRect: { left: 0, top: 0, width: vw, height: vh },
-      skillPaneW: vw,
-      dockLeft: 0,
-      dockTop: 0,
-      dockWidth: vw,
-    };
+  let width = maxW;
+  let height = width / safeAspect;
+  if (height > maxH) {
+    height = maxH;
+    width = height * safeAspect;
   }
 
-  const bottomReserve = hasControls ? 96 : 32;
-  const availH = Math.max(360, vh - DESKTOP_TOP_HUD_RESERVE - bottomReserve);
-  const stageW = Math.round(Math.min(vw * 0.92, 1280));
-  const stageH = Math.round(Math.min(availH, 1020));
-
-  const stageLeft = Math.round((vw - stageW) / 2);
-  const stageTop = Math.round(DESKTOP_TOP_HUD_RESERVE + (availH - stageH) / 2);
-
-  // Inside Skill split view: Left ~45% looping demo video | Right ~55% SKILL.md document
-  const skillPaneW = Math.round(Math.max(440, Math.min(680, stageW * 0.55)));
-
-  const dockWidth = Math.round(Math.min(stageW, vw * 0.88, 760));
-  const dockLeft = Math.round((vw - dockWidth) / 2);
-  const dockTop = Math.min(vh - 72, stageTop + stageH + 14);
+  const stackH = height + chromeH;
+  const stackTop = regionTop + Math.max(0, (regionH - stackH) / 2);
 
   return {
-    isMobile: false,
-    stageRect: { left: stageLeft, top: stageTop, width: stageW, height: stageH },
-    skillPaneW,
-    dockLeft,
-    dockTop,
-    dockWidth,
+    left: Math.round((vw - width) / 2),
+    top: Math.round(stackTop),
+    width: Math.round(width),
+    height: Math.round(height),
+  };
+}
+
+function computeBackRect(
+  vw: number,
+  vh: number,
+  front: ModalRect,
+  headerH: number
+): ModalRect {
+  const isMobile = vw < 768;
+  const side = isMobile ? 12 : 32;
+  const top = headerH + (isMobile ? 12 : 22);
+  const bottomInset = isMobile ? 20 : 28;
+  const availH = Math.max(240, vh - top - bottomInset);
+  const preferred = Math.min(640, Math.max(420, Math.round(front.width * 0.86)));
+  const width = Math.round(Math.min(isMobile ? vw - side * 2 : preferred, vw - side * 2));
+  const height = Math.round(Math.min(availH, isMobile ? availH : 760));
+  return {
+    left: Math.round((vw - width) / 2),
+    top: Math.round(top),
+    width,
+    height: Math.max(240, height),
   };
 }
 
 function buildDefaultParams(controls?: SpecimenControl[]): Record<string, number> {
   if (!controls || controls.length === 0) return {};
   const next: Record<string, number> = {};
-  for (const ctrl of controls) {
-    next[ctrl.key] = ctrl.defaultValue;
-  }
+  for (const ctrl of controls) next[ctrl.key] = ctrl.defaultValue;
   return next;
 }
 
@@ -116,7 +113,6 @@ function formatParamValue(ctrl: SpecimenControl, value: number): string {
   return ctrl.unit ? `${formatted}${ctrl.unit}` : formatted;
 }
 
-/** Renders inline **bold** and `code` spans cleanly (supports `code` nested inside **bold**) */
 function renderCodeSpans(text: string, keyPrefix: string): React.ReactNode {
   const parts = text.split(/(`[^`]+`)/g);
   return parts.map((part, idx) => {
@@ -124,7 +120,7 @@ function renderCodeSpans(text: string, keyPrefix: string): React.ReactNode {
       return (
         <code
           key={`${keyPrefix}-${idx}`}
-          className="rounded bg-white/[0.08] px-1.5 py-[1px] font-mono text-[11.5px] font-normal text-[var(--ink-primary)]"
+          className="rounded bg-[#5B86FF]/12 px-1.5 py-[1px] font-mono text-[12px] font-normal text-[#B7C6FF]"
         >
           {part.slice(1, -1)}
         </code>
@@ -132,18 +128,6 @@ function renderCodeSpans(text: string, keyPrefix: string): React.ReactNode {
     }
     return <React.Fragment key={`${keyPrefix}-${idx}`}>{part}</React.Fragment>;
   });
-}
-
-function renderHighlightItem(text: string, keyPrefix: string): React.ReactNode {
-  const match = text.match(/^([^:`：]{2,22}[：:])\s*(.*)$/);
-  if (!match) return renderCodeSpans(text, keyPrefix);
-  return (
-    <>
-      <strong className="font-medium text-[var(--ink-primary)]">{match[1]}</strong>
-      {match[1].endsWith(":") ? " " : ""}
-      {renderCodeSpans(match[2], keyPrefix)}
-    </>
-  );
 }
 
 function renderInlineCode(text: string): React.ReactNode {
@@ -160,15 +144,13 @@ function renderInlineCode(text: string): React.ReactNode {
   });
 }
 
-/** Clean editorial reader for SKILL.md — zero divider lines, generous vertical rhythm */
 function EditorialSkillReader({ markdown }: { markdown: string }) {
   const blocks: React.ReactNode[] = [];
   const lines = markdown.split("\n");
   let idx = 0;
 
   while (idx < lines.length) {
-    const raw = lines[idx];
-    const trimmed = raw.trim();
+    const trimmed = lines[idx].trim();
 
     if (!trimmed) {
       idx += 1;
@@ -185,12 +167,8 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
         idx += 1;
       }
       if (idx < lines.length) idx += 1;
-
       blocks.push(
-        <div
-          key={`code-${startIdx}`}
-          className="my-3.5 overflow-hidden rounded-[8px] bg-black/35"
-        >
+        <div key={`code-${startIdx}`} className="my-3.5 overflow-hidden rounded-[8px] bg-black/35">
           {lang ? (
             <div className="px-4 pt-3 pb-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
               {lang}
@@ -206,10 +184,7 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
 
     if (trimmed.startsWith("# ")) {
       blocks.push(
-        <div
-          key={idx}
-          className="pt-1 text-[15.5px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
-        >
+        <div key={idx} className="pt-1 text-[16px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]">
           {trimmed.slice(2)}
         </div>
       );
@@ -219,10 +194,7 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
 
     if (trimmed.startsWith("## ")) {
       blocks.push(
-        <div
-          key={idx}
-          className="mt-6 text-[13px] font-medium tracking-[0.01em] text-[var(--ink-primary)] first:mt-0"
-        >
+        <div key={idx} className="mt-6 text-[13.5px] font-medium text-[var(--ink-primary)] first:mt-0">
           {trimmed.slice(3)}
         </div>
       );
@@ -233,10 +205,7 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
     if (trimmed.startsWith("- ")) {
       blocks.push(
         <div key={idx} className="flex gap-2.5">
-          <span
-            aria-hidden="true"
-            className="mt-[9.5px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/35"
-          />
+          <span aria-hidden="true" className="mt-[9px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/35" />
           <span className="min-w-0 flex-1">{renderInlineCode(trimmed.slice(2))}</span>
         </div>
       );
@@ -248,105 +217,15 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
     idx += 1;
   }
 
-  return (
-    <div className="space-y-2.5 text-[12.5px] leading-[1.65] text-[var(--ink-secondary)]">
-      {blocks}
-    </div>
-  );
+  return <div className="space-y-2.5 text-[13.5px] leading-[1.7] text-[var(--ink-body)]">{blocks}</div>;
 }
 
-/** Unified archival document card shared by PROMPT and SKILL.md inside the Skill drawer */
-function SkillDocCard({
-  label,
-  testId,
-  copyBtnTestId,
-  expandBtnTestId,
-  copied,
-  expanded,
-  copyLabel,
-  copiedLabel,
-  expandLabel,
-  collapseLabel,
-  onCopy,
-  onToggleExpand,
-  children,
-}: {
-  label: string;
-  testId: string;
-  copyBtnTestId: string;
-  expandBtnTestId: string;
-  copied: boolean;
-  expanded: boolean;
-  copyLabel: string;
-  copiedLabel: string;
-  expandLabel: string;
-  collapseLabel: string;
-  onCopy: () => void;
-  onToggleExpand: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      aria-label={label}
-      data-testid={testId}
-      className="rounded-[12px] bg-white/[0.04] p-4"
-    >
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[var(--ink-tertiary)]">
-          {label}
-        </span>
-        <button
-          type="button"
-          data-testid={copyBtnTestId}
-          onClick={onCopy}
-          className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-white/[0.08] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-white/[0.14]"
-        >
-          {copied ? (
-            <Check
-              className="h-3.5 w-3.5 text-[#30D158]"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-          ) : (
-            <Copy
-              className="h-3.5 w-3.5 text-[var(--ink-secondary)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          )}
-          <span>{copied ? copiedLabel : copyLabel}</span>
-        </button>
-      </div>
-      <div
-        className={expanded ? "relative" : "relative max-h-[86px] overflow-hidden"}
-        style={
-          expanded
-            ? undefined
-            : {
-                maskImage: "linear-gradient(to bottom, black 42%, transparent 100%)",
-                WebkitMaskImage:
-                  "linear-gradient(to bottom, black 42%, transparent 100%)",
-              }
-        }
-      >
-        {children}
-      </div>
-      <button
-        type="button"
-        data-testid={expandBtnTestId}
-        aria-expanded={expanded}
-        onClick={onToggleExpand}
-        className="mt-2.5 inline-flex items-center gap-1 font-sans text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
-      >
-        <span>{expanded ? collapseLabel : expandLabel}</span>
-        {expanded ? (
-          <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-        ) : (
-          <ChevronDown className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-        )}
-      </button>
-    </section>
-  );
+function shellTransitionFor(kind: MotionKind, reduced: boolean): string {
+  if (kind === "none") return "none";
+  if (reduced || kind === "fade") return "opacity 180ms ease";
+  const ms = kind === "flip" ? FLIP_MS : kind === "return" ? RETURN_MS : TRAVEL_MS;
+  const ease = kind === "return" ? EASE_IN : EASE_OUT;
+  return `left ${ms}ms ${ease}, top ${ms}ms ${ease}, width ${ms}ms ${ease}, height ${ms}ms ${ease}`;
 }
 
 export function SpecimenModal({
@@ -354,46 +233,42 @@ export function SpecimenModal({
   sourceRect,
   getLiveOriginRect,
   locale,
-  isLiked,
-  isSaved,
-  onToggleLike,
-  onToggleSave,
+  headerHeight,
+  onRegisterClose,
   onRequestClose,
 }: SpecimenModalProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
-  const topHudRef = useRef<HTMLElement | null>(null);
-  const bottomHudRef = useRef<HTMLDivElement | null>(null);
-  const skillScrollRef = useRef<HTMLDivElement | null>(null);
+  const frontScaleRef = useRef<HTMLDivElement | null>(null);
+  const chromeRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(1);
   const timersRef = useRef<number[]>([]);
   const closingRef = useRef(false);
+  const faceRef = useRef<Face>("front");
+  const getOriginRef = useRef(getLiveOriginRect);
+  getOriginRef.current = getLiveOriginRect;
 
-  const [phase, setPhase] = useState<AnimPhase>("idle");
-  const [boxRect, setBoxRect] = useState<ModalRect | null>(null);
-  const [chromeVisible, setChromeVisible] = useState(false);
-  const [activeView, setActiveView] = useState<StageView>("demo");
-  const [fadeOnlyMode, setFadeOnlyMode] = useState(false);
-  const [metrics, setMetrics] = useState<StageLayoutMetrics>({
-    isMobile: false,
-    stageRect: { left: 140, top: 76, width: 1160, height: 712 },
-    skillPaneW: 638,
-    dockLeft: 340,
-    dockTop: 808,
-    dockWidth: 760,
-  });
-
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [face, setFace] = useState<Face>("front");
+  const [shellRect, setShellRect] = useState<ModalRect | null>(null);
+  const [frontRect, setFrontRect] = useState<ModalRect | null>(null);
+  const [layout, setLayout] = useState<ModalRect | null>(null);
+  const [motionKind, setMotionKind] = useState<MotionKind>("none");
+  const [fadeOnly, setFadeOnly] = useState(false);
+  const [chromeOn, setChromeOn] = useState(false);
   const [params, setParams] = useState<Record<string, number>>({});
-  const [copiedSkill, setCopiedSkill] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [promptExpanded, setPromptExpanded] = useState(false);
-  const [skillExpanded, setSkillExpanded] = useState(false);
+  const [copiedSkill, setCopiedSkill] = useState(false);
 
+  faceRef.current = face;
+  const reducedMotion = usePrefersReducedMotion();
   const t = MESSAGES[locale];
+
   const controls = specimen?.controls;
   const hasControls = Boolean(controls && controls.length > 0);
   const hasPrompt = Boolean(specimen?.prompt);
-  const hasSkill = Boolean(specimen?.skillMd || specimen?.prompt);
-  const isSkillView = activeView === "skill";
+  const hasSkill = Boolean(specimen?.skillMd);
+  const hasBack = hasPrompt || hasSkill;
 
   const isParamsModified = useMemo(() => {
     if (!controls || controls.length === 0) return false;
@@ -408,193 +283,252 @@ export function SpecimenModal({
     timersRef.current = [];
   }, []);
 
-  // Recompute fixed window geometry on resize while open
-  useEffect(() => {
-    if (!specimen) return;
-    const handleResize = () => {
-      const next = computeStageMetrics(window.innerWidth, window.innerHeight, hasControls);
-      setMetrics(next);
-      if (phase === "open") {
-        setBoxRect(next.stageRect);
-      }
-    };
-    window.addEventListener("resize", handleResize, { passive: true });
-    return () => window.removeEventListener("resize", handleResize);
-  }, [specimen, hasControls, phase]);
+  const applyZoom = useCallback(() => {
+    const shell = shellRef.current;
+    const inner = frontScaleRef.current;
+    if (!shell || !inner || !layout || layout.width <= 0) return;
+    const w = shell.getBoundingClientRect().width;
+    const z = w > 0 ? w / layout.width : 1;
+    zoomRef.current = z;
+    inner.style.zoom = String(z);
+  }, [layout]);
 
-  // Open orchestration: Translate & expand smoothly to center -> settle -> start live motion
+  useLayoutEffect(() => {
+    applyZoom();
+    const shell = shellRef.current;
+    if (!shell) return;
+    const ro = new ResizeObserver(() => applyZoom());
+    ro.observe(shell);
+    return () => ro.disconnect();
+  }, [applyZoom, shellRect !== null]);
+
+  // Open once per specimen. Locale is intentionally not a dependency: switching
+  // language must not replay the flight, remount the specimen, or reset params.
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!specimen || !dialog) return;
+    if (!specimen) {
+      setPhase("idle");
+      setShellRect(null);
+      setFrontRect(null);
+      setChromeOn(false);
+      closingRef.current = false;
+      return;
+    }
 
     clearTimers();
     closingRef.current = false;
-    setCopiedSkill(false);
     setCopiedPrompt(false);
-    setPromptExpanded(false);
-    setSkillExpanded(false);
-    setActiveView("demo");
+    setCopiedSkill(false);
+    setFace("front");
     setParams(buildDefaultParams(specimen.controls));
 
-    const next = computeStageMetrics(
+    const reduced = readReducedMotion();
+    const withControls = Boolean(specimen.controls && specimen.controls.length > 0);
+    const front = computeFrontRect(
       window.innerWidth,
       window.innerHeight,
-      Boolean(specimen.controls && specimen.controls.length > 0)
+      specimen.aspectRatio,
+      withControls,
+      headerHeight
     );
-    setMetrics(next);
+    setFrontRect(front);
 
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const measured = sourceRect ?? getOriginRef.current(specimen.id);
+    const canTravel = Boolean(measured && measured.width > 8 && measured.height > 8 && !reduced);
 
-    if (!dialog.open) {
-      dialog.showModal();
-      dialog.focus({ preventScroll: true });
-    }
-
-    if (prefersReduced || !sourceRect) {
-      setFadeOnlyMode(true);
-      setBoxRect(next.stageRect);
-      setChromeVisible(false);
+    if (!canTravel || !measured) {
+      const size = { left: 0, top: 0, width: front.width, height: front.height };
+      setLayout(size);
+      setFadeOnly(true);
+      setMotionKind("fade");
+      setShellRect(front);
+      setChromeOn(false);
       setPhase("entering");
-
-      const tReveal = window.setTimeout(() => {
-        setChromeVisible(true);
-      }, 24);
       const tOpen = window.setTimeout(() => {
         setPhase("open");
-      }, prefersReduced ? 40 : 220);
-
-      timersRef.current.push(tReveal, tOpen);
+        setChromeOn(true);
+      }, reduced ? 40 : 200);
+      timersRef.current.push(tOpen);
       return () => clearTimers();
     }
 
-    setFadeOnlyMode(false);
-    setBoxRect(sourceRect);
-    setChromeVisible(false);
+    const frozen: ModalRect = {
+      left: Math.round(measured.left),
+      top: Math.round(measured.top),
+      width: Math.max(1, Math.round(measured.width)),
+      height: Math.max(1, Math.round(measured.height)),
+    };
+    setLayout(frozen);
+    setFadeOnly(false);
+    setMotionKind("none");
+    setShellRect(frozen);
+    setChromeOn(false);
     setPhase("entering");
 
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
-        setBoxRect(next.stageRect);
+        setMotionKind("travel");
+        setShellRect(front);
       });
     });
 
-    const tChrome = window.setTimeout(() => {
-      setChromeVisible(true);
-    }, 170);
-
-    // Start live motion strictly after expand settles
     const tOpen = window.setTimeout(() => {
       setPhase("open");
-    }, 360);
-
-    timersRef.current.push(tChrome, tOpen);
+      setChromeOn(true);
+    }, TRAVEL_MS + 30);
+    timersRef.current.push(tOpen);
 
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
       clearTimers();
     };
+    // headerHeight is read at open time only. Later header changes reposition
+    // the settled card without replaying this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specimen, sourceRect, clearTimers]);
 
-  // Switch between Demo (100% interactive) and Skill (left looping demo + right SKILL.md) inside fixed window
-  const handleSelectView = useCallback(
-    (target: StageView) => {
-      if (!specimen || !hasSkill || closingRef.current || target === activeView) return;
-      setActiveView(target);
-      if (target === "skill" && skillScrollRef.current) {
-        skillScrollRef.current.scrollTop = 0;
-      }
-    },
-    [specimen, hasSkill, activeView]
-  );
+  useEffect(() => {
+    if (phase !== "open" || !specimen) return;
+    const apply = () => {
+      const front = computeFrontRect(
+        window.innerWidth,
+        window.innerHeight,
+        specimen.aspectRatio,
+        hasControls,
+        headerHeight
+      );
+      setFrontRect(front);
+      setMotionKind("none");
+      setShellRect(
+        faceRef.current === "back"
+          ? computeBackRect(window.innerWidth, window.innerHeight, front, headerHeight)
+          : front
+      );
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, [phase, specimen, hasControls, headerHeight]);
 
-  // Reverse shrink close back to origin card on bench
   const triggerClose = useCallback(() => {
-    const dialog = dialogRef.current;
-    if (!specimen || !dialog || closingRef.current) return;
+    if (!specimen || closingRef.current || phase === "idle" || phase === "closing") return;
     closingRef.current = true;
     clearTimers();
+    setChromeOn(false);
 
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const liveOrigin = getLiveOriginRect(specimen.id);
-    const canShrinkBack = !prefersReduced && !fadeOnlyMode && Boolean(liveOrigin);
+    const reduced = readReducedMotion();
+    const origin = getOriginRef.current(specimen.id);
+    const canReturn = Boolean(origin && origin.width > 8 && !reduced && !fadeOnly);
 
-    setChromeVisible(false);
-
-    if (!canShrinkBack || !liveOrigin) {
+    if (!canReturn || !origin) {
+      setMotionKind("fade");
       setPhase("closing");
       const tDone = window.setTimeout(() => {
-        if (dialog.open) dialog.close();
         setPhase("idle");
         onRequestClose();
-      }, prefersReduced ? 40 : 180);
+      }, reduced ? 40 : 180);
       timersRef.current.push(tDone);
       return;
     }
 
-    setActiveView("demo");
+    setFace("front");
+    setMotionKind("return");
     setPhase("closing");
-
     const raf = requestAnimationFrame(() => {
-      setBoxRect(liveOrigin);
+      setShellRect({
+        left: Math.round(origin.left),
+        top: Math.round(origin.top),
+        width: Math.max(1, Math.round(origin.width)),
+        height: Math.max(1, Math.round(origin.height)),
+      });
     });
-
     const tDone = window.setTimeout(() => {
       cancelAnimationFrame(raf);
-      if (dialog.open) dialog.close();
       setPhase("idle");
       onRequestClose();
-    }, 280);
-
+    }, RETURN_MS + 20);
     timersRef.current.push(tDone);
-  }, [specimen, fadeOnlyMode, getLiveOriginRect, clearTimers, onRequestClose]);
+  }, [specimen, phase, fadeOnly, clearTimers, onRequestClose]);
 
-  // Intercept native Esc / cancel + light-dismiss outside interactive HUD & stage
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
+    onRegisterClose(triggerClose);
+    return () => onRegisterClose(null);
+  }, [onRegisterClose, triggerClose]);
 
-    const handleCancel = (e: Event) => {
-      e.preventDefault();
-      triggerClose();
+  const flipTo = useCallback(
+    (next: Face) => {
+      if (!specimen || !frontRect || closingRef.current || phase !== "open" || face === next) return;
+      const reduced = readReducedMotion();
+      setFace(next);
+      setMotionKind(reduced ? "fade" : "flip");
+      setShellRect(
+        next === "back"
+          ? computeBackRect(window.innerWidth, window.innerHeight, frontRect, headerHeight)
+          : frontRect
+      );
+      if (next === "back" && scrollRef.current) {
+        scrollRef.current.scrollTop = 0;
+      }
+    },
+    [specimen, frontRect, phase, face, headerHeight]
+  );
+
+  useEffect(() => {
+    if (!specimen || phase === "idle") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        triggerClose();
+      }
     };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [specimen, phase, triggerClose]);
 
-    const isInsideRect = (x: number, y: number, el: HTMLElement | null) => {
+  useEffect(() => {
+    if (!specimen || phase === "idle" || phase === "closing") return;
+
+    const inside = (x: number, y: number, el: HTMLElement | null) => {
       if (!el) return false;
       const r = el.getBoundingClientRect();
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     };
 
-    const isOutsideInteractiveUI = (e: PointerEvent) => {
-      const x = e.clientX;
-      const y = e.clientY;
-      if (isInsideRect(x, y, shellRef.current)) return false;
-      if (isInsideRect(x, y, topHudRef.current)) return false;
-      if (isInsideRect(x, y, bottomHudRef.current)) return false;
-      return true;
+    const inHeader = (target: EventTarget | null) => {
+      const header = document.querySelector("[data-site-header]");
+      return Boolean(header && target instanceof Node && header.contains(target));
     };
 
     let pressedOutside = false;
-    const handlePointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutsideInteractiveUI(e);
-    };
-    const handlePointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutsideInteractiveUI(e)) {
-        triggerClose();
+    const onDown = (e: PointerEvent) => {
+      if (inHeader(e.target)) {
+        pressedOutside = false;
+        return;
       }
+      pressedOutside =
+        !inside(e.clientX, e.clientY, shellRef.current) &&
+        !inside(e.clientX, e.clientY, chromeRef.current);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (inHeader(e.target)) {
+        pressedOutside = false;
+        return;
+      }
+      const outside =
+        !inside(e.clientX, e.clientY, shellRef.current) &&
+        !inside(e.clientX, e.clientY, chromeRef.current);
+      if (pressedOutside && outside) triggerClose();
       pressedOutside = false;
     };
 
-    dialog.addEventListener("cancel", handleCancel);
-    dialog.addEventListener("pointerdown", handlePointerDown);
-    dialog.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
     return () => {
-      dialog.removeEventListener("cancel", handleCancel);
-      dialog.removeEventListener("pointerdown", handlePointerDown);
-      dialog.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
     };
-  }, [triggerClose]);
+  }, [specimen, phase, triggerClose]);
 
   const copyText = useCallback(async (text: string, onDone: () => void) => {
     try {
@@ -612,66 +546,37 @@ export function SpecimenModal({
     onDone();
   }, []);
 
-  if (!specimen) {
-    return (
-      <dialog
-        ref={dialogRef}
-        className="look-dialog look-dialog-stage"
-        {...({ closedby: "any" } as Record<string, string>)}
-      />
-    );
-  }
+  if (!specimen || !shellRect || !layout) return null;
 
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
-  const intro = locale === "zh-CN" ? specimen.introZh : specimen.introEn;
-  const highlights = locale === "zh-CN" ? specimen.designNotesZh : specimen.designNotesEn;
-  const isStageSettled = phase === "open";
-  const headingId = `specimen-modal-title-${specimen.id}`;
+  const headingId = `specimen-detail-title-${specimen.id}`;
+  const settled = phase === "open";
+  // Keep playing through a flip so locale changes and the back face cannot
+  // restart motion. Reduced motion is the only thing that stops autoplay.
+  const playing = settled && !reducedMotion;
+  const showChrome = chromeOn && face === "front" && phase !== "closing";
+  const transition = shellTransitionFor(motionKind, reducedMotion || fadeOnly);
 
-  const shellTransition =
-    phase === "entering"
-      ? fadeOnlyMode
-        ? "opacity 200ms ease, transform 200ms cubic-bezier(0.22,1,0.36,1)"
-        : "left 340ms cubic-bezier(0.22,1,0.36,1), top 340ms cubic-bezier(0.22,1,0.36,1), width 340ms cubic-bezier(0.22,1,0.36,1), height 340ms cubic-bezier(0.22,1,0.36,1)"
-      : phase === "closing"
-        ? fadeOnlyMode
-          ? "opacity 170ms ease, transform 170ms ease"
-          : "left 260ms cubic-bezier(0.32,0,0.2,1), top 260ms cubic-bezier(0.32,0,0.2,1), width 260ms cubic-bezier(0.32,0,0.2,1), height 260ms cubic-bezier(0.32,0,0.2,1), opacity 220ms ease"
-        : "none";
-
-  const renderControlsContent = (compactMobile: boolean) => {
+  const renderControls = () => {
     if (!hasControls || !controls) return null;
     return (
-      <div
-        className={
-          compactMobile
-            ? "flex flex-wrap items-center gap-x-4 gap-y-2.5"
-            : "flex items-center gap-6"
-        }
-      >
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         {controls.map((ctrl) => {
           const value = params[ctrl.key] ?? ctrl.defaultValue;
-          const pct = Math.max(
-            0,
-            Math.min(100, ((value - ctrl.min) / (ctrl.max - ctrl.min)) * 100)
-          );
-          const label = locale === "zh-CN" ? ctrl.labelZh : ctrl.labelEn;
+          const pct = Math.max(0, Math.min(100, ((value - ctrl.min) / (ctrl.max - ctrl.min)) * 100));
           const inputId = `ctrl-${specimen.id}-${ctrl.key}`;
           return (
-            <div
-              key={ctrl.key}
-              className={`flex min-w-0 flex-col justify-center gap-1.5 ${
-                compactMobile ? "w-[calc(50%-10px)]" : "flex-1"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 text-[11.5px] leading-none">
-                <label
-                  htmlFor={inputId}
-                  className="truncate font-medium text-[var(--ink-secondary)]"
-                >
-                  {label}
+            <div key={ctrl.key} className="flex min-w-[148px] flex-1 flex-col justify-center gap-1.5">
+              <div className="flex items-center justify-between gap-2 text-[12px] leading-none">
+                <label htmlFor={inputId} className="truncate font-medium text-[var(--ink-secondary)]">
+                  <MorphLabel
+                    zh={ctrl.labelZh}
+                    en={ctrl.labelEn}
+                    lang={locale}
+                    easeWidth={false}
+                  />
                 </label>
-                <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-[var(--ink-primary)]">
+                <span className="shrink-0 font-mono text-[12px] text-[var(--ink-primary)] tabular-nums">
                   {formatParamValue(ctrl, value)}
                 </span>
               </div>
@@ -690,424 +595,263 @@ export function SpecimenModal({
                   className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 />
                 <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-[rgba(247,246,243,0.22)]">
-                  <div
-                    className="h-full rounded-full bg-[var(--ink-primary)]"
-                    style={{ width: `${pct}%` }}
-                  />
+                  <div className="h-full rounded-full bg-[var(--ink-primary)]" style={{ width: `${pct}%` }} />
                 </div>
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/40 bg-[var(--ink-primary)] shadow-xs transition-shadow peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-cobalt)] peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-[var(--bg-surface)]"
+                  className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/40 bg-[var(--ink-primary)] shadow-xs peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-cobalt)] peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-[#141311]"
                   style={{ left: `${pct}%` }}
                 />
               </div>
             </div>
           );
         })}
-
         <button
           type="button"
+          data-testid="reset-params"
           onClick={() => setParams(buildDefaultParams(controls))}
           disabled={!isParamsModified}
           aria-label={t.resetParams}
-          title={t.resetParams}
-          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-opacity ${
+          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium ${
             isParamsModified
-              ? "text-[var(--ink-secondary)] opacity-100 hover:bg-white/[0.08] hover:text-[var(--ink-primary)]"
-              : "pointer-events-none text-[var(--ink-muted)] opacity-30"
+              ? "text-[var(--ink-primary)] hover:bg-white/[0.08]"
+              : "cursor-not-allowed text-[var(--ink-muted)]"
           }`}
         >
-          <RotateCcw className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
-          <span>{t.resetParams}</span>
+          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+          <MorphLabel
+            zh={MESSAGES["zh-CN"].resetParams}
+            en={MESSAGES["en-US"].resetParams}
+            lang={locale}
+            easeWidth={false}
+          />
         </button>
       </div>
     );
   };
 
-  const renderModeToggleAndActions = () => (
-    <>
-      <h1
-        id={headingId}
-        className="min-w-0 truncate text-[15px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
-      >
-        {title}
-      </h1>
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onToggleLike}
-          aria-label={t.likesLabel}
-          title={t.likesLabel}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-            isLiked
-              ? "text-[var(--state-liked)]"
-              : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
-          }`}
-        >
-          <Heart
-            className="h-[15.5px] w-[15.5px]"
-            strokeWidth={1.7}
-            fill={isLiked ? "currentColor" : "none"}
-            aria-hidden="true"
-          />
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleSave}
-          aria-label={isSaved ? t.saved : t.save}
-          title={isSaved ? t.saved : t.save}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-            isSaved
-              ? "text-[var(--accent-cobalt)]"
-              : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-          }`}
-        >
-          <Bookmark
-            className="h-[15.5px] w-[15.5px]"
-            strokeWidth={1.7}
-            fill={isSaved ? "currentColor" : "none"}
-            aria-hidden="true"
-          />
-        </button>
-
-        {/* Smooth Sliding Segmented Switch: [ Demo | Skill ] */}
-        {hasSkill ? (
-          <div
-            role="group"
-            aria-label="View mode"
-            className="relative ml-1 grid grid-cols-2 items-center rounded-full border border-white/[0.11] bg-[var(--bg-surface)]/90 p-0.5 backdrop-blur-md"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-white/[0.14] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-              style={{
-                transform: isSkillView ? "translateX(100%)" : "translateX(0%)",
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => handleSelectView("demo")}
-              aria-pressed={!isSkillView}
-              className={`relative z-10 w-[56px] rounded-full py-1 text-center text-[12px] font-medium transition-colors duration-150 ${
-                !isSkillView
-                  ? "text-[var(--ink-primary)]"
-                  : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
-              }`}
-            >
-              {t.viewDemo}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectView("skill")}
-              aria-pressed={isSkillView}
-              className={`relative z-10 w-[56px] rounded-full py-1 text-center text-[12px] font-medium transition-colors duration-150 ${
-                isSkillView
-                  ? "text-[var(--ink-primary)]"
-                  : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
-              }`}
-            >
-              {t.viewSkill}
-            </button>
-          </div>
-        ) : null}
-
-        <button
-          type="button"
-          onClick={triggerClose}
-          aria-label={t.close}
-          title={t.close}
-          className="ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink-primary)]"
-        >
-          <X className="h-[16px] w-[16px]" strokeWidth={1.7} aria-hidden="true" />
-        </button>
-      </div>
-    </>
-  );
+  const faceFrame =
+    "absolute inset-0 overflow-hidden rounded-[14px] border border-[var(--hairline-card)] bg-[var(--bg-surface)] shadow-[0_28px_80px_rgba(0,0,0,0.55)]";
 
   return (
-    <dialog
-      ref={dialogRef}
-      tabIndex={-1}
+    <div
+      role="dialog"
+      aria-modal="false"
       aria-labelledby={headingId}
-      className="look-dialog look-dialog-stage focus:outline-none"
-      {...({ closedby: "any" } as Record<string, string>)}
+      data-testid="specimen-detail"
+      data-face={face}
+      data-phase={phase}
+      className="fixed right-0 bottom-0 left-0 z-40"
+      style={{ top: Math.max(0, headerHeight) }}
     >
-      {boxRect ? (
-        <>
-          {/* ==================== DESKTOP FLOATING TOP HUD (CONSTANT WIDTH MATCHING STAGE) ==================== */}
-          {!metrics.isMobile ? (
-            <header
-              ref={topHudRef}
-              data-testid="floating-top-hud"
-              className="fixed top-4 left-1/2 z-[60] flex -translate-x-1/2 items-center justify-between gap-4 transition-opacity duration-200"
-              style={{
-                width: `${metrics.stageRect.width}px`,
-                opacity: chromeVisible ? 1 : 0,
-                pointerEvents: chromeVisible ? "auto" : "none",
-              }}
-            >
-              {renderModeToggleAndActions()}
-            </header>
-          ) : null}
+      <h1 id={headingId} className="sr-only">
+        {title}
+      </h1>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[rgba(5,5,4,0.86)] backdrop-blur-[10px]"
+        style={{
+          opacity: phase === "closing" ? 0 : 1,
+          transition: "opacity 220ms ease",
+        }}
+      />
 
-          {/* ==================== CONSTANT-SIZE STAGE SHELL ==================== */}
+      <div
+        ref={shellRef}
+        data-testid="detail-card"
+        className="fixed z-50"
+        style={{
+          left: shellRect.left,
+          top: shellRect.top,
+          width: shellRect.width,
+          height: shellRect.height,
+          transition,
+          opacity: fadeOnly && phase !== "open" ? 0 : 1,
+          maxHeight:
+            face === "back"
+              ? `calc(100dvh - ${shellRect.top}px - 16px)`
+              : undefined,
+        }}
+      >
+        <div className="h-full w-full" style={{ perspective: reducedMotion ? undefined : "1400px" }}>
           <div
-            ref={shellRef}
-            data-testid="specimen-stage-shell"
-            className={`fixed z-50 flex flex-col overflow-hidden ${
-              metrics.isMobile ? "rounded-none" : "rounded-[16px]"
-            }`}
+            className="relative h-full w-full"
             style={{
-              left: `${boxRect.left}px`,
-              top: `${boxRect.top}px`,
-              width: `${boxRect.width}px`,
-              height: `${boxRect.height}px`,
-              transition: shellTransition,
-              backgroundColor: "var(--bg-void)",
-              borderWidth: metrics.isMobile ? "0px" : "1px",
-              borderStyle: "solid",
-              borderColor: metrics.isMobile
-                ? "transparent"
-                : chromeVisible
-                  ? "var(--hairline-modal)"
-                  : "var(--hairline-hover)",
-              boxShadow:
-                !metrics.isMobile && chromeVisible
-                  ? "0 32px 96px rgba(0, 0, 0, 0.68)"
-                  : "none",
-              opacity:
-                fadeOnlyMode && (!chromeVisible || phase === "closing") ? 0 : 1,
-              transform:
-                fadeOnlyMode && (!chromeVisible || phase === "closing")
-                  ? "scale(0.96)"
-                  : "scale(1)",
+              transformStyle: reducedMotion ? undefined : "preserve-3d",
+              transform: !reducedMotion && face === "back" ? "rotateY(180deg)" : "rotateY(0deg)",
+              transition: reducedMotion ? undefined : `transform ${FLIP_MS}ms ${EASE_OUT}`,
             }}
           >
-            {/* Mobile Sticky Top Header (< 768px only) */}
-            {metrics.isMobile ? (
-              <header
-                className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-[var(--bg-void)] px-4 transition-opacity duration-200"
-                style={{
-                  height: `${MOBILE_HEADER_H}px`,
-                  opacity: chromeVisible ? 1 : 0,
-                  pointerEvents: chromeVisible ? "auto" : "none",
-                }}
-              >
-                {renderModeToggleAndActions()}
-              </header>
-            ) : null}
-
-            {/* Stage Body:
-                - Desktop: Left (Interactive Demo -> Looping Video in Skill mode) | Right (0px -> SKILL.md drawer)
-                - Mobile:  Top  (Interactive Full -> Looping Video strip in Skill mode) / Bottom (Controls or SKILL.md) */}
             <div
-              className={`flex min-h-0 flex-1 overflow-hidden ${
-                metrics.isMobile ? "flex-col" : "flex-row"
-              }`}
+              className={faceFrame}
+              data-testid="detail-front"
+              inert={face === "back" ? true : undefined}
+              style={{
+                backfaceVisibility: reducedMotion ? undefined : "hidden",
+                WebkitBackfaceVisibility: reducedMotion ? undefined : "hidden",
+                opacity: reducedMotion && face === "back" ? 0 : 1,
+                transition: reducedMotion ? "opacity 160ms ease" : undefined,
+                pointerEvents: face === "front" ? "auto" : "none",
+              }}
             >
-              {/* LEFT (Desktop) / TOP (Mobile): Interactive Playground in Demo mode -> Looping Video Preview in Skill mode */}
               <div
-                data-testid="front-media-stage"
-                className={`relative overflow-hidden bg-[var(--bg-void)] ${
-                  metrics.isMobile
-                    ? "w-full transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                    : "h-full min-w-0 flex-1"
-                }`}
-                style={
-                  metrics.isMobile
-                    ? isSkillView
-                      ? { height: "clamp(190px, 28vh, 240px)", flex: "0 0 auto" }
-                      : { flex: "1 1 0%" }
-                    : undefined
-                }
+                ref={frontScaleRef}
+                style={{ width: layout.width, height: layout.height }}
               >
                 <SpecimenPreview
                   specimen={specimen}
                   locale={locale}
-                  playing={isStageSettled}
-                  interactive={!isSkillView}
+                  playing={playing}
+                  interactive={settled}
                   params={params}
                   resetOnPause={false}
-                  large={!metrics.isMobile || !isSkillView}
+                  pointerScaleRef={zoomRef}
                 />
               </div>
-
-              {/* Mobile Inline Parameter Bar (Demo mode only) */}
-              {metrics.isMobile && hasControls && !isSkillView ? (
-                <div
-                  data-testid="mobile-controls-bar"
-                  className="shrink-0 bg-[var(--bg-void)] px-4 py-3.5 transition-opacity duration-200"
-                  style={{
-                    opacity: chromeVisible ? 1 : 0,
-                    pointerEvents: chromeVisible ? "auto" : "none",
-                  }}
-                >
-                  {renderControlsContent(true)}
-                </div>
-              ) : null}
-
-              {/* RIGHT (Desktop Drawer) / BOTTOM (Mobile Scroll) SKILL + PROMPT PANEL */}
-              {hasSkill ? (
-                <aside
-                  aria-hidden={!isSkillView}
-                  data-testid="back-skill-face"
-                  className={`relative shrink-0 overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)] ${
-                    metrics.isMobile
-                      ? "flex flex-col transition-[flex-grow,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                      : "h-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                  }`}
-                  style={
-                    metrics.isMobile
-                      ? isSkillView
-                        ? { flex: "1 1 0%", opacity: 1 }
-                        : { height: "0px", flex: "0 0 0px", opacity: 0, pointerEvents: "none" }
-                      : { width: isSkillView ? `${metrics.skillPaneW}px` : "0px" }
-                  }
-                >
-                  {/* Fixed-width inner wrapper prevents line re-wrap/squish while width animates */}
-                  <div
-                    className="flex h-full flex-col transition-opacity duration-200"
-                    style={{
-                      width: metrics.isMobile ? "100%" : `${metrics.skillPaneW}px`,
-                      opacity: isSkillView ? 1 : 0,
-                      pointerEvents: isSkillView ? "auto" : "none",
-                    }}
-                  >
-                    <div className="flex shrink-0 items-center px-6 pt-5 pb-3 md:px-7 md:pt-6">
-                      <h2 className="min-w-0 flex-1 text-[17px] leading-[1.35] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-                        {title}
-                      </h2>
-                    </div>
-
-                    <div className="relative min-h-0 flex-1 overflow-hidden">
-                      <div
-                        ref={skillScrollRef}
-                        className="overlay-scroll-native h-full overflow-y-auto overscroll-contain px-6 pt-1 pb-10 md:px-7"
-                      >
-                        {intro || (highlights && highlights.length > 0) ? (
-                          <section aria-label="Overview" className="mb-7">
-                            {intro ? (
-                              <p
-                                data-testid="skill-intro"
-                                className="text-[15px] leading-[1.68] text-[var(--ink-primary)]"
-                              >
-                                {renderCodeSpans(intro, "skill-intro")}
-                              </p>
-                            ) : null}
-
-                            {highlights && highlights.length > 0 ? (
-                              <ul
-                                data-testid="skill-highlights"
-                                className="mt-3.5 space-y-2"
-                              >
-                                {highlights.map((item, idx) => (
-                                  <li
-                                    key={idx}
-                                    className="flex items-start gap-2.5 text-[13px] leading-[1.6] text-[var(--ink-body)]"
-                                  >
-                                    <span
-                                      aria-hidden="true"
-                                      className="mt-[8.5px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/35"
-                                    />
-                                    <span className="min-w-0 flex-1">
-                                      {renderHighlightItem(item, `highlight-${idx}`)}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : null}
-                          </section>
-                        ) : null}
-
-                        <h3
-                          data-testid="skill-export-heading"
-                          className="mb-3 font-sans text-[13.5px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
-                        >
-                          {t.exportForAiLabel}
-                        </h3>
-
-                        <div className="space-y-4">
-                          {hasPrompt && specimen.prompt ? (
-                            <SkillDocCard
-                              label="PROMPT"
-                              testId="skill-prompt-block"
-                              copyBtnTestId="copy-prompt-btn"
-                              expandBtnTestId="expand-prompt-btn"
-                              copied={copiedPrompt}
-                              expanded={promptExpanded}
-                              copyLabel={t.copyPrompt}
-                              copiedLabel={t.copiedPrompt}
-                              expandLabel={t.expandDoc}
-                              collapseLabel={t.collapseDoc}
-                              onCopy={() =>
-                                copyText(specimen.prompt!, () => {
-                                  setCopiedPrompt(true);
-                                  window.setTimeout(() => setCopiedPrompt(false), 1800);
-                                })
-                              }
-                              onToggleExpand={() => setPromptExpanded((prev) => !prev)}
-                            >
-                              <p className="whitespace-pre-line text-[12.5px] leading-[1.65] text-[var(--ink-secondary)] select-text">
-                                {specimen.prompt}
-                              </p>
-                            </SkillDocCard>
-                          ) : null}
-
-                          {specimen.skillMd ? (
-                            <SkillDocCard
-                              label="SKILL.md"
-                              testId="skill-md-section"
-                              copyBtnTestId="copy-skill-btn"
-                              expandBtnTestId="expand-skill-btn"
-                              copied={copiedSkill}
-                              expanded={skillExpanded}
-                              copyLabel={t.copySkill}
-                              copiedLabel={t.copiedSkill}
-                              expandLabel={t.expandDoc}
-                              collapseLabel={t.collapseDoc}
-                              onCopy={() =>
-                                copyText(specimen.skillMd!, () => {
-                                  setCopiedSkill(true);
-                                  window.setTimeout(() => setCopiedSkill(false), 1800);
-                                })
-                              }
-                              onToggleExpand={() => setSkillExpanded((prev) => !prev)}
-                            >
-                              <EditorialSkillReader markdown={specimen.skillMd} />
-                            </SkillDocCard>
-                          ) : null}
-                        </div>
-                      </div>
-                      <OverlayScrollbar scrollRef={skillScrollRef} insetY={8} />
-                    </div>
-                  </div>
-                </aside>
-              ) : null}
             </div>
-          </div>
 
-          {/* ==================== DESKTOP FLOATING BOTTOM PARAMETER DOCK (DEMO MODE ONLY) ==================== */}
-          {!metrics.isMobile && hasControls ? (
             <div
-              ref={bottomHudRef}
-              data-testid="front-controls-bar"
-              className="fixed z-[60] rounded-[14px] border border-white/[0.11] bg-[#141311]/92 px-5 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.6)] backdrop-blur-md transition-[opacity,transform] duration-200"
+              className={faceFrame}
+              data-testid="detail-back"
+              inert={face === "front" ? true : undefined}
               style={{
-                left: `${metrics.dockLeft}px`,
-                top: `${metrics.dockTop}px`,
-                width: `${metrics.dockWidth}px`,
-                opacity: chromeVisible && !isSkillView ? 1 : 0,
-                transform: chromeVisible && !isSkillView ? "translateY(0)" : "translateY(8px)",
-                pointerEvents: chromeVisible && !isSkillView ? "auto" : "none",
+                transform: reducedMotion ? undefined : "rotateY(180deg)",
+                backfaceVisibility: reducedMotion ? undefined : "hidden",
+                WebkitBackfaceVisibility: reducedMotion ? undefined : "hidden",
+                opacity: reducedMotion && face === "front" ? 0 : 1,
+                transition: reducedMotion ? "opacity 160ms ease" : undefined,
+                pointerEvents: face === "back" ? "auto" : "none",
               }}
             >
-              {renderControlsContent(false)}
+              <div className="flex h-full flex-col bg-[var(--bg-surface)] text-[var(--ink-primary)]">
+                <header className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5 pb-2 md:px-7 md:pt-6">
+                  <div className="min-w-0">
+                    <div className="font-mono text-[11px] tracking-[0.14em] text-[var(--ink-muted)]">
+                      {specimen.id}
+                    </div>
+                    <h2 className="mt-1.5 text-[18px] leading-[1.3] font-medium tracking-[-0.02em] md:text-[22px]">
+                      <MorphLabel
+                        zh={specimen.titleZh}
+                        en={specimen.titleEn}
+                        lang={locale}
+                        easeWidth={false}
+                      />
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="flip-to-front"
+                    onClick={() => flipTo("front")}
+                    className="mt-1 inline-flex min-h-10 shrink-0 items-center rounded-md px-2 py-1.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+                  >
+                    <MorphLabel
+                      zh={MESSAGES["zh-CN"].flipBack}
+                      en={MESSAGES["en-US"].flipBack}
+                      lang={locale}
+                      easeWidth={false}
+                    />
+                  </button>
+                </header>
+
+                <div className="relative min-h-0 flex-1">
+                  <div
+                    ref={scrollRef}
+                    className="overlay-scroll-native h-full overflow-y-auto overscroll-contain px-6 pb-12 md:px-7"
+                  >
+                    {hasPrompt && specimen.prompt ? (
+                      <section aria-label="Prompt" data-testid="detail-prompt" className="pb-8">
+                        <div className="sticky top-0 z-10 -mx-6 flex items-center justify-between bg-[var(--bg-surface)] px-6 pt-3 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-[var(--bg-surface)] before:content-[''] md:-mx-7 md:px-7">
+                          <span className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-muted)]">
+                            PROMPT
+                          </span>
+                          <button
+                            type="button"
+                            data-testid="copy-prompt-btn"
+                            onClick={() =>
+                              copyText(specimen.prompt!, () => {
+                                setCopiedPrompt(true);
+                                window.setTimeout(() => setCopiedPrompt(false), 1600);
+                              })
+                            }
+                            className="rounded px-1.5 py-1 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+                          >
+                            {copiedPrompt ? t.copied : t.copy}
+                          </button>
+                        </div>
+                        <p className="pt-1 text-[13.5px] leading-[1.7] whitespace-pre-line text-[var(--ink-body)] select-text">
+                          {specimen.prompt}
+                        </p>
+                      </section>
+                    ) : null}
+
+                    {hasSkill && specimen.skillMd ? (
+                      <section aria-label="SKILL.md" data-testid="detail-skill" className="pb-6">
+                        <div className="sticky top-0 z-10 -mx-6 flex items-center justify-between bg-[var(--bg-surface)] px-6 pt-3 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-[var(--bg-surface)] before:content-[''] md:-mx-7 md:px-7">
+                          <span className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-muted)]">
+                            SKILL.md
+                          </span>
+                          <button
+                            type="button"
+                            data-testid="copy-skill-btn"
+                            onClick={() =>
+                              copyText(specimen.skillMd!, () => {
+                                setCopiedSkill(true);
+                                window.setTimeout(() => setCopiedSkill(false), 1600);
+                              })
+                            }
+                            className="rounded px-1.5 py-1 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+                          >
+                            {copiedSkill ? t.copied : t.copy}
+                          </button>
+                        </div>
+                        <div className="pt-1 select-text">
+                          <EditorialSkillReader markdown={specimen.skillMd} />
+                        </div>
+                      </section>
+                    ) : null}
+                  </div>
+                  <OverlayScrollbar scrollRef={scrollRef} insetY={6} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {frontRect ? (
+        <div
+          ref={chromeRef}
+          data-testid="detail-front-chrome"
+          className="fixed z-50 flex flex-col items-center gap-2.5"
+          style={{
+            left: frontRect.left,
+            top: frontRect.top + frontRect.height + 12,
+            width: frontRect.width,
+            opacity: showChrome ? 1 : 0,
+            pointerEvents: showChrome ? "auto" : "none",
+            transition: "opacity 180ms ease",
+          }}
+        >
+          {hasControls ? (
+            <div
+              data-testid="detail-params"
+              className="w-full rounded-[14px] border border-white/[0.1] bg-[#141311]/95 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-md md:px-5"
+            >
+              {renderControls()}
             </div>
           ) : null}
-        </>
+          {hasBack ? (
+            <button
+              type="button"
+              data-testid="flip-to-back"
+              onClick={() => flipTo("back")}
+              className="inline-flex min-h-11 items-center justify-center rounded-md px-3 text-[13.5px] font-medium text-[var(--ink-body)] transition-colors hover:text-[var(--ink-primary)]"
+            >
+              {t.flipToDocs}
+            </button>
+          ) : null}
+        </div>
       ) : null}
-    </dialog>
+    </div>
   );
 }

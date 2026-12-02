@@ -48,7 +48,6 @@ export interface Specimen {
   /** Loop duration in milliseconds at 1x speed */
   durationMs: number;
   views: number;
-  likes: number;
   /** Optional front-face live motion controls (omit when none exist — never render an empty bar) */
   controls?: SpecimenControl[];
   tokens?: DesignTokenSwatch[];
@@ -80,7 +79,6 @@ export const SPECIMENS: Specimen[] = [
     posterProgress: 0.5,
     durationMs: 4600,
     views: 0,
-    likes: 18,
     controls: [
       { key: "stiffness", labelZh: "弹簧刚度", labelEn: "Stiffness", min: 140, max: 460, step: 20, defaultValue: 300 },
       { key: "resistance", labelZh: "拖拽阻力", labelEn: "Resistance", min: 0.4, max: 1.8, step: 0.1, defaultValue: 1.0 },
@@ -221,7 +219,6 @@ const shake = shakeTime >= 0 ? Math.sin(shakeTime * 48) * Math.exp(-shakeTime * 
     posterProgress: 0.45,
     durationMs: 5200,
     views: 0,
-    likes: 14,
     controls: [
       { key: "scale", labelZh: "字阶比例", labelEn: "Scale", min: 1.12, max: 1.42, step: 0.02, defaultValue: 1.28, unit: "×" },
       { key: "tracking", labelZh: "字距补偿", labelEn: "Tracking", min: 0.4, max: 1.8, step: 0.1, defaultValue: 1.0, unit: "×" },
@@ -317,7 +314,6 @@ const opticalHangEm = -0.03 * (0.6 + scaleNorm * 0.4);
     posterProgress: 0.35,
     durationMs: 4800,
     views: 0,
-    likes: 16,
     controls: [
       { key: "duration", labelZh: "切换时长", labelEn: "Duration", min: 100, max: 380, step: 20, defaultValue: 180, unit: "ms" },
       { key: "blur", labelZh: "模糊强度", labelEn: "Blur", min: 0, max: 6, step: 0.5, defaultValue: 2.5, unit: "px" },

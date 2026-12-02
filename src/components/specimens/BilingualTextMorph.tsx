@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { MorphLabel } from "@/components/MorphLabel";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 interface BilingualTextMorphProps {
   interactive?: boolean;
@@ -85,7 +86,11 @@ export function BilingualTextMorph({
   const [lang, setLang] = useState<SpecimenLocale>("zh");
   const [userTookControl, setUserTookControl] = useState(false);
 
-  const runAutoDemo = playing && (!interactive || !userTookControl);
+  const reducedMotion = usePrefersReducedMotion();
+  const runAutoDemo = playing && !reducedMotion && (!interactive || !userTookControl);
+  const motionDuration = reducedMotion ? 0 : durationMs;
+  const motionBlur = reducedMotion ? 0 : blurPx;
+  const motionStagger = reducedMotion ? 0 : staggerMs;
 
   useEffect(() => {
     if (!runAutoDemo) {
@@ -198,7 +203,7 @@ export function BilingualTextMorph({
           }}
         >
           {visibleSlots.map((slot, idx) => {
-            const delayMs = idx * staggerMs;
+            const delayMs = idx * motionStagger;
             if (slot.isPrimary) {
               return (
                 <span
@@ -210,8 +215,8 @@ export function BilingualTextMorph({
                   <MorphLabel
                     labels={slot.labels}
                     lang={lang}
-                    durationMs={durationMs}
-                    blurPx={blurPx}
+                    durationMs={motionDuration}
+                    blurPx={motionBlur}
                     delayMs={delayMs}
                     className={
                       large
@@ -233,8 +238,8 @@ export function BilingualTextMorph({
                 <MorphLabel
                   labels={slot.labels}
                   lang={lang}
-                  durationMs={durationMs}
-                  blurPx={blurPx}
+                  durationMs={motionDuration}
+                  blurPx={motionBlur}
                   delayMs={delayMs}
                   className={
                     large
@@ -249,8 +254,8 @@ export function BilingualTextMorph({
           })}
         </div>
 
-        {/* Quiet Stagger Telemetry (Large Mode Only) */}
-        {large ? (
+        {/* Quiet stagger readout once the specimen can be tuned */}
+        {large || interactive ? (
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px] text-[#7D7970] tabular-nums">
             <span>duration {durationMs}ms</span>
             <span>blur {blurPx}px</span>

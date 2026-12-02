@@ -1,9 +1,8 @@
 "use client";
 
 import React from "react";
-import { Bookmark, Heart, Maximize2 } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
-import { MESSAGES, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { MorphLabel } from "@/components/MorphLabel";
 
@@ -12,10 +11,6 @@ interface SpecimenBenchProps {
   locale: Locale;
   activeVideoId: string | null;
   hiddenCardId: string | null;
-  isLiked: (id: string) => boolean;
-  onToggleLike: (id: string) => void;
-  isSaved: (id: string) => boolean;
-  onToggleSave: (id: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
@@ -23,26 +18,19 @@ interface SpecimenBenchProps {
 }
 
 /**
- * Sparse Breathing Interactive Specimen Bench:
- * - Replaces dense 4-column thumbnail walls with generous 2-col (or centered 1-card) live canvases
- *   where components can be touched directly on the bench or expanded into the focused stage.
- * - Zero divider lines, zero counters, zero archive IDs, zero visual clutter.
+ * Sparse breathing interactive specimen bench.
+ * The card is the exhibit. Opening it flies that same card to center.
  */
 export function SpecimenBench({
   specimens,
   locale,
   activeVideoId,
   hiddenCardId,
-  isLiked,
-  onToggleLike,
-  isSaved,
-  onToggleSave,
   registerCard,
   onCardEnter,
   onCardLeave,
   onOpenSpecimen,
 }: SpecimenBenchProps) {
-  const t = MESSAGES[locale];
   const isSingle = specimens.length === 1;
 
   const gridClass = isSingle
@@ -54,8 +42,6 @@ export function SpecimenBench({
   return (
     <div className={gridClass}>
       {specimens.map((specimen, idx) => {
-        const liked = isLiked(specimen.id);
-        const saved = isSaved(specimen.id);
         const isPlaying = activeVideoId === specimen.id;
         const isHiddenDuringExpand = hiddenCardId === specimen.id;
 
@@ -80,9 +66,9 @@ export function SpecimenBench({
               viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}`,
             }}
           >
-            {/* Preview Bench Canvas — clicking anywhere on the card opens the Focused Stage */}
             <div
               data-specimen-media
+              data-testid={`bench-card-${specimen.id}`}
               onClick={(e) => {
                 openWithRect(
                   e.currentTarget.closest("article")?.querySelector("a") ?? null,
@@ -105,8 +91,7 @@ export function SpecimenBench({
               </div>
             </div>
 
-            {/* Minimal Single-Line Bench Caption (zero counters, zero IDs) */}
-            <div className="mt-3.5 flex items-center justify-between gap-3 px-0.5">
+            <div className="mt-3.5 px-0.5">
               <a
                 href={`/s/${specimen.slug}`}
                 onClick={(e) => {
@@ -120,7 +105,7 @@ export function SpecimenBench({
                       ?.querySelector<HTMLElement>("[data-specimen-media]") ?? null;
                   openWithRect(e.currentTarget, mediaBox);
                 }}
-                className="min-w-0 flex-1 truncate rounded-[4px] text-[14.5px] leading-[1.4] font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-80"
+                className="block truncate rounded-[4px] text-[14.5px] leading-[1.4] font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-80"
               >
                 <MorphLabel
                   zh={specimen.titleZh}
@@ -130,62 +115,6 @@ export function SpecimenBench({
                   delayMs={idx * 25}
                 />
               </a>
-
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onToggleLike(specimen.id)}
-                  aria-label={t.likesLabel}
-                  title={t.likesLabel}
-                  className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-all duration-150 ${
-                    liked
-                      ? "text-[var(--state-liked)] opacity-100"
-                      : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--state-liked)]"
-                  }`}
-                >
-                  <Heart
-                    className="h-[14px] w-[14px]"
-                    strokeWidth={1.65}
-                    fill={liked ? "currentColor" : "none"}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onToggleSave(specimen.id)}
-                  aria-label={saved ? t.saved : t.save}
-                  title={saved ? t.saved : t.save}
-                  className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-all duration-150 ${
-                    saved
-                      ? "text-[var(--accent-cobalt)] opacity-100"
-                      : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  <Bookmark
-                    className="h-[14px] w-[14px]"
-                    strokeWidth={1.65}
-                    fill={saved ? "currentColor" : "none"}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    const mediaBox =
-                      e.currentTarget
-                        .closest("article")
-                        ?.querySelector<HTMLElement>("[data-specimen-media]") ?? null;
-                    openWithRect(e.currentTarget, mediaBox);
-                  }}
-                  aria-label={t.expandStage}
-                  title={t.expandStage}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-0 transition-all duration-150 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)]"
-                >
-                  <Maximize2 className="h-[13.5px] w-[13.5px]" strokeWidth={1.65} aria-hidden="true" />
-                </button>
-              </div>
             </div>
           </article>
         );

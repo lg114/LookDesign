@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Specimen } from "@/data/specimens";
 import type { Locale } from "@/lib/i18n";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { TactileRatchetStepper } from "@/components/specimens/TactileRatchetStepper";
 import { OpticalTypeScale } from "@/components/specimens/OpticalTypeScale";
 import { BilingualTextMorph } from "@/components/specimens/BilingualTextMorph";
@@ -29,6 +30,8 @@ interface SpecimenPreviewProps {
   large?: boolean;
   /** Compact thumbnail mode (hides floating cursor labels to prevent overlap) */
   compact?: boolean;
+  /** Live card zoom so pointer physics stay 1:1 with the finger. */
+  pointerScaleRef?: React.RefObject<number>;
 }
 
 function clamp01(v: number): number {
@@ -106,12 +109,14 @@ export function SpecimenPreview({
   onProgressChange,
   large = false,
   compact = false,
+  pointerScaleRef,
 }: SpecimenPreviewProps) {
   const [internalProgress, setInternalProgress] = useState(specimen.posterProgress);
   const progressRef = useRef(specimen.posterProgress);
   const onProgressRef = useRef(onProgressChange);
   onProgressRef.current = onProgressChange;
 
+  const reducedMotion = usePrefersReducedMotion();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [hostWidth, setHostWidth] = useState<number>(CANONICAL_STAGE_WIDTH);
 
@@ -144,7 +149,7 @@ export function SpecimenPreview({
   }, [controlledProgress]);
 
   useEffect(() => {
-    if (!playing) {
+    if (!playing || reducedMotion) {
       if (resetOnPause && (controlledProgress === null || controlledProgress === undefined)) {
         progressRef.current = specimen.posterProgress;
         setInternalProgress(specimen.posterProgress);
@@ -167,7 +172,7 @@ export function SpecimenPreview({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, effectiveRate, resetOnPause, specimen.durationMs, specimen.posterProgress, controlledProgress]);
+  }, [playing, reducedMotion, effectiveRate, resetOnPause, specimen.durationMs, specimen.posterProgress, controlledProgress]);
 
   const p = controlledProgress ?? internalProgress;
   const scaleCls = "text-[10px]";
@@ -181,6 +186,7 @@ export function SpecimenPreview({
         playing={playing}
         compact={compact}
         params={params}
+        pointerScaleRef={pointerScaleRef}
       />
     );
   }
@@ -194,6 +200,7 @@ export function SpecimenPreview({
         compact={compact}
         locale={locale}
         params={params}
+        pointerScaleRef={pointerScaleRef}
       />
     );
   }
@@ -203,7 +210,7 @@ export function SpecimenPreview({
       <BilingualTextMorph
         interactive={interactive && !compact}
         large={large}
-        playing={playing}
+        playing={playing && !reducedMotion}
         compact={compact}
         params={params}
       />

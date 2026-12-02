@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 interface TactileRatchetStepperProps {
   /** Interactive mode: true on both homepage bench & detail stage; false in static thumbnails */
@@ -14,6 +15,11 @@ interface TactileRatchetStepperProps {
   compact?: boolean;
   /** Live tunable physics parameters from modal front controls */
   params?: Record<string, number>;
+  /**
+   * Visual zoom of the surrounding card. Pointer deltas are screen pixels;
+   * divide by this so thumb travel stays 1:1 with the finger.
+   */
+  pointerScaleRef?: React.RefObject<number>;
 }
 
 const MIN_VAL = 0;
@@ -36,12 +42,15 @@ function RollingDigit({
   durationMs,
   delayMs,
   large,
+  instant = false,
 }: {
   digit: string;
   dir: 1 | -1;
   durationMs: number;
   delayMs: number;
   large: boolean;
+  /** Skip blur and rolling travel when the user prefers reduced motion. */
+  instant?: boolean;
 }) {
   const [slot, setSlot] = useState<DigitSlotState>({
     current: digit,
@@ -76,7 +85,7 @@ function RollingDigit({
           "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
       }}
     >
-      {slot.previous !== null ? (
+      {slot.previous !== null && !instant ? (
         <span
           key={`out-${slot.version}`}
           aria-hidden="true"
@@ -92,7 +101,7 @@ function RollingDigit({
         key={`in-${slot.version}`}
         className="flex h-full w-full items-center justify-center text-[#1D1D1F]"
         style={
-          slot.version > 0
+          slot.version > 0 && !instant
             ? {
                 animation: `${slot.dir === 1 ? "ratchet-digit-in-up" : "ratchet-digit-in-down"} ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms both`,
               }
@@ -111,11 +120,13 @@ function RollingCounter({
   dir,
   durationMs,
   large,
+  instant = false,
 }: {
   value: number;
   dir: 1 | -1;
   durationMs: number;
   large: boolean;
+  instant?: boolean;
 }) {
   const digits = String(value).split("");
   const count = digits.length;
@@ -123,7 +134,11 @@ function RollingCounter({
 
   return (
     <div
-      className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      className={`flex items-center justify-center ${
+        instant
+          ? ""
+          : "transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      }`}
       style={{ width: `${count * digitW}px` }}
     >
       {digits.map((ch, idx) => {
@@ -134,8 +149,9 @@ function RollingCounter({
             digit={ch}
             dir={dir}
             durationMs={durationMs}
-            delayMs={placeFromRight * 24}
+            delayMs={instant ? 0 : placeFromRight * 24}
             large={large}
+            instant={instant}
           />
         );
       })}
@@ -149,6 +165,7 @@ export function TactileRatchetStepper({
   playing = false,
   compact = false,
   params,
+  pointerScaleRef,
 }: TactileRatchetStepperProps) {
   const stiffness = params?.stiffness ?? 300;
   const resistance = params?.resistance ?? 1.0;
@@ -257,7 +274,8 @@ export function TactileRatchetStepper({
     }
   }, []);
 
-  const runAutoDemo = playing && (!interactive || !userTookControl);
+  const reducedMotion = usePrefersReducedMotion();
+  const runAutoDemo = playing && !reducedMotion && (!interactive || !userTookControl);
 
   // Continuous spring + drag ratchet simulation loop
   useEffect(() => {
@@ -272,6 +290,48 @@ export function TactileRatchetStepper({
 
       const p = phys.current;
       const { stiffness: k, resistance: res, rate: spd } = paramsRef.current;
+
+      if (reducedMotion) {
+        if (p.dragging) {
+          const maxTravel = 26;
+          const absDx = Math.abs(p.rawDx);
+          const rubber =
+            (Math.sign(p.rawDx) * maxTravel * absDx) / (absDx + maxTravel * res * 1.15);
+          p.thumbX = rubber;
+          p.thumbVel = 0;
+          p.shellX = rubber * 0.16;
+          p.shellVel = 0;
+          p.tickScale = 1;
+          p.tickVel = 0;
+          p.shakeTime = -1;
+
+          if (absDx > 10) {
+            const dir: 1 | -1 = p.rawDx > 0 ? 1 : -1;
+            const intensity = Math.min(1, (absDx - 10) / 86);
+            const intervalMs = (320 - Math.pow(intensity, 1.3) * 255) / spd;
+            if (now - p.lastRatchetTs >= intervalMs) {
+              p.lastRatchetTs = now;
+              stepValue(dir);
+            }
+          }
+        } else {
+          p.thumbX = p.targetThumbX;
+          p.thumbVel = 0;
+          p.shellX = p.targetShellX;
+          p.shellVel = 0;
+          p.tickScale = 1;
+          p.tickVel = 0;
+          p.shakeTime = -1;
+        }
+
+        if (shellElRef.current) {
+          shellElRef.current.style.transform = `translate3d(${p.shellX.toFixed(2)}px, 0, 0)`;
+        }
+        syncSideVisuals(p.thumbX, 1);
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+
       const ratio = 0.58 + ((k - 140) / 320) * 0.2;
       const damping = 2 * Math.sqrt(k) * ratio;
 
@@ -342,7 +402,7 @@ export function TactileRatchetStepper({
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [interactive, runAutoDemo, stepValue, syncSideVisuals]);
+  }, [interactive, reducedMotion, runAutoDemo, stepValue, syncSideVisuals]);
 
   // Choreographed auto-demo loop
   useEffect(() => {
@@ -458,7 +518,8 @@ export function TactileRatchetStepper({
   const handleThumbPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!interactive || !phys.current.dragging) return;
     e.stopPropagation();
-    const dx = e.clientX - phys.current.startX;
+    const scale = Math.max(0.01, pointerScaleRef?.current ?? 1);
+    const dx = (e.clientX - phys.current.startX) / scale;
     phys.current.rawDx = dx;
     setDragDir(Math.abs(dx) > 10 ? (dx > 0 ? 1 : -1) : 0);
   };
@@ -594,11 +655,13 @@ export function TactileRatchetStepper({
           onPointerLeave={endButtonHold}
           onPointerCancel={endButtonHold}
           className={`relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
-            large
-              ? `h-[40px] w-[42px] cursor-pointer ${
+            large ? "h-[40px] w-[42px]" : compact ? "h-6 w-7" : "h-[30px] w-[34px]"
+          } ${
+            interactive
+              ? `cursor-pointer ${
                   pressedSide === -1 ? "bg-black/[0.06]" : "hover:bg-black/[0.035]"
                 }`
-              : "h-6 w-7 pointer-events-none"
+              : "pointer-events-none"
           } ${
             blockedSide === -1
               ? "text-[#FF3B30]"
@@ -647,8 +710,9 @@ export function TactileRatchetStepper({
           <RollingCounter
             value={value}
             dir={lastDir}
-            durationMs={rollDurationMs}
+            durationMs={reducedMotion ? 0 : rollDurationMs}
             large={large}
+            instant={reducedMotion}
           />
         </div>
 
@@ -664,11 +728,13 @@ export function TactileRatchetStepper({
           onPointerLeave={endButtonHold}
           onPointerCancel={endButtonHold}
           className={`relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
-            large
-              ? `h-[40px] w-[42px] cursor-pointer ${
+            large ? "h-[40px] w-[42px]" : compact ? "h-6 w-7" : "h-[30px] w-[34px]"
+          } ${
+            interactive
+              ? `cursor-pointer ${
                   pressedSide === 1 ? "bg-black/[0.06]" : "hover:bg-black/[0.035]"
                 }`
-              : "h-6 w-7 pointer-events-none"
+              : "pointer-events-none"
           } ${
             blockedSide === 1
               ? "text-[#FF3B30]"

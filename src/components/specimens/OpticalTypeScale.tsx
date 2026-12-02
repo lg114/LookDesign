@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { MESSAGES, type Locale } from "@/lib/i18n";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 interface OpticalTypeScaleProps {
   interactive?: boolean;
@@ -11,6 +12,8 @@ interface OpticalTypeScaleProps {
   compact?: boolean;
   locale?: Locale;
   params?: Record<string, number>;
+  /** Screen-pixel pointer deltas are divided by the card zoom. */
+  pointerScaleRef?: React.RefObject<number>;
 }
 
 const DEFAULT_WIDTH_PX = 520;
@@ -31,6 +34,7 @@ export function OpticalTypeScale({
   compact = false,
   locale = "zh-CN",
   params,
+  pointerScaleRef,
 }: OpticalTypeScaleProps) {
   const t = MESSAGES[locale];
   const scale = params?.scale ?? 1.28;
@@ -49,7 +53,8 @@ export function OpticalTypeScale({
     startW: DEFAULT_WIDTH_PX,
   });
 
-  const runAutoDemo = playing && (!interactive || !userTookControl);
+  const reducedMotion = usePrefersReducedMotion();
+  const runAutoDemo = playing && !reducedMotion && (!interactive || !userTookControl);
 
   // Subtle autonomous width breathing to showcase 58ch clamping & balanced wrapping
   useEffect(() => {
@@ -106,7 +111,8 @@ export function OpticalTypeScale({
       if (!interactive || !dragStateRef.current.active) return;
       e.stopPropagation();
       // Symmetric resize from center: delta * 2 tracks edge smoothly under pointer
-      const dx = (e.clientX - dragStateRef.current.startX) * 2;
+      const scale = Math.max(0.01, pointerScaleRef?.current ?? 1);
+      const dx = ((e.clientX - dragStateRef.current.startX) / scale) * 2;
       const maxAllowed = stageRef.current
         ? Math.min(MAX_WIDTH_PX, stageRef.current.clientWidth - 48)
         : MAX_WIDTH_PX;
@@ -169,7 +175,7 @@ export function OpticalTypeScale({
   const clampedMeasureCh = Math.min(BODY_MEASURE_CH, approxChAtWidth);
   const isMeasureCapped = approxChAtWidth > BODY_MEASURE_CH;
 
-  const guidesVisible = large ? showGuides : false;
+  const guidesVisible = interactive && showGuides;
 
   // Compact / Bench non-large proportional preview width (also breathes cleanly on hover play)
   const previewCardWidthStyle = large
@@ -188,8 +194,8 @@ export function OpticalTypeScale({
           "radial-gradient(ellipse at 50% 0%, #1B1A18 0%, #121110 62%, #0C0B0A 100%)",
       }}
     >
-      {/* Interactive Stage Guide Toggle (Demo Mode Only) */}
-      {large && interactive ? (
+      {/* Interactive Stage Guide Toggle (detail only — bench stays a clean poster) */}
+      {interactive ? (
         <button
           type="button"
           data-testid="optical-guides-toggle"
@@ -328,7 +334,7 @@ export function OpticalTypeScale({
         </div>
 
         {/* Interactive Right-Edge Width Scrub Handle (Demo Mode Only) */}
-        {large && interactive ? (
+        {interactive ? (
           <button
             type="button"
             data-testid="optical-resize-handle"
