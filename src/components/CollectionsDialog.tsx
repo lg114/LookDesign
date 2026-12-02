@@ -105,7 +105,7 @@ export function CollectionsDialog({
           className="flex h-[80vh] w-[min(780px,90vw)] flex-col overflow-hidden rounded-[14px] border border-[var(--hairline-modal)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
         >
           {/* Minimal Header — Title + Count + Close */}
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/[0.06] px-6">
+          <header className="flex h-14 shrink-0 items-center justify-between px-6">
             <div className="flex items-baseline gap-2">
               <h1
                 id="collections-dialog-title"

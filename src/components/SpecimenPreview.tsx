@@ -2,11 +2,14 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Specimen } from "@/data/specimens";
+import { TactileRatchetStepper } from "@/components/specimens/TactileRatchetStepper";
 
 interface SpecimenPreviewProps {
   specimen: Specimen;
   /** Whether the demo is actively playing */
   playing: boolean;
+  /** Whether interactive pointer controls inside the specimen are enabled */
+  interactive?: boolean;
   /** Playback speed multiplier (0.5 or 1) */
   playbackRate?: number;
   /** Live tunable motion parameters keyed by SpecimenControl.key */
@@ -89,6 +92,7 @@ const CANONICAL_STAGE_WIDTH = 336;
 export function SpecimenPreview({
   specimen,
   playing,
+  interactive = true,
   playbackRate = 1,
   params,
   resetOnPause = true,
@@ -161,6 +165,19 @@ export function SpecimenPreview({
 
   const p = controlledProgress ?? internalProgress;
   const scaleCls = "text-[10px]";
+
+  // Native interactive specimens bypass CSS zoom so pointer capture & spring coordinates remain 1:1 exact
+  if (specimen.visualId === "tactile-ratchet-stepper") {
+    return (
+      <TactileRatchetStepper
+        interactive={interactive && !compact}
+        large={large}
+        playing={playing}
+        compact={compact}
+        params={params}
+      />
+    );
+  }
 
   const renderScene = (): React.ReactNode => {
   switch (specimen.visualId) {

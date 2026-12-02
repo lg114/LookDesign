@@ -3,34 +3,34 @@
 :root {
   color-scheme: dark;
 
-  /* Deep Carbon Palette (#0B0C0D Canvas + #16181A Elevated Surface) */
-  --bg-void: #0b0c0d;
-  --bg-stage: #0b0c0d;
-  --bg-surface: #16181a;
-  --bg-elevated: #222427;
+  /* Warm Obsidian Palette — one unified warm temperature (#070706 Canvas + #0F0E0D Surface + #191816 Elevated) */
+  --bg-void: #070706;
+  --bg-stage: #070706;
+  --bg-surface: #0f0e0d;
+  --bg-elevated: #191816;
 
-  /* Warm Archival Stone Ink Scale (WCAG AA/AAA calibrated) */
-  --ink-primary: #f8f7f4;
+  /* Warm Archival Stone Ink Scale (WCAG AA/AAA calibrated on #070706 & #0F0E0D) */
+  --ink-primary: #f7f6f3;
   --ink-body: #d3d0c9;
-  --ink-secondary: #b4b0a7;
-  --ink-muted: #9a958a;
+  --ink-secondary: #b0aca3;
+  --ink-muted: #949088;
 
   /* Restrained Spot Accents */
   --accent-cobalt: #5b86ff;
   --accent-cobalt-fill: #2e5bff;
 
   /* Hairlines & Overlays */
-  --hairline-card: rgba(242, 240, 235, 0.08);
-  --hairline-modal: #2e2f30;
-  --hairline-hover: rgba(242, 240, 235, 0.24);
-  --scrim-modal: rgba(6, 7, 8, 0.8);
+  --hairline-card: rgba(247, 246, 243, 0.08);
+  --hairline-modal: rgba(247, 246, 243, 0.13);
+  --hairline-hover: rgba(247, 246, 243, 0.24);
+  --scrim-modal: rgba(3, 3, 2, 0.84);
   --state-copied: #22c55e;
   --state-liked: #fb5b7e;
 
-  /* Scrollbar Tokens (Graphite 500 thumb: >= 4.2:1 contrast on #0B0C0D & #16181A) */
-  --scrollbar-thumb: #7b7870;
-  --scrollbar-track: #0b0c0d;
-  --scrollbar-track-surface: #16181a;
+  /* Scrollbar Tokens */
+  --scrollbar-thumb: #5e5b55;
+  --scrollbar-track: #070706;
+  --scrollbar-track-surface: #0f0e0d;
 
   /* Font Stacks */
   --font-sans: "Google Sans Flex Variable", "Noto Sans SC Variable", "PingFang SC", "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -123,6 +123,12 @@ dialog.look-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+dialog.look-dialog.look-dialog-stage::backdrop {
+  background: var(--bg-void);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 dialog.look-dialog[open] {
   display: flex;
   align-items: center;
@@ -153,30 +159,65 @@ dialog.look-dialog[open] {
 .skeleton-surface {
   background: linear-gradient(
     90deg,
-    #252729 25%,
-    #323436 50%,
-    #252729 75%
+    #141311 25%,
+    #1d1c19 50%,
+    #141311 75%
   );
   background-size: 200% 100%;
   animation: skeleton-sweep 1.8s ease-in-out infinite;
 }
 
-/* 3D Flip Card Stage */
-.flip-stage {
-  perspective: 1400px;
+/* Rolling digit keyframes for TactileRatchetStepper */
+@keyframes ratchet-digit-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(72%) scale(0.92);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0%) scale(1);
+    filter: blur(0px);
+  }
 }
 
-.flip-card-inner {
-  transform-style: preserve-3d;
+@keyframes ratchet-digit-out-up {
+  0% {
+    opacity: 1;
+    transform: translateY(0%) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-72%) scale(0.92);
+    filter: blur(2.5px);
+  }
 }
 
-.flip-face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+@keyframes ratchet-digit-in-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-72%) scale(0.92);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0%) scale(1);
+    filter: blur(0px);
+  }
 }
 
-.flip-face-back {
-  transform: rotateY(180deg);
+@keyframes ratchet-digit-out-down {
+  0% {
+    opacity: 1;
+    transform: translateY(0%) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(72%) scale(0.92);
+    filter: blur(2.5px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

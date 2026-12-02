@@ -6,7 +6,7 @@ import { SPECIMENS, type Specimen } from "@/data/specimens";
 import { useCollections } from "@/hooks/useCollections";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
 import { MESSAGES, type FilterCategory, type Locale } from "@/lib/i18n";
-import { MasonrySkeleton, MasonryWall } from "@/components/MasonryWall";
+import { SpecimenBench, SpecimenBenchSkeleton } from "@/components/SpecimenBench";
 import { SpecimenModal, type ModalRect } from "@/components/SpecimenModal";
 import { CollectionsDialog } from "@/components/CollectionsDialog";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
@@ -41,7 +41,6 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   });
   const [dotX, setDotX] = useState<number | null>(null);
   const [dotAnimated, setDotAnimated] = useState(false);
-  const [authHint, setAuthHint] = useState(false);
 
   const collections = useCollections();
 
@@ -106,16 +105,19 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  const handleCategoryChange = useCallback((next: FilterCategory) => {
-    if (next === category) return;
-    if (filterTimerRef.current) window.clearTimeout(filterTimerRef.current);
-    setSwitchingFilter(true);
-    setCategory(next);
-    filterTimerRef.current = window.setTimeout(() => {
-      setSwitchingFilter(false);
-      filterTimerRef.current = null;
-    }, 150);
-  }, [category]);
+  const handleCategoryChange = useCallback(
+    (next: FilterCategory) => {
+      if (next === category) return;
+      if (filterTimerRef.current) window.clearTimeout(filterTimerRef.current);
+      setSwitchingFilter(true);
+      setCategory(next);
+      filterTimerRef.current = window.setTimeout(() => {
+        setSwitchingFilter(false);
+        filterTimerRef.current = null;
+      }, 150);
+    },
+    [category]
+  );
 
   useEffect(() => {
     return () => {
@@ -129,8 +131,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
       const rail = filterRailRef.current;
       const btn = tabButtonRefs.current[category];
       if (!rail || !btn) return;
-      const center = btn.offsetLeft + btn.offsetWidth / 2;
-      setDotX(center);
+      setDotX(btn.offsetLeft + btn.offsetWidth / 2);
     };
 
     updateDot();
@@ -151,8 +152,8 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     };
   }, [category, locale]);
 
-  const handleOpenFromCard = useCallback(
-    (specimen: Specimen, rect: DOMRect, invoker: HTMLElement) => {
+  const handleOpenFromBench = useCallback(
+    (specimen: Specimen, rect: DOMRect, invoker: HTMLElement | null) => {
       invokerRef.current = invoker;
       setModalSourceRect({
         left: rect.left,
@@ -189,7 +190,6 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
       if (!cardEl) return null;
       const media = cardEl.querySelector<HTMLElement>("[data-specimen-media]") ?? cardEl;
       const r = media.getBoundingClientRect();
-      // Only reverse-flip if card is still reasonably inside viewport
       if (r.bottom < 0 || r.top > window.innerHeight || r.width === 0) {
         return null;
       }
@@ -209,11 +209,16 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   const activeCategoryLabel =
     filterTabs.find((tab) => tab.id === category)?.label ?? t.filterAll;
 
+  const validSavedCount = useMemo(
+    () => collections.savedIds.filter((id) => SPECIMENS.some((s) => s.id === id)).length,
+    [collections.savedIds]
+  );
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
-      {/* Unified Single-Row Top Header (56px on ≥768px; clean 2-row wrap on narrow mobile) */}
-      <header className="z-30 shrink-0 border-b border-white/[0.06] bg-[var(--bg-void)]">
-        <div className="mx-auto flex max-w-[2240px] flex-wrap items-center justify-between px-3 sm:px-4 md:grid md:h-14 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-5 xl:px-6 2xl:px-8">
+      {/* Ultra-Clean Header: Wordmark + 3 Pure Category Tabs + Collections + Locale (Zero Fake Login) */}
+      <header className="z-30 shrink-0 bg-[var(--bg-void)]">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10">
           {/* Left: 02 Optical Wordmark */}
           <div className="order-1 flex h-12 items-center md:h-full md:justify-self-start">
             <button
@@ -229,12 +234,12 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
             </button>
           </div>
 
-          {/* Center (Desktop) / Second Row (Mobile): Pure 4-Item Single-Level Optical Dot Filter */}
+          {/* Center: Minimal Optical Dot Filter */}
           <nav
             aria-label="Category filter"
-            className="no-scrollbar order-3 flex h-10 w-full items-center overflow-x-auto border-t border-white/[0.05] md:order-2 md:h-full md:w-auto md:justify-self-center md:border-t-0"
+            className="no-scrollbar order-3 flex h-10 w-full items-center overflow-x-auto md:order-2 md:h-full md:w-auto md:justify-self-center"
           >
-            <div ref={filterRailRef} className="relative flex h-full items-center gap-5 md:gap-6">
+            <div ref={filterRailRef} className="relative flex h-full items-center gap-6 md:gap-7">
               {filterTabs.map((tab) => {
                 const active = category === tab.id;
                 return (
@@ -246,7 +251,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleCategoryChange(tab.id)}
-                    className={`group relative flex h-full shrink-0 items-center text-[14px] font-medium transition-colors duration-150 ${
+                    className={`group relative flex h-full shrink-0 items-center text-[13.5px] font-medium transition-colors duration-150 ${
                       active
                         ? "text-[var(--ink-primary)]"
                         : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
@@ -256,7 +261,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                     {!active ? (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute bottom-[7px] left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-white/30 opacity-0 transition-opacity duration-150 group-hover:opacity-100 md:bottom-[9px]"
+                        className="pointer-events-none absolute bottom-[7px] left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-white/30 opacity-0 transition-opacity duration-150 group-hover:opacity-100 md:bottom-[10px]"
                       />
                     ) : null}
                   </button>
@@ -266,7 +271,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
               {/* Sliding Cobalt Optical Dot */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-[6.5px] left-0 h-[4.5px] w-[4.5px] rounded-full bg-[var(--accent-cobalt)] motion-reduce:transition-none md:bottom-[8.5px]"
+                className="pointer-events-none absolute bottom-[6.5px] left-0 h-[4.5px] w-[4.5px] rounded-full bg-[var(--accent-cobalt)] motion-reduce:transition-none md:bottom-[9.5px]"
                 style={{
                   opacity: dotX === null ? 0 : 1,
                   transform: `translate3d(${(dotX ?? 0) - 2.25}px, 0, 0)`,
@@ -278,33 +283,31 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
             </div>
           </nav>
 
-          {/* Right: Compact Bookmark Icon (Mobile) / Bookmark + Label (Desktop) + Sign In */}
-          <div className="order-2 flex h-12 items-center gap-2.5 md:order-3 md:h-full md:gap-3.5 md:justify-self-end">
+          {/* Right: Collections + Quiet Locale Toggle */}
+          <div className="order-2 flex h-12 items-center gap-3 md:order-3 md:h-full md:gap-4 md:justify-self-end">
             <button
               type="button"
               onClick={() => setCollectionsOpen(true)}
               aria-label={
-                collections.totalSaved > 0
-                  ? `${t.collections} (${collections.totalSaved})`
+                validSavedCount > 0
+                  ? `${t.collections} (${validSavedCount})`
                   : t.collections
               }
-              className="relative inline-flex h-8 items-center gap-1.5 rounded-[6px] px-1.5 text-[14px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] tabular-nums"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-1.5 text-[13.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] tabular-nums"
             >
               <Bookmark
-                className="h-[16px] w-[16px] shrink-0"
+                className="h-[15.5px] w-[15.5px] shrink-0"
                 strokeWidth={1.6}
                 aria-hidden="true"
               />
               <span className="hidden md:inline">{t.collections}</span>
-              {collections.totalSaved > 0 ? (
+              {validSavedCount > 0 ? (
                 <>
-                  {/* Mobile compact numeric pill next to bookmark icon */}
                   <span className="text-[12px] text-[var(--ink-primary)] md:hidden">
-                    {collections.totalSaved}
+                    {validSavedCount}
                   </span>
-                  {/* Desktop inline count */}
                   <span className="hidden text-[var(--ink-muted)] md:inline">
-                    ({collections.totalSaved})
+                    ({validSavedCount})
                   </span>
                 </>
               ) : null}
@@ -312,42 +315,45 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
             <button
               type="button"
-              onClick={() => {
-                setAuthHint(true);
-                window.setTimeout(() => setAuthHint(false), 1600);
-              }}
-              className="inline-flex h-7 items-center rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-2.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-white/30"
+              onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
+              aria-label="Toggle language"
+              className="inline-flex h-7 items-center rounded-[6px] px-1.5 font-mono text-[11.5px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
             >
-              {authHint ? t.comingSoon : t.signIn}
+              {locale === "zh-CN" ? "EN" : "中"}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Dedicated Scrollable Masonry Viewport — floating overlay scrollbar lives ONLY here */}
+      {/* Dedicated Scrollable Bench Viewport */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <div
           ref={feedScrollRef}
           className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain"
         >
-          <main className="mx-auto w-full max-w-[2240px] flex-1 px-3 pt-4 pb-16 sm:px-4 md:px-5 xl:px-6 2xl:px-8">
+          <main className="mx-auto flex w-full max-w-[1520px] flex-1 flex-col px-4 pt-6 pb-20 sm:px-6 md:px-10 md:pt-8 md:pb-24">
+            <div className="my-auto w-full">
             {switchingFilter ? (
-              <MasonrySkeleton />
+              <SpecimenBenchSkeleton />
             ) : filteredSpecimens.length === 0 ? (
-              <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-                <p className="text-[15px] text-[var(--ink-secondary)]">
-                  {t.emptyCategoryTitle(activeCategoryLabel)}
+              <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
+                <p className="text-[14px] text-[var(--ink-muted)]">
+                  {SPECIMENS.length === 0
+                    ? t.emptyArchiveTitle
+                    : t.emptyCategoryTitle(activeCategoryLabel)}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => handleCategoryChange("all")}
-                  className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[14px] font-medium text-[var(--ink-primary)] hover:border-white/30"
-                >
-                  {t.viewAllSpecimens}
-                </button>
+                {SPECIMENS.length > 0 && category !== "all" ? (
+                  <button
+                    type="button"
+                    onClick={() => handleCategoryChange("all")}
+                    className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] hover:border-white/30"
+                  >
+                    {t.viewAllSpecimens}
+                  </button>
+                ) : null}
               </div>
             ) : (
-              <MasonryWall
+              <SpecimenBench
                 specimens={filteredSpecimens}
                 locale={locale}
                 activeVideoId={spotlight.activeId}
@@ -359,49 +365,18 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                 registerCard={spotlight.registerCard}
                 onCardEnter={spotlight.onCardEnter}
                 onCardLeave={spotlight.onCardLeave}
-                onOpenSpecimen={handleOpenFromCard}
+                onOpenSpecimen={handleOpenFromBench}
               />
             )}
-          </main>
-
-          {/* Minimal Footer with Quiet Bilingual Toggle */}
-          <footer className="border-t border-white/[0.06]">
-            <div className="mx-auto flex h-14 max-w-[2240px] items-center justify-between px-3 text-[13px] text-[var(--ink-muted)] sm:px-4 md:px-5 xl:px-6 2xl:px-8">
-              <LookDesignLogo interactive={false} size="sm" />
-              <div className="flex items-center gap-1.5" role="group" aria-label="Language">
-                <button
-                  type="button"
-                  onClick={() => handleSetLocale("zh-CN")}
-                  className={`rounded px-1.5 py-0.5 transition-colors ${
-                    locale === "zh-CN"
-                      ? "font-medium text-[var(--ink-primary)]"
-                      : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  中文
-                </button>
-                <span aria-hidden="true">/</span>
-                <button
-                  type="button"
-                  onClick={() => handleSetLocale("en-US")}
-                  className={`rounded px-1.5 py-0.5 transition-colors ${
-                    locale === "en-US"
-                      ? "font-medium text-[var(--ink-primary)]"
-                      : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
             </div>
-          </footer>
+          </main>
         </div>
 
-        {/* Auto-hiding Floating Overlay Scrollbar scoped strictly to card area */}
+        {/* Auto-hiding Floating Overlay Scrollbar scoped strictly to bench area */}
         <OverlayScrollbar scrollRef={feedScrollRef} insetY={8} />
       </div>
 
-      {/* 180-Degree Flip Floating Specimen Modal */}
+      {/* Focused Stage Modal + Floating HUD Dock + 180-deg Flip to SKILL.md */}
       <SpecimenModal
         specimen={activeSpecimen}
         sourceRect={modalSourceRect}
