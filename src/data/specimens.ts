@@ -204,11 +204,15 @@ Structure a resizable card (default 520px, pointer-captured right edge draggable
 2) Display headline (#F5F3EE, font-semibold) with size base*(scale^3.05), tightened negative tracking -(0.016 + scaleNorm*0.026)*trackingMult em, compressed leading 1.08 + (leadingMult - 1)*0.22, left optical hang marginLeft: -0.03*(0.6 + 0.4*scaleNorm)em, and text-wrap: balance;
 3) Body paragraph (#C9C4BA, base=15px) strictly clamped to maxWidth: 58ch with lineHeight 1.65*leadingMult and text-wrap: pretty;
 4) Hairline-free tabular-nums mono metadata row (read-time/scope by default, or live scale/measure/leading telemetry when Guides are ON).
-Include a localized Guides toggle (Guides ON/OFF) displaying live tracking/leading badges, dashed frame bounds, and a max 58ch boundary guide when width > 58ch, plus smooth 340px↔640px width animation in non-interactive preview mode.`,
+Include a localized Guides toggle (Guides ON/OFF) in #5B86FF/#8CAAFF showing dashed frame bounds (rgba(247,246,243,0.14) idle / #5B86FF active), live tracking/leading badges, and a max 58ch boundary guide when width > 58ch. Smoothly oscillate width 340px↔640px (5200ms cosine cycle) in non-interactive preview mode.`,
     skillMd: `# Optical Type Scale & Alignment
 
 ## When to Use
 - Release notes, product announcements, editorial headers, documentation hero lockups, and any real-world card where version tags, display headings, and body copy must stay optically balanced across container widths.
+
+## Visual & Material Tokens
+- **Backdrop & Frame**: \`radial-gradient(ellipse at 50% 0%, #1B1A18 0%, #121110 62%, #0C0B0A 100%)\`; card frame \`rounded-[12px] px-8 py-7 bg-white/[0.018]\` with \`1px solid rgba(247, 246, 243, 0.06)\` (or dashed \`rgba(247, 246, 243, 0.14)\` / active \`rgba(91, 134, 255, 0.55)\` when Guides are ON).
+- **Color Scale**: Micro eyebrow \`#9C978E\`, display headline \`#F5F3EE\`, body copy \`#C9C4BA\`, telemetry \`#8E8980\`, optical guide badges/rules \`#5B86FF\` & \`#8CAAFF\`.
 
 ## Optical Typography Grammar
 - **Inverse Tracking Compensation**: As modular \`scale\` (\`1.12×–1.42×\`) grows, display tracking must tighten negatively while micro labels open wider positively so stem density reads evenly:
@@ -233,28 +237,28 @@ const opticalHangEm = -0.03 * (0.6 + scaleNorm * 0.4);
 \`\`\`
 
 ## Responsive Guide Mechanics
-- Support pointer-captured right-edge width scrubbing (\`270px–700px\`, double-click reset \`520px\`), rendering a subtle \`max 58ch\` right boundary guide whenever container width exceeds \`58ch\`.
-- Expose an interactive \`Guides\` toggle (\`ON / OFF\`) so users can switch between inspected optical guides and the clean production card.`,
+- Support pointer-captured right-edge width scrubbing (\`270px–700px\` via symmetric \`dx * 2\`, double-click reset \`520px\`, pill handle expanding from \`32px\` \`#F5F3EE/35\` to \`40px\` \`#5B86FF\` while dragging), rendering a dashed \`max 58ch\` right boundary guide whenever container width exceeds \`58ch\`.
+- Expose a localized \`Guides\` toggle (\`ON / OFF\`) and run a \`5200ms\` cosine width sweep (\`340px ↔ 640px\`) in non-interactive preview mode.`,
   },
   {
     id: "LD-003",
     slug: "bilingual-text-morph",
     visualId: "bilingual-text-morph",
-    titleZh: "中英平滑切换过渡",
-    titleEn: "Bilingual Text Morph",
+    titleZh: "多语言平滑切换过渡",
+    titleEn: "Multilingual Text Morph",
     introZh:
-      "解决中英文长度差异导致的布局跳变，用短时长微模糊淡换与平滑宽度过渡稳住基线节奏。",
+      "适用于中文、英文、日文、法文等任意多语言切换：用预测量宽度缓动、基准线对齐与短微模糊淡换，彻底消除切换语言时的布局跳变。",
     introEn:
-      "Prevents layout snap when toggling Chinese and English by pairing eased slot widths with a short blurred cross-fade and locked baselines.",
+      "Works across any set of languages (ZH, EN, JA, FR, etc.) by pairing eased slot widths with locked baselines and a short blurred cross-fade.",
     designNotesZh: [
-      "宽度平缓过渡：预测量中英文渲染宽度并显式过渡 width，相邻按钮顺滑让位而不是瞬间顶乱排版。",
-      "基线对齐不跳动：活跃层保持 relative 占位、非活跃层 absolute 叠放，避免长英文把短中文中心推偏。",
-      "短促克制错峰：默认 180ms 淡入淡出配合 2.5px 微模糊，相邻标签依次错峰 25ms，Demo 支持三项参数实时微调。",
+      "支持任意 N 种语言：基于通用 `Record<Locale, string>` 映射测量各语言宽度并显式过渡 width，相邻控件顺滑让位。",
+      "基线对齐不偏移：活跃语种保持 relative 占位、其余非活跃语种全部 absolute 叠放，避免长文本把短文本中心推偏。",
+      "短促微模糊错峰：默认 180ms 淡换配合 2.5px 微模糊与 ±2px 轻过渡，相邻标签依次错峰 25ms，Demo 可实时切换四种语言与三项参数。",
     ],
     designNotesEn: [
-      "Eased slot width: pre-measures rendered ZH/EN widths and transitions width explicitly so siblings glide instead of snapping.",
-      "Locked baseline without track drift: active layer stays relative while inactive layer is absolute top-0 left-0.",
-      "Short micro-blur & stagger: 180ms fade + 2.5px blur rippled across siblings at 25ms, all tunable live in Demo.",
+      "Arbitrary N-language support: accepts any locale dictionary map, measures all strings off-flow, and eases container width cleanly.",
+      "Locked baseline without drift: only the active locale stays relative in flow while all inactive locales sit absolute top-0 left-0.",
+      "Short micro-blur & stagger: 180ms dissolve + 2.5px blur rippled across siblings at 25ms, live-testable across ZH / EN / JA / FR.",
     ],
     categories: ["component", "motion"],
     aspectRatio: 1.25,
@@ -268,19 +272,23 @@ const opticalHangEm = -0.03 * (0.6 + scaleNorm * 0.4);
       { key: "blur", labelZh: "模糊强度", labelEn: "Blur", min: 0, max: 6, step: 0.5, defaultValue: 2.5, unit: "px" },
       { key: "stagger", labelZh: "相邻错峰", labelEn: "Stagger", min: 0, max: 70, step: 5, defaultValue: 25, unit: "ms" },
     ],
-    prompt: `Build a Bilingual Text Morph component (EN ↔ ZH) in React, TypeScript, and Tailwind CSS on a warm neutral paper backdrop (radial-gradient #FBF9F5 → #F1EFE8 → #E7E4DA) — featuring a clickable toggle pill above a baseline-locked toolbar with smooth width easing, short micro-blur cross-fades, and light sibling stagger.
-MorphLabel Mechanics: Render each translatable slot with two hidden intrinsic measurement spans (position: absolute; visibility: hidden; white-space: nowrap) to measure both ZH and EN widths via getBoundingClientRect() in useLayoutEffect (and re-measure on font readiness/size change). Apply explicit style.width matching the active language and transition width over durationMs (default 180ms) cubic-bezier(0.22, 1, 0.36, 1) with delay = index * staggerMs (default 25ms).
-Visual Grammar & Baseline Lock: Render the toolbar as flex items-baseline whitespace-nowrap inside a white elevated surface (rounded-[18px], hairline 0.5px shadow). Inside each MorphLabel (relative inline-flex items-baseline), keep only the active language span in normal flow (relative inline-block) and place the inactive language span out of flow (absolute top-0 left-0) sharing identical line-height (1.35) so a wider inactive label never stretches or offsets a shorter active label. Keep motion short and restrained: cross-fade opacity (1↔0), micro-blur (0px↔2.5px default), and tiny translateY (±2px max — no large slides). Disable transitions cleanly under prefers-reduced-motion: reduce.`,
-    skillMd: `# Bilingual Text Morph
+    prompt: `Build a generalized Multilingual Text Morph component supporting any set of languages (e.g., Record<LocaleKey, string> across Chinese, English, Japanese, French, etc.) in React, TypeScript, and Tailwind CSS on a warm paper backdrop (radial-gradient #FBF9F5 → #F1EFE8 → #E7E4DA).
+Visuals & Structure: Top segmented selector pill (bg-black/[0.06] rounded-full p-[3px], active bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)], inactive text-[#6F6C65]); centered white toolbar (flex items-baseline gap-5 rounded-[18px] px-5 py-3.5 bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.05),0_8px_24px_rgba(0,0,0,0.05)]); secondary nav items text-[13.5px] leading-[1.35] (#181715 first, #6F6C65 rest) plus primary pill CTA (bg-[#181715] text-[#FAF8F4] rounded-full px-3.5 py-1.5 text-[13px]); quiet mono telemetry (#7D7970) below showing duration, blur, and stagger. Auto-cycle locales every max(1800, 2100 + durationMs + staggerMs*3)ms until user clicks a language pill.
+MorphLabel Mechanics & Baseline Lock: Accept labels: Record<string, string> + activeKey. Render hidden intrinsic measurement spans (position: absolute; visibility: hidden; white-space: nowrap) for every locale key, measure all widths via getBoundingClientRect() in useLayoutEffect (re-measuring on document.fonts.ready / size change), and ease style.width = widths[activeKey] over durationMs (default 180ms) cubic-bezier(0.22, 1, 0.36, 1) with delay = index * staggerMs (default 25ms). Inside MorphLabel (relative inline-flex items-baseline), keep only the active span relative inline-block and all inactive spans absolute top-0 left-0 so wider languages never push narrower ones off-center. Exit inactive spans via opacity 1→0, blur 0→2.5px, and translateY(idx < activeIdx ? -2px : 2px). Disable transitions cleanly under prefers-reduced-motion: reduce.`,
+    skillMd: `# Multilingual Text Morph
 
 ## When to Use
-- Navigation bars, segmented toolbars, action buttons, and multi-language headers where English strings are \`1.5×–2.5×\` wider than Chinese and naive switching causes jarring horizontal snaps or baseline jumps.
+- Navigation bars, segmented toolbars, action buttons, and i18n headers switching across **any number of languages and scripts** (CJK, Latin, Kana, accented European scripts, etc.) where string lengths vary from \`1.5×\` to \`3×\` and naive swaps cause layout snaps or baseline jumps.
+
+## Visual & Material Tokens
+- **Backdrop & Surfaces**: \`radial-gradient(ellipse at 50% 0%, #FBF9F5 0%, #F1EFE8 62%, #E7E4DA 100%)\`; selector pill \`bg-black/[0.06] p-[3px] rounded-full\` (active \`bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)]\`, inactive \`#6F6C65\`).
+- **Toolbar & CTA**: White bar \`rounded-[18px] px-5 py-3.5 gap-5\` with \`0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.05)\`; nav labels \`text-[13.5px] leading-[1.35]\` (\`#181715\` active / \`#6F6C65\` secondary); primary button \`rounded-full bg-[#181715] text-[#FAF8F4] px-3.5 py-1.5 text-[13px]\`.
 
 ## Core Motion & Layout Rules
-- **Width Easing Over \`width: auto\`**: CSS cannot interpolate \`width: auto\`. Pre-measure both rendered \`ZH\` and \`EN\` spans off-flow (\`position: absolute; visibility: hidden; white-space: nowrap\`) and transition explicit pixel \`width\` over \`180ms cubic-bezier(0.22, 1, 0.36, 1)\`.
-- **Locked Baseline Without Track Drift**: Use \`relative inline-flex items-baseline\` with matching \`leading-[1.35]\`. Keep **only the active language span** \`relative inline-block\` and position the inactive span \`absolute top-0 left-0\` (avoid \`inline-grid\` overlapping tracks, which stretch shorter active labels off-center).
-- **Short Blurred Dissolve (Zero Big Slide)**: Keep duration short (\`100–220ms\`), use subtle Gaussian feathering (\`blur(2.5px)\`) plus \`opacity\`, and constrain \`translateY\` to \`±2px\` so labels morph in place.
-- **Sibling Stagger Wave**: Delay adjacent items by \`index * staggerMs\` (\`0ms → 25ms → 50ms → 75ms\`) across both \`width\` and \`opacity/filter/transform\` so the toolbar breathes as one cohesive ripple.
+- **N-Locale Dictionary & Width Easing**: Accept \`labels: Record<string, string>\` + \`activeKey\`. Pre-measure every locale's rendered width off-flow (\`position: absolute; visibility: hidden; white-space: nowrap\`) and transition explicit pixel \`width\` over \`180ms cubic-bezier(0.22, 1, 0.36, 1)\` (re-measuring on \`document.fonts.ready\`).
+- **Locked Baseline Without Track Drift**: Use \`relative inline-flex items-baseline\` with matching \`leading-[1.35]\`. Keep **only the active locale span** \`relative inline-block\` and position every inactive span \`absolute top-0 left-0\` (avoid \`inline-grid\` overlapping tracks, which stretch shorter active strings off-center).
+- **Short Blurred Dissolve (Zero Big Slide)**: Keep duration short (\`100–220ms\`), apply subtle Gaussian feathering (\`blur(2.5px)\`) plus \`opacity\`, and constrain \`translateY\` to directional \`±2px\` (\`idx < activeIdx ? "-2px" : "2px"\`).
+- **Sibling Stagger & Auto-Demo**: Delay adjacent items by \`index * staggerMs\` (\`0ms → 25ms → 50ms → 75ms\`) across both \`width\` and \`opacity/filter/transform\`; cycle locales every \`max(1800, 2100 + durationMs + staggerMs * 3)ms\` in non-interactive preview until user takeover.
 
 ## Reference Component Pattern
 \`\`\`tsx
@@ -291,19 +299,25 @@ Visual Grammar & Baseline Lock: Render the toolbar as flex items-baseline whites
     transition: targetWidth ? \`width \${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1) \${delayMs}ms\` : undefined,
   }}
 >
-  <span
-    aria-hidden={lang !== "zh"}
-    className={\`inline-block whitespace-nowrap \${lang === "zh" ? "relative" : "absolute top-0 left-0"}\`}
-    style={{
-      opacity: lang === "zh" ? 1 : 0,
-      filter: lang === "zh" ? "blur(0px)" : \`blur(\${blurPx}px)\`,
-      transform: lang === "zh" ? "translateY(0px)" : "translateY(-2px)",
-      transition: \`opacity \${durationMs}ms cubic-bezier(0.22,1,0.36,1) \${delayMs}ms, filter \${durationMs}ms cubic-bezier(0.22,1,0.36,1) \${delayMs}ms, transform \${durationMs}ms cubic-bezier(0.22,1,0.36,1) \${delayMs}ms\`,
-    }}
-  >
-    {zh}
-  </span>
-  {/* EN layer mirrors with translateY(2px) on exit */}
+  {entries.map(([key, text], idx) => {
+    const isActive = key === activeKey;
+    const exitY = idx < activeIdx ? "-2px" : "2px";
+    return (
+      <span
+        key={key}
+        aria-hidden={!isActive}
+        className={\`inline-block whitespace-nowrap \${isActive ? "relative" : "absolute top-0 left-0"}\`}
+        style={{
+          opacity: isActive ? 1 : 0,
+          filter: isActive ? "blur(0px)" : \`blur(\${blurPx}px)\`,
+          transform: isActive ? "translateY(0px)" : \`translateY(\${exitY})\`,
+          transition: \`opacity \${durationMs}ms cubic-bezier(0.22,1,0.36,1) \${delayMs}ms, filter \${durationMs}ms cubic-bezier(0.22,1,0.36,1) \${delayMs}ms, transform \${durationMs}ms cubic-bezier(0.22,1,0.36,1) \${delayMs}ms\`,
+        }}
+      >
+        {text}
+      </span>
+    );
+  })}
 </span>
 \`\`\`
 

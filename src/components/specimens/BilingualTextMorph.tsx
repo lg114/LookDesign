@@ -11,23 +11,65 @@ interface BilingualTextMorphProps {
   params?: Record<string, number>;
 }
 
-interface BilingualSlot {
-  zh: string;
-  en: string;
+type SpecimenLocale = "zh" | "en" | "ja" | "fr";
+
+const LOCALE_OPTIONS: { id: SpecimenLocale; label: string }[] = [
+  { id: "zh", label: "中文" },
+  { id: "en", label: "EN" },
+  { id: "ja", label: "日本語" },
+  { id: "fr", label: "FR" },
+];
+
+interface MultilingualSlot {
+  key: string;
+  labels: Record<SpecimenLocale, string>;
   isPrimary?: boolean;
 }
 
-const TOOLBAR_SLOTS: BilingualSlot[] = [
-  { zh: "概览", en: "Overview" },
-  { zh: "组件库", en: "Components" },
-  { zh: "更新日志", en: "Changelog" },
-  { zh: "保存更改", en: "Save changes", isPrimary: true },
+const TOOLBAR_SLOTS: MultilingualSlot[] = [
+  {
+    key: "overview",
+    labels: {
+      zh: "概览",
+      en: "Overview",
+      ja: "概要",
+      fr: "Aperçu",
+    },
+  },
+  {
+    key: "components",
+    labels: {
+      zh: "组件库",
+      en: "Components",
+      ja: "部品一覧",
+      fr: "Composants",
+    },
+  },
+  {
+    key: "changelog",
+    labels: {
+      zh: "更新日志",
+      en: "Changelog",
+      ja: "更新履歴",
+      fr: "Nouveautés",
+    },
+  },
+  {
+    key: "save",
+    isPrimary: true,
+    labels: {
+      zh: "保存更改",
+      en: "Save changes",
+      ja: "変更を保存",
+      fr: "Enregistrer",
+    },
+  },
 ];
 
 /**
- * Bilingual Text Morph Specimen:
- * Demonstrates short, baseline-locked EN/ZH text transitions with eased width,
- * gentle micro-blur dissolve, and staggered sibling wave timing.
+ * Multilingual Text Morph Specimen:
+ * Demonstrates arbitrary N-language (中文 / EN / 日本語 / FR) smooth width easing,
+ * locked baselines, short blurred cross-fade, and staggered sibling wave timing.
  */
 export function BilingualTextMorph({
   interactive = false,
@@ -40,7 +82,7 @@ export function BilingualTextMorph({
   const blurPx = params?.blur ?? 2.5;
   const staggerMs = params?.stagger ?? 25;
 
-  const [lang, setLang] = useState<"zh" | "en">("zh");
+  const [lang, setLang] = useState<SpecimenLocale>("zh");
   const [userTookControl, setUserTookControl] = useState(false);
 
   const runAutoDemo = playing && (!interactive || !userTookControl);
@@ -53,9 +95,12 @@ export function BilingualTextMorph({
       return;
     }
 
-    const intervalMs = Math.max(1800, 2200 + durationMs + staggerMs * 3);
+    const intervalMs = Math.max(1800, 2100 + durationMs + staggerMs * 3);
     const id = window.setInterval(() => {
-      setLang((prev) => (prev === "zh" ? "en" : "zh"));
+      setLang((prev) => {
+        const idx = LOCALE_OPTIONS.findIndex((opt) => opt.id === prev);
+        return LOCALE_OPTIONS[(idx + 1) % LOCALE_OPTIONS.length].id;
+      });
     }, intervalMs);
 
     return () => window.clearInterval(id);
@@ -67,12 +112,12 @@ export function BilingualTextMorph({
     }
   }, [interactive]);
 
-  const handleToggle = useCallback(
-    (e?: React.MouseEvent | React.KeyboardEvent) => {
+  const handleSelectLocale = useCallback(
+    (next: SpecimenLocale) => (e: React.MouseEvent) => {
       if (!interactive) return;
-      e?.stopPropagation();
+      e.stopPropagation();
       setUserTookControl(true);
-      setLang((prev) => (prev === "zh" ? "en" : "zh"));
+      setLang(next);
     },
     [interactive]
   );
@@ -97,45 +142,45 @@ export function BilingualTextMorph({
           if (interactive) e.stopPropagation();
         }}
         className={`flex flex-col items-center ${
-          large ? "w-full max-w-[600px] gap-6" : compact ? "w-full gap-2" : "w-full max-w-[440px] gap-3.5"
+          large ? "w-full max-w-[660px] gap-6" : compact ? "w-full gap-2" : "w-full max-w-[480px] gap-3.5"
         }`}
       >
-        {/* Top Interactive Locale Pill */}
-        <button
-          type="button"
+        {/* Top Interactive Multi-Language Selector Pill */}
+        <div
+          role="group"
+          aria-label="Select specimen language"
           data-testid="bilingual-specimen-toggle"
-          disabled={!interactive}
-          aria-label="Toggle specimen language"
-          onClick={handleToggle}
-          className={`inline-flex items-center rounded-full bg-black/[0.06] p-[3px] transition-transform duration-150 ${
-            interactive
-              ? "cursor-pointer hover:bg-black/[0.09] active:scale-[0.96]"
-              : "pointer-events-none"
-          }`}
+          className="inline-flex items-center rounded-full bg-black/[0.06] p-[3px]"
         >
-          <span
-            className={`rounded-full font-mono font-medium transition-all duration-180 ${
-              large ? "px-3 py-1 text-[11.5px]" : compact ? "px-1.5 py-0.5 text-[7px]" : "px-2.5 py-0.5 text-[9.5px]"
-            } ${
-              lang === "zh"
-                ? "bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
-                : "text-[#6F6C65]"
-            }`}
-          >
-            中
-          </span>
-          <span
-            className={`rounded-full font-mono font-medium transition-all duration-180 ${
-              large ? "px-3 py-1 text-[11.5px]" : compact ? "px-1.5 py-0.5 text-[7px]" : "px-2.5 py-0.5 text-[9.5px]"
-            } ${
-              lang === "en"
-                ? "bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
-                : "text-[#6F6C65]"
-            }`}
-          >
-            EN
-          </span>
-        </button>
+          {LOCALE_OPTIONS.map((opt) => {
+            const active = lang === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={!interactive}
+                aria-pressed={active}
+                data-locale-option={opt.id}
+                onClick={handleSelectLocale(opt.id)}
+                className={`rounded-full font-mono font-medium transition-all duration-180 ${
+                  large
+                    ? "px-3 py-1 text-[11.5px]"
+                    : compact
+                      ? "px-1.5 py-0.5 text-[7px]"
+                      : "px-2.5 py-0.5 text-[9px]"
+                } ${
+                  interactive ? "cursor-pointer active:scale-[0.96]" : "pointer-events-none"
+                } ${
+                  active
+                    ? "bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
+                    : "text-[#6F6C65] hover:text-[#181715]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Baseline-Locked Action Bar with Staggered Width-Eased Labels */}
         <div
@@ -145,7 +190,7 @@ export function BilingualTextMorph({
               ? "rounded-[18px] px-5 py-3.5 gap-5"
               : compact
                 ? "rounded-[10px] px-2.5 py-1.5 gap-2"
-                : "rounded-[14px] px-4 py-2.5 gap-3.5"
+                : "rounded-[14px] px-3.5 py-2.5 gap-3"
           }`}
           style={{
             boxShadow:
@@ -157,14 +202,13 @@ export function BilingualTextMorph({
             if (slot.isPrimary) {
               return (
                 <span
-                  key={slot.en}
+                  key={slot.key}
                   className={`inline-flex shrink-0 items-baseline justify-center rounded-full bg-[#181715] font-medium text-[#FAF8F4] ${
                     large ? "px-3.5 py-1.5" : "px-2.5 py-1"
                   }`}
                 >
                   <MorphLabel
-                    zh={slot.zh}
-                    en={slot.en}
+                    labels={slot.labels}
                     lang={lang}
                     durationMs={durationMs}
                     blurPx={blurPx}
@@ -181,14 +225,13 @@ export function BilingualTextMorph({
 
             return (
               <span
-                key={slot.en}
+                key={slot.key}
                 className={`inline-flex shrink-0 items-baseline font-medium ${
                   idx === 0 ? "text-[#181715]" : "text-[#6F6C65]"
                 }`}
               >
                 <MorphLabel
-                  zh={slot.zh}
-                  en={slot.en}
+                  labels={slot.labels}
                   lang={lang}
                   durationMs={durationMs}
                   blurPx={blurPx}
