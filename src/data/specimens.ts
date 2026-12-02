@@ -86,10 +86,37 @@ export const SPECIMENS: Specimen[] = [
       { key: "resistance", labelZh: "拖拽阻力", labelEn: "Resistance", min: 0.4, max: 1.8, step: 0.1, defaultValue: 1.0 },
       { key: "rate", labelZh: "连发速率", labelEn: "Rate", min: 0.5, max: 2.2, step: 0.1, defaultValue: 1.0, unit: "×" },
     ],
-    prompt: `Build a standalone tactile pill number stepper (0–14, initial 3) in React, TypeScript, and Tailwind CSS — centered on a studio radial backdrop (#FFFFFF → #F5F5F7 → #EEEEF2), with no outer card or labels.
-Visuals: 166×46px rounded-full track (p-[3px], bg-[rgba(120,120,128,0.12)]); 42×40px ± buttons with 16px stroke-1.85 icons (#1D1D1F, #C7C7CC at bounds, #007AFF active/dragging, #FF3B30 blocked flash 320ms, hover bg-black/[0.035], pressed bg-black/[0.06]); center white thumb (min-w-[58px] h-[40px] px-3.5 rounded-full, touch-action: none) with shadow (0 3px 8px rgba(0,0,0,0.12), 0 3px 1px rgba(0,0,0,0.04), 0 0 0 0.5px rgba(0,0,0,0.04); drag 0 6px 16px rgba(0,0,0,0.14)).
-Physics (rAF dt<=0.032s, k=300, res=1.0, rate=1.0): Support ±1 clicks, hold-to-repeat (320ms delay, max(58, 170-n*14)/rate ms, lean thumb ±1.4px / track ±2.2px), wheel (|delta|>=2), Arrow keys, double-click toggle (3↔0), and captured-pointer horizontal drag: rubber = sign(dx)*26*|dx|/(|dx|+26*res*1.15), exponential chase dt*28, 16% track pull, stepping every (320 - min(1,(|dx|-10)/86)^1.3*255)/rate ms beyond 10px deadzone (first step primed -160ms). Release snaps back with 2nd-order spring (ratio=0.58+((k-140)/320)*0.2; track shellK=0.9*k, damp=0.78). Each step adds shellVel += dir*30 and thumb tickVel += 1.8 against spring (1-scale)*(360+0.6*k) - tickVel*28; opposing ± fades to 0.35 while active ± nudges ±1.5px / scale 0.92; bounds run sin(t*48)*exp(-t*12)*4.5*dir over 0.34s.
-Digits: Key slots right-to-left (12×28px, 19px font-semibold tabular-nums, wrapper width count*12px eased 220ms), vertical mask (transparent 0%, black 18%–82%, transparent 100%), 24ms carry stagger, duration clamp(130,320,round(360-k*0.52))ms cubic-bezier(0.22,1,0.36,1). Track {current,previous,dir,version} per slot: dir=1 enters translateY(72%→0%) & exits 0%→-72%; dir=-1 swaps signs, with opacity 0↔1, scale 0.92↔1, blur 2.5px↔0.`,
+    prompt: `Build a standalone tactile pill number stepper (default range 0–14, initial 3) with ±1 taps, accelerating hold-to-repeat, rubber-band horizontal drag scrubbing, 2nd-order damped spring snap-back, and per-digit vertical rolling transitions. Every value below comes from the working demo and is a sensible default, not a rigid lock — match my project's theme and controls where they already exist.
+
+0. Start from what exists
+- Inspect my project's stack (framework, CSS setup, icon library, existing form/slider/button primitives, theme tokens, and reduced-motion helper) and tell me briefly what you found.
+- Before editing, ask me one at a time (marking the recommended option): (a) which existing numeric inputs to upgrade vs keeping standalone, (b) min/max bounds and default value, and (c) whether to expose a live tuning bar (only in dev/demo vs hidden). Wait for my go-ahead.
+
+1. Geometry, Theme & States
+- Light studio backdrop (adapt to host surface if dark): radial-gradient from #FFFFFF at top to #F5F5F7 and #EEEEF2; no outer form card or labels unless my layout wraps it.
+- Pill track: 166×46px rounded-full (p-[3px], bg-[rgba(120,120,128,0.12)]), scaling proportionally in compact (92×28px) or medium (124×36px) slots; focus-visible 2px #007AFF outline.
+- ± buttons: 42×40px rounded-full with 16px stroke-1.85 icons — #1D1D1F default, #C7C7CC disabled at bounds, #007AFF active/dragging, #FF3B30 320ms flash when blocked at bounds, hover bg-black/[0.035], pressed bg-black/[0.06].
+- Elevated white thumb: min-w-[58px] h-[40px] px-3.5 rounded-full bg-white, touch-action: none, triple shadow idle (0 3px 8px rgba(0,0,0,0.12), 0 3px 1px rgba(0,0,0,0.04), 0 0 0 0.5px rgba(0,0,0,0.04)), deepening on drag (0 6px 16px rgba(0,0,0,0.14) + subtle layers).
+
+2. Interaction, Timing & Physics (defaults: stiffness 300, resistance 1.0, rate 1.0)
+- Run a rAF simulation with dt clamped <= 0.032s. Support ±1 tap, hold-to-repeat (320ms initial delay, next interval max(58, 170 - stepCount * 14) / rate ms, while leaning thumb ±1.4px and track ±2.2px), mouse wheel (axis |dx|>|dy|?dx:-dy, ignore |delta| < 2), Arrow keys, and double-click toggle (3 ↔ 0).
+- Horizontal drag: call setPointerCapture on pointerdown and prime lastRatchetTs = now - 160ms. Map pointer delta dx to rubber = sign(dx) * 26 * |dx| / (|dx| + 26 * resistance * 1.15); smooth chase thumbX += (rubber - thumbX) * min(1, dt * 28); pull outer track 16% (targetShellX = rubber * 0.16). Beyond a 10px deadzone, step every (320 - min(1, (|dx| - 10) / 86)^1.3 * 255) / rate ms.
+- Release & secondary impulses: snap thumb back via 2nd-order spring (ratio = 0.58 + ((k - 140) / 320) * 0.2, damping = 2 * sqrt(k) * ratio, settle < 0.03px); track spring shellK = 0.9 * k (damping ratio 0.78, settle < 0.02px). Each step adds shellVel += dir * 30 and thumb tickVel += 1.8 against spring (1 - scale) * (360 + 0.6 * k) - tickVel * 28.
+- Glyph avoidance & bounds: fade inactive opposing ± opacity to 1 - pull * 0.65 while nudging active ± outward ±1.5px and scale 1 - pull * 0.08. On blocked step at min/max, shake track via sin(t * 48) * exp(-t * 12) * 4.5 * dir over 0.34s.
+- Autonomous showcase (when idle in preview): smoothly run a 4400ms cycle and yield permanently on the user's first pointer/key/wheel interaction.
+
+3. Digit Rolling Drum
+- Render digits right-to-left keyed by place value (ones=0, tens=1) inside 12×28px overflow-hidden slots (19px font-semibold tracking-[-0.025em] tabular-nums). Animate container width (count * 12px) over 220ms cubic-bezier(0.22, 1, 0.36, 1) so 9 ↔ 10 expands seamlessly.
+- Vertical mask: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%). Track {current, previous, dir, version} per slot with 24ms carry stagger and roll duration clamp(130, 320, round(360 - k * 0.52))ms cubic-bezier(0.22, 1, 0.36, 1): dir=1 enters translateY(72%→0%) & exits 0%→-72%; dir=-1 swaps signs, with opacity 0↔1, scale 0.92↔1, and blur 2.5px↔0.
+
+4. Keep it cheap & Fallbacks
+- Animate only transform and opacity/filter on composited elements; never mutate layout geometry inside rAF. Clear all hold/blocked timers and cancel rAF on unmount or pointercancel/blur.
+- Expose role="spinbutton" with aria-valuemin, aria-valuemax, aria-valuenow. Under prefers-reduced-motion: reduce, disable auto-play, blur, and spring overshoot while keeping instant numeric steps and ± bounds.
+
+5. Check
+- Tapping ±, holding to accelerate, wheeling, Arrow keys, and dragging far outside the 58px thumb all step cleanly and snap smoothly to center.
+- 9 ↔ 10 rolls tens/ones with staggered 24ms timing and smooth width breathing without clipping; hitting 0 or 14 flashes #FF3B30 and shakes gently.
+- Zero active timers/rAF work after unmount, full keyboard reachability, and crisp behavior with reduced motion on.`,
     designNotesZh: [
       "支持单击、长按加速连发，以及按住中间白块左右拖曳连续变速，松手由二阶阻尼弹簧弹回居中。",
       "数字采用逐位垂直滚筒与上下羽化遮罩，24ms 进位错峰，9 ↔ 10 位数宽度平滑伸缩不硬跳。",
@@ -163,8 +190,10 @@ tickScale += tickVel * dt;
 const shake = shakeTime >= 0 ? Math.sin(shakeTime * 48) * Math.exp(-shakeTime * 12) * 4.5 * shakeDir : 0;
 \`\`\`
 
-## Accessibility
-- Expose \`role="spinbutton"\` with \`aria-valuemin\`, \`aria-valuemax\`, \`aria-valuenow\`, keyboard arrow support, wheel stepping, and \`touch-action: none\` on the draggable thumb.`,
+## Accessibility, Performance & Check
+- Expose \`role="spinbutton"\` with \`aria-valuemin\`, \`aria-valuemax\`, \`aria-valuenow\`, Arrow stepping, wheel support, and \`touch-action: none\` on the draggable thumb.
+- Animate composited transforms/blur only, clean up hold/blocked timers and \`rAF\` on unmount, and switch to instant updates under \`prefers-reduced-motion: reduce\`.
+- **Check**: verify pointer capture works beyond thumb bounds, \`9 ↔ 10\` expands smoothly without clipping, bounds flash \`#FF3B30\` + shake, and \`0\` / \`14\` disable states read clearly.`,
   },
   {
     id: "LD-002",
@@ -198,13 +227,34 @@ const shake = shakeTime >= 0 ? Math.sin(shakeTime * 48) * Math.exp(-shakeTime * 
       { key: "tracking", labelZh: "字距补偿", labelEn: "Tracking", min: 0.4, max: 1.8, step: 0.1, defaultValue: 1.0, unit: "×" },
       { key: "leading", labelZh: "行高节奏", labelEn: "Leading", min: 0.75, max: 1.35, step: 0.05, defaultValue: 1.0, unit: "×" },
     ],
-    prompt: `Apply Optical Type Scale & Alignment rules to an editorial or product card in React, TypeScript, and Tailwind CSS on a warm charcoal backdrop (radial-gradient #1B1A18 → #121110 → #0C0B0A).
-Structure a resizable card (default 520px, pointer-captured right edge draggable 270–700px with dx*2 symmetric resize and double-click reset, rounded-[12px], bg-white/[0.018]) with 4 hairline-free typographic slots for the user's own copy:
-1) Micro eyebrow (font-mono uppercase, base*0.74px, #9C978E) with widened positive tracking: (0.065 + scaleNorm*0.025)*trackingMult em (where scaleNorm = (scale - 1.12) / 0.30, default scale=1.28, trackingMult=1.0);
-2) Display headline (#F5F3EE, font-semibold) with size base*(scale^3.05), tightened negative tracking -(0.016 + scaleNorm*0.026)*trackingMult em, compressed leading 1.08 + (leadingMult - 1)*0.22, left optical hang marginLeft: -0.03*(0.6 + 0.4*scaleNorm)em, and text-wrap: balance;
-3) Body paragraph (#C9C4BA, base=15px) strictly clamped to maxWidth: 58ch with lineHeight 1.65*leadingMult and text-wrap: pretty;
-4) Hairline-free tabular-nums mono metadata row (read-time/scope by default, or live scale/measure/leading telemetry when Guides are ON).
-Include a localized Guides toggle (Guides ON/OFF) in #5B86FF/#8CAAFF showing dashed frame bounds (rgba(247,246,243,0.14) idle / #5B86FF active), live tracking/leading badges, and a max 58ch boundary guide when width > 58ch. Smoothly oscillate width 340px↔640px (5200ms cosine cycle) in non-interactive preview mode.`,
+    prompt: `Apply Optical Type Scale & Alignment rules to editorial cards, release notes, or narrative UI blocks so headings tighten optically, micro labels breathe, and reading measure never stretches past 58ch. Every value below comes from the working demo and is a sensible default, not a rigid lock — reuse my existing theme and typography tokens where they exist.
+
+0. Start from what exists
+- Inspect my project's font stack, CSS tokens, typography scale, dark/light surfaces, and existing article/hero/card components, and summarize briefly what you found.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to refactor existing editorial/card headings or build an interactive playground specimen, (b) my base body font size & script (Latin / CJK / mixed), and (c) whether to include an interactive Guides & width-scrubbing overlay (only in dev/demo vs always off in production). Wait for my go-ahead.
+
+1. Visual & Material Tokens (interactive showcase defaults)
+- Deep warm backdrop (adapt cleanly if light theme): radial-gradient #1B1A18 → #121110 → #0C0B0A; hairline-free resizable card (default 520px, draggable 270–700px clamped by min(700, stageWidth - 48), rounded-[12px], bg-white/[0.018]).
+- Borders: 1px solid rgba(247,246,243,0.06) in clean mode; 1px dashed rgba(247,246,243,0.14) (rgba(91,134,255,0.55) while resizing) when Guides are ON.
+- Ink scale: micro eyebrow #9C978E, display headline #F5F3EE, body #C9C4BA, metadata telemetry #8E8980, optical guides/badges #5B86FF & #8CAAFF.
+
+2. Optical Typography & Math (defaults: scale 1.28×, tracking 1.0×, leading 1.0×)
+- Compute baseBodyPx = 15 (proportional in smaller previews), displayPx = round(baseBodyPx * scale^3.05 * 10) / 10, eyebrowPx = max(9, round(baseBodyPx * 0.74 * 10) / 10), and scaleNorm = (scale - 1.12) / 0.30.
+- Inverse tracking compensation: as display scale rises, tighten display tracking negatively to -(0.016 + scaleNorm * 0.026) * trackingMult em while opening micro eyebrow tracking positively to +(0.065 + scaleNorm * 0.025) * trackingMult em.
+- Asymmetric leading & hang: lock display leading tighter than body via 1.08 + (leadingMult - 1) * 0.22 (around 1.2 if setting full-em CJK display headlines); body lineHeight = 1.65 * leadingMult. Hang display headline left margin -0.03 * (0.6 + 0.4 * scaleNorm)em for optical stem alignment.
+- Measure & wrapping: apply text-wrap: balance on headlines, text-wrap: pretty and maxWidth: 58ch on paragraphs, and font-mono tabular-nums on hairline-free footer metadata.
+
+3. Interactive Resize & Guides
+- Provide a pointer-captured right-edge resize handle (symmetric dx * 2 resize, double-click reset 520px, 3×32px thumb growing to 40px #5B86FF on drag) plus a localized Guides ON/OFF pill showing tracking/leading badges and a dashed max 58ch safety boundary whenever container width exceeds 58ch.
+- In non-interactive preview mode, oscillate width smoothly between 340px and 640px over a 5200ms cosine cycle until user interaction.
+
+4. Keep it cheap & Fallbacks
+- Derive all scale/tracking/leading styles directly from pure math in render (no DOM text-box re-measurement loops or layout thrashing). Under prefers-reduced-motion: reduce, stop autonomous width oscillation and keep static default 520px width.
+- On static/production cards without interactive inspection, emit CSS variables (--type-scale, max-w-[58ch], text-balance, tabular-nums) with zero JS overhead.
+
+5. Check
+- Stretching a card from 270px to 700px never stretches body copy beyond 58ch, while headlines stay balanced without orphan single words.
+- Raising Scale visibly tightens headline tracking while opening eyebrow tracking; zero horizontal dividers or cramped borders.`,
     skillMd: `# Optical Type Scale & Alignment
 
 ## When to Use
@@ -238,7 +288,8 @@ const opticalHangEm = -0.03 * (0.6 + scaleNorm * 0.4);
 
 ## Responsive Guide Mechanics
 - Support pointer-captured right-edge width scrubbing (\`270px–700px\` via symmetric \`dx * 2\`, double-click reset \`520px\`, pill handle expanding from \`32px\` \`#F5F3EE/35\` to \`40px\` \`#5B86FF\` while dragging), rendering a dashed \`max 58ch\` right boundary guide whenever container width exceeds \`58ch\`.
-- Expose a localized \`Guides\` toggle (\`ON / OFF\`) and run a \`5200ms\` cosine width sweep (\`340px ↔ 640px\`) in non-interactive preview mode.`,
+- Expose a localized \`Guides\` toggle (\`ON / OFF\`) and run a \`5200ms\` cosine width sweep (\`340px ↔ 640px\`) in non-interactive preview mode; stop all oscillation under \`prefers-reduced-motion: reduce\`.
+- **Check**: verify resizing from \`270px\` to \`700px\` keeps paragraphs capped at \`58ch\`, headlines never wrap orphan single words, and raising \`scale\` tightens headline tracking while opening eyebrow tracking.`,
   },
   {
     id: "LD-003",
@@ -272,9 +323,31 @@ const opticalHangEm = -0.03 * (0.6 + scaleNorm * 0.4);
       { key: "blur", labelZh: "模糊强度", labelEn: "Blur", min: 0, max: 6, step: 0.5, defaultValue: 2.5, unit: "px" },
       { key: "stagger", labelZh: "相邻错峰", labelEn: "Stagger", min: 0, max: 70, step: 5, defaultValue: 25, unit: "ms" },
     ],
-    prompt: `Build a generalized Multilingual Text Morph component supporting any set of languages (e.g., Record<LocaleKey, string> across Chinese, English, Japanese, French, etc.) in React, TypeScript, and Tailwind CSS on a warm paper backdrop (radial-gradient #FBF9F5 → #F1EFE8 → #E7E4DA).
-Visuals & Structure: Top segmented selector pill (bg-black/[0.06] rounded-full p-[3px], active bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)], inactive text-[#6F6C65]); centered white toolbar (flex items-baseline gap-5 rounded-[18px] px-5 py-3.5 bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.05),0_8px_24px_rgba(0,0,0,0.05)]); secondary nav items text-[13.5px] leading-[1.35] (#181715 first, #6F6C65 rest) plus primary pill CTA (bg-[#181715] text-[#FAF8F4] rounded-full px-3.5 py-1.5 text-[13px]); quiet mono telemetry (#7D7970) below showing duration, blur, and stagger. Auto-cycle locales every max(1800, 2100 + durationMs + staggerMs*3)ms until user clicks a language pill.
-MorphLabel Mechanics & Baseline Lock: Accept labels: Record<string, string> + activeKey. Render hidden intrinsic measurement spans (position: absolute; visibility: hidden; white-space: nowrap) for every locale key, measure all widths via getBoundingClientRect() in useLayoutEffect (re-measuring on document.fonts.ready / size change), and ease style.width = widths[activeKey] over durationMs (default 180ms) cubic-bezier(0.22, 1, 0.36, 1) with delay = index * staggerMs (default 25ms). Inside MorphLabel (relative inline-flex items-baseline), keep only the active span relative inline-block and all inactive spans absolute top-0 left-0 so wider languages never push narrower ones off-center. Exit inactive spans via opacity 1→0, blur 0→2.5px, and translateY(idx < activeIdx ? -2px : 2px). Disable transitions cleanly under prefers-reduced-motion: reduce.`,
+    prompt: `Build a generalized Multilingual Text Morph primitive and toolbar supporting any set of languages (Record<LocaleKey, string> across CJK, Latin, Kana, accented European scripts, etc.) so switching languages eases slot widths smoothly, keeps baselines locked, and dissolves with subtle micro-blur and light stagger. Every value below comes from the working demo and is a sensible default, not a rigid lock — match my project's i18n setup and header/toolbar styling.
+
+0. Start from what exists
+- Inspect my project's i18n dictionary structure, font loading setup, header/nav/button components, dark/light theme, and reduced-motion preferences, and summarize briefly what you found.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to wrap all visible nav tabs & action labels or only the locale switcher + header, (b) the target list of languages to support, and (c) whether to keep fixed-width centering for small toggles (EN ↔ 中) while width-easing wider navigation items. Wait for my go-ahead.
+
+1. Visual & Material Tokens (demo showcase defaults)
+- Warm paper canvas (adapt to host canvas when embedded): radial-gradient #FBF9F5 → #F1EFE8 → #E7E4DA; top locale pill (bg-black/[0.06] rounded-full p-[3px], active bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)], inactive #6F6C65, active:scale-[0.96]).
+- Baseline-locked toolbar: flex items-baseline justify-center bg-white rounded-[18px] px-5 py-3.5 gap-5, shadow 0 0 0 0.5px rgba(0,0,0,0.05), 0 8px 24px rgba(0,0,0,0.05). Nav items at 13.5px leading-[1.35] (#181715 first, #6F6C65 secondary); primary pill CTA (bg-[#181715] text-[#FAF8F4] rounded-full px-3.5 py-1.5 text-[13px] leading-[1.35]).
+
+2. MorphLabel Mechanics & Baseline Lock (defaults: duration 180ms, blur 2.5px, stagger 25ms)
+- Accept labels: Record<string, string> + activeKey (and optional easeWidth=true, align="left"|"center").
+- Pre-measure every locale's intrinsic rendered width off-flow (position: absolute; visibility: hidden; white-space: nowrap) via getBoundingClientRect() in useLayoutEffect, and re-measure when document.fonts.ready resolves or typography classes change. Wait until all widths are non-zero before setting explicit pixel width.
+- Apply explicit style.width = widths[activeKey] on the container (relative inline-flex shrink-0 items-baseline whitespace-nowrap), transitioning width over durationMs cubic-bezier(0.22, 1, 0.36, 1) with delay = index * staggerMs.
+- Keep ONLY the active language span in normal flow (relative inline-block) and place all inactive language spans out of flow (absolute top-0 left-0, or inset-x-0 text-center for fixed-width toggles) sharing identical line-height (1.35) — avoid inline-grid overlapping tracks, which stretch shorter active labels off-center or clip neighbors.
+- Short blurred dissolve: keep duration crisp (100–220ms), cross-fade opacity (1↔0), micro-blur (0px↔blurPx), and directional translateY (active 0px; inactive idx < activeIdx ? -2px : 2px — never use big vertical slides).
+
+3. Keep it cheap & Fallbacks
+- Measure widths once per font/label mount (zero continuous rAF polling). Only transform, opacity, blur, and the active slot's explicit width animate during switches.
+- Keep all inactive text spans marked aria-hidden={true} and pointer-events: none so screen readers announce only the active language. Clear auto-cycle intervals on unmount and stop auto-cycling permanently once the user clicks any language option.
+- Under prefers-reduced-motion: reduce, disable width, opacity, transform, and blur transitions cleanly (!transition-none) for instant swaps. Without font metrics/DOM measurement, fall back to a soft 160ms opacity cross-fade with whitespace-nowrap.
+
+4. Check
+- Switching across short CJK (概览, 部品一覧) and longer Latin/French (Components, Composants) keeps constant single-row toolbar height, uniform sibling gaps, zero baseline bobbing, and zero text clipping.
+- Every tab, CTA button, and compact EN ↔ 中 toggle keeps its exact optical alignment; reduced motion swaps instantaneously without console or hydration warnings.`,
     skillMd: `# Multilingual Text Morph
 
 ## When to Use
@@ -321,8 +394,10 @@ MorphLabel Mechanics & Baseline Lock: Accept labels: Record<string, string> + ac
 </span>
 \`\`\`
 
-## Accessibility
-- Keep inactive text marked \`aria-hidden={true}\` so screen readers announce only the active language, disable width/blur motion under \`prefers-reduced-motion: reduce\`, and keep interactive toggle buttons keyboard-focusable.`,
+## Accessibility, Performance & Check
+- Keep inactive text marked \`aria-hidden={true}\` and \`pointer-events: none\` so screen readers announce only the active language.
+- Measure label widths once on mount / \`document.fonts.ready\` (zero continuous polling) and apply \`motion-reduce:!transition-none\` under \`prefers-reduced-motion: reduce\`.
+- **Check**: verify switching across \`中文 / EN / 日本語 / FR\` holds constant toolbar row height, uniform sibling gaps with zero off-center drift, and clean alignment on compact centered toggles.`,
   },
 ];
 

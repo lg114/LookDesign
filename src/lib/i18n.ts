@@ -30,6 +30,8 @@ export const MESSAGES = {
     guidesOff: "标尺 OFF",
     resizeWidthHint: "左右拖拽调整容器宽度（双击重置）",
     exportForAiLabel: "AI 复现与导出",
+    expandDoc: "展开全文",
+    collapseDoc: "收起",
   },
   "en-US": {
     collections: "Collections",
@@ -58,5 +60,7 @@ export const MESSAGES = {
     guidesOff: "Guides OFF",
     resizeWidthHint: "Drag horizontally to resize (double-click to reset)",
     exportForAiLabel: "Export for AI",
+    expandDoc: "Show full",
+    collapseDoc: "Collapse",
   },
 } as const;

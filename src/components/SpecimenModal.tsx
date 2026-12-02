@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Bookmark,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Heart,
   RotateCcw,
@@ -258,19 +260,29 @@ function SkillDocCard({
   label,
   testId,
   copyBtnTestId,
+  expandBtnTestId,
   copied,
+  expanded,
   copyLabel,
   copiedLabel,
+  expandLabel,
+  collapseLabel,
   onCopy,
+  onToggleExpand,
   children,
 }: {
   label: string;
   testId: string;
   copyBtnTestId: string;
+  expandBtnTestId: string;
   copied: boolean;
+  expanded: boolean;
   copyLabel: string;
   copiedLabel: string;
+  expandLabel: string;
+  collapseLabel: string;
   onCopy: () => void;
+  onToggleExpand: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -305,7 +317,34 @@ function SkillDocCard({
           <span>{copied ? copiedLabel : copyLabel}</span>
         </button>
       </div>
-      {children}
+      <div
+        className={expanded ? "relative" : "relative max-h-[86px] overflow-hidden"}
+        style={
+          expanded
+            ? undefined
+            : {
+                maskImage: "linear-gradient(to bottom, black 42%, transparent 100%)",
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, black 42%, transparent 100%)",
+              }
+        }
+      >
+        {children}
+      </div>
+      <button
+        type="button"
+        data-testid={expandBtnTestId}
+        aria-expanded={expanded}
+        onClick={onToggleExpand}
+        className="mt-2.5 inline-flex items-center gap-1 font-sans text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+      >
+        <span>{expanded ? collapseLabel : expandLabel}</span>
+        {expanded ? (
+          <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <ChevronDown className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+        )}
+      </button>
     </section>
   );
 }
@@ -346,6 +385,8 @@ export function SpecimenModal({
   const [params, setParams] = useState<Record<string, number>>({});
   const [copiedSkill, setCopiedSkill] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [promptExpanded, setPromptExpanded] = useState(false);
+  const [skillExpanded, setSkillExpanded] = useState(false);
 
   const t = MESSAGES[locale];
   const controls = specimen?.controls;
@@ -390,6 +431,8 @@ export function SpecimenModal({
     closingRef.current = false;
     setCopiedSkill(false);
     setCopiedPrompt(false);
+    setPromptExpanded(false);
+    setSkillExpanded(false);
     setActiveView("demo");
     setParams(buildDefaultParams(specimen.controls));
 
@@ -991,15 +1034,20 @@ export function SpecimenModal({
                               label="PROMPT"
                               testId="skill-prompt-block"
                               copyBtnTestId="copy-prompt-btn"
+                              expandBtnTestId="expand-prompt-btn"
                               copied={copiedPrompt}
+                              expanded={promptExpanded}
                               copyLabel={t.copyPrompt}
                               copiedLabel={t.copiedPrompt}
+                              expandLabel={t.expandDoc}
+                              collapseLabel={t.collapseDoc}
                               onCopy={() =>
                                 copyText(specimen.prompt!, () => {
                                   setCopiedPrompt(true);
                                   window.setTimeout(() => setCopiedPrompt(false), 1800);
                                 })
                               }
+                              onToggleExpand={() => setPromptExpanded((prev) => !prev)}
                             >
                               <p className="whitespace-pre-line text-[12.5px] leading-[1.65] text-[var(--ink-secondary)] select-text">
                                 {specimen.prompt}
@@ -1012,15 +1060,20 @@ export function SpecimenModal({
                               label="SKILL.md"
                               testId="skill-md-section"
                               copyBtnTestId="copy-skill-btn"
+                              expandBtnTestId="expand-skill-btn"
                               copied={copiedSkill}
+                              expanded={skillExpanded}
                               copyLabel={t.copySkill}
                               copiedLabel={t.copiedSkill}
+                              expandLabel={t.expandDoc}
+                              collapseLabel={t.collapseDoc}
                               onCopy={() =>
                                 copyText(specimen.skillMd!, () => {
                                   setCopiedSkill(true);
                                   window.setTimeout(() => setCopiedSkill(false), 1800);
                                 })
                               }
+                              onToggleExpand={() => setSkillExpanded((prev) => !prev)}
                             >
                               <EditorialSkillReader markdown={specimen.skillMd} />
                             </SkillDocCard>
