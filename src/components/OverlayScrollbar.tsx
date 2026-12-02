@@ -149,11 +149,14 @@ export function OverlayScrollbar({
       el.scrollTop = dragStartScrollTopRef.current + (dy / maxTravel) * maxScroll;
     };
 
-    const onUp = () => {
+    const endDrag = () => {
       draggingRef.current = false;
       setActive(false);
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", endDrag);
+      // Touch interruptions (system gestures, pull-to-refresh, incoming calls) fire
+      // pointercancel instead of pointerup; mirror the cleanup or the listeners leak.
+      window.removeEventListener("pointercancel", endDrag);
       if (!hoveringRef.current) {
         if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
         hideTimerRef.current = window.setTimeout(() => {
@@ -165,7 +168,8 @@ export function OverlayScrollbar({
     };
 
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
   };
 
   if (!scrollable) return null;
