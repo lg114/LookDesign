@@ -292,7 +292,7 @@ function SkillDocCard({
       className="rounded-[12px] bg-white/[0.04] p-4"
     >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[var(--ink-tertiary)]">
+        <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[var(--ink-muted)]">
           {label}
         </span>
         <button
@@ -303,7 +303,7 @@ function SkillDocCard({
         >
           {copied ? (
             <Check
-              className="h-3.5 w-3.5 text-[#30D158]"
+              className="h-3.5 w-3.5 text-[var(--state-copied)]"
               strokeWidth={2}
               aria-hidden="true"
             />

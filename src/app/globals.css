@@ -5,7 +5,6 @@
 
   /* Warm Obsidian Palette — one unified warm temperature (#070706 Canvas + #0F0E0D Surface + #191816 Elevated) */
   --bg-void: #070706;
-  --bg-stage: #070706;
   --bg-surface: #0f0e0d;
   --bg-elevated: #191816;
 
@@ -17,7 +16,6 @@
 
   /* Restrained Spot Accents */
   --accent-cobalt: #5b86ff;
-  --accent-cobalt-fill: #2e5bff;
 
   /* Hairlines & Overlays */
   --hairline-card: rgba(247, 246, 243, 0.08);
