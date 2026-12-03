@@ -30,9 +30,21 @@ export const MESSAGES = {
     guidesOff: "标尺 OFF",
     resizeWidthHint: "左右拖拽调整容器宽度（双击重置）",
     exportForAiLabel: "AI 复现与导出",
+    promptAlignBadge: "先对齐再动手",
+    promptAlignSummary:
+      "粘贴给 Agent 后会先检查现有技术栈并逐项提问确认，优先复用你的项目主题，不会粗暴覆盖样式。",
+    promptAlignSteps: ["盘点技术栈", "逐项提问对齐", "复用现有主题"],
+    skillMdSummary:
+      "结构化规范、Token 与参考实现，适合存入项目规则或 Agent Skill 目录。",
     expandDoc: "展开全文",
     collapseDoc: "收起",
     benchLabel: "样本瀑布流",
+    skipToContent: "跳至主内容",
+    pageHeading: "LookDesign 活体交互标本台",
+    likeSpecimen: (title: string) => `点赞「${title}」`,
+    saveSpecimen: (title: string) => `收藏「${title}」`,
+    expandSpecimen: (title: string) => `放大体验「${title}」`,
+    removeSpecimen: (title: string) => `移出「${title}」`,
   },
   "en-US": {
     collections: "Collections",
@@ -61,8 +73,20 @@ export const MESSAGES = {
     guidesOff: "Guides OFF",
     resizeWidthHint: "Drag horizontally to resize (double-click to reset)",
     exportForAiLabel: "Export for AI",
+    promptAlignBadge: "Align-first",
+    promptAlignSummary:
+      "Inspects your stack and confirms key choices one by one before editing—adapts to your theme instead of overwriting it.",
+    promptAlignSteps: ["Inspect stack", "Confirm choices", "Reuse your theme"],
+    skillMdSummary:
+      "Structured spec, tokens, and reference math for project rules or agent skill folders.",
     expandDoc: "Show full",
     collapseDoc: "Collapse",
     benchLabel: "Specimen bench",
+    skipToContent: "Skip to main content",
+    pageHeading: "LookDesign Live Specimen Bench",
+    likeSpecimen: (title: string) => `Like ${title}`,
+    saveSpecimen: (title: string) => `Save ${title}`,
+    expandSpecimen: (title: string) => `Focus ${title}`,
+    removeSpecimen: (title: string) => `Remove ${title}`,
   },
 } as const;

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 
 interface TactileRatchetStepperProps {
-  /** Interactive mode: true on both homepage bench & detail stage; false in static thumbnails */
+  /** Interactive mode: true inside Focused Stage Demo view; false on homepage bench previews & compact thumbnails */
   interactive?: boolean;
   /** Visual size scale ("stage" in focused modal vs "bench" on homepage grid) */
   large?: boolean;
@@ -638,7 +638,7 @@ export function TactileRatchetStepper({
                 : "h-[30px] min-w-[44px] px-2.5"
           }`}
           style={{
-            touchAction: "none",
+            touchAction: "pan-y",
             boxShadow: isDragging
               ? "0 6px 16px rgba(0, 0, 0, 0.14), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)"
               : "0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)",

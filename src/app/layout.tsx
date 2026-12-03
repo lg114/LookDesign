@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     template: "%s · LookDesign",
   },
   description:
-    "Curated darkroom gallery of high-craft UI interactions, motion demos, and installable frontend Agent Skills.",
+    "Curated darkroom gallery of high-craft UI interactions, motion demos, and align-first frontend Agent Skills.",
 };
 
 export const viewport: Viewport = {

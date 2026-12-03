@@ -43,7 +43,7 @@ export function CollectionsDialog({
     }
   }, [open]);
 
-  // Native cancel + Safari light-dismiss fallback (pointerdown + pointerup outside panel)
+  // Native cancel + feature-detected light-dismiss fallback for browsers without closedby="any" (e.g., Safari)
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -53,6 +53,16 @@ export function CollectionsDialog({
       e.preventDefault();
       onClose();
     };
+
+    dialog.addEventListener("close", handleClose);
+    dialog.addEventListener("cancel", handleCancel);
+
+    if ("closedBy" in HTMLDialogElement.prototype) {
+      return () => {
+        dialog.removeEventListener("close", handleClose);
+        dialog.removeEventListener("cancel", handleCancel);
+      };
+    }
 
     let pressedOutside = false;
     const outsidePanel = (e: PointerEvent) => {
@@ -75,8 +85,6 @@ export function CollectionsDialog({
       pressedOutside = false;
     };
 
-    dialog.addEventListener("close", handleClose);
-    dialog.addEventListener("cancel", handleCancel);
     dialog.addEventListener("pointerdown", onDown);
     dialog.addEventListener("pointerup", onUp);
     return () => {
@@ -175,8 +183,11 @@ export function CollectionsDialog({
                         <button
                           type="button"
                           onClick={() => onRemoveSaved(item.id)}
-                          aria-label={t.remove}
-                          className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--ink-muted)] opacity-70 transition-all hover:text-[var(--ink-primary)] hover:opacity-100"
+                          aria-label={t.removeSpecimen(
+                            locale === "zh-CN" ? item.titleZh : item.titleEn
+                          )}
+                          title={t.remove}
+                          className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--ink-muted)] opacity-70 transition-[color,opacity,transform] hover:text-[var(--ink-primary)] hover:opacity-100 active:scale-[0.92] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         </button>

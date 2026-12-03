@@ -392,7 +392,7 @@ export function OpticalTypeScale({
               publishTelemetry(DEFAULT_WIDTH_PX);
             }}
             className="group absolute top-1/2 -right-3 flex h-14 w-6 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#5B86FF]"
-            style={{ touchAction: "none" }}
+            style={{ touchAction: "pan-y" }}
           >
             <span
               className={`h-8 w-[3px] rounded-full transition-all duration-150 ${

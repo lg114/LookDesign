@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, Heart, Maximize2 } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
@@ -16,8 +16,13 @@ function getColumnCount(width: number): number {
   return 1;
 }
 
-function useResponsiveColumns(): number {
-  const [cols, setCols] = useState(4); // SSR default; corrected on mount
+/**
+ * Returns `null` during SSR & initial hydration so the first paint uses a pure-CSS
+ * responsive grid matching the exact breakpoints (zero mobile/ultrawide column jump),
+ * then upgrades to row-first shortest-column JS masonry after mount.
+ */
+function useResponsiveColumns(): number | null {
+  const [cols, setCols] = useState<number | null>(null);
 
   useEffect(() => {
     const update = () => setCols(getColumnCount(window.innerWidth));
@@ -27,6 +32,25 @@ function useResponsiveColumns(): number {
   }, []);
 
   return cols;
+}
+
+/** Pure-CSS responsive column classes for SSR first paint, clamped to available specimen count. */
+function getSsrGridClasses(count: number): string {
+  const cols =
+    count <= 1
+      ? "grid-cols-1"
+      : count === 2
+        ? "grid-cols-1 min-[640px]:grid-cols-2"
+        : count === 3
+          ? "grid-cols-1 min-[640px]:grid-cols-2 min-[960px]:grid-cols-3"
+          : count === 4
+            ? "grid-cols-1 min-[640px]:grid-cols-2 min-[960px]:grid-cols-3 min-[1280px]:grid-cols-4"
+            : "grid-cols-1 min-[640px]:grid-cols-2 min-[960px]:grid-cols-3 min-[1280px]:grid-cols-4 min-[1920px]:grid-cols-5";
+
+  const gaps =
+    "gap-x-3 gap-y-7 min-[640px]:gap-x-4 min-[960px]:gap-x-[18px] min-[1280px]:gap-x-5 min-[1920px]:gap-x-6";
+
+  return `${cols} ${gaps}`;
 }
 
 /**
@@ -54,6 +78,177 @@ function distributeToShortestColumns<T extends { aspectRatio: number }>(
   return columns;
 }
 
+interface MasonrySpecimenCardProps {
+  specimen: Specimen;
+  locale: Locale;
+  orderIdx: number;
+  isPlaying: boolean;
+  isHiddenDuringExpand: boolean;
+  liked: boolean;
+  saved: boolean;
+  onToggleLike: (id: string) => void;
+  onToggleSave: (id: string) => void;
+  registerCard: (id: string, node: HTMLElement | null) => void;
+  onCardEnter: (id: string) => void;
+  onCardLeave: (id: string) => void;
+  onOpenSpecimen: (specimen: Specimen, sourceRect: DOMRect, invoker: HTMLElement | null) => void;
+}
+
+/**
+ * Isolated bench card owning a stable `articleRef` so `registerCard` only runs on
+ * mount/unmount rather than re-subscribing `IntersectionObserver` on every spotlight tick.
+ */
+const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
+  specimen,
+  locale,
+  orderIdx,
+  isPlaying,
+  isHiddenDuringExpand,
+  liked,
+  saved,
+  onToggleLike,
+  onToggleSave,
+  registerCard,
+  onCardEnter,
+  onCardLeave,
+  onOpenSpecimen,
+}: MasonrySpecimenCardProps) {
+  const t = MESSAGES[locale];
+  const articleRef = useRef<HTMLElement | null>(null);
+  const mediaRef = useRef<HTMLDivElement | null>(null);
+  const titleLinkRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    const node = articleRef.current;
+    if (!node) return;
+    registerCard(specimen.id, node);
+    return () => {
+      registerCard(specimen.id, null);
+    };
+  }, [specimen.id, registerCard]);
+
+  const openWithRect = (invoker: HTMLElement | null) => {
+    const target = mediaRef.current ?? invoker;
+    if (!target) return;
+    onOpenSpecimen(specimen, target.getBoundingClientRect(), invoker);
+  };
+
+  const specimenTitle = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
+
+  return (
+    <article
+      ref={articleRef}
+      onMouseEnter={() => {
+        if (specimen.hasVideo) onCardEnter(specimen.id);
+      }}
+      onMouseLeave={() => {
+        if (specimen.hasVideo) onCardLeave(specimen.id);
+      }}
+      className="bench-vt-card group flex flex-col"
+      style={{
+        viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}`,
+      }}
+    >
+      {/* Preview Canvas — bench runs auto-spotlight preview; clicking opens the interactive Focused Stage */}
+      <div
+        ref={mediaRef}
+        data-specimen-media
+        onClick={() => openWithRect(titleLinkRef.current)}
+        className="relative w-full cursor-pointer overflow-hidden rounded-[14px] border border-[var(--hairline-card)] bg-[var(--bg-surface)] transition-colors duration-150 group-hover:border-[var(--hairline-hover)]"
+        style={{
+          aspectRatio: `${specimen.aspectRatio}`,
+          opacity: isHiddenDuringExpand ? 0 : 1,
+        }}
+      >
+        <div className="pointer-events-none h-full w-full">
+          <SpecimenPreview
+            specimen={specimen}
+            locale={locale}
+            playing={isPlaying}
+            interactive={false}
+          />
+        </div>
+      </div>
+
+      {/* Minimal Single-Line Bench Caption (zero counters, zero IDs) */}
+      <div className="mt-3.5 flex items-center justify-between gap-3 px-0.5">
+        <a
+          ref={titleLinkRef}
+          href={`/s/${specimen.slug}`}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+              return;
+            }
+            e.preventDefault();
+            openWithRect(e.currentTarget);
+          }}
+          className="min-w-0 flex-1 truncate rounded-[4px] text-[14.5px] leading-[1.4] font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-80"
+        >
+          <MorphLabel
+            zh={specimen.titleZh}
+            en={specimen.titleEn}
+            lang={locale}
+            easeWidth={false}
+            delayMs={orderIdx * 25}
+          />
+        </a>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onToggleLike(specimen.id)}
+            aria-label={t.likeSpecimen(specimenTitle)}
+            aria-pressed={liked}
+            title={t.likesLabel}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 active:scale-[0.92] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9 ${
+              liked
+                ? "text-[var(--state-liked)] opacity-100"
+                : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--state-liked)] [@media(hover:none)]:opacity-100"
+            }`}
+          >
+            <Heart
+              className="h-[14px] w-[14px]"
+              strokeWidth={1.65}
+              fill={liked ? "currentColor" : "none"}
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleSave(specimen.id)}
+            aria-label={t.saveSpecimen(specimenTitle)}
+            aria-pressed={saved}
+            title={saved ? t.saved : t.save}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 active:scale-[0.92] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9 ${
+              saved
+                ? "text-[var(--accent-cobalt)] opacity-100"
+                : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)] [@media(hover:none)]:opacity-100"
+            }`}
+          >
+            <Bookmark
+              className="h-[14px] w-[14px]"
+              strokeWidth={1.65}
+              fill={saved ? "currentColor" : "none"}
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => openWithRect(e.currentTarget)}
+            aria-label={t.expandSpecimen(specimenTitle)}
+            title={t.expandStage}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-0 transition-[color,opacity,transform] duration-150 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)] active:scale-[0.92] [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9"
+          >
+            <Maximize2 className="h-[13.5px] w-[13.5px]" strokeWidth={1.65} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+});
+
 interface SpecimenBenchProps {
   specimens: Specimen[];
   locale: Locale;
@@ -71,8 +266,8 @@ interface SpecimenBenchProps {
 
 /**
  * Masonry Specimen Bench:
- * - Row-first shortest-column waterfall so newest specimens stay left-to-right on top.
- * - Live canvases: hovering a video specimen runs its motion on the bench itself.
+ * - Pure-CSS responsive grid on SSR first paint -> row-first shortest-column JS masonry on client.
+ * - Live canvases: hovering a video specimen runs its auto-spotlight preview on the bench itself.
  * - Zero divider lines, zero counters, zero archive IDs, zero visual clutter.
  */
 export function SpecimenBench({
@@ -89,12 +284,13 @@ export function SpecimenBench({
   onCardLeave,
   onOpenSpecimen,
 }: SpecimenBenchProps) {
-  const t = MESSAGES[locale];
   const responsiveCols = useResponsiveColumns();
   // Never leave empty columns behind while the archive is still small.
-  const colCount = Math.max(1, Math.min(responsiveCols, specimens.length));
+  const colCount =
+    responsiveCols === null ? null : Math.max(1, Math.min(responsiveCols, specimens.length));
+
   const columns = useMemo(
-    () => distributeToShortestColumns(specimens, colCount),
+    () => (colCount === null ? null : distributeToShortestColumns(specimens, colCount)),
     [specimens, colCount]
   );
 
@@ -112,6 +308,34 @@ export function SpecimenBench({
       : specimens.length <= 3
         ? "mx-auto w-full max-w-[1320px]"
         : "w-full";
+
+  const renderCard = (specimen: Specimen) => (
+    <MasonrySpecimenCard
+      key={specimen.id}
+      specimen={specimen}
+      locale={locale}
+      orderIdx={orderIndex.get(specimen.id) ?? 0}
+      isPlaying={activeVideoId === specimen.id}
+      isHiddenDuringExpand={hiddenCardId === specimen.id}
+      liked={isLiked(specimen.id)}
+      saved={isSaved(specimen.id)}
+      onToggleLike={onToggleLike}
+      onToggleSave={onToggleSave}
+      registerCard={registerCard}
+      onCardEnter={onCardEnter}
+      onCardLeave={onCardLeave}
+      onOpenSpecimen={onOpenSpecimen}
+    />
+  );
+
+  // SSR & initial hydration frame: responsive CSS grid matches exact breakpoints with zero jump.
+  if (columns === null || colCount === null) {
+    return (
+      <div className={`grid items-start ${widthClass} ${getSsrGridClasses(specimens.length)}`}>
+        {specimens.map(renderCard)}
+      </div>
+    );
+  }
 
   const gapX =
     colCount >= 5
@@ -131,143 +355,7 @@ export function SpecimenBench({
     >
       {columns.map((colItems, colIdx) => (
         <div key={colIdx} className="flex flex-col gap-7">
-          {colItems.map((specimen) => {
-            const liked = isLiked(specimen.id);
-            const saved = isSaved(specimen.id);
-            const isPlaying = activeVideoId === specimen.id;
-            const isHiddenDuringExpand = hiddenCardId === specimen.id;
-
-            const openWithRect = (invoker: HTMLElement | null, mediaNode: HTMLElement | null) => {
-              const target = mediaNode ?? invoker;
-              if (!target) return;
-              onOpenSpecimen(specimen, target.getBoundingClientRect(), invoker);
-            };
-
-            return (
-              <article
-                key={specimen.id}
-                ref={(node) => registerCard(specimen.id, node)}
-                onMouseEnter={() => {
-                  if (specimen.hasVideo) onCardEnter(specimen.id);
-                }}
-                onMouseLeave={() => {
-                  if (specimen.hasVideo) onCardLeave(specimen.id);
-                }}
-                className="group flex flex-col"
-                style={{
-                  viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}`,
-                }}
-              >
-                {/* Preview Canvas — clicking anywhere on the media opens the Focused Stage */}
-                <div
-                  data-specimen-media
-                  onClick={(e) => {
-                    openWithRect(
-                      e.currentTarget.closest("article")?.querySelector("a") ?? null,
-                      e.currentTarget
-                    );
-                  }}
-                  className="relative w-full cursor-pointer overflow-hidden rounded-[14px] border border-[var(--hairline-card)] bg-[var(--bg-surface)] transition-colors duration-150 group-hover:border-[var(--hairline-hover)]"
-                  style={{
-                    aspectRatio: `${specimen.aspectRatio}`,
-                    opacity: isHiddenDuringExpand ? 0 : 1,
-                  }}
-                >
-                  <div className="pointer-events-none h-full w-full">
-                    <SpecimenPreview
-                      specimen={specimen}
-                      locale={locale}
-                      playing={isPlaying}
-                      interactive={false}
-                    />
-                  </div>
-                </div>
-
-                {/* Minimal Single-Line Bench Caption (zero counters, zero IDs) */}
-                <div className="mt-3.5 flex items-center justify-between gap-3 px-0.5">
-                  <a
-                    href={`/s/${specimen.slug}`}
-                    onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                        return;
-                      }
-                      e.preventDefault();
-                      const mediaBox =
-                        e.currentTarget
-                          .closest("article")
-                          ?.querySelector<HTMLElement>("[data-specimen-media]") ?? null;
-                      openWithRect(e.currentTarget, mediaBox);
-                    }}
-                    className="min-w-0 flex-1 truncate rounded-[4px] text-[14.5px] leading-[1.4] font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-80"
-                  >
-                    <MorphLabel
-                      zh={specimen.titleZh}
-                      en={specimen.titleEn}
-                      lang={locale}
-                      easeWidth={false}
-                      delayMs={(orderIndex.get(specimen.id) ?? 0) * 25}
-                    />
-                  </a>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onToggleLike(specimen.id)}
-                      aria-label={t.likesLabel}
-                      title={t.likesLabel}
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-all duration-150 ${
-                        liked
-                          ? "text-[var(--state-liked)] opacity-100"
-                          : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--state-liked)]"
-                      }`}
-                    >
-                      <Heart
-                        className="h-[14px] w-[14px]"
-                        strokeWidth={1.65}
-                        fill={liked ? "currentColor" : "none"}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onToggleSave(specimen.id)}
-                      aria-label={saved ? t.saved : t.save}
-                      title={saved ? t.saved : t.save}
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-all duration-150 ${
-                        saved
-                          ? "text-[var(--accent-cobalt)] opacity-100"
-                          : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)]"
-                      }`}
-                    >
-                      <Bookmark
-                        className="h-[14px] w-[14px]"
-                        strokeWidth={1.65}
-                        fill={saved ? "currentColor" : "none"}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        const mediaBox =
-                          e.currentTarget
-                            .closest("article")
-                            ?.querySelector<HTMLElement>("[data-specimen-media]") ?? null;
-                        openWithRect(e.currentTarget, mediaBox);
-                      }}
-                      aria-label={t.expandStage}
-                      title={t.expandStage}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-0 transition-all duration-150 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)]"
-                    >
-                      <Maximize2 className="h-[13.5px] w-[13.5px]" strokeWidth={1.65} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+          {colItems.map(renderCard)}
         </div>
       ))}
     </div>

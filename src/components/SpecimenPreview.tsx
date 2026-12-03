@@ -1,11 +1,13 @@
 "use client";
 
-import type { ReactElement } from "react";
-import type { Specimen, SpecimenVisualId } from "@/data/specimens";
+import type { ComponentType } from "react";
+import dynamic from "next/dynamic";
+import type {
+  Specimen,
+  SpecimenComponentProps,
+  SpecimenVisualId,
+} from "@/data/specimens";
 import type { Locale } from "@/lib/i18n";
-import { TactileRatchetStepper } from "@/components/specimens/TactileRatchetStepper";
-import { OpticalTypeScale } from "@/components/specimens/OpticalTypeScale";
-import { BilingualTextMorph } from "@/components/specimens/BilingualTextMorph";
 
 interface SpecimenPreviewProps {
   specimen: Specimen;
@@ -23,53 +25,39 @@ interface SpecimenPreviewProps {
   compact?: boolean;
 }
 
-/** Props every authored specimen renderer receives. */
-interface SpecimenRendererProps {
-  specimen: Specimen;
-  locale: Locale;
-  playing: boolean;
-  interactive: boolean;
-  params?: Record<string, number>;
-  large: boolean;
-  compact: boolean;
+function SpecimenChunkFallback() {
+  return <div className="h-full w-full bg-[var(--bg-surface)]" aria-hidden="true" />;
 }
 
 /**
- * Registry of authored specimens: one entry per `SpecimenVisualId`.
- * `Record` keeps this exhaustive, so adding a visual id in `specimens.ts` without
- * wiring a renderer here is a compile-time error — new specimens only touch data + one line.
+ * Code-split registry of authored specimens: one lazy chunk per `SpecimenVisualId`.
+ * `Record` keeps this exhaustive so adding a visual id in `src/specimens/types.ts`
+ * without registering a loader here is a compile-time error.
  */
-const SPECIMEN_RENDERERS: Record<
+const SPECIMEN_COMPONENTS: Record<
   SpecimenVisualId,
-  (props: SpecimenRendererProps) => ReactElement
+  ComponentType<SpecimenComponentProps>
 > = {
-  "tactile-ratchet-stepper": (props) => (
-    <TactileRatchetStepper
-      interactive={props.interactive}
-      large={props.large}
-      playing={props.playing}
-      compact={props.compact}
-      params={props.params}
-    />
+  "tactile-ratchet-stepper": dynamic(
+    () =>
+      import("@/specimens/tactile-ratchet-stepper/TactileRatchetStepper").then(
+        (m) => m.TactileRatchetStepper
+      ),
+    { loading: SpecimenChunkFallback }
   ),
-  "optical-type-scale": (props) => (
-    <OpticalTypeScale
-      interactive={props.interactive}
-      large={props.large}
-      playing={props.playing}
-      compact={props.compact}
-      locale={props.locale}
-      params={props.params}
-    />
+  "optical-type-scale": dynamic(
+    () =>
+      import("@/specimens/optical-type-scale/OpticalTypeScale").then(
+        (m) => m.OpticalTypeScale
+      ),
+    { loading: SpecimenChunkFallback }
   ),
-  "bilingual-text-morph": (props) => (
-    <BilingualTextMorph
-      interactive={props.interactive}
-      large={props.large}
-      playing={props.playing}
-      compact={props.compact}
-      params={props.params}
-    />
+  "bilingual-text-morph": dynamic(
+    () =>
+      import("@/specimens/bilingual-text-morph/BilingualTextMorph").then(
+        (m) => m.BilingualTextMorph
+      ),
+    { loading: SpecimenChunkFallback }
   ),
 };
 
@@ -86,11 +74,10 @@ export function SpecimenPreview({
   large = false,
   compact = false,
 }: SpecimenPreviewProps) {
-  const Renderer = SPECIMEN_RENDERERS[specimen.visualId];
+  const Component = SPECIMEN_COMPONENTS[specimen.visualId];
 
   return (
-    <Renderer
-      specimen={specimen}
+    <Component
       locale={locale}
       playing={playing}
       interactive={interactive && !compact}

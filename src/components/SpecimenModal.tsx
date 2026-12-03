@@ -11,7 +11,14 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
-import type { Specimen, SpecimenControl } from "@/data/specimens";
+import {
+  getCachedSpecimenDocs,
+  hasAlignFirstProtocol,
+  loadSpecimenDocs,
+  type Specimen,
+  type SpecimenControl,
+  type SpecimenDocs,
+} from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
@@ -255,9 +262,60 @@ function EditorialSkillReader({ markdown }: { markdown: string }) {
   );
 }
 
+/** Structured preview for Agent prompts — highlights numbered phases (e.g. "0. Start from what exists") while keeping raw copy verbatim */
+function PromptPreview({ prompt }: { prompt: string }) {
+  const lines = prompt.split("\n");
+  const blocks: React.ReactNode[] = [];
+
+  lines.forEach((raw, idx) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const isPhaseZero = trimmed.startsWith("0.");
+      blocks.push(
+        <div
+          key={idx}
+          className={`pt-2.5 text-[12.5px] font-medium first:pt-0 ${
+            isPhaseZero ? "text-[var(--ink-primary)]" : "text-[var(--ink-body)]"
+          }`}
+        >
+          {trimmed}
+        </div>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("- ")) {
+      blocks.push(
+        <div key={idx} className="flex gap-2">
+          <span
+            aria-hidden="true"
+            className="mt-[8.5px] h-[3px] w-[3px] shrink-0 rounded-full bg-white/30"
+          />
+          <span className="min-w-0 flex-1">{trimmed.slice(2)}</span>
+        </div>
+      );
+      return;
+    }
+
+    blocks.push(<p key={idx}>{trimmed}</p>);
+  });
+
+  return (
+    <div className="space-y-1.5 text-[12.5px] leading-[1.65] text-[var(--ink-secondary)] select-text">
+      {blocks}
+    </div>
+  );
+}
+
 /** Unified archival document card shared by PROMPT and SKILL.md inside the Skill drawer */
 function SkillDocCard({
   label,
+  badge,
+  summary,
+  summaryTone = "body",
+  steps,
   testId,
   copyBtnTestId,
   expandBtnTestId,
@@ -272,6 +330,10 @@ function SkillDocCard({
   children,
 }: {
   label: string;
+  badge?: string;
+  summary?: string;
+  summaryTone?: "body" | "muted";
+  steps?: readonly string[];
   testId: string;
   copyBtnTestId: string;
   expandBtnTestId: string;
@@ -287,19 +349,32 @@ function SkillDocCard({
 }) {
   return (
     <section
-      aria-label={label}
       data-testid={testId}
       className="rounded-[12px] bg-white/[0.04] p-4"
     >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[var(--ink-muted)]">
-          {label}
-        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[var(--ink-muted)]">
+            {label}
+          </span>
+          {badge ? (
+            <span
+              data-testid="prompt-align-badge"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-cobalt)]/[0.12] px-2 py-[2px] text-[11px] font-medium text-[var(--ink-body)]"
+            >
+              <span
+                aria-hidden="true"
+                className="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--accent-cobalt)]"
+              />
+              <span>{badge}</span>
+            </span>
+          ) : null}
+        </div>
         <button
           type="button"
           data-testid={copyBtnTestId}
           onClick={onCopy}
-          className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-white/[0.08] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-white/[0.14]"
+          className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-white/[0.08] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 hover:bg-white/[0.14] active:scale-[0.96]"
         >
           {copied ? (
             <Check
@@ -317,6 +392,41 @@ function SkillDocCard({
           <span>{copied ? copiedLabel : copyLabel}</span>
         </button>
       </div>
+      {summary || (steps && steps.length > 0) ? (
+        <div
+          data-testid={steps && steps.length > 0 ? "prompt-align-protocol" : undefined}
+          className="mb-3.5 space-y-2"
+        >
+          {summary ? (
+            <p
+              className={`text-[12.5px] leading-[1.58] ${
+                summaryTone === "muted"
+                  ? "text-[var(--ink-muted)]"
+                  : "text-[var(--ink-body)]"
+              }`}
+            >
+              {summary}
+            </p>
+          ) : null}
+          {steps && steps.length > 0 ? (
+            <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[var(--ink-secondary)]">
+              {steps.map((step, idx) => (
+                <li key={step} className="inline-flex items-center gap-1.5">
+                  {idx > 0 ? (
+                    <span aria-hidden="true" className="text-white/25">
+                      →
+                    </span>
+                  ) : null}
+                  <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent-cobalt)]">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </div>
+      ) : null}
       <div
         className={expanded ? "relative" : "relative max-h-[86px] overflow-hidden"}
         style={
@@ -383,6 +493,7 @@ export function SpecimenModal({
   });
 
   const [params, setParams] = useState<Record<string, number>>({});
+  const [loadedDocs, setLoadedDocs] = useState<SpecimenDocs | null>(null);
   const [copiedSkill, setCopiedSkill] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
@@ -391,9 +502,39 @@ export function SpecimenModal({
   const t = MESSAGES[locale];
   const controls = specimen?.controls;
   const hasControls = Boolean(controls && controls.length > 0);
-  const hasPrompt = Boolean(specimen?.prompt);
-  const hasSkill = Boolean(specimen?.skillMd || specimen?.prompt);
+  const resolvedPrompt = loadedDocs?.prompt ?? specimen?.prompt;
+  const resolvedSkillMd = loadedDocs?.skillMd ?? specimen?.skillMd;
+  const hasPrompt = Boolean(resolvedPrompt);
+  const hasAlignProtocol = specimen ? hasAlignFirstProtocol(specimen, loadedDocs) : false;
+  const hasSkill = Boolean(specimen?.hasDocs || resolvedSkillMd || resolvedPrompt);
   const isSkillView = activeView === "skill";
+
+  // Lazy-load the specimen's Prompt / SKILL.md chunk as soon as the stage opens
+  // so the homepage stays slim while switching Demo -> Skill remains instant.
+  useEffect(() => {
+    if (!specimen) {
+      setLoadedDocs(null);
+      return;
+    }
+    const cached = getCachedSpecimenDocs(specimen.visualId);
+    setLoadedDocs(cached);
+    if (cached || (!specimen.hasDocs && !specimen.prompt && !specimen.skillMd)) {
+      return;
+    }
+
+    let cancelled = false;
+    loadSpecimenDocs(specimen)
+      .then((docs) => {
+        if (!cancelled) setLoadedDocs(docs);
+      })
+      .catch(() => {
+        // Ignore transient chunk load errors; inline fallback (if any) still renders
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [specimen]);
 
   const isParamsModified = useMemo(() => {
     if (!controls || controls.length === 0) return false;
@@ -550,7 +691,7 @@ export function SpecimenModal({
     timersRef.current.push(tDone);
   }, [specimen, fadeOnlyMode, getLiveOriginRect, clearTimers, onRequestClose]);
 
-  // Intercept native Esc / cancel + light-dismiss outside interactive HUD & stage
+  // Intercept native Esc / cancel + feature-detected light-dismiss fallback for browsers without closedby="any"
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -559,6 +700,14 @@ export function SpecimenModal({
       e.preventDefault();
       triggerClose();
     };
+
+    dialog.addEventListener("cancel", handleCancel);
+
+    if ("closedBy" in HTMLDialogElement.prototype) {
+      return () => {
+        dialog.removeEventListener("cancel", handleCancel);
+      };
+    }
 
     const isInsideRect = (x: number, y: number, el: HTMLElement | null) => {
       if (!el) return false;
@@ -586,7 +735,6 @@ export function SpecimenModal({
       pressedOutside = false;
     };
 
-    dialog.addEventListener("cancel", handleCancel);
     dialog.addEventListener("pointerdown", handlePointerDown);
     dialog.addEventListener("pointerup", handlePointerUp);
     return () => {
@@ -738,8 +886,9 @@ export function SpecimenModal({
           type="button"
           onClick={onToggleLike}
           aria-label={t.likesLabel}
+          aria-pressed={isLiked}
           title={t.likesLabel}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-[0.92] ${
             isLiked
               ? "text-[var(--state-liked)]"
               : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
@@ -756,9 +905,10 @@ export function SpecimenModal({
         <button
           type="button"
           onClick={onToggleSave}
-          aria-label={isSaved ? t.saved : t.save}
+          aria-label={t.save}
+          aria-pressed={isSaved}
           title={isSaved ? t.saved : t.save}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-[0.92] ${
             isSaved
               ? "text-[var(--accent-cobalt)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
@@ -836,6 +986,11 @@ export function SpecimenModal({
     >
       {boxRect ? (
         <>
+          {/* Centralized polite live region inside active modal (never inside inert DOM) */}
+          <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {copiedPrompt ? t.copiedPrompt : copiedSkill ? t.copiedSkill : ""}
+          </span>
+
           {/* ==================== DESKTOP FLOATING TOP HUD (CONSTANT WIDTH MATCHING STAGE) ==================== */}
           {!metrics.isMobile ? (
             <header
@@ -987,7 +1142,7 @@ export function SpecimenModal({
                         className="overlay-scroll-native h-full overflow-y-auto overscroll-contain px-6 pt-1 pb-10 md:px-7"
                       >
                         {intro || (highlights && highlights.length > 0) ? (
-                          <section aria-label="Overview" className="mb-7">
+                          <section className="mb-7">
                             {intro ? (
                               <p
                                 data-testid="skill-intro"
@@ -1029,9 +1184,12 @@ export function SpecimenModal({
                         </h3>
 
                         <div className="space-y-4">
-                          {hasPrompt && specimen.prompt ? (
+                          {hasPrompt && resolvedPrompt ? (
                             <SkillDocCard
                               label="PROMPT"
+                              badge={hasAlignProtocol ? t.promptAlignBadge : undefined}
+                              summary={hasAlignProtocol ? t.promptAlignSummary : undefined}
+                              steps={hasAlignProtocol ? t.promptAlignSteps : undefined}
                               testId="skill-prompt-block"
                               copyBtnTestId="copy-prompt-btn"
                               expandBtnTestId="expand-prompt-btn"
@@ -1042,22 +1200,22 @@ export function SpecimenModal({
                               expandLabel={t.expandDoc}
                               collapseLabel={t.collapseDoc}
                               onCopy={() =>
-                                copyText(specimen.prompt!, () => {
+                                copyText(resolvedPrompt, () => {
                                   setCopiedPrompt(true);
                                   window.setTimeout(() => setCopiedPrompt(false), 1800);
                                 })
                               }
                               onToggleExpand={() => setPromptExpanded((prev) => !prev)}
                             >
-                              <p className="whitespace-pre-line text-[12.5px] leading-[1.65] text-[var(--ink-secondary)] select-text">
-                                {specimen.prompt}
-                              </p>
+                              <PromptPreview prompt={resolvedPrompt} />
                             </SkillDocCard>
                           ) : null}
 
-                          {specimen.skillMd ? (
+                          {resolvedSkillMd ? (
                             <SkillDocCard
                               label="SKILL.md"
+                              summary={t.skillMdSummary}
+                              summaryTone="muted"
                               testId="skill-md-section"
                               copyBtnTestId="copy-skill-btn"
                               expandBtnTestId="expand-skill-btn"
@@ -1068,14 +1226,14 @@ export function SpecimenModal({
                               expandLabel={t.expandDoc}
                               collapseLabel={t.collapseDoc}
                               onCopy={() =>
-                                copyText(specimen.skillMd!, () => {
+                                copyText(resolvedSkillMd, () => {
                                   setCopiedSkill(true);
                                   window.setTimeout(() => setCopiedSkill(false), 1800);
                                 })
                               }
                               onToggleExpand={() => setSkillExpanded((prev) => !prev)}
                             >
-                              <EditorialSkillReader markdown={specimen.skillMd} />
+                              <EditorialSkillReader markdown={resolvedSkillMd} />
                             </SkillDocCard>
                           ) : null}
                         </div>

@@ -82,10 +82,10 @@ export function LookDesignLogo({
 
   return (
     <span
+      aria-hidden="true"
       className={`inline-flex items-baseline leading-none text-[var(--ink-primary)] select-none ${textClass}`}
-      aria-label="LookDesign"
     >
-      <span aria-hidden="true">L</span>
+      <span>L</span>
       <svg
         ref={eyesRef}
         width={svgWidth}
