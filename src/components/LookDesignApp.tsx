@@ -2,15 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Bookmark } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import { SPECIMENS, type Specimen } from "@/data/specimens";
-import { useCollections } from "@/hooks/useCollections";
+import { useLikes } from "@/hooks/useLikes";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
 import { MESSAGES, type FilterCategory, type Locale } from "@/lib/i18n";
 import { SpecimenBench } from "@/components/SpecimenBench";
 import { SpecimenModal, type ModalRect } from "@/components/SpecimenModal";
-import { CollectionsDialog } from "@/components/CollectionsDialog";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
+import { OpticalLightField } from "@/components/OpticalLightField";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 import { MorphLabel } from "@/components/MorphLabel";
 
@@ -59,12 +59,37 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     return SPECIMENS.find((s) => s.slug === initialSpecimenSlug || s.id === initialSpecimenSlug) ?? null;
   });
   const [modalSourceRect, setModalSourceRect] = useState<ModalRect | null>(null);
-  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const invokerRef = useRef<HTMLElement | null>(null);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
+  const benchSectionRef = useRef<HTMLElement | null>(null);
 
-  const collections = useCollections();
+  const handleScrollToBench = useCallback(() => {
+    const container = feedScrollRef.current;
+    const target = benchSectionRef.current;
+    if (!container || !target) return;
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const top = Math.max(0, target.offsetTop - 64);
+    container.scrollTo({
+      top,
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = feedScrollRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      const next = el.scrollTop > 20;
+      setIsScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const likes = useLikes();
 
   // Resolve client locale after hydration so server and initial client trees stay 100% consistent.
   useEffect(() => {
@@ -73,6 +98,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
       setLocale(resolved);
     }
     document.documentElement.lang = resolved;
+    document.documentElement.dataset.ready = "1";
   }, []);
 
   // Keep <html lang> in sync whenever the user toggles locale.
@@ -111,7 +137,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   );
 
   const spotlight = useSpotlightPlayer({
-    suspended: Boolean(activeSpecimen) || collectionsOpen,
+    suspended: Boolean(activeSpecimen),
     videoSpecimenIds,
     scrollContainerRef: feedScrollRef,
   });
@@ -158,13 +184,6 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
     []
   );
 
-  const handleOpenFromCollections = useCallback((specimen: Specimen) => {
-    invokerRef.current = null;
-    setModalSourceRect(null);
-    setActiveSpecimen(specimen);
-    window.history.pushState({ specimenSlug: specimen.slug }, "", `/s/${specimen.slug}`);
-  }, []);
-
   const handleCloseModal = useCallback(() => {
     setActiveSpecimen(null);
     setModalSourceRect(null);
@@ -201,13 +220,8 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
   const activeCategoryLabel =
     filterTabs.find((tab) => tab.id === category)?.label ?? t.filterAll;
 
-  const validSavedCount = useMemo(
-    () => collections.savedIds.filter((id) => SPECIMENS.some((s) => s.id === id)).length,
-    [collections.savedIds]
-  );
-
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
       {/* Keyboard Skip Link (WCAG 2.4.1) */}
       <a
         href="#specimen-bench-main"
@@ -216,168 +230,193 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         {t.skipToContent}
       </a>
 
-      {/* Ultra-Clean Header: Wordmark + 4 Pure Category Tabs + Collections + Locale (Zero Fake Login) */}
-      <header className="z-30 shrink-0 bg-[var(--bg-void)]">
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:min-h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10 min-[1920px]:max-w-[2240px]">
-          {/* Left: 02 Optical Wordmark */}
-          <div className="order-1 flex min-h-12 items-center md:h-full md:justify-self-start">
-            <button
-              type="button"
-              onClick={() => {
-                handleCategoryChange("all");
-                feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              aria-label="LookDesign"
-              className="inline-flex items-center rounded-[4px] py-1"
-            >
-              <LookDesignLogo interactive size="md" />
-            </button>
-          </div>
-
-          {/* Center: Minimal Optical Dot Filter */}
-          <nav
-            aria-label={t.categoryFilterLabel}
-            className="no-scrollbar order-3 flex min-h-10 w-full items-center overflow-x-auto md:order-2 md:h-full md:w-auto md:justify-self-center"
-          >
-            <div className="relative flex h-full items-center gap-6 md:gap-7">
-              {filterTabs.map((tab, idx) => {
-                const active = category === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => handleCategoryChange(tab.id)}
-                    className={`relative flex h-full shrink-0 items-center text-[13.5px] font-medium transition-colors duration-150 ${
-                      active
-                        ? "text-[var(--ink-primary)]"
-                        : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
-                    }`}
-                  >
-                    <MorphLabel
-                      zh={tab.zh}
-                      en={tab.en}
-                      lang={locale}
-                      delayMs={idx * 22}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-
-          {/* Right: Collections + Quiet Locale Toggle */}
-          <div className="order-2 flex min-h-12 items-center gap-3 md:order-3 md:h-full md:gap-4 md:justify-self-end">
-            <button
-              type="button"
-              onClick={() => setCollectionsOpen(true)}
-              aria-label={
-                validSavedCount > 0
-                  ? `${t.collections} (${validSavedCount})`
-                  : t.collections
-              }
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-1.5 text-[13.5px] font-medium text-[var(--ink-secondary)] transition-[color,transform] duration-150 ease-out hover:text-[var(--ink-primary)] enabled:active:scale-[0.96] tabular-nums"
-            >
-              <Bookmark
-                className="h-[15.5px] w-[15.5px] shrink-0"
-                strokeWidth={1.6}
-                aria-hidden="true"
-              />
-              <span className="hidden md:inline-flex md:items-baseline">
-                <MorphLabel
-                  zh={MESSAGES["zh-CN"].collections}
-                  en={MESSAGES["en-US"].collections}
-                  lang={locale}
-                  delayMs={20}
-                />
-              </span>
-              {validSavedCount > 0 ? (
-                <>
-                  <span className="text-[12px] text-[var(--ink-primary)] md:hidden">
-                    {validSavedCount}
-                  </span>
-                  <span className="hidden text-[var(--ink-muted)] md:inline">
-                    ({validSavedCount})
-                  </span>
-                </>
-              ) : null}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
-              aria-label={t.toggleLanguageLabel}
-              className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] hover:text-[var(--ink-primary)] enabled:active:scale-[0.96]"
-            >
-              <MorphLabel
-                zh="EN"
-                en="中"
-                lang={locale}
-                easeWidth={false}
-                align="center"
-                className="w-full"
-              />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Dedicated Scrollable Bench Viewport */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        {/* Scrollable Bench viewport: focusable so keyboard users can scroll (arrow/PageDown)
-            before they reach the first card; `body { overflow: hidden }` otherwise traps them. */}
+      {/* Dedicated Scrollable Viewport: silk upper intro scrolls naturally above the dark specimen bench */}
+      <div className="relative z-10 min-h-0 flex-1 overflow-hidden">
         <div
           ref={feedScrollRef}
           tabIndex={0}
           role="region"
           aria-label={t.benchLabel}
-          className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain scroll-pt-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)]"
+          className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain scroll-pt-20 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)]"
         >
-          <main
-            id="specimen-bench-main"
-            tabIndex={-1}
-            className="mx-auto flex w-full max-w-[1520px] flex-1 flex-col px-4 pt-6 pb-20 focus:outline-none sm:px-6 md:px-10 md:pt-8 md:pb-24 min-[1920px]:max-w-[2240px]"
-          >
-            <h1 className="sr-only">{t.pageHeading}</h1>
-            <div className="w-full">
-            {filteredSpecimens.length === 0 ? (
-              <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
-                <p className="text-[14px] text-[var(--ink-muted)]">
-                  {SPECIMENS.length === 0
-                    ? t.emptyArchiveTitle
-                    : t.emptyCategoryTitle(activeCategoryLabel)}
-                </p>
-                {SPECIMENS.length > 0 && category !== "all" ? (
-                  <button
-                    type="button"
-                    onClick={() => handleCategoryChange("all")}
-                    className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] hover:border-white/30"
-                  >
-                    {t.viewAllSpecimens}
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <SpecimenBench
-                specimens={filteredSpecimens}
-                locale={locale}
-                activeVideoId={spotlight.activeId}
-                hiddenCardId={activeSpecimen && modalSourceRect ? activeSpecimen.id : null}
-                isLiked={collections.isLiked}
-                onToggleLike={collections.toggleLike}
-                isSaved={collections.isSaved}
-                onToggleSave={collections.toggleSave}
-                registerCard={spotlight.registerCard}
-                onCardEnter={spotlight.onCardEnter}
-                onCardLeave={spotlight.onCardLeave}
-                onOpenSpecimen={handleOpenFromBench}
-              />
-            )}
+          <div className="relative flex min-h-full flex-col">
+            {/* Full-Viewport First-Screen Cobalt Silk Field; fades smoothly to #070706 at 100dvh before Screen 2 */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-0 h-dvh">
+              <OpticalLightField suspended={Boolean(activeSpecimen)} />
             </div>
-          </main>
+
+            {/* Minimal Sticky Top Bar: Wordmark + Locale with feathered, borderless scroll fade */}
+            <header className="sticky top-0 z-30 shrink-0">
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-x-0 top-0 -bottom-6 -z-10 backdrop-blur-md transition-opacity duration-300 ${
+                  isScrolled ? "opacity-100" : "opacity-0"
+                }`}
+                style={{
+                  background:
+                    "linear-gradient(to bottom, rgba(7, 7, 6, 0.86) 0%, rgba(7, 7, 6, 0.54) 56%, rgba(7, 7, 6, 0) 100%)",
+                  maskImage:
+                    "linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0) 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0) 100%)",
+                }}
+              />
+              <div className="mx-auto flex h-16 max-w-[1520px] items-center justify-between px-4 sm:px-6 md:px-10 min-[1920px]:max-w-[2240px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleCategoryChange("all");
+                    feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  aria-label="LookDesign"
+                  className="inline-flex items-center rounded-[4px] py-1"
+                >
+                  <LookDesignLogo interactive size="md" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
+                  aria-label={t.toggleLanguageLabel}
+                  className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-secondary)] drop-shadow-[0_1px_8px_rgba(7,7,6,0.55)] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-[var(--ink-primary)] enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                >
+                  <MorphLabel
+                    zh="EN"
+                    en="中"
+                    lang={locale}
+                    easeWidth={false}
+                    align="center"
+                    className="w-full"
+                  />
+                </button>
+              </div>
+            </header>
+
+            {/* Screen 1: Full-Viewport Landing Hero over the Flowing Cobalt Silk Field */}
+            <section className="relative z-10 mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-[1520px] flex-col items-center justify-center px-4 pb-16 text-center sm:px-6 md:px-10 md:pb-20 min-[1920px]:max-w-[2240px]">
+              <h1
+                className="hero-enter max-w-[920px] text-[38px] font-semibold tracking-[-0.036em] leading-[1.08] text-[var(--ink-primary)] drop-shadow-[0_2px_24px_rgba(7,7,6,0.55)] text-balance sm:text-[54px] md:text-[66px] lg:text-[74px]"
+                style={{ animationDelay: "0ms" }}
+              >
+                <span className="block">{t.heroTitleLine1}</span>
+                <span className="mt-1 block text-[#DDE6FF]">{t.heroTitleLine2}</span>
+              </h1>
+
+              <p
+                className="hero-enter mt-5 max-w-[580px] text-[15px] leading-[1.68] text-[#D7D4CD] drop-shadow-[0_1px_14px_rgba(7,7,6,0.72)] text-pretty sm:mt-6 sm:text-[17px]"
+                style={{ animationDelay: "70ms" }}
+              >
+                {t.heroSubtitle}
+              </p>
+
+              <div
+                className="hero-enter mt-9 flex items-center justify-center sm:mt-10"
+                style={{ animationDelay: "140ms" }}
+              >
+                <button
+                  type="button"
+                  onClick={handleScrollToBench}
+                  className="group inline-flex h-11 items-center gap-2 rounded-full bg-[#F7F6F3] px-6 text-[14px] font-medium text-[#070706] shadow-[0_12px_34px_rgba(91,134,255,0.24)] transition-[background-color,transform,box-shadow] duration-150 ease-out hover:-translate-y-[1px] hover:bg-white hover:shadow-[0_14px_38px_rgba(91,134,255,0.34)] enabled:active:translate-y-0 enabled:active:scale-[0.97]"
+                >
+                  <span>{t.heroCta}</span>
+                  <ArrowDown
+                    className="h-4 w-4 transition-transform duration-150 ease-out group-hover:translate-y-[2px]"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </section>
+
+            {/* Screen 2: Specimen Bench Toolbar & Gallery on clean solid #070706 ground */}
+            <main
+              ref={benchSectionRef}
+              id="specimen-bench-main"
+              tabIndex={-1}
+              className="relative z-10 mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-[1520px] flex-1 flex-col scroll-mt-16 px-4 pt-8 pb-24 focus:outline-none sm:px-6 md:px-10 md:pt-10 md:pb-28 min-[1920px]:max-w-[2240px]"
+            >
+              {/* Category Filter Bar + Quiet Specimen Count */}
+              <div className="flex items-center justify-between gap-4 border-b border-white/[0.08]">
+                <nav
+                  aria-label={t.categoryFilterLabel}
+                  className="no-scrollbar flex items-center overflow-x-auto"
+                >
+                  <div className="relative flex items-center gap-6 md:gap-7">
+                    {filterTabs.map((tab, idx) => {
+                      const active = category === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleCategoryChange(tab.id)}
+                          className={`relative flex min-h-11 shrink-0 items-center pb-1 text-[13.5px] font-medium transition-colors duration-150 ${
+                            active
+                              ? "text-[var(--ink-primary)]"
+                              : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
+                          }`}
+                        >
+                          <MorphLabel
+                            zh={tab.zh}
+                            en={tab.en}
+                            lang={locale}
+                            delayMs={idx * 22}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute bottom-1.5 left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-[var(--accent-cobalt)] transition-[opacity,transform] duration-150 ease-out ${
+                              active ? "scale-100 opacity-100" : "scale-50 opacity-0"
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </nav>
+
+                <span className="hidden shrink-0 pb-1 font-mono text-[12px] text-[var(--ink-muted)] tabular-nums sm:inline">
+                  {t.specimenCount(filteredSpecimens.length)}
+                </span>
+              </div>
+
+              <div className="w-full pt-7 md:pt-8">
+                {filteredSpecimens.length === 0 ? (
+                  <div className="flex min-h-[45vh] flex-col items-center justify-center text-center">
+                    <p className="text-[14px] text-[var(--ink-muted)]">
+                      {SPECIMENS.length === 0
+                        ? t.emptyArchiveTitle
+                        : t.emptyCategoryTitle(activeCategoryLabel)}
+                    </p>
+                    {SPECIMENS.length > 0 && category !== "all" ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCategoryChange("all")}
+                        className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] hover:border-white/30"
+                      >
+                        {t.viewAllSpecimens}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <SpecimenBench
+                    specimens={filteredSpecimens}
+                    locale={locale}
+                    activeVideoId={spotlight.activeId}
+                    hiddenCardId={activeSpecimen && modalSourceRect ? activeSpecimen.id : null}
+                    isLiked={likes.isLiked}
+                    onToggleLike={likes.toggleLike}
+                    registerCard={spotlight.registerCard}
+                    onCardEnter={spotlight.onCardEnter}
+                    onCardLeave={spotlight.onCardLeave}
+                    onOpenSpecimen={handleOpenFromBench}
+                  />
+                )}
+              </div>
+            </main>
+          </div>
         </div>
 
-        {/* Auto-hiding Floating Overlay Scrollbar scoped strictly to bench area */}
+        {/* Auto-hiding Floating Overlay Scrollbar scoped strictly to bench viewport */}
         <OverlayScrollbar scrollRef={feedScrollRef} insetY={8} />
       </div>
 
@@ -387,26 +426,11 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
         sourceRect={modalSourceRect}
         getLiveOriginRect={getLiveOriginRect}
         locale={locale}
-        isLiked={activeSpecimen ? collections.isLiked(activeSpecimen.id) : false}
-        isSaved={activeSpecimen ? collections.isSaved(activeSpecimen.id) : false}
+        isLiked={activeSpecimen ? likes.isLiked(activeSpecimen.id) : false}
         onToggleLike={() => {
-          if (activeSpecimen) collections.toggleLike(activeSpecimen.id);
-        }}
-        onToggleSave={() => {
-          if (activeSpecimen) collections.toggleSave(activeSpecimen.id);
+          if (activeSpecimen) likes.toggleLike(activeSpecimen.id);
         }}
         onRequestClose={handleCloseModal}
-      />
-
-      {/* LocalStorage Collections Panel */}
-      <CollectionsDialog
-        open={collectionsOpen}
-        locale={locale}
-        specimens={SPECIMENS}
-        savedIds={collections.savedIds}
-        onClose={() => setCollectionsOpen(false)}
-        onRemoveSaved={collections.removeSaved}
-        onOpenSpecimen={handleOpenFromCollections}
       />
     </div>
   );

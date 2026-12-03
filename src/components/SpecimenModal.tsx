@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bookmark,
   Check,
   ChevronDown,
   ChevronUp,
@@ -37,9 +36,7 @@ interface SpecimenModalProps {
   getLiveOriginRect: (specimenId: string) => ModalRect | null;
   locale: Locale;
   isLiked: boolean;
-  isSaved: boolean;
   onToggleLike: () => void;
-  onToggleSave: () => void;
   onRequestClose: () => void;
 }
 
@@ -466,9 +463,7 @@ export function SpecimenModal({
   getLiveOriginRect,
   locale,
   isLiked,
-  isSaved,
   onToggleLike,
-  onToggleSave,
   onRequestClose,
 }: SpecimenModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -900,26 +895,6 @@ export function SpecimenModal({
             className="h-[15.5px] w-[15.5px]"
             strokeWidth={1.7}
             fill={isLiked ? "currentColor" : "none"}
-            aria-hidden="true"
-          />
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleSave}
-          aria-label={t.save}
-          aria-pressed={isSaved}
-          title={isSaved ? t.saved : t.save}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${
-            isSaved
-              ? "text-[var(--accent-cobalt)]"
-              : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-          }`}
-        >
-          <Bookmark
-            className="h-[15.5px] w-[15.5px]"
-            strokeWidth={1.7}
-            fill={isSaved ? "currentColor" : "none"}
             aria-hidden="true"
           />
         </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, Heart, Maximize2 } from "lucide-react";
+import { Heart, Maximize2 } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
@@ -85,9 +85,7 @@ interface MasonrySpecimenCardProps {
   isPlaying: boolean;
   isHiddenDuringExpand: boolean;
   liked: boolean;
-  saved: boolean;
   onToggleLike: (id: string) => void;
-  onToggleSave: (id: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
@@ -105,9 +103,7 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
   isPlaying,
   isHiddenDuringExpand,
   liked,
-  saved,
   onToggleLike,
-  onToggleSave,
   registerCard,
   onCardEnter,
   onCardLeave,
@@ -154,7 +150,7 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
         ref={mediaRef}
         data-specimen-media
         onClick={() => openWithRect(titleLinkRef.current)}
-        className="relative w-full cursor-pointer overflow-hidden rounded-[14px] border border-[var(--hairline-card)] bg-[var(--bg-surface)] transition-colors duration-150 group-hover:border-[var(--hairline-hover)]"
+        className="relative w-full cursor-pointer overflow-hidden rounded-[14px] border border-[var(--hairline-card)] bg-[var(--bg-surface)] transition-[border-color,transform] duration-180 ease-out group-hover:border-[var(--hairline-hover)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-[2px] motion-reduce:transform-none"
         style={{
           aspectRatio: `${specimen.aspectRatio}`,
           opacity: isHiddenDuringExpand ? 0 : 1,
@@ -216,26 +212,6 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
 
           <button
             type="button"
-            onClick={() => onToggleSave(specimen.id)}
-            aria-label={t.saveSpecimen(specimenTitle)}
-            aria-pressed={saved}
-            title={saved ? t.saved : t.save}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9 ${
-              saved
-                ? "text-[var(--accent-cobalt)] opacity-100"
-                : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)] [@media(hover:none)]:opacity-100"
-            }`}
-          >
-            <Bookmark
-              className="h-[14px] w-[14px]"
-              strokeWidth={1.65}
-              fill={saved ? "currentColor" : "none"}
-              aria-hidden="true"
-            />
-          </button>
-
-          <button
-            type="button"
             onClick={(e) => openWithRect(e.currentTarget)}
             aria-label={t.expandSpecimen(specimenTitle)}
             title={t.expandStage}
@@ -256,8 +232,6 @@ interface SpecimenBenchProps {
   hiddenCardId: string | null;
   isLiked: (id: string) => boolean;
   onToggleLike: (id: string) => void;
-  isSaved: (id: string) => boolean;
-  onToggleSave: (id: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
@@ -277,8 +251,6 @@ export function SpecimenBench({
   hiddenCardId,
   isLiked,
   onToggleLike,
-  isSaved,
-  onToggleSave,
   registerCard,
   onCardEnter,
   onCardLeave,
@@ -300,14 +272,10 @@ export function SpecimenBench({
     [specimens]
   );
 
-  // Few specimens: cap the wall width so cards stay in the ~360–440px optical range;
-  // 4+ specimens spread across the full container (which widens to 2240px at ≥1920).
+  // Equal left/right content edges with the site header: only a single specimen centers at 680px;
+  // 2+ specimens align flush to the main container edges (1520px, widening to 2240px at >=1920px).
   const widthClass =
-    specimens.length === 1
-      ? "mx-auto w-full max-w-[680px]"
-      : specimens.length <= 3
-        ? "mx-auto w-full max-w-[1320px]"
-        : "w-full";
+    specimens.length === 1 ? "mx-auto w-full max-w-[680px]" : "w-full";
 
   const renderCard = (specimen: Specimen) => (
     <MasonrySpecimenCard
@@ -318,9 +286,7 @@ export function SpecimenBench({
       isPlaying={activeVideoId === specimen.id}
       isHiddenDuringExpand={hiddenCardId === specimen.id}
       liked={isLiked(specimen.id)}
-      saved={isSaved(specimen.id)}
       onToggleLike={onToggleLike}
-      onToggleSave={onToggleSave}
       registerCard={registerCard}
       onCardEnter={onCardEnter}
       onCardLeave={onCardLeave}

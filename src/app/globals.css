@@ -31,9 +31,10 @@
   --scrollbar-track: #070706;
   --scrollbar-track-surface: #0f0e0d;
 
-  /* Font Stacks */
-  --font-sans: "Google Sans Flex Variable", "Noto Sans SC Variable", "PingFang SC", "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* Font Stacks: Latin webfonts + native CJK sans fallbacks BEFORE generic ui-monospace/monospace
+     so Windows Chromium never falls back to NSimSun (新宋体) on Chinese glyphs inside `font-mono`. */
+  --font-sans: "Google Sans Flex Variable", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", ui-monospace, monospace;
 }
 
 html {
@@ -258,8 +259,24 @@ a {
   }
 }
 
+@keyframes hero-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-enter {
+  animation: hero-reveal 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ratchet-digit-anim {
+  .ratchet-digit-anim,
+  .hero-enter {
     animation: none !important;
   }
 
@@ -267,5 +284,16 @@ a {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/* Sculptural WebGL optical silk background opacity tuning (desktop vs narrow mobile) */
+.optical-silk-bg {
+  opacity: 0.78;
+}
+
+@media (max-width: 767px) {
+  .optical-silk-bg {
+    opacity: 0.64;
   }
 }

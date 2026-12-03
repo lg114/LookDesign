@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono } from "next/font/google";
 import "@fontsource-variable/google-sans-flex";
-import "@fontsource-variable/noto-sans-sc";
 import "./globals.css";
 
 const ibmPlexMono = IBM_Plex_Mono({
@@ -17,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · LookDesign",
   },
   description:
-    "Curated darkroom gallery of high-craft UI interactions, motion demos, and align-first frontend Agent Skills.",
+    "Curated gallery of live UI interactions, motion demos, and align-first frontend Agent Skills.",
 };
 
 export const viewport: Viewport = {
