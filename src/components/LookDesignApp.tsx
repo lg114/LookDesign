@@ -278,7 +278,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                   type="button"
                   onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
                   aria-label={t.toggleLanguageLabel}
-                  className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-secondary)] drop-shadow-[0_1px_8px_rgba(7,7,6,0.55)] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] hover:text-[var(--ink-primary)] enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                  className="inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-[6px] text-[12.5px] font-medium tracking-[0.02em] text-[var(--ink-secondary)] drop-shadow-[0_1px_8px_rgba(7,7,6,0.55)] transition-[color,background-color,transform] duration-150 ease-out [@media(hover:hover)]:hover:bg-white/[0.08] [@media(hover:hover)]:hover:text-[var(--ink-primary)] enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
                 >
                   <MorphLabel
                     zh="EN"
@@ -374,7 +374,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                   </div>
                 </nav>
 
-                <span className="hidden shrink-0 pb-1 font-mono text-[12px] text-[var(--ink-muted)] tabular-nums sm:inline">
+                <span className="hidden shrink-0 pb-1 text-[12.5px] text-[var(--ink-muted)] tabular-nums sm:inline">
                   {t.specimenCount(filteredSpecimens.length)}
                 </span>
               </div>

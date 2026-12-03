@@ -278,7 +278,7 @@ export function OpticalTypeScale({
             setShowGuides((prev) => !prev);
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className={`absolute top-4 right-4 z-30 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 font-mono text-[11px] transition-colors ${
+          className={`absolute top-4 right-4 z-30 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-colors ${
             showGuides
               ? "bg-[#5B86FF]/16 text-[#8CAAFF]"
               : "bg-white/[0.06] text-[#949088] hover:bg-white/[0.1] hover:text-[#D3D0C9]"
@@ -330,7 +330,7 @@ export function OpticalTypeScale({
             }}
           >
             {telemetry.capped ? (
-              <span className="absolute -top-2 right-1.5 rounded bg-[#5B86FF]/15 px-1.5 py-0.5 font-mono text-[9.5px] text-[#8CAAFF] tabular-nums">
+              <span className="absolute -top-2 right-1.5 rounded bg-[#5B86FF]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#8CAAFF] tabular-nums">
                 max {BODY_MEASURE_CH}ch
               </span>
             ) : null}
@@ -339,7 +339,7 @@ export function OpticalTypeScale({
 
         {/* 1. Micro Eyebrow (+ positive optical tracking) */}
         <div
-          className="relative font-mono font-medium uppercase text-[#9C978E]"
+          className="relative font-medium uppercase text-[#9C978E]"
           style={{
             fontSize: `${eyebrowPx}px`,
             letterSpacing: `${eyebrowTrackingEm}em`,
@@ -371,7 +371,7 @@ export function OpticalTypeScale({
         </h3>
 
         {guidesVisible ? (
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#8CAAFF]/85 tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-[#8CAAFF]/85 tabular-nums">
             <span>{displayPx}px</span>
             <span>·</span>
             <span>{displayTrackingEm.toFixed(3)}em tracking</span>
@@ -397,7 +397,7 @@ export function OpticalTypeScale({
 
         {/* 4. Hairline-Free Tabular Metadata Row */}
         <div
-          className="relative flex items-center justify-between gap-4 font-mono text-[#8E8980] tabular-nums"
+          className="relative flex items-center justify-between gap-4 text-[#8E8980] tabular-nums"
           style={{
             marginTop: large ? "18px" : compact ? "6px" : "12px",
             fontSize: large ? "11.5px" : compact ? "6px" : "8.5px",

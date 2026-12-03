@@ -352,7 +352,7 @@ function SkillDocCard({
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[var(--ink-muted)]">
+          <span className="text-[11.5px] font-medium tracking-[0.06em] text-[var(--ink-muted)]">
             {label}
           </span>
           {badge ? (
@@ -415,7 +415,7 @@ function SkillDocCard({
                       →
                     </span>
                   ) : null}
-                  <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent-cobalt)]">
+                  <span className="text-[11px] font-medium tabular-nums text-[var(--accent-cobalt)]">
                     {String(idx + 1).padStart(2, "0")}
                   </span>
                   <span>{step}</span>
@@ -816,7 +816,7 @@ export function SpecimenModal({
                 >
                   {label}
                 </label>
-                <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-[var(--ink-primary)]">
+                <span className="shrink-0 text-[11.5px] font-medium tabular-nums text-[var(--ink-primary)]">
                   {formatParamValue(ctrl, value)}
                 </span>
               </div>

@@ -164,7 +164,7 @@ export function BilingualTextMorph({
                 aria-pressed={active}
                 data-locale-option={opt.id}
                 onClick={handleSelectLocale(opt.id)}
-                className={`rounded-full font-mono font-medium transition-[color,background-color,box-shadow,transform] duration-150 ease-out ${
+                className={`rounded-full font-medium transition-[color,background-color,box-shadow,transform] duration-150 ease-out ${
                   large
                     ? "px-3 py-1 text-[11.5px]"
                     : compact

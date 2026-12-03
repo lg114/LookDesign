@@ -31,10 +31,10 @@
   --scrollbar-track: #070706;
   --scrollbar-track-surface: #0f0e0d;
 
-  /* Font Stacks: Latin webfonts + native CJK sans fallbacks BEFORE generic ui-monospace/monospace
-     so Windows Chromium never falls back to NSimSun (新宋体) on Chinese glyphs inside `font-mono`. */
-  --font-sans: "Google Sans Flex Variable", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", ui-monospace, monospace;
+  /* Font Stacks: Google Sans Flex (Latin) + Noto Sans SC (CJK unicode-range sliced) across all UI;
+     IBM Plex Mono reserved strictly for SKILL.md / Prompt code blocks, with Noto Sans SC CJK fallback before generic monospace. */
+  --font-sans: "Google Sans Flex Variable", var(--font-noto-sans-sc), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", SFMono-Regular, Menlo, Consolas, var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", ui-monospace, monospace;
 }
 
 html {
