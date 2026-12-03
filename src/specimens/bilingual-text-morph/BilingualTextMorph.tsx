@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { MorphLabel } from "@/components/MorphLabel";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 interface BilingualTextMorphProps {
   interactive?: boolean;
@@ -78,6 +79,7 @@ export function BilingualTextMorph({
   compact = false,
   params,
 }: BilingualTextMorphProps) {
+  const reducedMotion = usePrefersReducedMotion();
   const durationMs = params?.duration ?? 180;
   const blurPx = params?.blur ?? 2.5;
   const staggerMs = params?.stagger ?? 25;
@@ -85,7 +87,7 @@ export function BilingualTextMorph({
   const [lang, setLang] = useState<SpecimenLocale>("zh");
   const [userTookControl, setUserTookControl] = useState(false);
 
-  const runAutoDemo = playing && (!interactive || !userTookControl);
+  const runAutoDemo = playing && !reducedMotion && (!interactive || !userTookControl);
 
   useEffect(() => {
     if (!runAutoDemo) {
@@ -162,18 +164,18 @@ export function BilingualTextMorph({
                 aria-pressed={active}
                 data-locale-option={opt.id}
                 onClick={handleSelectLocale(opt.id)}
-                className={`rounded-full font-mono font-medium transition-all duration-180 ${
+                className={`rounded-full font-mono font-medium transition-[color,background-color,box-shadow,transform] duration-150 ease-out ${
                   large
                     ? "px-3 py-1 text-[11.5px]"
                     : compact
                       ? "px-1.5 py-0.5 text-[7px]"
                       : "px-2.5 py-0.5 text-[9px]"
                 } ${
-                  interactive ? "cursor-pointer active:scale-[0.96]" : "pointer-events-none"
+                  interactive ? "cursor-pointer enabled:active:scale-[0.96]" : "pointer-events-none"
                 } ${
                   active
                     ? "bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
-                    : "text-[#6F6C65] hover:text-[#181715]"
+                    : "text-[#5B5852] hover:text-[#181715]"
                 }`}
               >
                 {opt.label}
@@ -227,7 +229,7 @@ export function BilingualTextMorph({
               <span
                 key={slot.key}
                 className={`inline-flex shrink-0 items-baseline font-medium ${
-                  idx === 0 ? "text-[#181715]" : "text-[#6F6C65]"
+                  idx === 0 ? "text-[#181715]" : "text-[#5B5852]"
                 }`}
               >
                 <MorphLabel
@@ -248,15 +250,6 @@ export function BilingualTextMorph({
             );
           })}
         </div>
-
-        {/* Quiet Stagger Telemetry (Large Mode Only) */}
-        {large ? (
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px] text-[#7D7970] tabular-nums">
-            <span>duration {durationMs}ms</span>
-            <span>blur {blurPx}px</span>
-            <span>stagger {staggerMs}ms</span>
-          </div>
-        ) : null}
       </div>
     </div>
   );

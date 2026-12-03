@@ -218,9 +218,9 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
       {/* Ultra-Clean Header: Wordmark + 4 Pure Category Tabs + Collections + Locale (Zero Fake Login) */}
       <header className="z-30 shrink-0 bg-[var(--bg-void)]">
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10 min-[1920px]:max-w-[2240px]">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between px-4 sm:px-6 md:grid md:min-h-16 md:grid-cols-[1fr_auto_1fr] md:flex-nowrap md:px-10 min-[1920px]:max-w-[2240px]">
           {/* Left: 02 Optical Wordmark */}
-          <div className="order-1 flex h-12 items-center md:h-full md:justify-self-start">
+          <div className="order-1 flex min-h-12 items-center md:h-full md:justify-self-start">
             <button
               type="button"
               onClick={() => {
@@ -236,8 +236,8 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
 
           {/* Center: Minimal Optical Dot Filter */}
           <nav
-            aria-label="Category filter"
-            className="no-scrollbar order-3 flex h-10 w-full items-center overflow-x-auto md:order-2 md:h-full md:w-auto md:justify-self-center"
+            aria-label={t.categoryFilterLabel}
+            className="no-scrollbar order-3 flex min-h-10 w-full items-center overflow-x-auto md:order-2 md:h-full md:w-auto md:justify-self-center"
           >
             <div className="relative flex h-full items-center gap-6 md:gap-7">
               {filterTabs.map((tab, idx) => {
@@ -267,7 +267,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
           </nav>
 
           {/* Right: Collections + Quiet Locale Toggle */}
-          <div className="order-2 flex h-12 items-center gap-3 md:order-3 md:h-full md:gap-4 md:justify-self-end">
+          <div className="order-2 flex min-h-12 items-center gap-3 md:order-3 md:h-full md:gap-4 md:justify-self-end">
             <button
               type="button"
               onClick={() => setCollectionsOpen(true)}
@@ -276,7 +276,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                   ? `${t.collections} (${validSavedCount})`
                   : t.collections
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-1.5 text-[13.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] tabular-nums"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-1.5 text-[13.5px] font-medium text-[var(--ink-secondary)] transition-[color,transform] duration-150 ease-out hover:text-[var(--ink-primary)] enabled:active:scale-[0.96] tabular-nums"
             >
               <Bookmark
                 className="h-[15.5px] w-[15.5px] shrink-0"
@@ -306,8 +306,8 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
             <button
               type="button"
               onClick={() => handleSetLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
-              aria-label="Toggle language"
-              className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 hover:bg-white/[0.06] hover:text-[var(--ink-primary)] active:scale-[0.94]"
+              aria-label={t.toggleLanguageLabel}
+              className="inline-flex h-7 w-[34px] shrink-0 items-center justify-center rounded-[6px] font-mono text-[11.5px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] hover:text-[var(--ink-primary)] enabled:active:scale-[0.96]"
             >
               <MorphLabel
                 zh="EN"
@@ -331,7 +331,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
           tabIndex={0}
           role="region"
           aria-label={t.benchLabel}
-          className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)]"
+          className="overlay-scroll-native flex h-full flex-col overflow-y-auto overscroll-contain scroll-pt-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)]"
         >
           <main
             id="specimen-bench-main"

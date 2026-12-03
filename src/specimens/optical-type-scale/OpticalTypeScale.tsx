@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { MESSAGES, type Locale } from "@/lib/i18n";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 interface OpticalTypeScaleProps {
   interactive?: boolean;
@@ -43,6 +44,7 @@ export function OpticalTypeScale({
   params,
 }: OpticalTypeScaleProps) {
   const t = MESSAGES[locale];
+  const reducedMotion = usePrefersReducedMotion();
   const scale = params?.scale ?? 1.28;
   const trackingMult = params?.tracking ?? 1.0;
   const leadingMult = params?.leading ?? 1.0;
@@ -53,6 +55,7 @@ export function OpticalTypeScale({
   const [isResizing, setIsResizing] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
   const [userTookControl, setUserTookControl] = useState(false);
+  const [announcedWidth, setAnnouncedWidth] = useState(DEFAULT_WIDTH_PX);
   // Quantized 58ch telemetry (integer ch + cap flag) — updated only when the reading changes,
   // keeping the rAF demo loop off the React render path.
   const [telemetry, setTelemetry] = useState(() =>
@@ -69,7 +72,7 @@ export function OpticalTypeScale({
     startW: DEFAULT_WIDTH_PX,
   });
 
-  const runAutoDemo = playing && (!interactive || !userTookControl);
+  const runAutoDemo = playing && !reducedMotion && (!interactive || !userTookControl);
 
   /** Writes the breathing/drag width straight to the frame element via a CSS var (no per-frame state).
    *  The width formula itself stays declarative in JSX, so SSR and React re-renders never fight the
@@ -180,8 +183,39 @@ export function OpticalTypeScale({
       }
       dragStateRef.current.active = false;
       setIsResizing(false);
+      setAnnouncedWidth(Math.round(widthRef.current));
     },
     []
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (!interactive) return;
+      const step = e.shiftKey ? 60 : 24;
+      const maxAllowed = stageRef.current
+        ? Math.min(MAX_WIDTH_PX, stageRef.current.clientWidth - 48)
+        : MAX_WIDTH_PX;
+      let next: number | null = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        next = Math.min(maxAllowed, widthRef.current + step);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        next = Math.max(MIN_WIDTH_PX, widthRef.current - step);
+      } else if (e.key === "Home") {
+        next = MIN_WIDTH_PX;
+      } else if (e.key === "End") {
+        next = maxAllowed;
+      } else if (e.key === "Enter" || e.key === " ") {
+        next = DEFAULT_WIDTH_PX;
+      }
+      if (next === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setUserTookControl(true);
+      applyFrameWidth(next);
+      publishTelemetry(next);
+      setAnnouncedWidth(Math.round(next));
+    },
+    [interactive, applyFrameWidth, publishTelemetry]
   );
 
   // Derived optical type calculations (proportional across compact / card / large stage)
@@ -227,7 +261,7 @@ export function OpticalTypeScale({
   return (
     <div
       ref={stageRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden select-none"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden"
       style={{
         padding: large ? "24px" : compact ? "10px" : "20px",
         background:
@@ -374,28 +408,35 @@ export function OpticalTypeScale({
           <span>{guidesVisible ? `leading ${bodyLeading}` : copy.footerRight}</span>
         </div>
 
-        {/* Interactive Right-Edge Width Scrub Handle (Demo Mode Only) */}
+        {/* Interactive Right-Edge Width Scrub Handle (Demo Mode Only — pointer drag + keyboard slider) */}
         {large && interactive ? (
           <button
             type="button"
+            role="slider"
             data-testid="optical-resize-handle"
-            aria-label="Drag to resize container width"
+            aria-label={t.resizeWidthLabel}
+            aria-valuemin={MIN_WIDTH_PX}
+            aria-valuemax={MAX_WIDTH_PX}
+            aria-valuenow={announcedWidth}
+            aria-valuetext={`${announcedWidth}px`}
             title={t.resizeWidthHint}
             onPointerDown={handleResizeDown}
             onPointerMove={handleResizeMove}
             onPointerUp={handleResizeEnd}
             onPointerCancel={handleResizeEnd}
+            onKeyDown={handleResizeKeyDown}
             onDoubleClick={(e) => {
               e.stopPropagation();
               setUserTookControl(true);
               applyFrameWidth(DEFAULT_WIDTH_PX);
               publishTelemetry(DEFAULT_WIDTH_PX);
+              setAnnouncedWidth(DEFAULT_WIDTH_PX);
             }}
-            className="group absolute top-1/2 -right-3 flex h-14 w-6 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#5B86FF]"
+            className="group absolute top-1/2 -right-3 flex h-14 w-6 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full select-none focus-visible:outline-2 focus-visible:outline-[#5B86FF]"
             style={{ touchAction: "pan-y" }}
           >
             <span
-              className={`h-8 w-[3px] rounded-full transition-all duration-150 ${
+              className={`h-8 w-[3px] rounded-full transition-[height,background-color] duration-150 ease-out ${
                 isResizing
                   ? "h-10 bg-[#5B86FF]"
                   : "bg-[#F5F3EE]/35 group-hover:bg-[#F5F3EE]/75"

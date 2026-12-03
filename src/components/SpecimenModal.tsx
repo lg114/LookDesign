@@ -20,6 +20,7 @@ import {
   type SpecimenDocs,
 } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
@@ -374,7 +375,7 @@ function SkillDocCard({
           type="button"
           data-testid={copyBtnTestId}
           onClick={onCopy}
-          className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-white/[0.08] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 hover:bg-white/[0.14] active:scale-[0.96]"
+          className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-white/[0.08] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 ease-out hover:bg-white/[0.14] enabled:active:scale-[0.96]"
         >
           {copied ? (
             <Check
@@ -500,6 +501,7 @@ export function SpecimenModal({
   const [skillExpanded, setSkillExpanded] = useState(false);
 
   const t = MESSAGES[locale];
+  const reducedMotion = usePrefersReducedMotion();
   const controls = specimen?.controls;
   const hasControls = Boolean(controls && controls.length > 0);
   const resolvedPrompt = loadedDocs?.prompt ?? specimen?.prompt;
@@ -888,7 +890,7 @@ export function SpecimenModal({
           aria-label={t.likesLabel}
           aria-pressed={isLiked}
           title={t.likesLabel}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-[0.92] ${
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${
             isLiked
               ? "text-[var(--state-liked)]"
               : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
@@ -908,7 +910,7 @@ export function SpecimenModal({
           aria-label={t.save}
           aria-pressed={isSaved}
           title={isSaved ? t.saved : t.save}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-[0.92] ${
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${
             isSaved
               ? "text-[var(--accent-cobalt)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
@@ -926,7 +928,7 @@ export function SpecimenModal({
         {hasSkill ? (
           <div
             role="group"
-            aria-label="View mode"
+            aria-label={t.viewModeLabel}
             className="relative ml-1 grid grid-cols-2 items-center rounded-full border border-white/[0.11] bg-[var(--bg-surface)]/90 p-0.5 backdrop-blur-md"
           >
             <span
@@ -1035,8 +1037,8 @@ export function SpecimenModal({
               opacity:
                 fadeOnlyMode && (!chromeVisible || phase === "closing") ? 0 : 1,
               transform:
-                fadeOnlyMode && (!chromeVisible || phase === "closing")
-                  ? "scale(0.96)"
+                fadeOnlyMode && !reducedMotion && (!chromeVisible || phase === "closing")
+                  ? "scale(0.98)"
                   : "scale(1)",
             }}
           >
@@ -1081,7 +1083,7 @@ export function SpecimenModal({
                 <SpecimenPreview
                   specimen={specimen}
                   locale={locale}
-                  playing={isStageSettled}
+                  playing={isStageSettled && !reducedMotion}
                   interactive={!isSkillView}
                   params={params}
                   large={!metrics.isMobile || !isSkillView}
@@ -1139,7 +1141,7 @@ export function SpecimenModal({
                     <div className="relative min-h-0 flex-1 overflow-hidden">
                       <div
                         ref={skillScrollRef}
-                        className="overlay-scroll-native h-full overflow-y-auto overscroll-contain px-6 pt-1 pb-10 md:px-7"
+                        className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-4 px-6 pt-1 pb-10 md:px-7"
                       >
                         {intro || (highlights && highlights.length > 0) ? (
                           <section className="mb-7">
@@ -1254,13 +1256,16 @@ export function SpecimenModal({
               /* Hidden while Skill view / chrome choreography: keep the whole dock out of the
                  focus order & a11y tree instead of leaving invisible but tabbable sliders behind. */
               inert={!chromeVisible || isSkillView}
-              className="fixed z-[60] rounded-[14px] border border-white/[0.11] bg-[#141311]/92 px-5 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.6)] backdrop-blur-md transition-[opacity,transform] duration-200"
+              className="fixed z-[60] rounded-[14px] border border-white/[0.11] bg-[var(--bg-surface)]/92 px-5 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.6)] backdrop-blur-md transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-opacity"
               style={{
                 left: `${metrics.dockLeft}px`,
                 top: `${metrics.dockTop}px`,
                 width: `${metrics.dockWidth}px`,
                 opacity: chromeVisible && !isSkillView ? 1 : 0,
-                transform: chromeVisible && !isSkillView ? "translateY(0)" : "translateY(8px)",
+                transform:
+                  reducedMotion || (chromeVisible && !isSkillView)
+                    ? "translateY(0)"
+                    : "translateY(8px)",
                 pointerEvents: chromeVisible && !isSkillView ? "auto" : "none",
               }}
             >

@@ -160,7 +160,7 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
           opacity: isHiddenDuringExpand ? 0 : 1,
         }}
       >
-        <div className="pointer-events-none h-full w-full">
+        <div inert className="pointer-events-none h-full w-full">
           <SpecimenPreview
             specimen={specimen}
             locale={locale}
@@ -200,7 +200,7 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
             aria-label={t.likeSpecimen(specimenTitle)}
             aria-pressed={liked}
             title={t.likesLabel}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 active:scale-[0.92] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9 ${
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9 ${
               liked
                 ? "text-[var(--state-liked)] opacity-100"
                 : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--state-liked)] [@media(hover:none)]:opacity-100"
@@ -220,7 +220,7 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
             aria-label={t.saveSpecimen(specimenTitle)}
             aria-pressed={saved}
             title={saved ? t.saved : t.save}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 active:scale-[0.92] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9 ${
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9 ${
               saved
                 ? "text-[var(--accent-cobalt)] opacity-100"
                 : "text-[var(--ink-muted)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)] [@media(hover:none)]:opacity-100"
@@ -239,7 +239,7 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
             onClick={(e) => openWithRect(e.currentTarget)}
             aria-label={t.expandSpecimen(specimenTitle)}
             title={t.expandStage}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-0 transition-[color,opacity,transform] duration-150 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)] active:scale-[0.92] [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--ink-muted)] opacity-0 transition-[color,opacity,transform] duration-150 ease-out group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ink-primary)] enabled:active:scale-[0.96] [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9"
           >
             <Maximize2 className="h-[13.5px] w-[13.5px]" strokeWidth={1.65} aria-hidden="true" />
           </button>

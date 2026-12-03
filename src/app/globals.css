@@ -148,10 +148,15 @@ dialog.look-dialog[open] {
   justify-content: center;
 }
 
-/* Focus ring consistency */
+/* Focus ring consistency & suppress default mobile tap flash on custom pressed controls */
 :focus-visible {
   outline: 2px solid var(--accent-cobalt);
   outline-offset: 2px;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Tabular numbers utility */
@@ -254,6 +259,10 @@ dialog.look-dialog[open] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ratchet-digit-anim {
+    animation: none !important;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {

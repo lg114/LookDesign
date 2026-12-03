@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 interface TactileRatchetStepperProps {
   /** Interactive mode: true inside Focused Stage Demo view; false on homepage bench previews & compact thumbnails */
@@ -80,7 +81,7 @@ function RollingDigit({
         <span
           key={`out-${slot.version}`}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#1D1D1F]"
+          className="ratchet-digit-anim pointer-events-none absolute inset-0 flex items-center justify-center text-[#1D1D1F] motion-reduce:hidden"
           style={{
             animation: `${slot.dir === 1 ? "ratchet-digit-out-up" : "ratchet-digit-out-down"} ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms forwards`,
           }}
@@ -90,7 +91,7 @@ function RollingDigit({
       ) : null}
       <span
         key={`in-${slot.version}`}
-        className="flex h-full w-full items-center justify-center text-[#1D1D1F]"
+        className="ratchet-digit-anim flex h-full w-full items-center justify-center text-[#1D1D1F]"
         style={
           slot.version > 0
             ? {
@@ -150,6 +151,7 @@ export function TactileRatchetStepper({
   compact = false,
   params,
 }: TactileRatchetStepperProps) {
+  const reducedMotion = usePrefersReducedMotion();
   const stiffness = params?.stiffness ?? 300;
   const resistance = params?.resistance ?? 1.0;
   const rate = params?.rate ?? 1.0;
@@ -257,7 +259,7 @@ export function TactileRatchetStepper({
     }
   }, []);
 
-  const runAutoDemo = playing && (!interactive || !userTookControl);
+  const runAutoDemo = playing && !reducedMotion && (!interactive || !userTookControl);
 
   // Continuous spring + drag ratchet simulation loop
   useEffect(() => {

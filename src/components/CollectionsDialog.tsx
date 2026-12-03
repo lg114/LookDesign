@@ -154,21 +154,22 @@ export function CollectionsDialog({
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3">
                   {savedSpecimens.map((item) => (
                     <div key={item.id} className="group flex flex-col">
-                      <button
-                        type="button"
+                      <div
                         onClick={() => {
                           onClose();
                           onOpenSpecimen(item);
                         }}
-                        className="w-full overflow-hidden rounded-[10px] border border-[var(--hairline-card)] bg-[var(--bg-void)] transition-colors group-hover:border-[var(--hairline-hover)]"
+                        className="w-full cursor-pointer overflow-hidden rounded-[10px] border border-[var(--hairline-card)] bg-[var(--bg-void)] transition-colors group-hover:border-[var(--hairline-hover)]"
                         style={{ aspectRatio: "16 / 10" }}
                       >
-                        <SpecimenPreview
-                          specimen={item}
-                          playing={false}
-                          compact
-                        />
-                      </button>
+                        <div inert className="pointer-events-none h-full w-full">
+                          <SpecimenPreview
+                            specimen={item}
+                            playing={false}
+                            compact
+                          />
+                        </div>
+                      </div>
                       <div className="mt-2 flex items-start justify-between gap-2">
                         <button
                           type="button"
@@ -187,7 +188,7 @@ export function CollectionsDialog({
                             locale === "zh-CN" ? item.titleZh : item.titleEn
                           )}
                           title={t.remove}
-                          className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--ink-muted)] opacity-70 transition-[color,opacity,transform] hover:text-[var(--ink-primary)] hover:opacity-100 active:scale-[0.92] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9"
+                          className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--ink-muted)] opacity-70 transition-[color,opacity,transform] duration-150 ease-out hover:text-[var(--ink-primary)] hover:opacity-100 enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         </button>
