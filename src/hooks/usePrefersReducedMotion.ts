@@ -1,11 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-/**
- * Tracks the user's `prefers-reduced-motion: reduce` media preference.
- * Defaults to `false` on SSR to keep initial hydration deterministic and syncs on mount.
- */
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
 
@@ -18,4 +14,22 @@ export function usePrefersReducedMotion(): boolean {
   }, []);
 
   return reduced;
+}
+
+/** Shared auto-demo lifecycle for interactive specimens: yields immediately on user input and resets on card return. */
+export function useAutoDemo(playing: boolean, interactive: boolean) {
+  const reducedMotion = usePrefersReducedMotion();
+  const [tookControl, setTookControl] = useState(false);
+
+  useEffect(() => {
+    if (!interactive) setTookControl(false);
+  }, [interactive]);
+
+  const stopAutoDemo = useCallback(() => setTookControl(true), []);
+  return {
+    reducedMotion,
+    userTookControl: tookControl,
+    runAutoDemo: playing && !reducedMotion && (!interactive || !tookControl),
+    stopAutoDemo,
+  };
 }

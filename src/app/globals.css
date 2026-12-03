@@ -2,37 +2,24 @@
 
 :root {
   color-scheme: dark;
-
-  /* Warm Obsidian Palette — one unified warm temperature (#070706 Canvas + #0F0E0D Surface + #191816 Elevated) */
   --bg-void: #070706;
   --bg-surface: #0f0e0d;
   --bg-elevated: #191816;
-
-  /* Warm Archival Stone Ink Scale (WCAG AA/AAA calibrated on #070706 & #0F0E0D) */
   --ink-primary: #f7f6f3;
   --ink-body: #d3d0c9;
   --ink-secondary: #b0aca3;
   --ink-muted: #949088;
-
-  /* Restrained Spot Accents */
   --accent-cobalt: #5b86ff;
-
-  /* Hairlines & Overlays */
   --hairline-card: rgba(247, 246, 243, 0.08);
   --hairline-modal: rgba(247, 246, 243, 0.13);
   --hairline-hover: rgba(247, 246, 243, 0.24);
   --scrim-modal: rgba(3, 3, 2, 0.84);
   --state-copied: #22c55e;
   --state-liked: #fb5b7e;
-
-  /* Scrollbar Tokens (WCAG 1.4.11 >= 3:1 against #0F0E0D & #070706) */
   --scrollbar-thumb: #6b6861;
   --scrollbar-thumb-hover: #949088;
   --scrollbar-track: #070706;
   --scrollbar-track-surface: #0f0e0d;
-
-  /* Font Stacks: Google Sans Flex (Latin) + Noto Sans SC (CJK unicode-range sliced) across all UI;
-     IBM Plex Mono reserved strictly for SKILL.md / Prompt code blocks, with Noto Sans SC CJK fallback before generic monospace. */
   --font-sans: "Google Sans Flex Variable", var(--font-noto-sans-sc), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", SFMono-Regular, Menlo, Consolas, var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", ui-monospace, monospace;
 }
@@ -54,66 +41,32 @@ body {
   overflow: hidden;
 }
 
-/* Native scroll container paired with floating OverlayScrollbar (zero gutter, hidden when idle) */
-.overlay-scroll-native {
+.overlay-scroll-native,
+.no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
-.overlay-scroll-native::-webkit-scrollbar {
-  display: none;
-}
-
-/* Custom Darkroom Scrollbars (for horizontal code blocks where standard bar is preferred) */
-.dark-scroller {
-  --scrollbar-track: var(--scrollbar-track-surface);
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-}
-
-@supports not (scrollbar-color: auto) {
-  .dark-scroller {
-    scrollbar-width: auto;
-  }
-
-  .dark-scroller::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  .dark-scroller::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 999px;
-  }
-
-  .dark-scroller::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-}
-
-/* Hide horizontal scrollbar on mobile filter strip while preserving scroll */
-.no-scrollbar {
-  scrollbar-width: none;
-}
+.overlay-scroll-native::-webkit-scrollbar,
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
-/* High-contrast preference overrides for scrollbars and hairlines */
+.dark-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track-surface);
+}
+
 @media (prefers-contrast: more) {
   :root {
     --scrollbar-thumb: #f7f6f3;
     --scrollbar-thumb-hover: #ffffff;
-    --scrollbar-track: #070706;
-    --scrollbar-track-surface: #070706;
     --hairline-card: rgba(247, 246, 243, 0.32);
     --hairline-modal: rgba(247, 246, 243, 0.48);
     --hairline-hover: rgba(247, 246, 243, 0.72);
   }
 }
 
-/* Native Modal Dialog: prevent page scroll underneath without mutating body overflow.
-   `overflow: hidden` establishes a scroll container so `overscroll-behavior: contain` takes effect. */
 dialog.look-dialog {
   margin: auto;
   padding: 0;
@@ -125,7 +78,8 @@ dialog.look-dialog {
   overflow: hidden;
 }
 
-dialog.look-dialog:modal {
+dialog.look-dialog:modal,
+dialog.look-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
@@ -133,8 +87,6 @@ dialog.look-dialog::backdrop {
   background: var(--scrim-modal);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  overflow: hidden;
-  overscroll-behavior: contain;
 }
 
 dialog.look-dialog.look-dialog-stage::backdrop {
@@ -149,7 +101,6 @@ dialog.look-dialog[open] {
   justify-content: center;
 }
 
-/* Focus ring consistency & suppress default mobile tap flash on custom pressed controls */
 :focus-visible {
   outline: 2px solid var(--accent-cobalt);
   outline-offset: 2px;
@@ -160,126 +111,93 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Tabular numbers utility */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Rolling digit keyframes for TactileRatchetStepper */
-@keyframes ratchet-digit-in-up {
-  0% {
+/* Parameterized rolling digit keyframes (used via --ry CSS variable) */
+@keyframes ratchet-in {
+  from {
     opacity: 0;
-    transform: translateY(72%) scale(0.92);
+    transform: translateY(var(--ry, 72%)) scale(0.92);
     filter: blur(2.5px);
   }
-  100% {
+  to {
     opacity: 1;
     transform: translateY(0%) scale(1);
     filter: blur(0px);
   }
 }
 
-@keyframes ratchet-digit-out-up {
-  0% {
+@keyframes ratchet-out {
+  from {
     opacity: 1;
     transform: translateY(0%) scale(1);
     filter: blur(0px);
   }
-  100% {
+  to {
     opacity: 0;
-    transform: translateY(-72%) scale(0.92);
+    transform: translateY(var(--ry, -72%)) scale(0.92);
     filter: blur(2.5px);
   }
 }
 
-@keyframes ratchet-digit-in-down {
-  0% {
-    opacity: 0;
-    transform: translateY(-72%) scale(0.92);
-    filter: blur(2.5px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0%) scale(1);
-    filter: blur(0px);
-  }
+/* CSS-only auto-breathing frame width for OpticalTypeScale (zero JS rAF ticks) */
+@keyframes optical-breathe-stage {
+  0%, 100% { width: min(100%, 340px); }
+  50% { width: min(100%, 640px); }
 }
 
-@keyframes ratchet-digit-out-down {
-  0% {
-    opacity: 1;
-    transform: translateY(0%) scale(1);
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(72%) scale(0.92);
-    filter: blur(2.5px);
-  }
+@keyframes optical-breathe-card {
+  0%, 100% { width: min(90%, 260px); }
+  50% { width: min(90%, 486px); }
 }
 
-/* Scoped group view transitions when switching bench category filters:
-   disable root snapshot & pointer capture so header/filters remain interactive mid-transition. */
-:root {
-  view-transition-name: none;
+.optical-breathe-stage {
+  animation: optical-breathe-stage 5.2s ease-in-out infinite;
 }
 
-::view-transition {
-  pointer-events: none;
+.optical-breathe-card {
+  animation: optical-breathe-card 5.2s ease-in-out infinite;
 }
 
-.bench-vt-card {
-  view-transition-class: bench-card;
-}
-
+/* Scoped category view transitions */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+.bench-vt-card { view-transition-class: bench-card; }
 ::view-transition-group(.bench-card) {
   animation-duration: 280ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
-
 ::view-transition-new(.bench-card):only-child {
   animation: bench-vt-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-
 ::view-transition-old(.bench-card):only-child {
   animation: bench-vt-out 180ms ease-in both;
 }
 
 @keyframes bench-vt-in {
-  from {
-    opacity: 0;
-    scale: 0.97;
-  }
+  from { opacity: 0; scale: 0.97; }
 }
-
 @keyframes bench-vt-out {
-  to {
-    opacity: 0;
-    scale: 0.97;
-  }
+  to { opacity: 0; scale: 0.97; }
 }
 
 @keyframes hero-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
 .hero-enter {
   animation: hero-reveal 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ratchet-digit-anim,
-  .hero-enter {
+  .hero-enter,
+  .optical-breathe-stage,
+  .optical-breathe-card {
     animation: none !important;
   }
-
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
@@ -287,13 +205,7 @@ a {
   }
 }
 
-/* Sculptural WebGL optical silk background opacity tuning (desktop vs narrow mobile) */
-.optical-silk-bg {
-  opacity: 0.78;
-}
-
+.optical-silk-bg { opacity: 0.78; }
 @media (max-width: 767px) {
-  .optical-silk-bg {
-    opacity: 0.64;
-  }
+  .optical-silk-bg { opacity: 0.64; }
 }
