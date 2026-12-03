@@ -177,7 +177,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
             <section className="relative z-10 mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-[1520px] flex-col items-center justify-center px-4 pb-16 text-center sm:px-6 md:px-10 md:pb-20 min-[1920px]:max-w-[2240px]">
               <h1 className="hero-enter max-w-[920px] text-[38px] font-semibold tracking-[-0.036em] leading-[1.08] text-[var(--ink-primary)] drop-shadow-[0_2px_24px_rgba(7,7,6,0.55)] text-balance sm:text-[54px] md:text-[66px] lg:text-[74px]">
                 <span className="block">{t.heroTitleLine1}</span>
-                <span className="mt-1 block text-[#DDE6FF]">{t.heroTitleLine2}</span>
+                <span className="mt-1 block">{t.heroTitleLine2}</span>
               </h1>
               <p className="hero-enter mt-5 max-w-[580px] text-[15px] leading-[1.68] text-[#D7D4CD] drop-shadow-[0_1px_14px_rgba(7,7,6,0.72)] text-pretty sm:mt-6 sm:text-[17px]" style={{ animationDelay: "70ms" }}>
                 {t.heroSubtitle}
