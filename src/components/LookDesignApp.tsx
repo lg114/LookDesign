@@ -316,12 +316,12 @@ export function LookDesignApp({ initialSpecimenSlug = null }: LookDesignAppProps
                 <button
                   type="button"
                   onClick={handleScrollToBench}
-                  className="group inline-flex h-11 items-center gap-2 rounded-full bg-[#F7F6F3] px-6 text-[14px] font-medium text-[#070706] shadow-[0_12px_34px_rgba(91,134,255,0.24)] transition-[background-color,transform,box-shadow] duration-150 ease-out hover:-translate-y-[1px] hover:bg-white hover:shadow-[0_14px_38px_rgba(91,134,255,0.34)] enabled:active:translate-y-0 enabled:active:scale-[0.97]"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/[0.16] bg-white/[0.07] px-5 text-[13.5px] font-medium text-[#F7F6F3]/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(0,0,0,0.28)] backdrop-blur-md transition-[background-color,border-color,box-shadow,color,transform] duration-150 ease-out [@media(hover:hover)]:hover:border-white/[0.34] [@media(hover:hover)]:hover:bg-white/[0.12] [@media(hover:hover)]:hover:text-white [@media(hover:hover)]:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_1px_2px_rgba(0,0,0,0.32)] enabled:active:scale-[0.97]"
                 >
                   <span>{t.heroCta}</span>
                   <ArrowDown
-                    className="h-4 w-4 transition-transform duration-150 ease-out group-hover:translate-y-[2px]"
-                    strokeWidth={1.8}
+                    className="h-[14px] w-[14px] shrink-0"
+                    strokeWidth={1.85}
                     aria-hidden="true"
                   />
                 </button>
