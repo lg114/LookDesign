@@ -39,6 +39,8 @@ export interface Specimen {
   /** Natural width / height ratio used by row-first JS masonry & CSS aspect-ratio */
   aspectRatio: number;
   hasVideo: boolean;
+  /** Curated per-card bench darkroom backdrop gradient / color */
+  stageBackdrop?: string;
   /** Representative poster keyframe in [0, 1], never a blank black frame */
   posterProgress: number;
   /** Loop duration in milliseconds at 1x speed */

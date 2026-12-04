@@ -6,12 +6,13 @@ export const meta: Specimen = {
   visualId: "bilingual-text-morph",
   titleZh: "多语言平滑切换过渡",
   titleEn: "Multilingual Text Morph",
-  subtitleZh: "动效 · 基线锁定与微模糊切换",
-  subtitleEn: "Animation · Baseline-locked dissolve",
+  subtitleZh: "动效 · 多语言 Landing Page 实时过渡",
+  subtitleEn: "Animation · Localized landing page morph",
   introZh:
-    "适用于中文、英文、日文、法文等任意多语言切换：用预测量宽度缓动、基准线对齐与短微模糊淡换，彻底消除切换语言时的布局跳变。",
+    "置于真实的产品 Landing Page 浏览器窗格中：包含顶栏导航、语言切换控件、发布徽章、双行主标题、副标题与双操作按钮，四语种切换时全页面协同基线过渡。",
   introEn:
-    "Works across any set of languages (ZH, EN, JA, FR, etc.) by pairing eased slot widths with locked baselines and a short blurred cross-fade.",
+    "Embedded inside a complete product landing page window—nav links, release badge, display hero, subtitle, and dual CTAs morph smoothly without baseline shift.",
+  stageBackdrop: "radial-gradient(ellipse at 50% -10%, #1E2E42 0%, #15202E 54%, #10151D 100%)",
   designNotesZh: [
     "支持任意 N 种语言：基于通用 `Record<Locale, string>` 映射测量各语言宽度并显式过渡 width，相邻控件顺滑让位。",
     "基线对齐不偏移：活跃语种保持 relative 占位、其余非活跃语种全部 absolute 叠放，避免长文本把短文本中心推偏。",

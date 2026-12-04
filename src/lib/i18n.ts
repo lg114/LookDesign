@@ -39,8 +39,6 @@ export const MESSAGES = {
     specimenCount: (n: number) => `${n} 个示例`,
     likeSpecimen: (title: string) => `点赞「${title}」`,
     expandSpecimen: (title: string) => `放大体验「${title}」`,
-    pauseAnimations: "暂停自动预览动画",
-    resumeAnimations: "恢复自动预览动画",
   },
   "en-US": {
     filterAll: "All",
@@ -78,7 +76,5 @@ export const MESSAGES = {
     specimenCount: (n: number) => `${n} ${n === 1 ? "demo" : "demos"}`,
     likeSpecimen: (title: string) => `Like ${title}`,
     expandSpecimen: (title: string) => `Expand ${title}`,
-    pauseAnimations: "Pause preview animations",
-    resumeAnimations: "Resume preview animations",
   },
 } as const;

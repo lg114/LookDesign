@@ -49,6 +49,7 @@ const SpecimenCard = memo(function SpecimenCard({
         className="specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[12px] bg-[#141414] transition-transform duration-180 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-[2px] motion-reduce:transform-none motion-reduce:transition-none"
         style={{
           opacity: isHiddenDuringExpand ? 0 : 1,
+          background: specimen.stageBackdrop ?? "#141414",
         }}
       >
         <div inert className="pointer-events-none h-full w-full">

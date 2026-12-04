@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
@@ -46,7 +46,22 @@ function RollingDigit({
   );
 }
 
-export function TactileRatchetStepper({ interactive = false, large = false, playing = false, compact = false, params }: SpecimenComponentProps) {
+function CoffeeProductThumb({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-[#EFE3D3] via-[#DFCBB3] to-[#C8A885] ring-1 ring-black/[0.08] ${className}`}
+    >
+      <div className="flex h-[70%] w-[54%] flex-col items-center justify-between rounded-[2px] bg-[#2D2018] px-1 py-1 shadow-[0_2px_4px_rgba(0,0,0,0.22)]">
+        <span className="h-[14%] w-[65%] rounded-full bg-[#D9A773]/80" />
+        <span className="h-[28%] w-[72%] rounded-[1px] bg-[#FAF4EC]" />
+        <span className="h-[10%] w-[45%] rounded-full bg-[#FAF4EC]/35" />
+      </div>
+    </div>
+  );
+}
+
+export function TactileRatchetStepper({ locale = "en-US", interactive = false, large = false, playing = false, compact = false, params }: SpecimenComponentProps) {
   const { reducedMotion, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
   const stiffness = params?.stiffness ?? 300;
   const resistance = params?.resistance ?? 1.0;
@@ -58,6 +73,7 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
   const [pressedSide, setPressedSide] = useState<-1 | 0 | 1>(0);
   const [blockedSide, setBlockedSide] = useState<-1 | 0 | 1>(0);
   const [dragDir, setDragDir] = useState<-1 | 0 | 1>(0);
+  const [checkedOut, setCheckedOut] = useState(false);
 
   const shellElRef = useRef<HTMLDivElement | null>(null);
   const thumbElRef = useRef<HTMLDivElement | null>(null);
@@ -246,6 +262,46 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
 
   const digits = String(value).split("");
   const rollMs = Math.round(Math.max(130, Math.min(320, 360 - stiffness * 0.52)));
+  const isZh = locale === "zh-CN";
+  const unitPrice = isZh ? 128 : 18;
+  const shippingFee = isZh ? 15 : 8;
+  const freeThreshold = unitPrice * 5;
+  const currency = isZh ? "¥" : "$";
+  const subtotal = value * unitPrice;
+  const shipping = value === 0 || subtotal >= freeThreshold ? 0 : shippingFee;
+  const grandTotal = subtotal + shipping;
+  const freeUnlocked = value > 0 && subtotal >= freeThreshold;
+  const remaining = Math.max(0, freeThreshold - subtotal);
+  const shipPct = Math.min(100, (subtotal / freeThreshold) * 100);
+
+  const bagTitle = isZh ? "购物袋" : "Bag";
+  const itemName = isZh ? "埃塞古吉烘豆" : "Ethiopia Guji";
+  const itemMeta = isZh ? `250g · ${currency}${unitPrice}` : `250g · ${currency}${unitPrice}`;
+  const shipHint =
+    value === 0
+      ? (isZh ? "购物袋为空" : "Bag is empty")
+      : freeUnlocked
+        ? (isZh ? "已享免运费" : "Free shipping")
+        : isZh
+          ? `再买 ${currency}${remaining} 免运费`
+          : `Add ${currency}${remaining} for free ship`;
+  const blockedStr =
+    blockedSide === 1
+      ? isZh ? `单笔限购 ${MAX_VAL} 件` : `Max ${MAX_VAL} per order`
+      : blockedSide === -1
+        ? isZh ? "数量不能少于 0" : "Min qty 0"
+        : null;
+  const checkoutBtnText = checkedOut
+    ? isZh ? "已提交订单" : "Order placed"
+    : value === 0
+      ? isZh ? "请选择数量" : "Empty bag"
+      : isZh ? `去结算 · ${currency}${grandTotal}` : `Checkout · ${currency}${grandTotal}`;
+
+  useEffect(() => {
+    if (!checkedOut) return;
+    const t = window.setTimeout(() => setCheckedOut(false), 1600);
+    return () => window.clearTimeout(t);
+  }, [checkedOut]);
 
   const renderSideBtn = (side: -1 | 1) => {
     const Icon = side === -1 ? Minus : Plus;
@@ -326,23 +382,153 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
   return (
     <div
       onWheel={(e) => { if (!interactive) return; e.stopPropagation(); takeControl(); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY; if (Math.abs(d) >= 2) stepValue(d > 0 ? 1 : -1); }}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden select-none ${isFramedDarkroom ? "p-2.5" : "p-4"}`}
-      style={{
-        fontFamily: 'var(--font-sans), "Helvetica Neue", sans-serif',
-        background: isFramedDarkroom
-          ? "radial-gradient(ellipse at 50% 0%, #1B1B1B 0%, #151515 62%, #131313 100%)"
-          : "radial-gradient(ellipse at 50% 0%, #FFFFFF 0%, #F5F5F7 58%, #EEEEF2 100%)",
-      }}
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden select-none ${isFramedDarkroom ? "p-2 sm:p-3" : "p-4 sm:p-6"}`}
+      style={{ fontFamily: 'var(--font-sans), "Helvetica Neue", sans-serif' }}
     >
       {isFramedDarkroom ? (
         <div
-          className="tactile-card-plaque flex items-center justify-center"
+          className="tactile-card-plaque flex flex-col"
           style={{
-            background: "linear-gradient(180deg, #FBFBFD 0%, #EFEFF4 100%)",
-            boxShadow: "0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.92)",
+            background: "linear-gradient(180deg, #FDFCFA 0%, #F5F1EA 100%)",
+            boxShadow: "0 20px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.94)",
           }}
         >
-          {stepperShell}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="tactile-card-header-title inline-flex items-center gap-1.5 font-semibold tracking-[-0.015em] text-[#1A1613]">
+                <ShoppingBag className="h-[0.95em] w-[0.95em] text-[#7A5638]" strokeWidth={2} aria-hidden="true" />
+                <span>{bagTitle}</span>
+                <span className="font-normal text-[#787067] tabular-nums">({value})</span>
+              </span>
+              <span className={`tactile-card-header-meta inline-flex items-center gap-1 font-medium tabular-nums transition-colors duration-150 ${freeUnlocked ? "text-[#15803D]" : "text-[#6D655C]"}`}>
+                {freeUnlocked ? <Check className="h-[0.95em] w-[0.95em]" strokeWidth={2.3} aria-hidden="true" /> : null}
+                <span>{shipHint}</span>
+              </span>
+            </div>
+            <div className="h-[3px] w-full overflow-hidden rounded-full bg-black/[0.07]">
+              <div
+                className={`h-full rounded-full transition-[width,background-color] duration-250 ease-out motion-reduce:transition-none ${freeUnlocked ? "bg-[#16A34A]" : "bg-[#B87A44]"}`}
+                style={{ width: `${shipPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <CoffeeProductThumb className="tactile-card-thumbbox" />
+              <div className="min-w-0">
+                <div className="tactile-card-header-title truncate font-semibold tracking-[-0.015em] text-[#1A1613]">{itemName}</div>
+                <div className="tactile-card-header-meta truncate text-[#70685F] tabular-nums">{itemMeta}</div>
+              </div>
+            </div>
+            {stepperShell}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-black/[0.07] pt-2">
+            <span className={`tactile-card-header-meta font-medium tabular-nums transition-colors duration-150 ${blockedStr ? "text-[#D70015]" : "text-[#5C544C]"}`}>
+              {blockedStr ?? (value === 0 ? `${currency}0` : freeUnlocked ? `${currency}${subtotal} · ${isZh ? "免邮" : "Free ship"}` : `${currency}${subtotal} + ${currency}${shipping} ${isZh ? "运费" : "ship"}`)}
+            </span>
+            <span className={`tactile-card-cta inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums transition-opacity duration-150 ${value === 0 ? "bg-black/[0.08] text-[#787067]" : "bg-[#1A1512] text-[#FDFCFA]"}`}>
+              {checkoutBtnText}
+            </span>
+          </div>
+        </div>
+      ) : large ? (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="w-full max-w-[440px] rounded-[22px] bg-[#FDFCFA] p-5 sm:p-6"
+          style={{ boxShadow: "0 24px 64px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.94)" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 text-[14px] font-semibold tracking-[-0.015em] text-[#1A1613]">
+              <ShoppingBag className="h-4 w-4 text-[#7A5638]" strokeWidth={2} aria-hidden="true" />
+              <span>{isZh ? "购物袋结算" : "Shopping Bag"}</span>
+              <span className="rounded-full bg-[#EFEAE2] px-2 py-0.5 text-[11.5px] font-medium text-[#5A4F45] tabular-nums">
+                {value} {isZh ? "件" : value === 1 ? "item" : "items"}
+              </span>
+            </div>
+            <span className={`inline-flex items-center gap-1 text-[12px] font-medium tabular-nums transition-colors duration-150 ${freeUnlocked ? "text-[#15803D]" : "text-[#6D655C]"}`}>
+              {freeUnlocked ? <Check className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" /> : null}
+              <span>{shipHint}</span>
+            </span>
+          </div>
+
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.07]">
+            <div
+              className={`h-full rounded-full transition-[width,background-color] duration-250 ease-out motion-reduce:transition-none ${freeUnlocked ? "bg-[#16A34A]" : "bg-[#B87A44]"}`}
+              style={{ width: `${shipPct}%` }}
+            />
+          </div>
+
+          <div className="mt-4 rounded-[14px] bg-white p-3.5 ring-1 ring-black/[0.06]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <CoffeeProductThumb className="h-12 w-12 rounded-[10px]" />
+                <div className="min-w-0">
+                  <div className="truncate text-[14px] font-semibold tracking-[-0.015em] text-[#1A1613]">
+                    {isZh ? "埃塞俄比亚 古吉风味烘豆" : "Ethiopia Guji Reserve"}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-[#70685F] tabular-nums">
+                    {isZh ? `手冲浅中烘 · 250g · ${currency}${unitPrice}` : `Whole bean · 250g · ${currency}${unitPrice}`}
+                  </div>
+                </div>
+              </div>
+              <span className="shrink-0 text-[14.5px] font-semibold text-[#1A1613] tabular-nums">
+                {currency}{subtotal}
+              </span>
+            </div>
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] pt-3">
+              <span className={`text-[12px] font-medium transition-colors duration-150 ${blockedStr ? "text-[#D70015]" : "text-[#787067]"}`}>
+                {blockedStr ?? (isZh ? "点按或左右拖拽调节数量" : "Tap or drag thumb horizontally")}
+              </span>
+              {stepperShell}
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-1.5 text-[12.5px] tabular-nums">
+            <div className="flex items-center justify-between text-[#6D655C]">
+              <span>{isZh ? "商品小计" : "Subtotal"}</span>
+              <span className="font-medium text-[#1A1613]">{currency}{subtotal}.00</span>
+            </div>
+            <div className="flex items-center justify-between text-[#6D655C]">
+              <span>{isZh ? "配送运费" : "Shipping"}</span>
+              <span className="font-medium">
+                {value === 0 ? (
+                  <span>{currency}0.00</span>
+                ) : freeUnlocked ? (
+                  <span className="inline-flex items-center gap-1.5 text-[#15803D]">
+                    <span className="text-[#9E968D] line-through">{currency}{shippingFee}.00</span>
+                    <span>{isZh ? "免运费" : "Free"}</span>
+                  </span>
+                ) : (
+                  <span className="text-[#1A1613]">{currency}{shippingFee}.00</span>
+                )}
+              </span>
+            </div>
+          </div>
+
+          <div className="my-3.5 h-px w-full bg-black/[0.07]" />
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[11px] font-medium text-[#787067]">{isZh ? "应付总额" : "Estimated total"}</div>
+              <div className="text-[19px] font-semibold tracking-[-0.02em] text-[#1A1613] tabular-nums">{currency}{grandTotal}.00</div>
+            </div>
+            <button
+              type="button"
+              disabled={!interactive || value === 0}
+              onClick={() => { if (interactive && value > 0) setCheckedOut(true); }}
+              className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-5 text-[13px] font-semibold transition-[background-color,transform,opacity] duration-150 ease-out enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 ${
+                checkedOut
+                  ? "bg-[#15803D] text-white"
+                  : "bg-[#1A1512] text-[#FDFCFA] hover:bg-[#2B231E]"
+              }`}
+            >
+              {checkedOut ? <Check className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" /> : null}
+              <span>{checkoutBtnText}</span>
+            </button>
+          </div>
         </div>
       ) : (
         stepperShell

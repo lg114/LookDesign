@@ -47,7 +47,11 @@ export function MorphLabel({
       if (cancelled) return;
       const next: Record<string, number> = {};
       for (const [k] of entries) {
-        const w = measureRefs.current[k]?.getBoundingClientRect().width ?? 0;
+        const el = measureRefs.current[k];
+        if (!el) return;
+        // Read CSS layout width so ancestor FLIP scale transforms never skew measured slot widths
+        const parsed = Number.parseFloat(getComputedStyle(el).width);
+        const w = Number.isFinite(parsed) && parsed > 0 ? parsed : el.offsetWidth;
         if (w <= 0) return;
         next[k] = Math.ceil(w);
       }

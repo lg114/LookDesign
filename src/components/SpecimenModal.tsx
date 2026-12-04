@@ -297,7 +297,14 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
         ) : null}
 
         <div className={`flex min-h-0 flex-1 overflow-hidden ${metrics.isMobile ? "flex-col" : "flex-row"}`}>
-          <div data-testid="front-media-stage" className={`relative overflow-hidden bg-[var(--bg-void)] ${metrics.isMobile ? "w-full transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" : "h-full min-w-0 flex-1"}`} style={metrics.isMobile ? (isSkillView ? { height: "clamp(190px, 28vh, 240px)", flex: "0 0 auto" } : { flex: "1 1 0%" }) : undefined}>
+          <div
+            data-testid="front-media-stage"
+            className={`relative overflow-hidden bg-[var(--bg-void)] ${metrics.isMobile ? "w-full transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" : "h-full min-w-0 flex-1"}`}
+            style={{
+              ...(metrics.isMobile ? (isSkillView ? { height: "clamp(190px, 28vh, 240px)", flex: "0 0 auto" } : { flex: "1 1 0%" }) : undefined),
+              background: specimen.stageBackdrop ?? "var(--bg-void)",
+            }}
+          >
             <SpecimenPreview specimen={specimen} locale={locale} playing={phase === "open" && !reducedMotion} interactive={!isSkillView} params={params} large={!metrics.isMobile || !isSkillView} />
           </div>
 
