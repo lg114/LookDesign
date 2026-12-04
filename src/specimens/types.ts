@@ -34,6 +34,8 @@ export interface Specimen {
   visualId: SpecimenVisualId;
   titleZh: string;
   titleEn: string;
+  subtitleZh?: string;
+  subtitleEn?: string;
   categories: Exclude<FilterCategory, "all">[];
   /** Natural width / height ratio used by row-first JS masonry & CSS aspect-ratio */
   aspectRatio: number;

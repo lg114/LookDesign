@@ -6,6 +6,8 @@ export const meta: Specimen = {
   visualId: "optical-type-scale",
   titleZh: "光学排版节奏与字距",
   titleEn: "Optical Type Scale & Rhythm",
+  subtitleZh: "排版 · 反向字距补偿与 58ch 约束",
+  subtitleEn: "Typography · Inverse tracking & 58ch",
   introZh:
     "以真实「版本更新日志」卡片演示光学排版法则，无需分割线即可建立清晰的主次秩序。",
   introEn:
@@ -20,7 +22,7 @@ export const meta: Specimen = {
     "Asymmetric leading & measure: tight 1.08 headline leading vs 1.65 body leading clamped at max 58ch.",
     "Drag the right edge from 270px to 700px and toggle Guides to inspect the 58ch measure wall live.",
   ],
-  categories: ["typography"],
+  categories: ["typography", "layout"],
   aspectRatio: 0.8,
   hasVideo: true,
   posterProgress: 0.45,

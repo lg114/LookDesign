@@ -6,11 +6,13 @@ export const meta: Specimen = {
   visualId: "tactile-ratchet-stepper",
   titleZh: "弹性数字步进器",
   titleEn: "Tactile Number Stepper",
+  subtitleZh: "组件 · 拖拽变速与二阶弹簧回弹",
+  subtitleEn: "Component · Drag scrub & spring",
   introZh:
     "零多余包装的胶囊数字步进器，兼顾干脆的 ±1 点按与顺滑的横向拖拽变速体验。",
   introEn:
     "A standalone tactile pill stepper pairing crisp ±1 taps with fluid horizontal drag scrubbing.",
-  categories: ["component", "motion"],
+  categories: ["component", "animation"],
   aspectRatio: 1.25,
   hasVideo: true,
   posterProgress: 0.5,

@@ -21,7 +21,7 @@ export function OpticalTypeScale({ interactive = false, large = false, playing =
   const scale = params?.scale ?? 1.28;
   const trackingMult = params?.tracking ?? 1.0;
   const leadingMult = params?.leading ?? 1.0;
-  const baseBodyPx = large ? 15 : compact ? 7.5 : 10.5;
+  const baseBodyPx = large ? 15 : compact ? 7.5 : 9.5;
 
   const [isResizing, setIsResizing] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
@@ -68,14 +68,23 @@ export function OpticalTypeScale({ interactive = false, large = false, playing =
   const animCls = runAutoDemo ? (large ? "optical-breathe-stage" : !compact ? "optical-breathe-card" : "") : "";
 
   return (
-    <div ref={stageRef} className="relative flex h-full w-full items-center justify-center overflow-hidden" style={{ padding: large ? "24px" : compact ? "10px" : "20px", background: "radial-gradient(ellipse at 50% 0%, #1B1A18 0%, #121110 62%, #0C0B0A 100%)" }}>
+    <div
+      ref={stageRef}
+      className="relative flex h-full w-full items-center justify-center overflow-hidden"
+      style={{
+        padding: large ? "24px" : compact ? "10px" : "16px",
+        background: large
+          ? "radial-gradient(ellipse at 50% 0%, #171717 0%, #101010 62%, #0A0A0A 100%)"
+          : "radial-gradient(ellipse at 50% 0%, #1B1B1B 0%, #151515 62%, #131313 100%)",
+      }}
+    >
       {large && interactive ? (
         <button
           type="button"
           data-testid="optical-guides-toggle"
           onClick={(e) => { e.stopPropagation(); setShowGuides((p) => !p); }}
           onPointerDown={(e) => e.stopPropagation()}
-          className={`absolute top-4 right-4 z-30 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-colors ${showGuides ? "bg-[#5B86FF]/16 text-[#8CAAFF]" : "bg-white/[0.06] text-[#949088] hover:bg-white/[0.1] hover:text-[#D3D0C9]"}`}
+          className={`absolute top-4 right-4 z-30 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-colors ${showGuides ? "bg-[#5B86FF]/16 text-[#8CAAFF]" : "bg-white/[0.06] text-[#858585] hover:bg-white/[0.1] hover:text-[#D4D4D4]"}`}
         >
           {showGuides ? <Eye className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" /> : <EyeOff className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}
           <span>{showGuides ? t.guidesOn : t.guidesOff}</span>
@@ -87,10 +96,10 @@ export function OpticalTypeScale({ interactive = false, large = false, playing =
         data-testid="optical-type-frame"
         onClick={(e) => interactive && e.stopPropagation()}
         onPointerDown={(e) => interactive && e.stopPropagation()}
-        className={`relative rounded-[12px] transition-[border-color] duration-150 ${animCls} ${large ? "px-7 py-6 sm:px-8 sm:py-7" : compact ? "p-3" : "px-6 py-5"}`}
+        className={`relative rounded-[12px] transition-[border-color] duration-150 ${animCls} ${large ? "px-7 py-6 sm:px-8 sm:py-7" : compact ? "p-3" : "px-4 py-3.5 sm:px-5 sm:py-4"}`}
         style={{
           ...(animCls ? {} : large ? { width: `min(100%, var(--frame-w, ${DEFAULT_W}px))` } : compact ? { width: "86%" } : { width: `min(90%, calc(var(--frame-w, ${DEFAULT_W}px) * 0.76))` }),
-          border: guidesVisible ? (isResizing ? "1px dashed rgba(91, 134, 255, 0.55)" : "1px dashed rgba(247, 246, 243, 0.14)") : "1px solid rgba(247, 246, 243, 0.06)",
+          border: guidesVisible ? (isResizing ? "1px dashed rgba(91, 134, 255, 0.55)" : "1px dashed rgba(255, 255, 255, 0.14)") : "1px solid rgba(255, 255, 255, 0.06)",
           background: "rgba(255, 255, 255, 0.018)",
         }}
       >
@@ -100,26 +109,26 @@ export function OpticalTypeScale({ interactive = false, large = false, playing =
           </div>
         ) : null}
 
-        <div className="relative font-medium uppercase text-[#9C978E]" style={{ fontSize: `${eyebrowPx}px`, letterSpacing: `${eyebrowTrack}em`, lineHeight: 1.3 }}>
+        <div className="relative font-medium uppercase text-[#A3A3A3]" style={{ fontSize: `${eyebrowPx}px`, letterSpacing: `${eyebrowTrack}em`, lineHeight: 1.3 }}>
           <span>DEC 2026 · RELEASE v2.4</span>
           {guidesVisible ? <span className="ml-2.5 text-[10px] font-normal normal-case tracking-normal text-[#5B86FF] tabular-nums">+{eyebrowTrack.toFixed(3)}em</span> : null}
         </div>
 
-        <h3 data-testid="optical-headline" className="relative font-semibold text-[#F5F3EE]" style={{ marginTop: large ? "10px" : compact ? "4px" : "7px", marginLeft: `${(-0.03 * (0.6 + norm * 0.4)).toFixed(3)}em`, fontSize: `${displayPx}px`, letterSpacing: `${displayTrack}em`, lineHeight: displayLead, textWrap: "balance" }}>
+        <h3 data-testid="optical-headline" className="relative font-semibold text-[#FFFFFF]" style={{ marginTop: large ? "10px" : compact ? "4px" : "7px", marginLeft: `${(-0.03 * (0.6 + norm * 0.4)).toFixed(3)}em`, fontSize: `${displayPx}px`, letterSpacing: `${displayTrack}em`, lineHeight: displayLead, textWrap: "balance" }}>
           Offline workspace sync is live for zero-latency editing.
         </h3>
 
         {guidesVisible ? (
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-[#8CAAFF]/85 tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-[#8CAAFF] tabular-nums">
             <span>{displayPx}px</span><span>·</span><span>{displayTrack.toFixed(3)}em tracking</span><span>·</span><span>{displayLead} leading</span>
           </div>
         ) : null}
 
-        <p data-testid="optical-body" className="relative text-[#C9C4BA]" style={{ marginTop: large ? "14px" : compact ? "5px" : "10px", maxWidth: `${BODY_CH}ch`, fontSize: `${baseBodyPx}px`, lineHeight: bodyLead, textWrap: "pretty" }}>
+        <p data-testid="optical-body" className="relative text-[#D4D4D4]" style={{ marginTop: large ? "14px" : compact ? "5px" : "10px", maxWidth: `${BODY_CH}ch`, fontSize: `${baseBodyPx}px`, lineHeight: bodyLead, textWrap: "pretty" }}>
           {compact ? "Drafts cache locally so you can keep editing offline, then merge cleanly in under 3s." : "Drafts and workspace state now cache locally so you can keep writing and editing even on spotty connections. Changes merge cleanly in under 3 seconds once back online."}
         </p>
 
-        <div className="relative flex items-center justify-between gap-4 text-[#8E8980] tabular-nums" style={{ marginTop: large ? "18px" : compact ? "6px" : "12px", fontSize: large ? "11.5px" : compact ? "6px" : "8.5px", letterSpacing: "0.02em" }}>
+        <div className="relative flex items-center justify-between gap-4 text-[#858585] tabular-nums" style={{ marginTop: large ? "18px" : compact ? "6px" : "12px", fontSize: large ? "11.5px" : compact ? "6px" : "8.5px", letterSpacing: "0.02em" }}>
           <span>{guidesVisible ? `scale ${scale.toFixed(2)}× · measure ${telemetry.measureCh}ch` : "2 min read"}</span>
           <span>{guidesVisible ? `leading ${bodyLead}` : "Desktop & Mobile"}</span>
         </div>
@@ -163,7 +172,7 @@ export function OpticalTypeScale({ interactive = false, large = false, playing =
             className="group absolute top-1/2 -right-3 flex h-14 w-6 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full select-none focus-visible:outline-2 focus-visible:outline-[#5B86FF]"
             style={{ touchAction: "pan-y" }}
           >
-            <span className={`h-8 w-[3px] rounded-full transition-[height,background-color] duration-150 ease-out ${isResizing ? "h-10 bg-[#5B86FF]" : "bg-[#F5F3EE]/35 group-hover:bg-[#F5F3EE]/75"}`} />
+            <span className={`h-8 w-[3px] rounded-full transition-[height,background-color] duration-150 ease-out ${isResizing ? "h-10 bg-[#5B86FF]" : "bg-white/35 group-hover:bg-white/75"}`} />
           </button>
         ) : null}
       </div>

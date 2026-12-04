@@ -210,7 +210,7 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
     const Icon = side === -1 ? Minus : Plus;
     const ref = side === -1 ? minusElRef : plusElRef;
     const atLimit = side === -1 ? value <= MIN_VAL : value >= MAX_VAL;
-    const color = blockedSide === side ? "text-[#FF3B30]" : dragDir === side || pressedSide === side ? "text-[#007AFF]" : atLimit ? "text-[#C7C7CC]" : "text-[#1D1D1F]";
+    const color = blockedSide === side ? "text-[#D70015]" : dragDir === side || pressedSide === side ? "text-[#007AFF]" : atLimit ? "text-[#C7C7CC]" : "text-[#1D1D1F]";
     return (
       <button
         key={side}
@@ -241,47 +241,70 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
     );
   };
 
+  const stepperShell = (
+    <div
+      ref={shellElRef}
+      tabIndex={interactive ? 0 : undefined}
+      role={interactive ? "spinbutton" : undefined}
+      aria-label={interactive ? "Tactile number stepper" : undefined}
+      aria-valuemin={interactive ? MIN_VAL : undefined}
+      aria-valuemax={interactive ? MAX_VAL : undefined}
+      aria-valuenow={interactive ? value : undefined}
+      onKeyDown={(e) => {
+        if (!interactive) return;
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); takeControl(); stepValue(1); }
+        else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); takeControl(); stepValue(-1); }
+      }}
+      onClick={(e) => interactive && e.stopPropagation()}
+      onPointerDown={(e) => interactive && e.stopPropagation()}
+      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[rgba(120,120,128,0.12)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#007AFF] ${large ? "h-[46px] w-[166px] p-[3px]" : compact ? "h-[28px] w-[92px] p-[2px]" : "h-[38px] w-[132px] p-[3px]"}`}
+    >
+      {renderSideBtn(-1)}
+      <div
+        ref={thumbElRef}
+        data-testid="ratchet-thumb"
+        onPointerDown={(e) => { if (!interactive) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); takeControl(); setIsDragging(true); Object.assign(phys.current, { dragging: true, startX: e.clientX, rawDx: 0, lastRatchetTs: performance.now() - 160 }); wakeRef.current(); }}
+        onPointerMove={(e) => { if (!interactive || !phys.current.dragging) return; e.stopPropagation(); const dx = e.clientX - phys.current.startX; phys.current.rawDx = dx; setDragDir(Math.abs(dx) > 10 ? (dx > 0 ? 1 : -1) : 0); }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDoubleClick={(e) => { if (!interactive) return; e.stopPropagation(); takeControl(); const next = valueRef.current === INITIAL_VAL ? MIN_VAL : INITIAL_VAL; setLastDir(next >= valueRef.current ? 1 : -1); valueRef.current = next; setValue(next); phys.current.tickVel += 1.8; wakeRef.current(); }}
+        className={`relative z-20 flex items-center justify-center rounded-full bg-white transition-shadow duration-150 ${large ? `h-[40px] min-w-[58px] px-3.5 ${isDragging ? "cursor-grabbing" : "cursor-grab"}` : compact ? "h-[24px] min-w-[30px] px-1.5" : "h-[32px] min-w-[46px] px-2.5"}`}
+        style={{ touchAction: "pan-y", boxShadow: isDragging ? "0 6px 16px rgba(0, 0, 0, 0.14), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" : "0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" }}
+      >
+        <div className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ width: `${digits.length * (large ? 12 : 9)}px` }}>
+          {digits.map((ch, idx) => <RollingDigit key={`p-${digits.length - 1 - idx}`} digit={ch} dir={lastDir} durationMs={rollMs} delayMs={(digits.length - 1 - idx) * 24} large={large} />)}
+        </div>
+      </div>
+      {renderSideBtn(1)}
+    </div>
+  );
+
+  const isFramedDarkroom = !large && !compact;
+
   return (
     <div
       onWheel={(e) => { if (!interactive) return; e.stopPropagation(); takeControl(); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY; if (Math.abs(d) >= 2) stepValue(d > 0 ? 1 : -1); }}
       className="relative flex h-full w-full items-center justify-center overflow-hidden p-5 select-none"
-      style={{ fontFamily: 'var(--font-sans), "Helvetica Neue", sans-serif', background: "radial-gradient(ellipse at 50% 0%, #FFFFFF 0%, #F5F5F7 58%, #EEEEF2 100%)" }}
+      style={{
+        fontFamily: 'var(--font-sans), "Helvetica Neue", sans-serif',
+        background: isFramedDarkroom
+          ? "radial-gradient(ellipse at 50% 0%, #1B1B1B 0%, #151515 62%, #131313 100%)"
+          : "radial-gradient(ellipse at 50% 0%, #FFFFFF 0%, #F5F5F7 58%, #EEEEF2 100%)",
+      }}
     >
-      <div
-        ref={shellElRef}
-        tabIndex={interactive ? 0 : undefined}
-        role={interactive ? "spinbutton" : undefined}
-        aria-label={interactive ? "Tactile number stepper" : undefined}
-        aria-valuemin={interactive ? MIN_VAL : undefined}
-        aria-valuemax={interactive ? MAX_VAL : undefined}
-        aria-valuenow={interactive ? value : undefined}
-        onKeyDown={(e) => {
-          if (!interactive) return;
-          if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); takeControl(); stepValue(1); }
-          else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); takeControl(); stepValue(-1); }
-        }}
-        onClick={(e) => interactive && e.stopPropagation()}
-        onPointerDown={(e) => interactive && e.stopPropagation()}
-        className={`relative flex shrink-0 items-center justify-between rounded-full bg-[rgba(120,120,128,0.12)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#007AFF] ${large ? "h-[46px] w-[166px] p-[3px]" : compact ? "h-[28px] w-[92px] p-[2px]" : "h-[36px] w-[124px] p-[3px]"}`}
-      >
-        {renderSideBtn(-1)}
+      {isFramedDarkroom ? (
         <div
-          ref={thumbElRef}
-          data-testid="ratchet-thumb"
-          onPointerDown={(e) => { if (!interactive) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); takeControl(); setIsDragging(true); Object.assign(phys.current, { dragging: true, startX: e.clientX, rawDx: 0, lastRatchetTs: performance.now() - 160 }); wakeRef.current(); }}
-          onPointerMove={(e) => { if (!interactive || !phys.current.dragging) return; e.stopPropagation(); const dx = e.clientX - phys.current.startX; phys.current.rawDx = dx; setDragDir(Math.abs(dx) > 10 ? (dx > 0 ? 1 : -1) : 0); }}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onDoubleClick={(e) => { if (!interactive) return; e.stopPropagation(); takeControl(); const next = valueRef.current === INITIAL_VAL ? MIN_VAL : INITIAL_VAL; setLastDir(next >= valueRef.current ? 1 : -1); valueRef.current = next; setValue(next); phys.current.tickVel += 1.8; wakeRef.current(); }}
-          className={`relative z-20 flex items-center justify-center rounded-full bg-white transition-shadow duration-150 ${large ? `h-[40px] min-w-[58px] px-3.5 ${isDragging ? "cursor-grabbing" : "cursor-grab"}` : compact ? "h-[24px] min-w-[30px] px-1.5" : "h-[30px] min-w-[44px] px-2.5"}`}
-          style={{ touchAction: "pan-y", boxShadow: isDragging ? "0 6px 16px rgba(0, 0, 0, 0.14), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" : "0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" }}
+          className="flex items-center justify-center rounded-[18px] px-9 py-6"
+          style={{
+            background: "linear-gradient(180deg, #FBFBFD 0%, #EFEFF4 100%)",
+            boxShadow: "0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.92)",
+          }}
         >
-          <div className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ width: `${digits.length * (large ? 12 : 9)}px` }}>
-            {digits.map((ch, idx) => <RollingDigit key={`p-${digits.length - 1 - idx}`} digit={ch} dir={lastDir} durationMs={rollMs} delayMs={(digits.length - 1 - idx) * 24} large={large} />)}
-          </div>
+          {stepperShell}
         </div>
-        {renderSideBtn(1)}
-      </div>
+      ) : (
+        stepperShell
+      )}
     </div>
   );
 }

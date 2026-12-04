@@ -5,29 +5,11 @@ import { Heart, Maximize2 } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
-import { MorphLabel } from "@/components/MorphLabel";
 
-const COL_GAP: Record<number, string> = { 1: "gap-3", 2: "gap-4", 3: "gap-[18px]", 4: "gap-5", 5: "gap-6" };
-const SSR_TIERS = ["grid-cols-1", "min-[640px]:grid-cols-2", "min-[960px]:grid-cols-3", "min-[1280px]:grid-cols-4", "min-[1920px]:grid-cols-5"];
-
-const colCountForWidth = (w: number) => (w >= 1920 ? 5 : w >= 1280 ? 4 : w >= 960 ? 3 : w >= 640 ? 2 : 1);
-
-function distributeColumns<T extends { aspectRatio: number }>(items: T[], cols: number): T[][] {
-  const out: T[][] = Array.from({ length: cols }, () => []);
-  const h = new Array<number>(cols).fill(0);
-  for (const item of items) {
-    let minIdx = 0;
-    for (let i = 1; i < cols; i++) if (h[i] < h[minIdx]) minIdx = i;
-    out[minIdx].push(item);
-    h[minIdx] += 1 / item.aspectRatio + 0.16;
-  }
-  return out;
-}
-
-const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
-  specimen, locale, orderIdx, isPlaying, isHiddenDuringExpand, liked, onToggleLike, registerCard, onCardEnter, onCardLeave, onOpenSpecimen,
+const SpecimenCard = memo(function SpecimenCard({
+  specimen, locale, isPlaying, isHiddenDuringExpand, liked, onToggleLike, registerCard, onCardEnter, onCardLeave, onOpenSpecimen,
 }: {
-  specimen: Specimen; locale: Locale; orderIdx: number; isPlaying: boolean; isHiddenDuringExpand: boolean; liked: boolean;
+  specimen: Specimen; locale: Locale; isPlaying: boolean; isHiddenDuringExpand: boolean; liked: boolean;
   onToggleLike: (id: string) => void; registerCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void; onCardLeave: (id: string) => void;
   onOpenSpecimen: (specimen: Specimen, sourceRect: DOMRect, invoker: HTMLElement | null) => void;
@@ -49,6 +31,7 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
     if (target) onOpenSpecimen(specimen, target.getBoundingClientRect(), invoker);
   };
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
+  const subtitle = locale === "zh-CN" ? specimen.subtitleZh : specimen.subtitleEn;
   const hoverBtn = "inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:min-w-9";
 
   return (
@@ -63,29 +46,39 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
         ref={mediaRef}
         data-specimen-media
         onClick={() => open(titleLinkRef.current)}
-        className="relative w-full cursor-pointer overflow-hidden rounded-[14px] border border-[var(--hairline-card)] bg-[var(--bg-surface)] transition-[border-color,transform] duration-180 ease-out group-hover:border-[var(--hairline-hover)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-[2px] motion-reduce:transform-none"
-        style={{ aspectRatio: `${specimen.aspectRatio}`, opacity: isHiddenDuringExpand ? 0 : 1 }}
+        className="specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[12px] bg-[#141414] transition-[transform,filter] duration-180 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-[2px] [@media(hover:hover)]:group-hover:brightness-[1.08] motion-reduce:transform-none"
+        style={{
+          aspectRatio: String(specimen.aspectRatio),
+          opacity: isHiddenDuringExpand ? 0 : 1,
+        }}
       >
         <div inert className="pointer-events-none h-full w-full">
           <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive={false} />
         </div>
       </div>
 
-      <div className="mt-3.5 flex items-center justify-between gap-3 px-0.5">
-        <a
-          ref={titleLinkRef}
-          href={`/s/${specimen.slug}`}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-            e.preventDefault();
-            open(e.currentTarget);
-          }}
-          className="min-w-0 flex-1 truncate rounded-[4px] text-[14.5px] leading-[1.4] font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-80"
-        >
-          <MorphLabel zh={specimen.titleZh} en={specimen.titleEn} lang={locale} easeWidth={false} delayMs={orderIdx * 25} />
-        </a>
+      <div className="mt-2.5 flex items-start justify-between gap-2 px-0.5">
+        <div className="min-w-0 flex-1">
+          <a
+            ref={titleLinkRef}
+            href={`/s/${specimen.slug}`}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              open(e.currentTarget);
+            }}
+            className="block truncate rounded-[4px] text-[14px] leading-[1.35] font-medium text-[var(--ink-primary)] transition-opacity hover:opacity-80"
+          >
+            {title}
+          </a>
+          {subtitle ? (
+            <p className="mt-0.5 truncate text-[12.5px] leading-[1.4] font-normal text-[var(--ink-muted)]">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="-mt-0.5 flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             onClick={() => onToggleLike(specimen.id)}
@@ -111,6 +104,34 @@ const MasonrySpecimenCard = memo(function MasonrySpecimenCard({
   );
 });
 
+function getMasonryColCount(width: number, itemCount: number) {
+  if (width < 620) return 1;
+  if (width < 980) return 2;
+  if (width >= 1460 && itemCount >= 4) return 4;
+  return 3;
+}
+
+/**
+ * Distributes specimens row-first into whichever column is visually shortest,
+ * preserving left-to-right top-row order while packing uneven aspect ratios cleanly.
+ */
+function distributeMasonryColumns(specimens: Specimen[], colCount: number): Specimen[][] {
+  const safeCols = Math.max(1, colCount);
+  const buckets: Specimen[][] = Array.from({ length: safeCols }, () => []);
+  const heights = new Array<number>(safeCols).fill(0);
+
+  for (const specimen of specimens) {
+    let target = 0;
+    for (let i = 1; i < safeCols; i++) {
+      if (heights[i] < heights[target]) target = i;
+    }
+    buckets[target].push(specimen);
+    heights[target] += 1 / Math.max(0.4, specimen.aspectRatio) + 0.28;
+  }
+
+  return buckets;
+}
+
 export function SpecimenBench({
   specimens, locale, activeVideoId, hiddenCardId, isLiked, ...callbacks
 }: {
@@ -119,34 +140,57 @@ export function SpecimenBench({
   onCardEnter: (id: string) => void; onCardLeave: (id: string) => void;
   onOpenSpecimen: (specimen: Specimen, sourceRect: DOMRect, invoker: HTMLElement | null) => void;
 }) {
-  const [cols, setCols] = useState<number | null>(null);
+  const benchRef = useRef<HTMLDivElement | null>(null);
+  const [colCount, setColCount] = useState(3);
+
   useEffect(() => {
-    const sync = () => setCols(colCountForWidth(window.innerWidth));
-    sync();
-    window.addEventListener("resize", sync, { passive: true });
-    return () => window.removeEventListener("resize", sync);
-  }, []);
+    const el = benchRef.current;
+    if (!el) return;
 
-  const colCount = cols === null ? null : Math.max(1, Math.min(cols, specimens.length));
-  const columns = useMemo(() => (colCount === null ? null : distributeColumns(specimens, colCount)), [specimens, colCount]);
-  const orderIdx = useMemo(() => new Map(specimens.map((s, i) => [s.id, i])), [specimens]);
-  const widthCls = specimens.length === 1 ? "mx-auto w-full max-w-[680px]" : "w-full";
+    const syncCols = (width: number) => {
+      if (width <= 0) return;
+      const next = getMasonryColCount(width, specimens.length);
+      setColCount((prev) => (prev === next ? prev : next));
+    };
 
-  const renderCard = (s: Specimen) => (
-    <MasonrySpecimenCard key={s.id} specimen={s} locale={locale} orderIdx={orderIdx.get(s.id) ?? 0} isPlaying={activeVideoId === s.id} isHiddenDuringExpand={hiddenCardId === s.id} liked={isLiked(s.id)} {...callbacks} />
+    syncCols(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) syncCols(entry.contentRect.width);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [specimens.length]);
+
+  const columns = useMemo(
+    () => distributeMasonryColumns(specimens, colCount),
+    [specimens, colCount]
   );
 
-  if (!columns || colCount === null) {
-    return (
-      <div className={`grid items-start ${widthCls} ${SSR_TIERS.slice(0, Math.min(specimens.length, 5)).join(" ")} gap-x-3 gap-y-7 min-[640px]:gap-x-4 min-[960px]:gap-x-[18px] min-[1280px]:gap-x-5 min-[1920px]:gap-x-6`}>
-        {specimens.map(renderCard)}
-      </div>
-    );
-  }
-
   return (
-    <div className={`grid items-start ${widthCls} ${COL_GAP[colCount] ?? "gap-6"}`} style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}>
-      {columns.map((items, i) => <div key={i} className="flex flex-col gap-7">{items.map(renderCard)}</div>)}
+    <div ref={benchRef} className="specimen-bench-container w-full">
+      <div
+        className="specimen-masonry w-full"
+        style={{ "--masonry-cols": colCount } as React.CSSProperties}
+      >
+        {columns.map((colSpecimens, colIndex) => (
+          <div key={colIndex} className="specimen-masonry-col">
+            {colSpecimens.map((s) => (
+              <SpecimenCard
+                key={s.id}
+                specimen={s}
+                locale={locale}
+                isPlaying={activeVideoId === s.id}
+                isHiddenDuringExpand={hiddenCardId === s.id}
+                liked={isLiked(s.id)}
+                {...callbacks}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

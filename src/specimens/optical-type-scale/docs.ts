@@ -8,9 +8,9 @@ export const docs: SpecimenDocs = {
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to refactor existing editorial/card headings or build an interactive playground specimen, (b) my base body font size & script (Latin / CJK / mixed), and (c) whether to include an interactive Guides & width-scrubbing overlay (only in dev/demo vs always off in production). Wait for my go-ahead.
 
 1. Visual & Material Tokens (interactive showcase defaults)
-- Deep warm backdrop (adapt cleanly if light theme): radial-gradient #1B1A18 → #121110 → #0C0B0A; hairline-free resizable card (default 520px, draggable 270–700px clamped by min(700, stageWidth - 48), rounded-[12px], bg-white/[0.018]).
-- Borders: 1px solid rgba(247,246,243,0.06) in clean mode; 1px dashed rgba(247,246,243,0.14) (rgba(91,134,255,0.55) while resizing) when Guides are ON.
-- Ink scale: micro eyebrow #9C978E, display headline #F5F3EE, body #C9C4BA, metadata telemetry #8E8980, optical guides/badges #5B86FF & #8CAAFF.
+- Deep neutral darkroom backdrop (adapt cleanly if light theme): radial-gradient #171717 → #101010 → #0A0A0A; hairline-free resizable card (default 520px, draggable 270–700px clamped by min(700, stageWidth - 48), rounded-[12px], bg-white/[0.018]).
+- Borders: 1px solid rgba(255,255,255,0.06) in clean mode; 1px dashed rgba(255,255,255,0.14) (rgba(91,134,255,0.55) while resizing) when Guides are ON.
+- Ink scale: micro eyebrow #A3A3A3, display headline #FFFFFF, body #D4D4D4, metadata telemetry #858585, optical guides/badges #5B86FF & #8CAAFF.
 
 2. Optical Typography & Math (defaults: scale 1.28×, tracking 1.0×, leading 1.0×)
 - Compute baseBodyPx = 15 (proportional in smaller previews), displayPx = round(baseBodyPx * scale^3.05 * 10) / 10, eyebrowPx = max(9, round(baseBodyPx * 0.74 * 10) / 10), and scaleNorm = (scale - 1.12) / 0.30.
@@ -35,8 +35,8 @@ export const docs: SpecimenDocs = {
 - Release notes, product announcements, editorial headers, documentation hero lockups, and any real-world card where version tags, display headings, and body copy must stay optically balanced across container widths.
 
 ## Visual & Material Tokens
-- **Backdrop & Frame**: \`radial-gradient(ellipse at 50% 0%, #1B1A18 0%, #121110 62%, #0C0B0A 100%)\`; card frame \`rounded-[12px] px-8 py-7 bg-white/[0.018]\` with \`1px solid rgba(247, 246, 243, 0.06)\` (or dashed \`rgba(247, 246, 243, 0.14)\` / active \`rgba(91, 134, 255, 0.55)\` when Guides are ON).
-- **Color Scale**: Micro eyebrow \`#9C978E\`, display headline \`#F5F3EE\`, body copy \`#C9C4BA\`, telemetry \`#8E8980\`, optical guide badges/rules \`#5B86FF\` & \`#8CAAFF\`.
+- **Backdrop & Frame**: \`radial-gradient(ellipse at 50% 0%, #171717 0%, #101010 62%, #0A0A0A 100%)\`; card frame \`rounded-[12px] px-8 py-7 bg-white/[0.018]\` with \`1px solid rgba(255, 255, 255, 0.06)\` (or dashed \`rgba(255, 255, 255, 0.14)\` / active \`rgba(91, 134, 255, 0.55)\` when Guides are ON).
+- **Color Scale**: Micro eyebrow \`#A3A3A3\`, display headline \`#FFFFFF\`, body copy \`#D4D4D4\`, telemetry \`#858585\`, optical guide badges/rules \`#5B86FF\` & \`#8CAAFF\`.
 
 ## Optical Typography Grammar
 - **Inverse Tracking Compensation**: As modular \`scale\` (\`1.12×–1.42×\`) grows, display tracking must tighten negatively while micro labels open wider positively so stem density reads evenly:
@@ -61,7 +61,7 @@ const opticalHangEm = -0.03 * (0.6 + scaleNorm * 0.4);
 \`\`\`
 
 ## Responsive Guide Mechanics
-- Support pointer-captured right-edge width scrubbing (\`270px–700px\` via symmetric \`dx * 2\`, double-click reset \`520px\`, pill handle expanding from \`32px\` \`#F5F3EE/35\` to \`40px\` \`#5B86FF\` while dragging), rendering a dashed \`max 58ch\` right boundary guide whenever container width exceeds \`58ch\`.
+- Support pointer-captured right-edge width scrubbing (\`270px–700px\` via symmetric \`dx * 2\`, double-click reset \`520px\`, pill handle expanding from \`32px\` \`white/35\` to \`40px\` \`#5B86FF\` while dragging), rendering a dashed \`max 58ch\` right boundary guide whenever container width exceeds \`58ch\`.
 - Expose a localized \`Guides\` toggle (\`ON / OFF\`) and run a \`5200ms\` cosine width sweep (\`340px ↔ 640px\`) in non-interactive preview mode; stop all oscillation under \`prefers-reduced-motion: reduce\`.
 - **Check**: verify resizing from \`270px\` to \`700px\` keeps paragraphs capped at \`58ch\`, headlines never wrap orphan single words, and raising \`scale\` tightens headline tracking while opening eyebrow tracking.`,
 };

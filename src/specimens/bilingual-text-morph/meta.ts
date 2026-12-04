@@ -6,6 +6,8 @@ export const meta: Specimen = {
   visualId: "bilingual-text-morph",
   titleZh: "多语言平滑切换过渡",
   titleEn: "Multilingual Text Morph",
+  subtitleZh: "动效 · 基线锁定与微模糊切换",
+  subtitleEn: "Animation · Baseline-locked dissolve",
   introZh:
     "适用于中文、英文、日文、法文等任意多语言切换：用预测量宽度缓动、基准线对齐与短微模糊淡换，彻底消除切换语言时的布局跳变。",
   introEn:
@@ -20,7 +22,7 @@ export const meta: Specimen = {
     "Locked baseline without drift: only the active locale stays relative in flow while all inactive locales sit absolute top-0 left-0.",
     "Short micro-blur & stagger: 180ms dissolve + 2.5px blur rippled across siblings at 25ms, live-testable across ZH / EN / JA / FR.",
   ],
-  categories: ["component", "motion"],
+  categories: ["component", "animation"],
   aspectRatio: 1.6,
   hasVideo: true,
   posterProgress: 0.35,

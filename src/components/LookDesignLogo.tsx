@@ -2,10 +2,34 @@
 
 import React, { useEffect, useRef } from "react";
 
-export function LookDesignLogo({ interactive = true, size = "md" }: { interactive?: boolean; size?: "md" | "sm" }) {
+export function LookDesignLogo({
+  interactive = true,
+  size = "md",
+  collapsed = false,
+  blinkTrigger = 0,
+}: {
+  interactive?: boolean;
+  size?: "md" | "sm";
+  collapsed?: boolean;
+  blinkTrigger?: number;
+}) {
   const eyesRef = useRef<SVGSVGElement | null>(null);
   const leftPupilRef = useRef<SVGCircleElement | null>(null);
   const rightPupilRef = useRef<SVGCircleElement | null>(null);
+
+  useEffect(() => {
+    if (!blinkTrigger || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const svg = eyesRef.current;
+    if (!svg || typeof svg.animate !== "function") return;
+    svg.animate(
+      [
+        { transform: "scaleY(1)" },
+        { transform: "scaleY(0.12)", offset: 0.42 },
+        { transform: "scaleY(1)" },
+      ],
+      { duration: 150, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+  }, [blinkTrigger]);
 
   useEffect(() => {
     if (!interactive || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -30,16 +54,27 @@ export function LookDesignLogo({ interactive = true, size = "md" }: { interactiv
   }, [interactive]);
 
   const sm = size === "sm";
+  const svgWidth = collapsed ? 25 : sm ? 17.5 : 22.5;
+  const svgHeight = collapsed ? 12.2 : sm ? 8.6 : 11;
+
   return (
     <span aria-hidden="true" className={`inline-flex items-baseline leading-none text-[var(--ink-primary)] select-none ${sm ? "text-[14px] font-bold tracking-[-0.025em]" : "text-[18px] font-bold tracking-[-0.03em]"}`}>
-      <span>L</span>
-      <svg ref={eyesRef} width={sm ? 17.5 : 22.5} height={sm ? 8.6 : 11} viewBox="0 0 22.5 11" fill="none" aria-hidden="true" className={`mx-[0.5px] inline-block overflow-visible ${sm ? "translate-y-[0.4px]" : "translate-y-[0.5px]"}`}>
+      {!collapsed ? <span>L</span> : null}
+      <svg
+        ref={eyesRef}
+        width={svgWidth}
+        height={svgHeight}
+        viewBox="0 0 22.5 11"
+        fill="none"
+        aria-hidden="true"
+        className={`inline-block overflow-visible ${collapsed ? "" : sm ? "mx-[0.5px] translate-y-[0.4px]" : "mx-[0.5px] translate-y-[0.5px]"}`}
+      >
         <circle cx="5.4" cy="5.5" r="4.275" stroke="currentColor" strokeWidth="2.05" />
         <circle ref={leftPupilRef} cx="6.45" cy="5.5" r="1.55" fill="currentColor" />
         <circle cx="17.1" cy="5.5" r="4.275" stroke="currentColor" strokeWidth="2.05" />
         <circle ref={rightPupilRef} cx="18.15" cy="5.5" r="1.55" fill="var(--accent-cobalt)" />
       </svg>
-      <span>kDesign</span>
+      {!collapsed ? <span>kDesign</span> : null}
     </span>
   );
 }

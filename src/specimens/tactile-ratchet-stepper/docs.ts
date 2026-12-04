@@ -10,7 +10,7 @@ export const docs: SpecimenDocs = {
 1. Geometry, Theme & States
 - Light studio backdrop (adapt to host surface if dark): radial-gradient from #FFFFFF at top to #F5F5F7 and #EEEEF2; no outer form card or labels unless my layout wraps it.
 - Pill track: 166×46px rounded-full (p-[3px], bg-[rgba(120,120,128,0.12)]), scaling proportionally in compact (92×28px) or medium (124×36px) slots; focus-visible 2px #007AFF outline.
-- ± buttons: 42×40px rounded-full with 16px stroke-1.85 icons — #1D1D1F default, #C7C7CC disabled at bounds, #007AFF active/dragging, #FF3B30 320ms flash when blocked at bounds, hover bg-black/[0.035], pressed bg-black/[0.06].
+- ± buttons: 42×40px rounded-full with 16px stroke-1.85 icons — #1D1D1F default, #C7C7CC disabled at bounds, #007AFF active/dragging, #D70015 320ms flash when blocked at bounds, hover bg-black/[0.035], pressed bg-black/[0.06].
 - Elevated white thumb: min-w-[58px] h-[40px] px-3.5 rounded-full bg-white, touch-action: none, triple shadow idle (0 3px 8px rgba(0,0,0,0.12), 0 3px 1px rgba(0,0,0,0.04), 0 0 0 0.5px rgba(0,0,0,0.04)), deepening on drag (0 6px 16px rgba(0,0,0,0.14) + subtle layers).
 
 2. Interaction, Timing & Physics (defaults: stiffness 300, resistance 1.0, rate 1.0)
@@ -30,7 +30,7 @@ export const docs: SpecimenDocs = {
 
 5. Check
 - Tapping ±, holding to accelerate, wheeling, Arrow keys, and dragging far outside the 58px thumb all step cleanly and snap smoothly to center.
-- 9 ↔ 10 rolls tens/ones with staggered 24ms timing and smooth width breathing without clipping; hitting 0 or 14 flashes #FF3B30 and shakes gently.
+- 9 ↔ 10 rolls tens/ones with staggered 24ms timing and smooth width breathing without clipping; hitting 0 or 14 flashes #D70015 and shakes gently.
 - Zero active timers/rAF work after unmount, single-tab-stop Arrow-key stepping on the pill (the ± buttons are intentionally not tab stops), and crisp behavior with reduced motion on.`,
   skillMd: `# Tactile Number Stepper
 
@@ -40,7 +40,7 @@ export const docs: SpecimenDocs = {
 ## Visual & Material Tokens
 - **Studio Backdrop**: \`radial-gradient(ellipse at 50% 0%, #FFFFFF 0%, #F5F5F7 58%, #EEEEF2 100%)\` keeping focus solely on the pill stepper.
 - **Pill Track**: \`166×46px\` \`rounded-full\` (\`rgba(120, 120, 128, 0.12)\`) with \`3px\` inset padding and \`focus-visible\` \`#007AFF\` outline.
-- **± Buttons**: \`42×40px\` \`rounded-full\` buttons with \`16×16px\` \`1.85\`-stroke icons (\`#1D1D1F\` default, \`#C7C7CC\` disabled at min/max, \`#007AFF\` while dragging/pressing, \`#FF3B30\` for \`320ms\` on blocked step, \`bg-black/[0.035]\` hover, \`bg-black/[0.06]\` active).
+- **± Buttons**: \`42×40px\` \`rounded-full\` buttons with \`16×16px\` \`1.85\`-stroke icons (\`#1D1D1F\` default, \`#C7C7CC\` disabled at min/max, \`#007AFF\` while dragging/pressing, \`#D70015\` for \`320ms\` on blocked step, \`bg-black/[0.035]\` hover, \`bg-black/[0.06]\` active).
 - **Elevated Thumb**: \`min-w-[58px] h-[40px] px-3.5\` \`bg-white rounded-full\` (\`touch-action: none\`).
   - Idle: \`0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)\`.
   - Dragging: \`0 6px 16px rgba(0, 0, 0, 0.14), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)\`.
@@ -98,5 +98,5 @@ const shake = shakeTime >= 0 ? Math.sin(shakeTime * 48) * Math.exp(-shakeTime * 
 ## Accessibility, Performance & Check
 - Expose \`role="spinbutton"\` with \`aria-valuemin\`, \`aria-valuemax\`, \`aria-valuenow\` as the single keyboard tab stop: Arrow keys step the value while the \`±\` buttons stay pointer affordances (\`tabIndex={-1}\`) so keyboard users don't tab through duplicate controls. Add wheel support and \`touch-action: none\` on the draggable thumb.
 - Animate composited transforms/blur only, clean up hold/blocked timers and \`rAF\` on unmount, and switch to instant updates under \`prefers-reduced-motion: reduce\`.
-- **Check**: verify pointer capture works beyond thumb bounds, \`9 ↔ 10\` expands smoothly without clipping, bounds flash \`#FF3B30\` + shake, and \`0\` / \`14\` disable states read clearly.`,
+- **Check**: verify pointer capture works beyond thumb bounds, \`9 ↔ 10\` expands smoothly without clipping, bounds flash \`#D70015\` + shake, and \`0\` / \`14\` disable states read clearly.`,
 };

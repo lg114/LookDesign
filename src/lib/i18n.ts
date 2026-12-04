@@ -1,13 +1,14 @@
 export type Locale = "zh-CN" | "en-US";
 
-export type FilterCategory = "all" | "component" | "typography" | "motion";
+export type FilterCategory = "all" | "component" | "layout" | "animation" | "typography";
 
 export const MESSAGES = {
   "zh-CN": {
     filterAll: "全部",
     filterComponent: "组件",
+    filterLayout: "布局",
+    filterAnimation: "动效",
     filterTypography: "排版",
-    filterMotion: "交互动效",
     copySkill: "复制 SKILL.md",
     copiedSkill: "已复制 SKILL.md",
     copyPrompt: "复制 Prompt",
@@ -26,7 +27,6 @@ export const MESSAGES = {
     resizeWidthHint: "左右拖拽或按方向键调整容器宽度（双击/回车重置）",
     resizeWidthLabel: "调整排版容器宽度",
     categoryFilterLabel: "样本分类筛选",
-    toggleLanguageLabel: "切换界面语言",
     viewModeLabel: "切换演示与文档视图",
     exportForAiLabel: "AI 复现与导出",
     promptAlignBadge: "先对齐再动手",
@@ -40,20 +40,16 @@ export const MESSAGES = {
     benchLabel: "交互示例列表",
     skipToContent: "跳至主内容",
     pageHeading: "LookDesign 交互 UI 示例库",
-    heroTitleLine1: "上手就能玩的 UI 细节",
-    heroTitleLine2: "一键交给 AI 写进项目",
-    heroSubtitle:
-      "这里的交互、动效和排版都能直接上手试。看中哪个，复制它的 SKILL.md 或提示词，直接发给你的 Coding Agent 就行。",
-    heroCta: "浏览全部示例",
     specimenCount: (n: number) => `${n} 个示例`,
     likeSpecimen: (title: string) => `点赞「${title}」`,
     expandSpecimen: (title: string) => `放大体验「${title}」`,
   },
   "en-US": {
     filterAll: "All",
-    filterComponent: "Components",
+    filterComponent: "Component",
+    filterLayout: "Layout",
+    filterAnimation: "Animation",
     filterTypography: "Typography",
-    filterMotion: "Motion",
     copySkill: "Copy SKILL.md",
     copiedSkill: "Copied SKILL.md",
     copyPrompt: "Copy Prompt",
@@ -72,7 +68,6 @@ export const MESSAGES = {
     resizeWidthHint: "Drag or use Arrow keys to resize (double-click or Enter to reset)",
     resizeWidthLabel: "Resize typography container width",
     categoryFilterLabel: "Category filter",
-    toggleLanguageLabel: "Toggle language",
     viewModeLabel: "View mode",
     exportForAiLabel: "Export for AI",
     promptAlignBadge: "Align-first",
@@ -86,11 +81,6 @@ export const MESSAGES = {
     benchLabel: "Interactive UI demos",
     skipToContent: "Skip to main content",
     pageHeading: "LookDesign Interactive UI Demos",
-    heroTitleLine1: "UI details you can try live,",
-    heroTitleLine2: "ready for your AI agent.",
-    heroSubtitle:
-      "Try every interaction, animation, and type detail right here. When you like one, copy the SKILL.md or prompt and drop it into your coding agent.",
-    heroCta: "Browse demos",
     specimenCount: (n: number) => `${n} ${n === 1 ? "demo" : "demos"}`,
     likeSpecimen: (title: string) => `Like ${title}`,
     expandSpecimen: (title: string) => `Focus ${title}`,

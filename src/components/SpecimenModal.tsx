@@ -251,13 +251,13 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
             </div>
             <div className="relative flex h-4 items-center">
               <input id={id} type="range" min={c.min} max={c.max} step={c.step} value={v} onChange={(e) => setParams((p) => ({ ...p, [c.key]: Number(e.target.value) }))} className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
-              <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-[rgba(247,246,243,0.22)]"><div className="h-full rounded-full bg-[var(--ink-primary)]" style={{ width: `${pct}%` }} /></div>
+              <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-white/[0.22]"><div className="h-full rounded-full bg-[var(--ink-primary)]" style={{ width: `${pct}%` }} /></div>
               <span aria-hidden="true" className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/40 bg-[var(--ink-primary)] shadow-xs transition-shadow peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-cobalt)] peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-[var(--bg-surface)]" style={{ left: `${pct}%` }} />
             </div>
           </div>
         );
       })}
-      <button type="button" onClick={() => setParams(defaultParams(controls))} disabled={!modified} aria-label={t.resetParams} title={t.resetParams} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-opacity ${modified ? "text-[var(--ink-secondary)] opacity-100 hover:bg-white/[0.08] hover:text-[var(--ink-primary)]" : "pointer-events-none text-[var(--ink-muted)] opacity-30"}`}>
+      <button type="button" onClick={() => setParams(defaultParams(controls))} disabled={!modified} aria-label={t.resetParams} title={t.resetParams} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-opacity ${modified ? "text-[var(--ink-secondary)] opacity-100 hover:bg-white/[0.08] hover:text-[var(--ink-primary)]" : "pointer-events-none text-[var(--ink-muted)] opacity-45"}`}>
         <RotateCcw className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
         <span>{t.resetParams}</span>
       </button>
