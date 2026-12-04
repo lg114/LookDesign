@@ -1,5 +1,4 @@
 import { meta as tactileRatchetStepperMeta } from "@/specimens/tactile-ratchet-stepper/meta";
-import { meta as opticalTypeScaleMeta } from "@/specimens/optical-type-scale/meta";
 import { meta as bilingualTextMorphMeta } from "@/specimens/bilingual-text-morph/meta";
 import {
   hasAlignFirstProtocol,
@@ -27,13 +26,11 @@ export {
  */
 export const SPECIMENS: Specimen[] = [
   tactileRatchetStepperMeta,
-  opticalTypeScaleMeta,
   bilingualTextMorphMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
   "tactile-ratchet-stepper": () => import("@/specimens/tactile-ratchet-stepper/docs"),
-  "optical-type-scale": () => import("@/specimens/optical-type-scale/docs"),
   "bilingual-text-morph": () => import("@/specimens/bilingual-text-morph/docs"),
 };
 

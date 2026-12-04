@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useEffect, useRef } from "react";
 import { Heart, Maximize2 } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
@@ -39,7 +39,7 @@ const SpecimenCard = memo(function SpecimenCard({
       ref={articleRef}
       onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
-      className="bench-vt-card group flex flex-col"
+      className="bench-vt-card specimen-bento-item group flex flex-col"
       style={{ viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}` }}
     >
       <div
@@ -48,7 +48,6 @@ const SpecimenCard = memo(function SpecimenCard({
         onClick={() => open(titleLinkRef.current)}
         className="specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[12px] bg-[#141414] transition-[transform,filter] duration-180 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-[2px] [@media(hover:hover)]:group-hover:brightness-[1.08] motion-reduce:transform-none"
         style={{
-          aspectRatio: String(specimen.aspectRatio),
           opacity: isHiddenDuringExpand ? 0 : 1,
         }}
       >
@@ -104,34 +103,6 @@ const SpecimenCard = memo(function SpecimenCard({
   );
 });
 
-function getMasonryColCount(width: number, itemCount: number) {
-  if (width < 620) return 1;
-  if (width < 980) return 2;
-  if (width >= 1460 && itemCount >= 4) return 4;
-  return 3;
-}
-
-/**
- * Distributes specimens row-first into whichever column is visually shortest,
- * preserving left-to-right top-row order while packing uneven aspect ratios cleanly.
- */
-function distributeMasonryColumns(specimens: Specimen[], colCount: number): Specimen[][] {
-  const safeCols = Math.max(1, colCount);
-  const buckets: Specimen[][] = Array.from({ length: safeCols }, () => []);
-  const heights = new Array<number>(safeCols).fill(0);
-
-  for (const specimen of specimens) {
-    let target = 0;
-    for (let i = 1; i < safeCols; i++) {
-      if (heights[i] < heights[target]) target = i;
-    }
-    buckets[target].push(specimen);
-    heights[target] += 1 / Math.max(0.4, specimen.aspectRatio) + 0.28;
-  }
-
-  return buckets;
-}
-
 export function SpecimenBench({
   specimens, locale, activeVideoId, hiddenCardId, isLiked, ...callbacks
 }: {
@@ -140,55 +111,21 @@ export function SpecimenBench({
   onCardEnter: (id: string) => void; onCardLeave: (id: string) => void;
   onOpenSpecimen: (specimen: Specimen, sourceRect: DOMRect, invoker: HTMLElement | null) => void;
 }) {
-  const benchRef = useRef<HTMLDivElement | null>(null);
-  const [colCount, setColCount] = useState(3);
-
-  useEffect(() => {
-    const el = benchRef.current;
-    if (!el) return;
-
-    const syncCols = (width: number) => {
-      if (width <= 0) return;
-      const next = getMasonryColCount(width, specimens.length);
-      setColCount((prev) => (prev === next ? prev : next));
-    };
-
-    syncCols(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-
-    const ro = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) syncCols(entry.contentRect.width);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [specimens.length]);
-
-  const columns = useMemo(
-    () => distributeMasonryColumns(specimens, colCount),
-    [specimens, colCount]
-  );
+  const countMode = specimens.length <= 1 ? "1" : specimens.length === 2 ? "2" : "many";
 
   return (
-    <div ref={benchRef} className="specimen-bench-container w-full">
-      <div
-        className="specimen-masonry w-full"
-        style={{ "--masonry-cols": colCount } as React.CSSProperties}
-      >
-        {columns.map((colSpecimens, colIndex) => (
-          <div key={colIndex} className="specimen-masonry-col">
-            {colSpecimens.map((s) => (
-              <SpecimenCard
-                key={s.id}
-                specimen={s}
-                locale={locale}
-                isPlaying={activeVideoId === s.id}
-                isHiddenDuringExpand={hiddenCardId === s.id}
-                liked={isLiked(s.id)}
-                {...callbacks}
-              />
-            ))}
-          </div>
+    <div className="specimen-bench-container w-full">
+      <div className="specimen-bento w-full" data-count={countMode}>
+        {specimens.map((s) => (
+          <SpecimenCard
+            key={s.id}
+            specimen={s}
+            locale={locale}
+            isPlaying={activeVideoId === s.id}
+            isHiddenDuringExpand={hiddenCardId === s.id}
+            liked={isLiked(s.id)}
+            {...callbacks}
+          />
         ))}
       </div>
     </div>

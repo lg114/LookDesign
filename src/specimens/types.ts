@@ -2,7 +2,6 @@ import type { FilterCategory, Locale } from "@/lib/i18n";
 
 export type SpecimenVisualId =
   | "tactile-ratchet-stepper"
-  | "optical-type-scale"
   | "bilingual-text-morph";
 
 export interface DesignTokenSwatch {

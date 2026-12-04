@@ -9,15 +9,33 @@ const MIN_VAL = 0;
 const MAX_VAL = 14;
 const INITIAL_VAL = 3;
 
-function RollingDigit({ digit, dir, durationMs, delayMs, large }: { digit: string; dir: 1 | -1; durationMs: number; delayMs: number; large: boolean }) {
+function RollingDigit({
+  digit,
+  dir,
+  durationMs,
+  delayMs,
+  size = "sm",
+}: {
+  digit: string;
+  dir: 1 | -1;
+  durationMs: number;
+  delayMs: number;
+  size?: "sm" | "lg" | "bento";
+}) {
   const prev = useRef({ digit, previous: null as string | null, dir, v: 0 });
   if (prev.current.digit !== digit) prev.current = { digit, previous: prev.current.digit, dir, v: prev.current.v + 1 };
   const s = prev.current;
   const ease = `cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms`;
+  const slotCls =
+    size === "bento"
+      ? "tactile-card-digit"
+      : size === "lg"
+        ? "h-[28px] w-[12px] text-[19px]"
+        : "h-[20px] w-[9px] text-[14px]";
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-semibold tracking-[-0.025em] text-[#1D1D1F] tabular-nums ${large ? "h-[28px] w-[12px] text-[19px]" : "h-[20px] w-[9px] text-[14px]"}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-semibold tracking-[-0.025em] text-[#1D1D1F] tabular-nums ${slotCls}`}
       style={{ maskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)" }}
     >
       {s.previous !== null ? (
@@ -203,6 +221,10 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
     setIsDragging(false); setDragDir(0); wakeRef.current();
   };
 
+  const isFramedDarkroom = !large && !compact;
+  const digitSize: "sm" | "lg" | "bento" = large ? "lg" : isFramedDarkroom ? "bento" : "sm";
+  const digitW = digitSize === "lg" ? 12 : 9;
+
   const digits = String(value).split("");
   const rollMs = Math.round(Math.max(130, Math.min(320, 360 - stiffness * 0.52)));
 
@@ -234,9 +256,9 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
         onPointerUp={() => { if (interactive) { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); } }}
         onPointerLeave={() => { if (interactive) { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); } }}
         onPointerCancel={() => { if (interactive) { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); } }}
-        className={`relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${large ? `h-[40px] w-[42px] cursor-pointer ${pressedSide === side ? "bg-black/[0.06]" : "hover:bg-black/[0.035]"}` : "h-6 w-7 pointer-events-none"} ${color}`}
+        className={`relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${large ? `h-[40px] w-[42px] cursor-pointer ${pressedSide === side ? "bg-black/[0.06]" : "hover:bg-black/[0.035]"}` : isFramedDarkroom ? "tactile-card-btn pointer-events-none" : "h-6 w-7 pointer-events-none"} ${color}`}
       >
-        <Icon className={large ? "h-[16px] w-[16px]" : "h-3 w-3"} strokeWidth={1.85} aria-hidden="true" />
+        <Icon className={large ? "h-[16px] w-[16px]" : isFramedDarkroom ? "tactile-card-icon" : "h-3 w-3"} strokeWidth={1.85} aria-hidden="true" />
       </button>
     );
   };
@@ -257,7 +279,7 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
       }}
       onClick={(e) => interactive && e.stopPropagation()}
       onPointerDown={(e) => interactive && e.stopPropagation()}
-      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[rgba(120,120,128,0.12)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#007AFF] ${large ? "h-[46px] w-[166px] p-[3px]" : compact ? "h-[28px] w-[92px] p-[2px]" : "h-[38px] w-[132px] p-[3px]"}`}
+      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[rgba(120,120,128,0.12)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#007AFF] ${large ? "h-[46px] w-[166px] p-[3px]" : isFramedDarkroom ? "tactile-card-shell" : compact ? "h-[28px] w-[92px] p-[2px]" : "h-[38px] w-[132px] p-[3px]"}`}
     >
       {renderSideBtn(-1)}
       <div
@@ -268,23 +290,24 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onDoubleClick={(e) => { if (!interactive) return; e.stopPropagation(); takeControl(); const next = valueRef.current === INITIAL_VAL ? MIN_VAL : INITIAL_VAL; setLastDir(next >= valueRef.current ? 1 : -1); valueRef.current = next; setValue(next); phys.current.tickVel += 1.8; wakeRef.current(); }}
-        className={`relative z-20 flex items-center justify-center rounded-full bg-white transition-shadow duration-150 ${large ? `h-[40px] min-w-[58px] px-3.5 ${isDragging ? "cursor-grabbing" : "cursor-grab"}` : compact ? "h-[24px] min-w-[30px] px-1.5" : "h-[32px] min-w-[46px] px-2.5"}`}
+        className={`relative z-20 flex items-center justify-center rounded-full bg-white transition-shadow duration-150 ${large ? `h-[40px] min-w-[58px] px-3.5 ${isDragging ? "cursor-grabbing" : "cursor-grab"}` : isFramedDarkroom ? "tactile-card-thumb" : compact ? "h-[24px] min-w-[30px] px-1.5" : "h-[32px] min-w-[46px] px-2.5"}`}
         style={{ touchAction: "pan-y", boxShadow: isDragging ? "0 6px 16px rgba(0, 0, 0, 0.14), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" : "0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" }}
       >
-        <div className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ width: `${digits.length * (large ? 12 : 9)}px` }}>
-          {digits.map((ch, idx) => <RollingDigit key={`p-${digits.length - 1 - idx}`} digit={ch} dir={lastDir} durationMs={rollMs} delayMs={(digits.length - 1 - idx) * 24} large={large} />)}
+        <div
+          className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ width: digitSize === "bento" ? `calc(${digits.length} * var(--tactile-digit-w, 14px))` : `${digits.length * digitW}px` }}
+        >
+          {digits.map((ch, idx) => <RollingDigit key={`p-${digits.length - 1 - idx}`} digit={ch} dir={lastDir} durationMs={rollMs} delayMs={(digits.length - 1 - idx) * 24} size={digitSize} />)}
         </div>
       </div>
       {renderSideBtn(1)}
     </div>
   );
 
-  const isFramedDarkroom = !large && !compact;
-
   return (
     <div
       onWheel={(e) => { if (!interactive) return; e.stopPropagation(); takeControl(); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY; if (Math.abs(d) >= 2) stepValue(d > 0 ? 1 : -1); }}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden p-5 select-none"
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden select-none ${isFramedDarkroom ? "p-2.5" : "p-4"}`}
       style={{
         fontFamily: 'var(--font-sans), "Helvetica Neue", sans-serif',
         background: isFramedDarkroom
@@ -294,7 +317,7 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
     >
       {isFramedDarkroom ? (
         <div
-          className="flex items-center justify-center rounded-[18px] px-9 py-6"
+          className="tactile-card-plaque flex items-center justify-center"
           style={{
             background: "linear-gradient(180deg, #FBFBFD 0%, #EFEFF4 100%)",
             boxShadow: "0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.92)",
