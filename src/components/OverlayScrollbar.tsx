@@ -71,7 +71,8 @@ export function OverlayScrollbar({ scrollRef, insetY = 6 }: { scrollRef: React.R
         if (!el || !track || !thumb || e.target === thumb) return;
         const tr = track.getBoundingClientRect(), th = thumb.getBoundingClientRect().height;
         const ratio = Math.max(0, Math.min(1, (e.clientY - tr.top - th / 2) / Math.max(1, tr.height - th)));
-        el.scrollTo({ top: ratio * (el.scrollHeight - el.clientHeight), behavior: "smooth" });
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollTo({ top: ratio * (el.scrollHeight - el.clientHeight), behavior: reduced ? "auto" : "smooth" });
       }}
       className="pointer-events-auto absolute right-0 z-20 flex w-3.5 justify-end pr-[3px] select-none"
       style={{ top: `${insetY}px`, bottom: `${insetY}px`, opacity: visible || active ? 1 : 0, transition: visible || active ? "opacity 120ms ease-out" : "opacity 280ms ease-in" }}
@@ -98,8 +99,8 @@ export function OverlayScrollbar({ scrollRef, insetY = 6 }: { scrollRef: React.R
           window.addEventListener("pointerup", endDrag);
           window.addEventListener("pointercancel", endDrag);
         }}
-        className={`rounded-full transition-[width,background-color] duration-150 ${active ? "w-[7px] bg-[var(--ink-secondary)]" : "w-[5px] bg-[var(--scrollbar-thumb)] hover:w-[7px] hover:bg-[var(--scrollbar-thumb-hover)]"}`}
-        style={{ willChange: "transform" }}
+        className={`rounded-full transition-[width,background-color] duration-150 motion-reduce:transition-none ${active ? "w-[7px] bg-[var(--ink-secondary)]" : "w-[5px] bg-[var(--scrollbar-thumb)] hover:w-[7px] hover:bg-[var(--scrollbar-thumb-hover)]"}`}
+        style={active ? { willChange: "transform" } : undefined}
       />
     </div>
   );

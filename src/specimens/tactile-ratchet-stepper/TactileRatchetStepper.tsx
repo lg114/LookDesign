@@ -47,7 +47,7 @@ function RollingDigit({
 }
 
 export function TactileRatchetStepper({ interactive = false, large = false, playing = false, compact = false, params }: SpecimenComponentProps) {
-  const { runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  const { reducedMotion, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
   const stiffness = params?.stiffness ?? 300;
   const resistance = params?.resistance ?? 1.0;
   const rate = params?.rate ?? 1.0;
@@ -65,6 +65,8 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
   const plusElRef = useRef<HTMLButtonElement | null>(null);
   const valueRef = useRef(INITIAL_VAL);
   valueRef.current = value;
+  const reducedRef = useRef(reducedMotion);
+  reducedRef.current = reducedMotion;
   const paramsRef = useRef({ stiffness, resistance, rate });
   paramsRef.current = { stiffness, resistance, rate };
   const holdTimerRef = useRef<number | null>(null);
@@ -85,20 +87,24 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
   const stepValue = useCallback((dir: 1 | -1) => {
     const next = valueRef.current + dir;
     if (next < MIN_VAL || next > MAX_VAL) {
-      phys.current.shakeTime = 0;
-      phys.current.shakeDir = dir;
       setBlockedSide(dir);
       if (blockedTimerRef.current) window.clearTimeout(blockedTimerRef.current);
       blockedTimerRef.current = window.setTimeout(() => setBlockedSide(0), 320);
-      wakeRef.current();
+      if (!reducedRef.current) {
+        phys.current.shakeTime = 0;
+        phys.current.shakeDir = dir;
+        wakeRef.current();
+      }
       return;
     }
     valueRef.current = next;
     setLastDir(dir);
     setValue(next);
-    phys.current.tickVel += 1.8;
-    phys.current.shellVel += dir * 30;
-    wakeRef.current();
+    if (!reducedRef.current) {
+      phys.current.tickVel += 1.8;
+      phys.current.shellVel += dir * 30;
+      wakeRef.current();
+    }
   }, []);
 
   const clearHold = useCallback(() => { if (holdTimerRef.current !== null) { window.clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } }, []);
@@ -117,6 +123,19 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
       const p = phys.current;
       const { stiffness: k, resistance: res, rate: spd } = paramsRef.current;
       const damp = 2 * Math.sqrt(k) * (0.58 + ((k - 140) / 320) * 0.2);
+
+      if (reducedRef.current) {
+        p.thumbX = 0; p.thumbVel = 0; p.shellX = 0; p.shellVel = 0; p.tickScale = 1; p.tickVel = 0; p.shakeTime = -1;
+        const absDx = Math.abs(p.rawDx);
+        if (p.dragging && absDx > 10) {
+          const interval = (320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255) / spd;
+          if (now - p.lastRatchetTs >= interval) { p.lastRatchetTs = now; stepValue(p.rawDx > 0 ? 1 : -1); }
+        }
+        syncVisuals(0, 1, 0);
+        if (p.dragging) rafId = requestAnimationFrame(tick);
+        else lastTs = 0;
+        return;
+      }
 
       if (p.dragging) {
         const absDx = Math.abs(p.rawDx);
@@ -294,8 +313,8 @@ export function TactileRatchetStepper({ interactive = false, large = false, play
         style={{ touchAction: "pan-y", boxShadow: isDragging ? "0 6px 16px rgba(0, 0, 0, 0.14), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" : "0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)" }}
       >
         <div
-          className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ width: digitSize === "bento" ? `calc(${digits.length} * var(--tactile-digit-w, 14px))` : `${digits.length * digitW}px` }}
+          className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ width: digitSize === "bento" ? `calc(${digits.length} * var(--tactile-digit-w, 13px))` : `${digits.length * digitW}px` }}
         >
           {digits.map((ch, idx) => <RollingDigit key={`p-${digits.length - 1 - idx}`} digit={ch} dir={lastDir} durationMs={rollMs} delayMs={(digits.length - 1 - idx) * 24} size={digitSize} />)}
         </div>

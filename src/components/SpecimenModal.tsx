@@ -212,25 +212,25 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
 
   const headerBody = (
     <>
-      <h1 id={headingId} className="min-w-0 truncate text-[15px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]">{title}</h1>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <button type="button" onClick={onToggleLike} aria-label={t.likesLabel} aria-pressed={isLiked} title={t.likesLabel} className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${isLiked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"}`}>
+      <h1 id={headingId} className={`min-w-0 font-medium tracking-[-0.01em] text-[var(--ink-primary)] ${metrics.isMobile ? "text-[0.875rem] leading-[1.28]" : "truncate text-[0.9375rem] leading-[1.3]"}`}>{title}</h1>
+      <div className={`flex shrink-0 items-center ${metrics.isMobile ? "gap-1" : "gap-1.5"}`}>
+        <button type="button" onClick={onToggleLike} aria-label={t.likeSpecimen(title)} aria-pressed={isLiked} className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-[color,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${isLiked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"}`}>
           <Heart className="h-[15.5px] w-[15.5px]" strokeWidth={1.7} fill={isLiked ? "currentColor" : "none"} aria-hidden="true" />
         </button>
         {hasSkill ? (
-          <div role="group" aria-label={t.viewModeLabel} className="relative ml-1 grid grid-cols-2 items-center rounded-full border border-white/[0.11] bg-[var(--bg-surface)]/90 p-0.5 backdrop-blur-md">
+          <div role="group" aria-label={t.viewModeLabel} className="relative ml-0.5 grid grid-cols-2 items-center rounded-full border border-white/[0.11] bg-[var(--bg-surface)]/90 p-0.5 backdrop-blur-md">
             <span aria-hidden="true" className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-white/[0.14] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ transform: isSkillView ? "translateX(100%)" : "translateX(0%)" }} />
             {(["demo", "skill"] as const).map((v) => {
               const sel = activeView === v;
               return (
-                <button key={v} type="button" onClick={() => { if (!closingRef.current && !sel) { setActiveView(v); if (v === "skill" && skillScrollRef.current) skillScrollRef.current.scrollTop = 0; } }} aria-pressed={sel} className={`relative z-10 w-[56px] rounded-full py-1 text-center text-[12px] font-medium transition-colors duration-150 ${sel ? "text-[var(--ink-primary)]" : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"}`}>
+                <button key={v} type="button" onClick={() => { if (!closingRef.current && !sel) { setActiveView(v); if (v === "skill" && skillScrollRef.current) skillScrollRef.current.scrollTop = 0; } }} aria-pressed={sel} className={`relative z-10 rounded-full py-1 text-center text-[0.75rem] font-medium transition-colors duration-150 ${metrics.isMobile ? "w-[46px]" : "w-[56px]"} ${sel ? "text-[var(--ink-primary)]" : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"}`}>
                   {v === "demo" ? t.viewDemo : t.viewSkill}
                 </button>
               );
             })}
           </div>
         ) : null}
-        <button type="button" onClick={triggerClose} aria-label={t.close} title={t.close} className="ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink-primary)]">
+        <button type="button" onClick={triggerClose} aria-label={t.close} className="ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink-primary)] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11">
           <X className="h-[16px] w-[16px]" strokeWidth={1.7} aria-hidden="true" />
         </button>
       </div>
@@ -245,9 +245,9 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
         const id = `ctrl-${specimen.id}-${c.key}`;
         return (
           <div key={c.key} className={`flex min-w-0 flex-col justify-center gap-1.5 ${metrics.isMobile ? "w-[calc(50%-10px)]" : "flex-1"}`}>
-            <div className="flex items-center justify-between gap-2 text-[11.5px] leading-none">
+            <div className="flex items-center justify-between gap-2 text-[0.75rem] leading-[1.25]">
               <label htmlFor={id} className="truncate font-medium text-[var(--ink-secondary)]">{locale === "zh-CN" ? c.labelZh : c.labelEn}</label>
-              <span className="shrink-0 text-[11.5px] font-medium tabular-nums text-[var(--ink-primary)]">{formatVal(c, v)}</span>
+              <span className="shrink-0 text-[0.75rem] font-medium tabular-nums text-[var(--ink-primary)]">{formatVal(c, v)}</span>
             </div>
             <div className="relative flex h-4 items-center">
               <input id={id} type="range" min={c.min} max={c.max} step={c.step} value={v} onChange={(e) => setParams((p) => ({ ...p, [c.key]: Number(e.target.value) }))} className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
@@ -257,7 +257,7 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
           </div>
         );
       })}
-      <button type="button" onClick={() => setParams(defaultParams(controls))} disabled={!modified} aria-label={t.resetParams} title={t.resetParams} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-opacity ${modified ? "text-[var(--ink-secondary)] opacity-100 hover:bg-white/[0.08] hover:text-[var(--ink-primary)]" : "pointer-events-none text-[var(--ink-muted)] opacity-45"}`}>
+      <button type="button" onClick={() => setParams(defaultParams(controls))} disabled={!modified} aria-label={t.resetParams} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[0.75rem] font-medium transition-opacity ${modified ? "text-[var(--ink-secondary)] opacity-100 hover:bg-white/[0.08] hover:text-[var(--ink-primary)]" : "pointer-events-none text-[var(--ink-muted)] opacity-45"}`}>
         <RotateCcw className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
         <span>{t.resetParams}</span>
       </button>
@@ -282,7 +282,7 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
           left: `${metrics.stageRect.left}px`, top: `${metrics.stageRect.top}px`, width: `${metrics.stageRect.width}px`, height: `${metrics.stageRect.height}px`,
           transformOrigin: "center center",
           transform: fadeOnly ? (!reducedMotion && (!chromeVisible || phase === "closing") ? "scale(0.98)" : "scale(1)") : transform,
-          transition: phase === "entering" ? "transform 330ms cubic-bezier(0.22,1,0.36,1), opacity 210ms ease" : phase === "closing" ? "transform 260ms cubic-bezier(0.32,0,0.2,1), opacity 220ms ease" : "none",
+          transition: phase === "entering" ? "transform 330ms cubic-bezier(0.22,1,0.36,1), opacity 210ms ease" : phase === "closing" ? "transform 220ms cubic-bezier(0.32,0,0.2,1), opacity 170ms ease" : "none",
           willChange: phase === "entering" || phase === "closing" ? "transform, opacity" : "auto",
           backgroundColor: "var(--bg-void)",
           border: metrics.isMobile ? "0px solid transparent" : `1px solid ${chromeVisible ? "var(--hairline-modal)" : "var(--hairline-hover)"}`,
@@ -291,7 +291,7 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
         }}
       >
         {metrics.isMobile ? (
-          <header className="relative z-20 flex h-[52px] shrink-0 items-center justify-between gap-2 bg-[var(--bg-void)] px-4 transition-opacity duration-200" style={{ opacity: chromeVisible ? 1 : 0, pointerEvents: chromeVisible ? "auto" : "none" }}>
+          <header className="relative z-20 flex min-h-[52px] shrink-0 items-center justify-between gap-2 bg-[var(--bg-void)] px-4 py-2 transition-opacity duration-200" style={{ opacity: chromeVisible ? 1 : 0, pointerEvents: chromeVisible ? "auto" : "none" }}>
             {headerBody}
           </header>
         ) : null}
@@ -311,17 +311,17 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
             <aside aria-hidden={!isSkillView} inert={!isSkillView} data-testid="back-skill-face" className={`relative shrink-0 overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)] ${metrics.isMobile ? "flex flex-col transition-[flex-grow,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" : "h-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"}`} style={metrics.isMobile ? (isSkillView ? { flex: "1 1 0%", opacity: 1 } : { height: "0px", flex: "0 0 0px", opacity: 0, pointerEvents: "none" }) : { width: isSkillView ? `${metrics.skillPaneW}px` : "0px" }}>
               <div className="flex h-full flex-col transition-opacity duration-200" style={{ width: metrics.isMobile ? "100%" : `${metrics.skillPaneW}px`, opacity: isSkillView ? 1 : 0, pointerEvents: isSkillView ? "auto" : "none" }}>
                 <div className="flex shrink-0 items-center px-6 pt-5 pb-3 md:px-7 md:pt-6">
-                  <h2 className="min-w-0 flex-1 text-[17px] leading-[1.35] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">{title}</h2>
+                  <h2 className="min-w-0 flex-1 text-[1.0625rem] leading-[1.35] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">{title}</h2>
                 </div>
                 <div className="relative min-h-0 flex-1 overflow-hidden">
-                  <div ref={skillScrollRef} className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-4 px-6 pt-1 pb-10 md:px-7">
+                  <div ref={skillScrollRef} tabIndex={0} role="region" aria-label={title} className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-4 px-6 pt-1 pb-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)] md:px-7">
                     {intro || notes?.length ? (
                       <section className="mb-7">
-                        {intro ? <p data-testid="skill-intro" className="text-[15px] leading-[1.68] text-[var(--ink-primary)]">{renderRichInline(intro, false)}</p> : null}
+                        {intro ? <p data-testid="skill-intro" className="text-[0.9375rem] leading-[1.68] text-[var(--ink-primary)]">{renderRichInline(intro, false)}</p> : null}
                         {notes?.length ? (
                           <ul data-testid="skill-highlights" className="mt-3.5 space-y-2">
                             {notes.map((item, idx) => (
-                              <li key={idx} className="flex items-start gap-2.5 text-[13px] leading-[1.6] text-[var(--ink-body)]">
+                              <li key={idx} className="flex items-start gap-2.5 text-[0.8125rem] leading-[1.6] text-[var(--ink-body)]">
                                 <span aria-hidden="true" className="mt-[8.5px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/35" />
                                 <span className="min-w-0 flex-1">{renderHighlightNote(item)}</span>
                               </li>
@@ -330,7 +330,7 @@ export function SpecimenModal({ specimen, sourceRect, getLiveOriginRect, locale,
                         ) : null}
                       </section>
                     ) : null}
-                    <h3 data-testid="skill-export-heading" className="mb-3 font-sans text-[13.5px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]">{t.exportForAiLabel}</h3>
+                    <h3 data-testid="skill-export-heading" className="mb-3 font-sans text-[0.84375rem] font-medium tracking-[-0.01em] text-[var(--ink-primary)]">{t.exportForAiLabel}</h3>
                     <div className="space-y-4">
                       {promptText ? (
                         <SkillDocSection kind="prompt" content={promptText} alignProtocol={hasAlign} copied={copiedWhich === "prompt"} expanded={expanded.prompt} labels={{ badge: t.promptAlignBadge, summary: t.promptAlignSummary, steps: t.promptAlignSteps, copy: t.copyPrompt, copied: t.copiedPrompt, expand: t.expandDoc, collapse: t.collapseDoc }} onCopy={() => handleCopy("prompt", promptText)} onToggleExpand={() => setExpanded((p) => ({ ...p, prompt: !p.prompt }))} />

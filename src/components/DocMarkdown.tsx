@@ -9,7 +9,7 @@ export function renderRichInline(text: string, allowBold = true): React.ReactNod
       return <strong key={i} className="font-medium text-[var(--ink-primary)]">{renderRichInline(part.slice(2, -2), false)}</strong>;
     }
     if (part.startsWith("`") && part.endsWith("`")) {
-      return <code key={i} className="rounded bg-white/[0.08] px-1.5 py-[1px] font-mono text-[11.5px] font-normal text-[var(--ink-primary)]">{part.slice(1, -1)}</code>;
+      return <code key={i} className="rounded bg-white/[0.08] px-1.5 py-[1px] font-mono text-[0.75rem] font-normal text-[var(--ink-primary)]">{part.slice(1, -1)}</code>;
     }
     return <React.Fragment key={i}>{part}</React.Fragment>;
   });
@@ -33,16 +33,16 @@ function DocMarkdown({ content, mode }: { content: string; mode: "markdown" | "p
       const code: string[] = [];
       while (i < lines.length && !lines[i].trim().startsWith("```")) code.push(lines[i++]);
       blocks.push(
-        <div key={`c-${start}`} className="my-3.5 overflow-hidden rounded-[8px] bg-black/35">
-          {lang ? <div className="px-4 pt-3 pb-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">{lang}</div> : null}
-          <pre className="dark-scroller overflow-x-auto px-4 py-3 font-mono text-[12px] leading-[1.65] text-[var(--ink-primary)]"><code>{code.join("\n")}</code></pre>
+        <div key={`c-${start}`} className="my-3.5 overflow-hidden rounded-[8px] bg-black/35 has-[>pre:focus-visible]:outline-2 has-[>pre:focus-visible]:outline-offset-[-2px] has-[>pre:focus-visible]:outline-[var(--accent-cobalt)]">
+          {lang ? <div className="px-4 pt-3 pb-0.5 font-mono text-[0.75rem] uppercase tracking-wider text-[var(--ink-muted)]">{lang}</div> : null}
+          <pre className="dark-scroller overflow-x-auto px-4 py-3 font-mono text-[0.75rem] leading-[1.65] text-[var(--ink-primary)] focus-visible:outline-none"><code>{code.join("\n")}</code></pre>
         </div>
       );
     } else if (mode === "markdown" && (trimmed.startsWith("# ") || trimmed.startsWith("## "))) {
       const h1 = trimmed.startsWith("# ");
-      blocks.push(<div key={i} className={h1 ? "pt-1 text-[15.5px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]" : "mt-6 text-[13px] font-medium tracking-[0.01em] text-[var(--ink-primary)] first:mt-0"}>{trimmed.slice(h1 ? 2 : 3)}</div>);
+      blocks.push(<div key={i} className={h1 ? "pt-1 text-[0.96875rem] font-medium tracking-[-0.01em] text-[var(--ink-primary)]" : "mt-6 text-[0.8125rem] font-medium tracking-[0.01em] text-[var(--ink-primary)] first:mt-0"}>{trimmed.slice(h1 ? 2 : 3)}</div>);
     } else if (mode === "prompt" && /^\d+\.\s+/.test(trimmed)) {
-      blocks.push(<div key={i} className={`pt-2.5 text-[12.5px] font-medium first:pt-0 ${trimmed.startsWith("0.") ? "text-[var(--ink-primary)]" : "text-[var(--ink-body)]"}`}>{trimmed}</div>);
+      blocks.push(<div key={i} className={`pt-2.5 text-[0.8125rem] font-medium first:pt-0 ${trimmed.startsWith("0.") ? "text-[var(--ink-primary)]" : "text-[var(--ink-body)]"}`}>{trimmed}</div>);
     } else if (trimmed.startsWith("- ")) {
       blocks.push(
         <div key={i} className="flex gap-2.5">
@@ -54,7 +54,7 @@ function DocMarkdown({ content, mode }: { content: string; mode: "markdown" | "p
       blocks.push(<p key={i}>{mode === "markdown" ? renderRichInline(trimmed) : trimmed}</p>);
     }
   }
-  return <div className={`text-[12.5px] leading-[1.65] text-[var(--ink-secondary)] ${mode === "prompt" ? "space-y-1.5 select-text" : "space-y-2.5"}`}>{blocks}</div>;
+  return <div className={`text-[0.8125rem] leading-[1.65] text-[var(--ink-secondary)] ${mode === "prompt" ? "space-y-1.5 select-text" : "space-y-2.5"}`}>{blocks}</div>;
 }
 
 export function SkillDocSection({
@@ -89,9 +89,9 @@ export function SkillDocSection({
     <section data-testid={isPrompt ? "skill-prompt-block" : "skill-md-section"} className="rounded-[12px] bg-white/[0.04] p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-[11.5px] font-medium tracking-[0.06em] text-[var(--ink-muted)]">{isPrompt ? "PROMPT" : "SKILL.md"}</span>
+          <span className="text-[0.75rem] font-medium tracking-[0.06em] text-[var(--ink-muted)]">{isPrompt ? "PROMPT" : "SKILL.md"}</span>
           {alignProtocol && labels.badge ? (
-            <span data-testid="prompt-align-badge" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-cobalt)]/[0.12] px-2 py-[2px] text-[11px] font-medium text-[var(--ink-body)]">
+            <span data-testid="prompt-align-badge" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-cobalt)]/[0.12] px-2 py-[2px] text-[0.75rem] font-medium text-[var(--ink-body)]">
               <span aria-hidden="true" className="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--accent-cobalt)]" />
               <span>{labels.badge}</span>
             </span>
@@ -101,7 +101,7 @@ export function SkillDocSection({
           type="button"
           data-testid={isPrompt ? "copy-prompt-btn" : "copy-skill-btn"}
           onClick={onCopy}
-          className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-white/[0.08] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 ease-out hover:bg-white/[0.14] enabled:active:scale-[0.96]"
+          className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-white/[0.08] px-2.5 text-[0.75rem] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 ease-out hover:bg-white/[0.14] enabled:active:scale-[0.96]"
         >
           {copied ? <Check className="h-3.5 w-3.5 text-[var(--state-copied)]" strokeWidth={2} aria-hidden="true" /> : <Copy className="h-3.5 w-3.5 text-[var(--ink-secondary)]" strokeWidth={1.75} aria-hidden="true" />}
           <span>{copied ? labels.copied : labels.copy}</span>
@@ -109,13 +109,13 @@ export function SkillDocSection({
       </div>
 
       <div data-testid={alignProtocol && labels.steps?.length ? "prompt-align-protocol" : undefined} className="mb-3.5 space-y-2">
-        <p className={`text-[12.5px] leading-[1.58] ${isPrompt ? "text-[var(--ink-body)]" : "text-[var(--ink-muted)]"}`}>{labels.summary}</p>
+        <p className={`text-[0.8125rem] leading-[1.58] ${isPrompt ? "text-[var(--ink-body)]" : "text-[var(--ink-muted)]"}`}>{labels.summary}</p>
         {alignProtocol && labels.steps?.length ? (
-          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[var(--ink-secondary)]">
+          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-[var(--ink-secondary)]">
             {labels.steps.map((step, idx) => (
               <li key={step} className="inline-flex items-center gap-1.5">
                 {idx > 0 ? <span aria-hidden="true" className="text-white/25">→</span> : null}
-                <span className="text-[11px] font-medium tabular-nums text-[var(--accent-cobalt)]">{String(idx + 1).padStart(2, "0")}</span>
+                <span className="text-[0.75rem] font-medium tabular-nums text-[var(--accent-cobalt)]">{String(idx + 1).padStart(2, "0")}</span>
                 <span>{step}</span>
               </li>
             ))}
@@ -124,6 +124,7 @@ export function SkillDocSection({
       </div>
 
       <div
+        inert={!expanded}
         className={expanded ? "relative" : "relative max-h-[86px] overflow-hidden"}
         style={expanded ? undefined : { maskImage: "linear-gradient(to bottom, black 42%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, black 42%, transparent 100%)" }}
       >
@@ -135,7 +136,7 @@ export function SkillDocSection({
         data-testid={isPrompt ? "expand-prompt-btn" : "expand-skill-btn"}
         aria-expanded={expanded}
         onClick={onToggleExpand}
-        className="mt-2.5 inline-flex items-center gap-1 font-sans text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+        className="mt-2.5 inline-flex items-center gap-1 font-sans text-[0.75rem] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
       >
         <span>{expanded ? labels.collapse : labels.expand}</span>
         {expanded ? <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" /> : <ChevronDown className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}

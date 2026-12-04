@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Pause, Play } from "lucide-react";
 import { SPECIMENS, type Specimen } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
 import { MESSAGES, type FilterCategory, type Locale } from "@/lib/i18n";
 import { SpecimenBench } from "@/components/SpecimenBench";
@@ -38,6 +39,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
   const [blinkTrigger, setBlinkTrigger] = useState(0);
   const [isWideNav, setIsWideNav] = useState(true);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [motionPaused, setMotionPaused] = useState(false);
   const [activeSpecimen, setActiveSpecimen] = useState<Specimen | null>(() =>
     initialSpecimenSlug ? SPECIMENS.find((s) => s.slug === initialSpecimenSlug || s.id === initialSpecimenSlug) ?? null : null
   );
@@ -48,9 +50,11 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const headerInnerRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
   const navMenuRef = useRef<HTMLUListElement | null>(null);
   const navMenuId = useId();
   const likes = useLikes();
+  const reducedMotion = usePrefersReducedMotion();
 
   const t = MESSAGES[LOCALE];
 
@@ -148,6 +152,23 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
     };
   }, []);
 
+  // Fallback light-dismiss only for older browsers lacking native HTML popover support
+  useEffect(() => {
+    if (!popoverOpen || isWideNav || Object.hasOwn(HTMLElement.prototype, "popover")) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPopoverOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) setPopoverOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [popoverOpen, isWideNav]);
+
   const filteredSpecimens = useMemo(
     () => (category === "all" ? SPECIMENS : SPECIMENS.filter((s) => s.categories.includes(category))),
     [category]
@@ -158,7 +179,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
   );
 
   const spotlight = useSpotlightPlayer({
-    suspended: Boolean(activeSpecimen),
+    suspended: Boolean(activeSpecimen) || motionPaused || reducedMotion,
     videoSpecimenIds,
     scrollContainerRef: feedScrollRef,
   });
@@ -227,7 +248,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
     <div className="relative flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
       <a
         href="#specimen-bench-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[80] focus:rounded-[6px] focus:bg-[var(--bg-elevated)] focus:px-3 focus:py-1.5 focus:text-[13px] focus:font-medium focus:text-[var(--ink-primary)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[80] focus:rounded-[6px] focus:bg-[var(--bg-elevated)] focus:px-3 focus:py-1.5 focus:text-[0.8125rem] focus:font-medium focus:text-[var(--ink-primary)]"
       >
         {t.skipToContent}
       </a>
@@ -247,56 +268,78 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
             <LookDesignLogo interactive size="md" blinkTrigger={blinkTrigger} />
           </button>
 
-          <nav aria-label={t.categoryFilterLabel}>
-            <button
-              type="button"
-              popoverTarget={navMenuId}
-              popoverTargetAction="toggle"
-              aria-controls={navMenuId}
-              aria-expanded={popoverOpen}
-              onClick={() => {
-                if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-                  setPopoverOpen((prev) => !prev);
-                }
-              }}
-              className="nav-menu-trigger inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-white/[0.08] pl-3 pr-2.5 text-[13.5px] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-white/[0.12] enabled:active:scale-[0.97]"
-            >
-              <span>{t[activeTabItem.msgKey]}</span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 text-[var(--ink-secondary)] transition-transform duration-150 ${popoverOpen ? "rotate-180" : ""}`}
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-            </button>
+          <div className="flex items-center gap-2">
+            <nav ref={navRef} aria-label={t.categoryFilterLabel}>
+              <button
+                type="button"
+                popoverTarget={navMenuId}
+                popoverTargetAction="toggle"
+                aria-controls={navMenuId}
+                aria-expanded={popoverOpen}
+                onClick={() => {
+                  if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+                    setPopoverOpen((prev) => !prev);
+                  }
+                }}
+                className="nav-menu-trigger inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-white/[0.08] pl-3 pr-2.5 text-[0.84375rem] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-white/[0.12] enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
+              >
+                <span>{t[activeTabItem.msgKey]}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-[var(--ink-secondary)] transition-transform duration-150 motion-reduce:transition-none ${popoverOpen ? "rotate-180" : ""}`}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+              </button>
 
-            <ul
-              ref={navMenuRef}
-              id={navMenuId}
-              data-open={popoverOpen ? "true" : "false"}
-              className="top-nav-menu"
-            >
-              {FILTER_ITEMS.map(({ id, msgKey }) => {
-                const active = category === id;
-                const label = t[msgKey];
-                return (
-                  <li key={id} className="w-full">
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => handleCategoryChange(id)}
-                      className={`inline-flex h-8 w-full cursor-pointer items-center rounded-[8px] px-3.5 text-[13.5px] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] ${
-                        active
-                          ? "bg-white/[0.11] text-[var(--ink-primary)]"
-                          : "text-[var(--ink-secondary)] [@media(hover:hover)]:hover:bg-white/[0.05] [@media(hover:hover)]:hover:text-[var(--ink-primary)]"
-                      }`}
-                    >
-                      <span>{label}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+              <ul
+                ref={navMenuRef}
+                id={navMenuId}
+                data-open={popoverOpen ? "true" : "false"}
+                className="top-nav-menu"
+              >
+                {FILTER_ITEMS.map(({ id, msgKey }) => {
+                  const active = category === id;
+                  const label = t[msgKey];
+                  return (
+                    <li key={id} className="w-full">
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleCategoryChange(id)}
+                        className={`inline-flex h-8 w-full cursor-pointer items-center rounded-[8px] px-3.5 text-[0.84375rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 ${
+                          active
+                            ? "bg-white/[0.11] text-[var(--ink-primary)]"
+                            : "text-[var(--ink-secondary)] [@media(hover:hover)]:hover:bg-white/[0.05] [@media(hover:hover)]:hover:text-[var(--ink-primary)]"
+                        }`}
+                      >
+                        <span>{label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+
+            {!reducedMotion && videoSpecimenIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setMotionPaused((p) => !p)}
+                aria-pressed={motionPaused}
+                aria-label={motionPaused ? t.resumeAnimations : t.pauseAnimations}
+                className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+                  motionPaused
+                    ? "bg-white/[0.11] text-[var(--ink-primary)]"
+                    : "text-[var(--ink-muted)] [@media(hover:hover)]:hover:bg-white/[0.06] [@media(hover:hover)]:hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {motionPaused ? (
+                  <Play className="h-[13.5px] w-[13.5px]" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Pause className="h-[13.5px] w-[13.5px]" strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -321,14 +364,14 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
 
             {filteredSpecimens.length === 0 ? (
               <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-                <p className="text-[14px] text-[var(--ink-muted)]">
+                <p className="text-[0.875rem] text-[var(--ink-muted)]">
                   {SPECIMENS.length === 0 ? t.emptyArchiveTitle : t.emptyCategoryTitle(t[activeTabItem.msgKey])}
                 </p>
                 {SPECIMENS.length > 0 && category !== "all" ? (
                   <button
                     type="button"
                     onClick={() => handleCategoryChange("all")}
-                    className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] hover:border-white/30"
+                    className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[0.84375rem] font-medium text-[var(--ink-primary)] hover:border-white/30"
                   >
                     {t.viewAllSpecimens}
                   </button>

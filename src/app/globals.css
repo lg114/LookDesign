@@ -24,21 +24,23 @@
   --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", SFMono-Regular, Menlo, Consolas, var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", ui-monospace, monospace;
 }
 
-html {
-  background-color: var(--bg-void);
-  color: var(--ink-primary);
-  font-family: var(--font-sans);
-  overflow: hidden;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+@layer base {
+  html {
+    background-color: var(--bg-void);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-body {
-  background-color: var(--bg-void);
-  color: var(--ink-primary);
-  margin: 0;
-  height: 100dvh;
-  overflow: hidden;
+  body {
+    background-color: var(--bg-void);
+    color: var(--ink-primary);
+    margin: 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
 }
 
 .overlay-scroll-native,
@@ -101,14 +103,16 @@ dialog.look-dialog[open] {
   justify-content: center;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent-cobalt);
-  outline-offset: 2px;
-}
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent-cobalt);
+    outline-offset: 2px;
+  }
 
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 .tabular-nums {
@@ -191,31 +195,32 @@ a {
 }
 
 .tactile-card-plaque {
-  border-radius: clamp(18px, 3.8cqi, 32px);
-  padding: clamp(24px, 7.5cqi, 68px) clamp(44px, 14cqi, 128px);
+  max-inline-size: 100%;
+  border-radius: clamp(16px, 3.8cqi, 32px);
+  padding: clamp(18px, 7.5cqi, 68px) clamp(24px, 12cqi, 128px);
 }
 
 .tactile-card-shell {
-  --tactile-digit-w: clamp(14px, 3.15cqi, 28px);
-  height: clamp(54px, 12cqi, 108px);
-  width: clamp(204px, 46.5cqi, 420px);
+  --tactile-digit-w: clamp(13px, 3.15cqi, 28px);
+  height: clamp(48px, 12cqi, 108px);
+  width: clamp(184px, 46.5cqi, 420px);
   padding: clamp(4px, 1.05cqi, 9px);
 }
 
 .tactile-card-btn {
   height: 100%;
-  width: clamp(50px, 11.2cqi, 100px);
+  width: clamp(44px, 11.2cqi, 100px);
 }
 
 .tactile-card-icon {
-  height: clamp(18px, 3.85cqi, 34px);
-  width: clamp(18px, 3.85cqi, 34px);
+  height: clamp(16px, 3.85cqi, 34px);
+  width: clamp(16px, 3.85cqi, 34px);
 }
 
 .tactile-card-thumb {
   height: 100%;
-  min-width: clamp(70px, 15.5cqi, 142px);
-  padding-inline: clamp(16px, 3.5cqi, 32px);
+  min-width: clamp(62px, 15.5cqi, 142px);
+  padding-inline: clamp(14px, 3.5cqi, 32px);
 }
 
 .tactile-card-digit {
@@ -313,8 +318,8 @@ a {
   max-block-size: calc(100dvh - 6rem);
   margin-block-start: 0.5rem;
   padding: 0.375rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   background: var(--bg-surface);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
   overflow: auto;
