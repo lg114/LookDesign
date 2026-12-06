@@ -31,7 +31,6 @@ const SpecimenCard = memo(function SpecimenCard({
     if (target) onOpenSpecimen(specimen, target.getBoundingClientRect(), invoker);
   };
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
-  const subtitle = locale === "zh-CN" ? specimen.subtitleZh : specimen.subtitleEn;
   const hoverBtn = "inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11";
 
   const frame = specimen.deviceFrame ?? "stage";
@@ -73,7 +72,7 @@ const SpecimenCard = memo(function SpecimenCard({
         />
       </div>
 
-      <div className="mt-3 flex items-start justify-between gap-2 px-0.5">
+      <div className="mt-2.5 flex items-center justify-between gap-2 px-0.5">
         <div className="min-w-0 flex-1">
           <a
             ref={titleLinkRef}
@@ -87,14 +86,9 @@ const SpecimenCard = memo(function SpecimenCard({
           >
             {title}
           </a>
-          {subtitle ? (
-            <p className="mt-0.5 truncate text-[0.8125rem] leading-[1.4] font-normal text-[var(--ink-muted)]">
-              {subtitle}
-            </p>
-          ) : null}
         </div>
 
-        <div className="-mt-0.5 flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             onClick={() => onToggleLike(specimen.id)}

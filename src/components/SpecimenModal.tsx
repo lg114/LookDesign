@@ -222,7 +222,6 @@ export function SpecimenModal({
   }
 
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
-  const subtitle = locale === "zh-CN" ? specimen.subtitleZh : specimen.subtitleEn;
   const intro = locale === "zh-CN" ? specimen.introZh : specimen.introEn;
   const notes = locale === "zh-CN" ? specimen.designNotesZh : specimen.designNotesEn;
   const headingId = `specimen-modal-title-${specimen.id}`;
@@ -233,17 +232,10 @@ export function SpecimenModal({
       <div className="flex min-w-0 items-baseline gap-2.5">
         <h1
           id={headingId}
-          className={`min-w-0 font-medium tracking-[-0.015em] text-[var(--ink-primary)] ${
-            metrics.isStacked ? "truncate text-[0.9375rem] leading-[1.3]" : "truncate text-[0.9375rem] leading-[1.3]"
-          }`}
+          className="min-w-0 truncate text-[0.9375rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)]"
         >
           {title}
         </h1>
-        {!metrics.isStacked && subtitle ? (
-          <span className="hidden truncate text-[0.8125rem] font-normal text-[var(--ink-muted)] lg:inline">
-            {subtitle}
-          </span>
-        ) : null}
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
