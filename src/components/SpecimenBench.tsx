@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo, useEffect, useRef } from "react";
-import { Heart, Maximize2 } from "lucide-react";
+import { Heart } from "lucide-react";
 import type { Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
@@ -34,9 +34,14 @@ const SpecimenCard = memo(function SpecimenCard({
   const subtitle = locale === "zh-CN" ? specimen.subtitleZh : specimen.subtitleEn;
   const hoverBtn = "inline-flex h-7 w-7 items-center justify-center rounded-[6px] transition-[color,opacity,transform] duration-150 ease-out enabled:active:scale-[0.96] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11";
 
+  const frame = specimen.deviceFrame ?? "stage";
+  const isPhone = frame === "iphone";
+  const isBrowser = frame === "browser";
+
   return (
     <article
       ref={articleRef}
+      data-frame={frame}
       onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
       className="bench-vt-card specimen-bento-item group flex flex-col"
@@ -45,11 +50,18 @@ const SpecimenCard = memo(function SpecimenCard({
       <div
         ref={mediaRef}
         data-specimen-media
+        data-frame={frame}
         onClick={() => open(titleLinkRef.current)}
-        className="specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[12px] bg-[#141414] transition-transform duration-180 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-[2px] motion-reduce:transform-none motion-reduce:transition-none"
+        className={`specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[16px] ring-1 ring-white/[0.11] shadow-[0_18px_48px_rgba(0,0,0,0.42)] transition-transform duration-180 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-[3px] motion-reduce:transform-none motion-reduce:transition-none ${
+          isPhone
+            ? "bg-[#DCE4EF]"
+            : isBrowser
+              ? "bg-[#FCFDFF]"
+              : "bg-[#141414]"
+        }`}
         style={{
           opacity: isHiddenDuringExpand ? 0 : 1,
-          background: specimen.stageBackdrop ?? "#141414",
+          background: isPhone || isBrowser ? undefined : (specimen.stageBackdrop ?? "#141414"),
         }}
       >
         <div inert className="pointer-events-none h-full w-full">
@@ -57,17 +69,11 @@ const SpecimenCard = memo(function SpecimenCard({
         </div>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[12px] ring-1 ring-inset ring-white/[0.12] opacity-0 transition-opacity duration-180 ease-out [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 z-30 rounded-[16px] ring-1 ring-inset ring-white/[0.22] opacity-0 transition-opacity duration-180 ease-out [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"
         />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 bottom-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-[var(--ink-primary)] opacity-0 backdrop-blur-sm transition-opacity duration-150 [@media(hover:hover)]:group-hover:opacity-100 motion-reduce:transition-none"
-        >
-          <Maximize2 className="h-[13px] w-[13px]" strokeWidth={1.75} />
-        </span>
       </div>
 
-      <div className="mt-2.5 flex items-start justify-between gap-2 px-0.5">
+      <div className="mt-3 flex items-start justify-between gap-2 px-0.5">
         <div className="min-w-0 flex-1">
           <a
             ref={titleLinkRef}

@@ -1,16 +1,16 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone tactile pill number stepper (default range 0–14, initial 3) with ±1 taps, accelerating hold-to-repeat, rubber-band horizontal drag scrubbing, 2nd-order damped spring snap-back, and per-digit vertical rolling transitions. Every value below comes from the working demo and is a sensible default, not a rigid lock — match my project's theme and controls where they already exist.
+  prompt: `Build a standalone tactile pill number stepper (default range 0–14, initial 5) with ±1 taps, accelerating hold-to-repeat, rubber-band horizontal drag scrubbing, 2nd-order damped spring snap-back, and per-digit vertical rolling transitions. Every value below comes from the working demo and is a sensible default, not a rigid lock — match my project's theme and controls where they already exist.
 
 0. Start from what exists
 - Inspect my project's stack (framework, CSS setup, icon library, existing form/slider/button primitives, theme tokens, and reduced-motion helper) and tell me briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) which existing numeric inputs to upgrade vs keeping standalone, (b) min/max bounds and default value, and (c) whether to expose a live tuning bar (only in dev/demo vs hidden). Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) which existing numeric inputs to upgrade vs keeping standalone, (b) min/max bounds and default value, and (c) whether the stepper should update a companion display (e.g., goal ring, total, or counter). Wait for my go-ahead.
 
 1. Geometry, Theme & States
-- Light studio backdrop (adapt to host surface if dark): radial-gradient from #FFFFFF at top to #F5F5F7 and #EEEEF2; no outer form card or labels unless my layout wraps it.
-- Pill track: 166×46px rounded-full (p-[3px], bg-[rgba(120,120,128,0.12)]), scaling proportionally in compact (92×28px) or medium (124×36px) slots; focus-visible 2px #007AFF outline.
-- ± buttons: 42×40px rounded-full with 16px stroke-1.85 icons — #1D1D1F default, #C7C7CC disabled at bounds, #007AFF active/dragging, #D70015 320ms flash when blocked at bounds, hover bg-black/[0.035], pressed bg-black/[0.06].
+- Apple Light Mode surface defaults (adapt to host surface if dark): grouped canvas #F2F2F7, card surface #FFFFFF, secondary ink #8E8E93; keep the stepper self-contained so it drops cleanly into any layout.
+- Pill track: 166×46px rounded-full (p-[3px], bg-[rgba(118,118,128,0.12)]), scaling proportionally in compact (92×28px) or medium (126×36px) slots; focus-visible 2px #007AFF outline.
+- ± buttons: 42×40px rounded-full with 16px stroke-2 icons — #000000 default, #C7C7CC disabled at bounds, #007AFF active/dragging, #FF3B30 320ms flash when blocked at bounds, hover bg-black/[0.035], pressed bg-black/[0.06].
 - Elevated white thumb: min-w-[58px] h-[40px] px-3.5 rounded-full bg-white, touch-action: none, triple shadow idle (0 3px 8px rgba(0,0,0,0.12), 0 3px 1px rgba(0,0,0,0.04), 0 0 0 0.5px rgba(0,0,0,0.04)), deepening on drag (0 6px 16px rgba(0,0,0,0.14) + subtle layers).
 
 2. Interaction, Timing & Physics (defaults: stiffness 300, resistance 1.0, rate 1.0)
@@ -38,9 +38,9 @@ export const docs: SpecimenDocs = {
 - Any numeric input, quantity selector, quota picker, or compact control where a standalone pill needs both crisp \`±1\` taps and fluid horizontal scrubbing.
 
 ## Visual & Material Tokens
-- **Studio Backdrop**: \`radial-gradient(ellipse at 50% 0%, #FFFFFF 0%, #F5F5F7 58%, #EEEEF2 100%)\` keeping focus solely on the pill stepper.
-- **Pill Track**: \`166×46px\` \`rounded-full\` (\`rgba(120, 120, 128, 0.12)\`) with \`3px\` inset padding and \`focus-visible\` \`#007AFF\` outline.
-- **± Buttons**: \`42×40px\` \`rounded-full\` buttons with \`16×16px\` \`1.85\`-stroke icons (\`#1D1D1F\` default, \`#C7C7CC\` disabled at min/max, \`#007AFF\` while dragging/pressing, \`#D70015\` for \`320ms\` on blocked step, \`bg-black/[0.035]\` hover, \`bg-black/[0.06]\` active).
+- **Surface Tokens (Apple Light Mode)**: Grouped canvas \`#F2F2F7\`, card surface \`#FFFFFF\`, primary ink \`#000000\`, secondary label \`#8E8E93\`, accent \`#007AFF\` (or \`#34C759\` when a goal threshold is reached).
+- **Pill Track**: \`166×46px\` \`rounded-full\` (\`rgba(118, 118, 128, 0.12)\`) with \`3px\` inset padding and \`focus-visible\` \`#007AFF\` outline.
+- **± Buttons**: \`42×40px\` \`rounded-full\` buttons with \`16×16px\` \`2\`-stroke icons (\`#000000\` default, \`#C7C7CC\` disabled at min/max, \`#007AFF\` while dragging/pressing, \`#FF3B30\` for \`320ms\` on blocked step, \`bg-black/[0.035]\` hover, \`bg-black/[0.06]\` active).
 - **Elevated Thumb**: \`min-w-[58px] h-[40px] px-3.5\` \`bg-white rounded-full\` (\`touch-action: none\`).
   - Idle: \`0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)\`.
   - Dragging: \`0 6px 16px rgba(0, 0, 0, 0.14), 0 3px 1px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04)\`.

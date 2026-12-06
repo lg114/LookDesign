@@ -8,8 +8,8 @@ export const docs: SpecimenDocs = {
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to wrap all visible nav tabs & action labels or only the locale switcher + header, (b) the target list of languages to support, and (c) whether to keep fixed-width centering for small toggles (EN ↔ 中) while width-easing wider navigation items. Wait for my go-ahead.
 
 1. Visual & Material Tokens (demo showcase defaults)
-- Warm paper canvas (adapt to host canvas when embedded): radial-gradient #FBF9F5 → #F1EFE8 → #E7E4DA; top locale pill (bg-black/[0.06] rounded-full p-[3px], active bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)], inactive #6F6C65, active:scale-[0.96]).
-- Baseline-locked toolbar: flex items-baseline justify-center bg-white rounded-[18px] px-5 py-3.5 gap-5, shadow 0 0 0 0.5px rgba(0,0,0,0.05), 0 8px 24px rgba(0,0,0,0.05). Nav items at 13.5px leading-[1.35] (#181715 first, #6F6C65 secondary); primary pill CTA (bg-[#181715] text-[#FAF8F4] rounded-full px-3.5 py-1.5 text-[13px] leading-[1.35]).
+- Crisp daylight web canvas (adapt to host surface when embedded): #FCFDFF page surface, #F8FAFC inset panels, hairline borders rgba(15,23,42,0.08); locale pill switcher (bg-black/[0.055] rounded-full p-[2.5px], active bg-white text-[#0B1220] shadow-[0_1px_2px_rgba(15,23,42,0.12)], inactive #64748B, active:scale-[0.96]).
+- Baseline-locked nav & actions: flex items-baseline with matching line-height (1.35), primary pill CTA (bg-[#0F172A] text-white rounded-full) and secondary outline pill (border-black/[0.11] bg-white text-[#0F172A]) with #2563EB accent reserved for active release/locale badges.
 
 2. MorphLabel Mechanics & Baseline Lock (defaults: duration 180ms, blur 2.5px, stagger 25ms)
 - Accept labels: Record<string, string> + activeKey (and optional easeWidth=true, align="left"|"center").
@@ -32,8 +32,8 @@ export const docs: SpecimenDocs = {
 - Navigation bars, segmented toolbars, action buttons, and i18n headers switching across **any number of languages and scripts** (CJK, Latin, Kana, accented European scripts, etc.) where string lengths vary from \`1.5×\` to \`3×\` and naive swaps cause layout snaps or baseline jumps.
 
 ## Visual & Material Tokens
-- **Backdrop & Surfaces**: \`radial-gradient(ellipse at 50% 0%, #FBF9F5 0%, #F1EFE8 62%, #E7E4DA 100%)\`; selector pill \`bg-black/[0.06] p-[3px] rounded-full\` (active \`bg-white text-[#181715] shadow-[0_1px_3px_rgba(0,0,0,0.12)]\`, inactive \`#6F6C65\`).
-- **Toolbar & CTA**: White bar \`rounded-[18px] px-5 py-3.5 gap-5\` with \`0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.05)\`; nav labels \`text-[13.5px] leading-[1.35]\` (\`#181715\` active / \`#6F6C65\` secondary); primary button \`rounded-full bg-[#181715] text-[#FAF8F4] px-3.5 py-1.5 text-[13px]\`.
+- **Surfaces & Switcher**: Page surface \`#FCFDFF\`, inset workspace panels \`#F8FAFC\` with \`rgba(15, 23, 42, 0.08)\` hairlines; locale selector pill \`bg-black/[0.055] p-[2.5px] rounded-full\` (active \`bg-white text-[#0B1220] shadow-[0_1px_2px_rgba(15,23,42,0.12)]\`, inactive \`#64748B\`).
+- **Nav & Actions**: Nav labels \`leading-[1.35]\` (\`#0B1220\` / \`#526075\`); primary CTA \`rounded-full bg-[#0F172A] text-white\`; subtle cobalt accent \`#2563EB\` for status indicators.
 
 ## Core Motion & Layout Rules
 - **N-Locale Dictionary & Width Easing**: Accept \`labels: Record<string, string>\` + \`activeKey\`. Pre-measure every locale's rendered width off-flow (\`position: absolute; visibility: hidden; white-space: nowrap\`) and transition explicit pixel \`width\` over \`180ms cubic-bezier(0.22, 1, 0.36, 1)\` (re-measuring on \`document.fonts.ready\`).
