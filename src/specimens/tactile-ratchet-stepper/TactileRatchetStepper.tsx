@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, Droplet, Minus, Plus } from "lucide-react";
 import { IPhoneFrame } from "@/components/DeviceFrames";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
@@ -83,6 +83,7 @@ export function TactileRatchetStepper({
   const resistance = params?.resistance ?? 1.0;
   const rate = params?.rate ?? 1.0;
 
+  const ringGradId = useId();
   const [value, setValue] = useState(INITIAL_VAL);
   const [lastDir, setLastDir] = useState<1 | -1>(1);
   const [isDragging, setIsDragging] = useState(false);
@@ -339,6 +340,28 @@ export function TactileRatchetStepper({
     phys.current.targetThumbX = 0;
     phys.current.targetShellX = 0;
   }, [stopAutoDemo]);
+
+  // Allow effortless keyboard stepping when modal is open without requiring explicit spinbutton focus
+  useEffect(() => {
+    if (!interactive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (target && shellElRef.current?.contains(target)) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        takeControl();
+        stepValue(1);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        takeControl();
+        stepValue(-1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [interactive, takeControl, stepValue]);
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!phys.current.dragging) return;
@@ -618,15 +641,21 @@ export function TactileRatchetStepper({
       <div className="ios-health-body flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
         {/* Hero Apple Health White Card */}
         <section className="ios-health-card flex flex-col items-center justify-center rounded-[7.2cqi] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          {/* Activity Ring Gauge */}
+          {/* Activity Ring Gauge (Apple Health subtle gradient + luminous cap) */}
           <div className="ios-health-ring-box relative flex items-center justify-center">
-            <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90" aria-hidden="true">
+            <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90 overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id={ringGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor={goalReached ? "#30D158" : "#32ADE6"} />
+                  <stop offset="100%" stopColor={goalReached ? "#248A3D" : "#007AFF"} />
+                </linearGradient>
+              </defs>
               <circle
                 cx="66"
                 cy="66"
                 r={ringR}
                 fill="none"
-                stroke={goalReached ? "rgba(52, 199, 89, 0.14)" : "rgba(0, 122, 255, 0.12)"}
+                stroke={goalReached ? "rgba(52, 199, 89, 0.14)" : "rgba(0, 122, 255, 0.11)"}
                 strokeWidth="11.5"
                 className="transition-[stroke] duration-300"
               />
@@ -635,12 +664,17 @@ export function TactileRatchetStepper({
                 cy="66"
                 r={ringR}
                 fill="none"
-                stroke={accentColor}
+                stroke={`url(#${ringGradId})`}
                 strokeWidth="11.5"
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
-                className="transition-[stroke-dashoffset,stroke] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{
+                  filter: goalReached
+                    ? "drop-shadow(0 2px 6px rgba(52, 199, 89, 0.28))"
+                    : "drop-shadow(0 2px 6px rgba(0, 122, 255, 0.24))",
+                }}
+                className="transition-[stroke-dashoffset,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               />
             </svg>
 
@@ -653,14 +687,14 @@ export function TactileRatchetStepper({
                 strokeWidth={1.6}
                 aria-hidden="true"
               />
-              <div className="flex items-baseline justify-center gap-[0.8cqi] tabular-nums">
+              <div className="flex items-baseline justify-center gap-[1.5cqi] tabular-nums">
                 <span className="ios-health-ml font-bold tracking-[-0.035em] text-[#000000]">
                   {formattedMl}
                 </span>
-                <span className="ios-health-unit font-semibold text-[#8E8E93]">ml</span>
+                <span className="ios-health-unit font-medium text-[#8E8E93]">ml</span>
               </div>
               <span
-                className="ios-health-sub mt-[0.8cqi] font-medium tabular-nums transition-colors duration-200"
+                className="ios-health-sub mt-[1cqi] font-medium tabular-nums transition-colors duration-200"
                 style={{ color: goalReached ? "#248A3D" : "#8E8E93" }}
               >
                 {value} / {GOAL_CUPS} {isZh ? "杯" : "cups"}
@@ -670,7 +704,7 @@ export function TactileRatchetStepper({
 
           {/* Quiet Single Status Line */}
           <p
-            className="ios-health-status mt-[4.5cqi] text-center font-medium tabular-nums transition-colors duration-150"
+            className="ios-health-status mt-[4cqi] text-center font-medium tabular-nums transition-colors duration-150"
             style={{
               color: blockedStr
                 ? "#FF3B30"
@@ -683,26 +717,26 @@ export function TactileRatchetStepper({
           </p>
         </section>
 
-        {/* Focal Stepper Control Block */}
-        <section className="flex flex-col items-center gap-[2.8cqi]">
+        {/* Focal Stepper Control Block (balanced optical center) */}
+        <section className="my-auto flex flex-col items-center gap-[2.8cqi] py-[2cqi]">
           <span className="ios-health-label font-medium text-[#8E8E93]">
             {isZh ? "点按或左右拖拽调节杯数" : "Tap or drag to adjust cups"}
           </span>
           {stepperShell}
         </section>
 
-        {/* Single Apple System Blue CTA */}
+        {/* Single Apple System Blue Full-Pill CTA (triple-capsule harmony) */}
         <button
           type="button"
           disabled={!interactive || value === 0}
           onClick={() => {
             if (interactive && value > 0) setSaved(true);
           }}
-          className={`ios-health-cta inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-[4.2cqi] font-semibold text-white transition-[background-color,transform,opacity] duration-150 ease-out enabled:active:scale-[0.98] ${
+          className={`ios-health-cta inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold text-white shadow-[0_2px_10px_rgba(0,122,255,0.22)] transition-[background-color,box-shadow,transform,opacity] duration-150 ease-out enabled:active:scale-[0.98] ${
             interactive ? "cursor-pointer disabled:cursor-not-allowed" : "pointer-events-none"
-          } ${value === 0 ? "opacity-40" : ""} ${
+          } ${value === 0 ? "opacity-40 shadow-none" : ""} ${
             saved
-              ? "bg-[#34C759]"
+              ? "bg-[#34C759] shadow-[0_2px_10px_rgba(52,199,89,0.26)]"
               : "bg-[#007AFF] hover:bg-[#0071EB]"
           }`}
         >
@@ -725,8 +759,10 @@ export function TactileRatchetStepper({
       className={`iphone-studio-backdrop relative flex h-full w-full items-center justify-center overflow-hidden select-none ${
         large ? "p-4 sm:p-6" : "p-0"
       }`}
+      data-goal={goalReached ? "met" : "progress"}
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", var(--font-sans), sans-serif' }}
     >
+      <span aria-hidden="true" className="iphone-studio-mint-wash" />
       <span aria-hidden="true" className="iphone-studio-sunbeam" />
       <span aria-hidden="true" className="iphone-studio-horizon" />
       <span aria-hidden="true" className="iphone-studio-grain" />

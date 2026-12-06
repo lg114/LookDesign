@@ -57,6 +57,147 @@ function DocMarkdown({ content, mode }: { content: string; mode: "markdown" | "p
   return <div className={`text-[0.8125rem] leading-[1.65] text-[var(--ink-secondary)] ${mode === "prompt" ? "space-y-1.5 select-text" : "space-y-2.5"}`}>{blocks}</div>;
 }
 
+export function SpecimenExportPanel({
+  promptText,
+  skillText,
+  alignProtocol,
+  copiedWhich,
+  labels,
+  onCopy,
+}: {
+  promptText?: string;
+  skillText?: string;
+  alignProtocol?: boolean;
+  copiedWhich: "prompt" | "skill" | null;
+  labels: {
+    badge?: string;
+    promptSummary: string;
+    skillSummary: string;
+    copyPrompt: string;
+    copiedPrompt: string;
+    copySkill: string;
+    copiedSkill: string;
+    previewSpec: string;
+    hideSpec: string;
+  };
+  onCopy: (which: "prompt" | "skill", text: string) => void;
+}) {
+  const [tab, setTab] = React.useState<"prompt" | "skill">(promptText ? "prompt" : "skill");
+  const [expanded, setExpanded] = React.useState(false);
+
+  const activeTab: "prompt" | "skill" =
+    tab === "prompt" && promptText ? "prompt" : skillText ? "skill" : "prompt";
+  const activeContent = activeTab === "prompt" ? promptText : skillText;
+  const hasBoth = Boolean(promptText && skillText);
+  const isCopied = copiedWhich === activeTab;
+
+  if (!activeContent) return null;
+
+  return (
+    <section
+      data-testid="specimen-export-panel"
+      className="rounded-[14px] border border-white/[0.08] bg-white/[0.03] p-4"
+    >
+      {/* Unified Header: Compact Segmented Tab + Single High-Contrast Primary Copy CTA */}
+      <div className="flex items-center justify-between gap-2.5">
+        {hasBoth ? (
+          <div
+            role="tablist"
+            aria-label="Export format"
+            className="inline-flex items-center rounded-[8px] bg-white/[0.06] p-[2.5px]"
+          >
+            {(["prompt", "skill"] as const).map((key) => {
+              const selected = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setTab(key)}
+                  className={`cursor-pointer rounded-[6px] px-2.5 py-1 text-[0.75rem] font-medium transition-colors duration-150 ${
+                    selected
+                      ? "bg-white/[0.13] text-[var(--ink-primary)]"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
+                  }`}
+                >
+                  {key === "prompt" ? "Prompt" : "SKILL.md"}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <span className="text-[0.75rem] font-medium tracking-[0.04em] text-[var(--ink-primary)]">
+            {activeTab === "prompt" ? "Prompt" : "SKILL.md"}
+          </span>
+        )}
+
+        <button
+          type="button"
+          data-testid={activeTab === "prompt" ? "copy-prompt-btn" : "copy-skill-btn"}
+          onClick={() => onCopy(activeTab, activeContent)}
+          className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 text-[0.75rem] font-semibold transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${
+            isCopied
+              ? "bg-[#22c55e] text-[#052e16]"
+              : "bg-white text-[#0a0a0a] hover:bg-white/90"
+          }`}
+        >
+          {isCopied ? (
+            <Check className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+          )}
+          <span>
+            {activeTab === "prompt"
+              ? isCopied ? labels.copiedPrompt : labels.copyPrompt
+              : isCopied ? labels.copiedSkill : labels.copySkill}
+          </span>
+        </button>
+      </div>
+
+      {/* Concise Description + Subtle Align-First Indicator */}
+      <div className="mt-3 flex flex-col gap-2">
+        <p className="text-[0.78125rem] leading-[1.58] text-[var(--ink-secondary)]">
+          {activeTab === "prompt" ? labels.promptSummary : labels.skillSummary}
+        </p>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <button
+            type="button"
+            data-testid={activeTab === "prompt" ? "expand-prompt-btn" : "expand-skill-btn"}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1 font-sans text-[0.75rem] font-medium text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
+          >
+            <span>{expanded ? labels.hideSpec : labels.previewSpec}</span>
+            {expanded ? (
+              <ChevronUp className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </button>
+
+          {activeTab === "prompt" && alignProtocol && labels.badge ? (
+            <span
+              data-testid="prompt-align-badge"
+              className="inline-flex items-center gap-1.5 text-[0.6875rem] font-medium text-[var(--ink-muted)]"
+            >
+              <span aria-hidden="true" className="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--accent-cobalt)]" />
+              <span>{labels.badge}</span>
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {expanded ? (
+        <div className="mt-3.5 border-t border-white/[0.08] pt-3.5">
+          <DocMarkdown content={activeContent} mode={activeTab === "prompt" ? "prompt" : "markdown"} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function SkillDocSection({
   kind,
   content,
