@@ -32,7 +32,7 @@ function RollingDigit({
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium tracking-[-0.025em] text-[#FAFAFA] tabular-nums ${slotCls}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium leading-none tracking-[-0.025em] text-[#FAFAFA] tabular-nums ${slotCls}`}
       style={{
         maskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
         WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
@@ -42,7 +42,7 @@ function RollingDigit({
         <span
           key={`o-${s.v}`}
           aria-hidden="true"
-          className="ratchet-digit-anim pointer-events-none absolute inset-0 flex items-center justify-center text-[#FAFAFA] motion-reduce:hidden"
+          className="ratchet-digit-anim pointer-events-none absolute inset-0 flex items-center justify-center leading-none text-[#FAFAFA] motion-reduce:hidden"
           style={{
             "--ry": s.dir === 1 ? "-72%" : "72%",
             animation: `ratchet-out ${durationMs}ms ${ease} forwards`,
@@ -53,12 +53,12 @@ function RollingDigit({
       ) : null}
       <span
         key={`i-${s.v}`}
-        className="ratchet-digit-anim flex h-full w-full items-center justify-center text-[#FAFAFA]"
+        className="ratchet-digit-anim flex h-full w-full items-center justify-center leading-none text-[#FAFAFA]"
         style={
           s.v > 0
             ? ({
                 "--ry": s.dir === 1 ? "72%" : "-72%",
-                animation: `ratchet-in ${durationMs}ms ${ease} both`,
+                animation: `ratchet-in ${durationMs}ms ${ease} backwards`,
               } as React.CSSProperties)
             : undefined
         }
@@ -124,11 +124,11 @@ export function TactileRatchetStepper({
     const lp = Math.max(0, -norm);
     if (shellElRef.current) shellElRef.current.style.transform = `translate3d(${shellTotalX.toFixed(2)}px, 0, 0)`;
     if (minusElRef.current) {
-      minusElRef.current.style.opacity = (1 - rp * 0.65).toFixed(3);
+      minusElRef.current.style.opacity = (1 - rp * 0.45).toFixed(3);
       minusElRef.current.style.transform = `translate3d(${(-lp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - lp * 0.08).toFixed(3)})`;
     }
     if (plusElRef.current) {
-      plusElRef.current.style.opacity = (1 - lp * 0.65).toFixed(3);
+      plusElRef.current.style.opacity = (1 - lp * 0.45).toFixed(3);
       plusElRef.current.style.transform = `translate3d(${(rp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - rp * 0.08).toFixed(3)})`;
     }
     if (thumbElRef.current) thumbElRef.current.style.transform = `translate3d(${pullPx.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
@@ -299,18 +299,14 @@ export function TactileRatchetStepper({
         shellOffset = pull * 0.16;
         val = Math.min(MAX_VAL, Math.floor(u * (MAX_VAL + 0.35)) + 1);
         tint = 1;
-      } else if (t < 0.53) {
-        const s = ((t - 0.46) / 0.07) * 0.36;
-        const shake = Math.sin(s * 48) * Math.exp(-s * 10.5) * (large ? 5.5 : 4.2);
-        pull = maxPull * 0.34 * Math.exp(-s * 8);
+      } else if (t < 0.62) {
+        const u = (t - 0.46) / 0.16;
+        const s = u * 0.65;
+        const shake = s < 0.34 ? Math.sin(s * 48) * Math.exp(-s * 12) * (large ? 5 : 4) : 0;
+        pull = Math.cos(u * Math.PI * freq) * Math.exp(-u * 5.2) * maxPull;
         shellOffset = pull * 0.16 + shake;
         val = MAX_VAL;
         blocked = s < 0.32 ? 1 : 0;
-      } else if (t < 0.62) {
-        const u = (t - 0.53) / 0.09;
-        pull = Math.cos(u * Math.PI * freq) * Math.exp(-u * 4.5) * (maxPull * 0.28);
-        shellOffset = pull * 0.16;
-        val = MAX_VAL;
       } else if (t < 0.84) {
         const u = (t - 0.62) / 0.22;
         pull = -Math.sin(Math.min(1, u * 1.6) * (Math.PI / 2)) * maxPull * 0.92;
@@ -318,20 +314,15 @@ export function TactileRatchetStepper({
         val = Math.max(MIN_VAL, MAX_VAL - Math.floor(u * (MAX_VAL + 0.45)));
         dir = -1;
         tint = -1;
-      } else if (t < 0.91) {
-        const s = ((t - 0.84) / 0.07) * 0.36;
-        const shake = -Math.sin(s * 48) * Math.exp(-s * 10.5) * (large ? 5.5 : 4.2);
-        pull = -maxPull * 0.34 * Math.exp(-s * 8);
+      } else {
+        const u = (t - 0.84) / 0.16;
+        const s = u * 0.65;
+        const shake = s < 0.34 ? -Math.sin(s * 48) * Math.exp(-s * 12) * (large ? 5 : 4) : 0;
+        pull = -Math.cos(u * Math.PI * freq) * Math.exp(-u * 5.2) * (maxPull * 0.92);
         shellOffset = pull * 0.16 + shake;
         val = MIN_VAL;
         dir = -1;
         blocked = s < 0.32 ? -1 : 0;
-      } else {
-        const u = (t - 0.91) / 0.09;
-        pull = -Math.cos(u * Math.PI * freq) * Math.exp(-u * 4.5) * (maxPull * 0.28);
-        shellOffset = pull * 0.16;
-        val = MIN_VAL;
-        dir = -1;
       }
 
       if (tint !== lastTint) { lastTint = tint; setDragDir(tint); }
@@ -385,11 +376,11 @@ export function TactileRatchetStepper({
     const isActive = dragDir === side || pressedSide === side;
     const isBlocked = blockedSide === side;
     const color = isBlocked
-      ? "text-white/35"
+      ? "text-white/40"
       : isActive
         ? "text-white"
         : atLimit
-          ? "text-white/[0.15]"
+          ? "text-white/[0.22]"
           : interactive
             ? "text-white/45 hover:text-white/90"
             : "text-white/45";
@@ -426,7 +417,7 @@ export function TactileRatchetStepper({
         onPointerCancel={() => { if (interactive) { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); } }}
         className={`relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
           large
-            ? `h-[44px] w-[52px] ${interactive ? `cursor-pointer ${pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"}` : "pointer-events-none"}`
+            ? `h-[44px] w-[52px] ${interactive ? `cursor-pointer ${atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"}` : "pointer-events-none"}`
             : compact
               ? "h-6 w-7 pointer-events-none"
               : "stepper-pure-btn pointer-events-none"

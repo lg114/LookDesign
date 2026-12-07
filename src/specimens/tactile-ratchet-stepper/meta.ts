@@ -26,11 +26,11 @@ export const meta: Specimen = {
   designNotesZh: [
     "拖拽快拨：支持单击、长按加速与左右阻尼拖拽，松手由二阶弹簧弹回居中。",
     "逐位滚筒：暗色玻璃滑块内置纯白滚动数字与 24ms 进位错峰，9 ↔ 10 宽度平滑伸缩。",
-    "纯黑白反馈：以 15% / 45% / 100% 透明度区分锁定、静息与激活态，触界时触发克制的描边提亮与阻尼回震。",
+    "纯黑白反馈：以 22% / 45% / 100% 透明度区分锁定、静息与激活态，触界时触发克制的描边提亮与阻尼回震。",
   ],
   designNotesEn: [
     "Drag scrubbing: ±1 taps, accelerating hold, and rubber-band horizontal drag with 2nd-order spring snap-back.",
-    "Rolling digits: Crisp white per-digit drum inside a dark-glass thumb with 24ms carry stagger and 9 ↔ 10 width easing.",
-    "Monochrome feedback: 15% / 45% / 100% opacity hierarchy replaces semantic colors; hitting 0 or 12 pulses the hairline rim with a damped recoil.",
+    "Rolling digits: Crisp white per-digit drum inside a flat dark capsule with 24ms carry stagger and 9 ↔ 10 width easing.",
+    "Monochrome feedback: 22% / 45% / 100% opacity hierarchy replaces semantic colors; hitting 0 or 12 pulses the hairline rim with a damped recoil.",
   ],
 };

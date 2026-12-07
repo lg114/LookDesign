@@ -9,7 +9,7 @@ export const docs: SpecimenDocs = {
 
 1. Geometry, Palette & Flat Monochrome States (strictly R = G = B, zero 3D bevels, zero red/blue flashes)
 - Smooth flat pill track: 208×52px rounded-full (p-[4px], bg-[#0C0C0C], select-none), transition-shadow 200ms, focus-visible 2px outline-white/40 outline-offset-4. Hairline 1px ring via box-shadow: 0 0 0 1px rgba(255,255,255,0.08) idle, 0.14 while dragging/engaged, 0.22 for 320ms when blocked at min/max bounds. No inset shadows or drop shadows.
-- ± buttons: 52×44px rounded-full with 17px stroke-1.65 Minus/Plus icons (lucide-react). Monochrome opacity hierarchy: text-white/45 idle (hover text-white/90 bg-white/[0.035]), text-white active/pressed/dragging (bg-white/[0.06]), text-white/[0.15] locked at min/max, and text-white/35 for 320ms when blocked at bounds.
+- ± buttons: 52×44px rounded-full with 17px stroke-1.65 Minus/Plus icons (lucide-react). Monochrome opacity hierarchy: text-white/45 idle (hover text-white/90 bg-white/[0.035]), text-white active/pressed/dragging (bg-white/[0.06]), text-white/[0.22] locked at min/max (no hover halo), and text-white/40 for 320ms when blocked at bounds.
 - Flat smooth capsule thumb: h-[44px] min-w-[70px] px-4 rounded-full, touch-action: none, transition-[background-color,box-shadow] 150ms. Uniform neutral fill #1E1E1E idle → #262626 while dragging/engaged, with an even 1px hairline ring 0 0 0 1px rgba(255,255,255,0.07) idle → 0.14 engaged. No vertical gradient, no top specular inset highlight, no drop shadow.
 
 2. Interaction, Timing & Physics (defaults: stiffness 300, resistance 1.0, rate 1.0)
@@ -20,11 +20,11 @@ export const docs: SpecimenDocs = {
   - Double-click on thumb: toggle between defaultValue (5) and min (0) with tickVel += 1.8.
 - Horizontal drag scrubbing: call setPointerCapture on pointerdown and prime lastRatchetTs = now - 160ms. Map raw horizontal delta dx to rubber = sign(dx) * 28 * |dx| / (|dx| + 32 * resistance); smooth chase thumbX += (rubber - thumbX) * min(1, dt * 28); pull outer track 16% (targetShellX = rubber * 0.16). Beyond a 10px deadzone, step every (320 - min(1, (|dx| - 10) / 86)^1.3 * 255) / rate ms.
 - Release & secondary impulses: snap thumb back via 2nd-order spring (ratio = 0.58 + ((k - 140) / 320) * 0.2, damping = 2 * sqrt(k) * ratio, settle < 0.02px & |vel| < 0.1); track spring shellK = 0.9 * k (damping ratio 0.78); each step adds shellVel += dir * 30 and thumb tickVel += 1.8 against (1 - tickScale) * (360 + 0.6 * k) - tickVel * 28.
-- Glyph avoidance & boundary recoil: normalize pull norm = clamp(-1, 1, pullPx / 28); fade opposing ± opacity to 1 - pull * 0.65 while nudging active ± outward ±1.8px and scale 1 - pull * 0.08. On blocked step at min/max, shake track via sin(t * 48) * exp(-t * 12) * 5 * dir over 0.34s alongside the neutral 0.22 hairline rim pulse.
+- Glyph avoidance & boundary recoil: normalize pull norm = clamp(-1, 1, pullPx / 28); fade opposing ± opacity to 1 - pull * 0.45 while nudging active ± outward ±1.8px and scale 1 - pull * 0.08. On blocked step at min/max, shake track via sin(t * 48) * exp(-t * 12) * 5 * dir over 0.34s alongside the neutral 0.22 hairline rim pulse.
 
 3. Digit Rolling Drum
-- Render luminous white (#FAFAFA) digits right-to-left keyed by place value (ones=0, tens=1) inside 14×30px overflow-hidden slots (21px font-medium tracking-[-0.025em] tabular-nums). Animate digit wrapper width (digits.length * 14px) over 220ms cubic-bezier(0.22, 1, 0.36, 1) so 9 ↔ 10 expands seamlessly.
-- Vertical mask: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%). Track {digit, previous, dir, version} per slot with 24ms carry stagger and roll duration clamp(130, 320, round(360 - k * 0.52))ms cubic-bezier(0.22, 1, 0.36, 1): keyframes ratchet-in (opacity 0→1, translateY(var(--ry)→0%), scale 0.92→1, blur 2.5px→0) and ratchet-out (reverse), where dir=1 enters from 72% & exits to -72% (dir=-1 swaps signs).
+- Render luminous white (#FAFAFA) digits right-to-left keyed by place value (ones=0, tens=1) inside 14×30px overflow-hidden slots (21px font-medium leading-none tracking-[-0.025em] tabular-nums). Animate digit wrapper width (digits.length * 14px) over 220ms cubic-bezier(0.22, 1, 0.36, 1) so 9 ↔ 10 expands seamlessly.
+- Vertical mask: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%). Track {digit, previous, dir, version} per slot with 24ms carry stagger and roll duration clamp(130, 320, round(360 - k * 0.52))ms cubic-bezier(0.22, 1, 0.36, 1): keyframes ratchet-in with fill-mode backwards (so finished digits release GPU compositing and stay pixel-aligned on the same baseline) and ratchet-out with forwards.
 
 4. Keep it cheap & Fallbacks
 - Animate only transform and opacity/filter on composited elements; never mutate layout geometry inside rAF. Clear hold/blocked timers and cancel rAF on unmount or pointercancel/blur.
@@ -79,7 +79,7 @@ function RollingDigit({
 
   return (
     <span
-      className="relative inline-flex h-[30px] w-[14px] shrink-0 items-center justify-center overflow-hidden text-[21px] font-medium tracking-[-0.025em] text-[#FAFAFA] tabular-nums"
+      className="relative inline-flex h-[30px] w-[14px] shrink-0 items-center justify-center overflow-hidden text-[21px] font-medium leading-none tracking-[-0.025em] text-[#FAFAFA] tabular-nums"
       style={{
         maskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
         WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
@@ -89,7 +89,7 @@ function RollingDigit({
         <span
           key={\`o-\${s.v}\`}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#FAFAFA] motion-reduce:hidden"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none text-[#FAFAFA] motion-reduce:hidden"
           style={{
             "--ry": s.dir === 1 ? "-72%" : "72%",
             animation: \`ratchet-out \${durationMs}ms \${ease} forwards\`,
@@ -100,12 +100,12 @@ function RollingDigit({
       ) : null}
       <span
         key={\`i-\${s.v}\`}
-        className="flex h-full w-full items-center justify-center text-[#FAFAFA] motion-reduce:!animate-none"
+        className="flex h-full w-full items-center justify-center leading-none text-[#FAFAFA] motion-reduce:!animate-none"
         style={
           s.v > 0
             ? ({
                 "--ry": s.dir === 1 ? "72%" : "-72%",
-                animation: \`ratchet-in \${durationMs}ms \${ease} both\`,
+                animation: \`ratchet-in \${durationMs}ms \${ease} backwards\`,
               } as React.CSSProperties)
             : undefined
         }
@@ -168,11 +168,11 @@ export function TactileStepper({
       shellRef.current.style.transform = \`translate3d(\${shellTotalX.toFixed(2)}px, 0, 0)\`;
     }
     if (minusRef.current) {
-      minusRef.current.style.opacity = (1 - rp * 0.65).toFixed(3);
+      minusRef.current.style.opacity = (1 - rp * 0.45).toFixed(3);
       minusRef.current.style.transform = \`translate3d(\${(-lp * 1.8).toFixed(2)}px, 0, 0) scale(\${(1 - lp * 0.08).toFixed(3)})\`;
     }
     if (plusRef.current) {
-      plusRef.current.style.opacity = (1 - lp * 0.65).toFixed(3);
+      plusRef.current.style.opacity = (1 - lp * 0.45).toFixed(3);
       plusRef.current.style.transform = \`translate3d(\${(rp * 1.8).toFixed(2)}px, 0, 0) scale(\${(1 - rp * 0.08).toFixed(3)})\`;
     }
     if (thumbRef.current) {
@@ -334,11 +334,11 @@ export function TactileStepper({
     const atLimit = side === -1 ? value <= min : value >= max;
     const color =
       blockedSide === side
-        ? "text-white/35"
+        ? "text-white/40"
         : dragDir === side || pressedSide === side
           ? "text-white"
           : atLimit
-            ? "text-white/[0.15]"
+            ? "text-white/[0.22]"
             : "text-white/45 hover:text-white/90";
 
     return (
@@ -367,7 +367,7 @@ export function TactileStepper({
         onPointerUp={() => { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); }}
         onPointerLeave={() => { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); }}
         onPointerCancel={() => { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); }}
-        className={\`relative z-10 inline-flex h-[44px] w-[52px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150 \${pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"} \${color}\`}
+        className={\`relative z-10 inline-flex h-[44px] w-[52px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150 \${atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"} \${color}\`}
       >
         <Icon className="h-[17px] w-[17px]" strokeWidth={1.65} aria-hidden="true" />
       </button>
@@ -466,11 +466,11 @@ export function TactileStepper({
 
 ## Visual & Material Tokens
 - **Flat Neutral Palette (\`R = G = B\`, Zero Red/Blue)**: Outer pill track \`208×52px\` \`rounded-full p-[4px] bg-[#0C0C0C]\` with an even \`1px\` ring (\`0 0 0 1px rgba(255,255,255,0.08)\` idle, \`0.14\` engaged, \`0.22\` on boundary recoil) and \`focus-visible:outline-white/40\`.
-- **± Buttons**: \`52×44px\` \`rounded-full\` with \`17×17px\` \`strokeWidth={1.65}\` icons using opacity hierarchy: \`text-white/45\` idle (\`hover:text-white/90 hover:bg-white/[0.035]\`), \`text-white\` active/dragging (\`bg-white/[0.06]\`), \`text-white/[0.15]\` at min/max, \`text-white/35\` during boundary recoil.
+- **± Buttons**: \`52×44px\` \`rounded-full\` with \`17×17px\` \`strokeWidth={1.65}\` icons using opacity hierarchy: \`text-white/45\` idle (\`hover:text-white/90 hover:bg-white/[0.035]\`), \`text-white\` active/dragging (\`bg-white/[0.06]\`), \`text-white/[0.22]\` at min/max (no hover halo), \`text-white/40\` during boundary recoil.
 - **Flat Smooth Capsule Thumb**: \`h-[44px] min-w-[70px] px-4 rounded-full\` (\`touch-action: none\`), uniform \`#1E1E1E\` idle → \`#262626\` engaged with \`0 0 0 1px rgba(255,255,255,0.07)\` → \`0.14\` (no vertical gradient, no top specular inset, no drop shadow).
-- **Typography**: Luminous white \`#FAFAFA\` \`tabular-nums\` (\`21px font-medium tracking-[-0.025em]\`) in \`14×30px\` slots; digit wrapper eases \`digits.length * 14px\` over \`220ms cubic-bezier(0.22, 1, 0.36, 1)\`.
+- **Typography**: Luminous white \`#FAFAFA\` \`tabular-nums\` (\`21px font-medium leading-none tracking-[-0.025em]\`) in \`14×30px\` slots with \`ratchet-in ... backwards\` (releases GPU compositing when settled); digit wrapper eases \`digits.length * 14px\` over \`220ms cubic-bezier(0.22, 1, 0.36, 1)\`.
 
 ## Physics & Rolling Number Grammar
 - **Rubber-band Drag**: Capture pointer on \`pointerdown\`, prime \`lastRatchetTs = now - 160\`, clamp \`dt <= 0.032s\`, map \`dx\` via \`rubber = sign(dx) * 28 * |dx| / (|dx| + 32 * resistance)\` with fast chase (\`dt * 28\`) and \`16%\` coupled track pull. Beyond \`10px\` deadzone, step every \`(320 - min(1, (|dx| - 10) / 86)^1.3 * 255) / rate\` ms.
-- **Spring Snap-back & Boundary Recoil**: 2nd-order thumb spring (\`stiffness = 300\`, \`ratio = 0.58 + ((k - 140) / 320) * 0.2\`), track spring \`0.9 * k\` (\`ratio = 0.78\`), step impulses (\`shellVel += dir * 30\`, \`tickVel += 1.8\`), glyph avoidance (\`pullPx / 28\`, opposing opacity \`1 - pull * 0.65\`, active nudge \`±1.8px\` & \`scale(1 - pull * 0.08)\`), and neutral boundary shake \`sin(t * 48) * exp(-t * 12) * 5 * dir\` over \`0.34s\`.`,
+- **Spring Snap-back & Boundary Recoil**: 2nd-order thumb spring (\`stiffness = 300\`, \`ratio = 0.58 + ((k - 140) / 320) * 0.2\`), track spring \`0.9 * k\` (\`ratio = 0.78\`), step impulses (\`shellVel += dir * 30\`, \`tickVel += 1.8\`), glyph avoidance (\`pullPx / 28\`, opposing opacity \`1 - pull * 0.45\`, active nudge \`±1.8px\` & \`scale(1 - pull * 0.08)\`), and neutral boundary shake \`sin(t * 48) * exp(-t * 12) * 5 * dir\` over \`0.34s\`.`,
 };
