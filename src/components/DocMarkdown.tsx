@@ -60,19 +60,14 @@ function DocMarkdown({ content, mode }: { content: string; mode: "markdown" | "p
 export function SpecimenExportPanel({
   promptText,
   codeText,
-  alignProtocol,
   copiedWhich,
   labels,
   onCopy,
 }: {
   promptText?: string;
   codeText?: string;
-  alignProtocol?: boolean;
   copiedWhich: "prompt" | "code" | null;
   labels: {
-    badge?: string;
-    promptSummary: string;
-    codeSummary: string;
     copyPrompt: string;
     copiedPrompt: string;
     copyCode: string;
@@ -97,7 +92,7 @@ export function SpecimenExportPanel({
   return (
     <section
       data-testid="specimen-export-panel"
-      className="rounded-[14px] border border-white/[0.08] bg-white/[0.03] p-4"
+      className="rounded-[14px] bg-white/[0.035] p-3.5"
     >
       {/* Unified Header: Compact Segmented Tab + Single High-Contrast Primary Copy CTA */}
       <div className="flex items-center justify-between gap-2.5">
@@ -105,7 +100,7 @@ export function SpecimenExportPanel({
           <div
             role="tablist"
             aria-label="Export format"
-            className="inline-flex items-center rounded-[8px] bg-white/[0.06] p-[2.5px]"
+            className="inline-flex items-center rounded-[9px] bg-black/30 p-[3px]"
           >
             {(["prompt", "code"] as const).map((key) => {
               const selected = activeTab === key;
@@ -118,7 +113,7 @@ export function SpecimenExportPanel({
                   onClick={() => setTab(key)}
                   className={`cursor-pointer rounded-[6px] px-2.5 py-1 text-[0.75rem] font-medium transition-colors duration-150 ${
                     selected
-                      ? "bg-white/[0.13] text-[var(--ink-primary)]"
+                      ? "bg-white/[0.12] text-[var(--ink-primary)]"
                       : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
                   }`}
                 >
@@ -137,7 +132,7 @@ export function SpecimenExportPanel({
           type="button"
           data-testid={activeTab === "prompt" ? "copy-prompt-btn" : "copy-code-btn"}
           onClick={() => onCopy(activeTab, activeContent)}
-          className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 text-[0.75rem] font-semibold transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${
+          className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 text-[0.75rem] font-semibold transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${
             isCopied
               ? "bg-[#22c55e] text-[#052e16]"
               : "bg-white text-[#0a0a0a] hover:bg-white/90"
@@ -156,59 +151,45 @@ export function SpecimenExportPanel({
         </button>
       </div>
 
-      {/* Concise Description + Subtle Align-First Indicator */}
-      <div className="mt-3 flex flex-col gap-2">
-        <p className="text-[0.78125rem] leading-[1.58] text-[var(--ink-secondary)]">
-          {activeTab === "prompt" ? labels.promptSummary : labels.codeSummary}
-        </p>
-
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <button
-            type="button"
-            data-testid={activeTab === "prompt" ? "expand-prompt-btn" : "expand-code-btn"}
-            aria-expanded={expanded}
-            onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1 font-sans text-[0.75rem] font-medium text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
-          >
-            <span>
-              {expanded
-                ? labels.hidePreview
-                : activeTab === "prompt"
-                  ? labels.previewPrompt
-                  : labels.previewCode}
-            </span>
-            {expanded ? (
-              <ChevronUp className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
-            )}
-          </button>
-
-          {activeTab === "prompt" && alignProtocol && labels.badge ? (
-            <span
-              data-testid="prompt-align-badge"
-              className="inline-flex items-center gap-1.5 text-[0.6875rem] font-medium text-[var(--ink-muted)]"
-            >
-              <span aria-hidden="true" className="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--accent-cobalt)]" />
-              <span>{labels.badge}</span>
-            </span>
-          ) : null}
-        </div>
+      {/* Quiet Preview Toggle */}
+      <div className="mt-2.5 flex items-center px-0.5">
+        <button
+          type="button"
+          data-testid={activeTab === "prompt" ? "expand-prompt-btn" : "expand-code-btn"}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="inline-flex cursor-pointer items-center gap-1 font-sans text-[0.75rem] font-medium text-white/45 transition-colors hover:text-white"
+        >
+          <span>
+            {expanded
+              ? labels.hidePreview
+              : activeTab === "prompt"
+                ? labels.previewPrompt
+                : labels.previewCode}
+          </span>
+          {expanded ? (
+            <ChevronUp className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+          )}
+        </button>
       </div>
 
       {expanded ? (
-        <div className="mt-3.5 border-t border-white/[0.08] pt-3.5">
+        <div className="mt-3">
           {activeTab === "code" ? (
-            <div className="overflow-hidden rounded-[10px] bg-black/45">
+            <div className="overflow-hidden rounded-[12px] bg-[#0D0D0D]">
               <div className="px-3.5 pt-2.5 pb-0.5 font-mono text-[0.6875rem] uppercase tracking-wider text-[var(--ink-muted)]">
                 tsx
               </div>
-              <pre className="dark-scroller max-h-[360px] overflow-auto px-3.5 py-2.5 font-mono text-[0.725rem] leading-[1.6] text-[var(--ink-primary)] select-text focus-visible:outline-none">
+              <pre className="dark-scroller max-h-[320px] overflow-auto px-3.5 py-2.5 font-mono text-[0.725rem] leading-[1.6] text-[var(--ink-primary)] select-text focus-visible:outline-none">
                 <code>{activeContent}</code>
               </pre>
             </div>
           ) : (
-            <DocMarkdown content={activeContent} mode="prompt" />
+            <div className="rounded-[12px] bg-[#0D0D0D] p-3.5">
+              <DocMarkdown content={activeContent} mode="prompt" />
+            </div>
           )}
         </div>
       ) : null}

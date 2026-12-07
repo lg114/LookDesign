@@ -80,21 +80,22 @@ dialog.look-dialog {
   overflow: hidden;
 }
 
-dialog.look-dialog:modal,
-dialog.look-dialog::backdrop {
+dialog.look-dialog:modal {
   overscroll-behavior: contain;
 }
 
 dialog.look-dialog::backdrop {
-  background: var(--scrim-modal);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 dialog.look-dialog.look-dialog-stage::backdrop {
-  background: var(--bg-void);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 dialog.look-dialog[open] {

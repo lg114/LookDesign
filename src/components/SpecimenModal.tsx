@@ -2,12 +2,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Heart, X } from "lucide-react";
-import { getCachedSpecimenDocs, hasAlignFirstProtocol, loadSpecimenDocs, type Specimen, type SpecimenDocs } from "@/data/specimens";
+import { getCachedSpecimenDocs, loadSpecimenDocs, type Specimen, type SpecimenDocs } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
-import { SpecimenExportPanel, renderHighlightNote, renderRichInline } from "@/components/DocMarkdown";
+import { SpecimenExportPanel, renderRichInline } from "@/components/DocMarkdown";
 
 export interface ModalRect { left: number; top: number; width: number; height: number; }
 
@@ -22,23 +22,28 @@ interface SpecimenModalProps {
 }
 
 function computeMetrics(vw: number, vh: number) {
-  if (vw < 960) {
-    return {
-      isStacked: true,
-      stageRect: { left: 0, top: 0, width: vw, height: vh },
-      sheetWidth: vw,
-    };
-  }
-  const availH = Math.max(480, vh - 56);
-  const stageW = Math.round(Math.min(vw * 0.94, 1340));
-  const stageH = Math.round(Math.min(availH, 830));
-  const stageTop = Math.round((vh - stageH) / 2);
-  const sheetWidth = Math.round(Math.max(376, Math.min(424, stageW * 0.32)));
+  const padX = vw < 520 ? 16 : vw < 900 ? 28 : 48;
+  const padY = vh < 680 ? 20 : 40;
+  const stageW = Math.round(Math.max(280, Math.min(vw - padX * 2, 580)));
+  const maxH = Math.round(Math.max(420, Math.min(vh - padY * 2, 760)));
+  const estH = Math.min(maxH, 580);
+  const stageMediaH = Math.round(Math.max(220, Math.min(300, vh * 0.34)));
   return {
-    isStacked: false,
-    stageRect: { left: Math.round((vw - stageW) / 2), top: stageTop, width: stageW, height: stageH },
-    sheetWidth,
+    stageRect: {
+      left: Math.round((vw - stageW) / 2),
+      top: Math.round((vh - estH) / 2),
+      width: stageW,
+      height: estH,
+    },
+    maxH,
+    stageMediaH,
   };
+}
+
+function splitSpecNote(text: string): { label: string | null; body: string } {
+  const m = text.match(/^([^:`：]{2,22})[：:]\s*(.*)$/);
+  if (!m) return { label: null, body: text };
+  return { label: m[1].trim(), body: m[2].trim() };
 }
 
 function flipTransform(origin: ModalRect, stage: ModalRect): string {
@@ -59,8 +64,7 @@ export function SpecimenModal({
 }: SpecimenModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
-  const sheetScrollRef = useRef<HTMLDivElement | null>(null);
-  const stackedScrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const copyTimerRef = useRef<number | null>(null);
   const closingRef = useRef(false);
@@ -77,7 +81,6 @@ export function SpecimenModal({
   const reducedMotion = usePrefersReducedMotion();
   const promptText = loadedDocs?.prompt ?? specimen?.prompt;
   const codeText = loadedDocs?.code ?? specimen?.code ?? loadedDocs?.skillMd ?? specimen?.skillMd;
-  const hasAlign = specimen ? hasAlignFirstProtocol(specimen, loadedDocs) : false;
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -120,8 +123,7 @@ export function SpecimenModal({
     const next = computeMetrics(window.innerWidth, window.innerHeight);
     setMetrics(next);
     if (!dialog.open) { dialog.showModal(); dialog.focus({ preventScroll: true }); }
-    if (sheetScrollRef.current) sheetScrollRef.current.scrollTop = 0;
-    if (stackedScrollRef.current) stackedScrollRef.current.scrollTop = 0;
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
 
     const rm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (rm || !sourceRect) {
@@ -180,7 +182,6 @@ export function SpecimenModal({
     if (!dialog) return;
     const onCancel = (e: Event) => { e.preventDefault(); triggerClose(); };
     dialog.addEventListener("cancel", onCancel);
-    if ("closedBy" in HTMLDialogElement.prototype) return () => dialog.removeEventListener("cancel", onCancel);
 
     let downOut = false;
     const isOut = (target: EventTarget | null) => !shellRef.current?.contains(target as Node | null);
@@ -221,76 +222,6 @@ export function SpecimenModal({
   const notes = isZh ? specimen.designNotesZh : specimen.designNotesEn;
   const headingId = `specimen-modal-title-${specimen.id}`;
 
-  const actionControls = (
-    <div className="flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        onClick={onToggleLike}
-        aria-label={t.likeSpecimen(title)}
-        aria-pressed={isLiked}
-        className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
-          isLiked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
-        }`}
-      >
-        <Heart className="h-[15.5px] w-[15.5px]" strokeWidth={1.7} fill={isLiked ? "currentColor" : "none"} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={triggerClose}
-        aria-label={t.close}
-        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-white/[0.08] hover:text-[var(--ink-primary)] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-      >
-        <X className="h-[16px] w-[16px]" strokeWidth={1.7} aria-hidden="true" />
-      </button>
-    </div>
-  );
-
-  const specimenSheetBody = (
-    <div className="flex flex-col gap-5">
-      {intro ? (
-        <p data-testid="skill-intro" className="text-[0.875rem] leading-[1.64] text-[var(--ink-body)]">
-          {renderRichInline(intro, false)}
-        </p>
-      ) : null}
-
-      {notes?.length ? (
-        <ul data-testid="skill-highlights" className="space-y-3">
-          {notes.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2.5 text-[0.8125rem] leading-[1.6] text-[var(--ink-secondary)]">
-              <span aria-hidden="true" className="mt-[8.5px] h-[3.5px] w-[3.5px] shrink-0 rounded-full bg-white/30" />
-              <span className="min-w-0 flex-1">{renderHighlightNote(item)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {promptText || codeText ? (
-        <div className="pt-1">
-          <SpecimenExportPanel
-            key={specimen.id}
-            promptText={promptText}
-            codeText={codeText}
-            alignProtocol={hasAlign}
-            copiedWhich={copiedWhich}
-            labels={{
-              badge: t.promptAlignBadge,
-              promptSummary: t.promptAlignSummary,
-              codeSummary: t.codeSummary,
-              copyPrompt: t.copyPrompt,
-              copiedPrompt: t.copiedPrompt,
-              copyCode: t.copyCode,
-              copiedCode: t.copiedCode,
-              previewPrompt: isZh ? "预览 Prompt" : "Preview prompt",
-              previewCode: isZh ? "查看源码" : "Preview code",
-              hidePreview: isZh ? "收起" : "Hide",
-            }}
-            onCopy={handleCopy}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-
   return (
     <dialog
       ref={dialogRef}
@@ -306,128 +237,146 @@ export function SpecimenModal({
       <div
         ref={shellRef}
         data-testid="specimen-stage-shell"
-        className={`fixed z-50 flex flex-col overflow-hidden ${metrics.isStacked ? "rounded-none" : "rounded-[22px]"}`}
+        className="relative z-50 flex flex-col overflow-hidden rounded-[24px]"
         style={{
-          left: `${metrics.stageRect.left}px`,
-          top: `${metrics.stageRect.top}px`,
           width: `${metrics.stageRect.width}px`,
-          height: `${metrics.stageRect.height}px`,
+          maxHeight: `${metrics.maxH}px`,
           transformOrigin: "center center",
-          transform: fadeOnly ? (!reducedMotion && (!chromeVisible || phase === "closing") ? "scale(0.98)" : "scale(1)") : transform,
+          transform: fadeOnly ? (!reducedMotion && (!chromeVisible || phase === "closing") ? "scale(0.97)" : "scale(1)") : transform,
           transition:
             phase === "entering"
-              ? "transform 330ms cubic-bezier(0.22,1,0.36,1), opacity 210ms ease"
+              ? "transform 320ms cubic-bezier(0.22,1,0.36,1), opacity 200ms ease"
               : phase === "closing"
                 ? "transform 220ms cubic-bezier(0.32,0,0.2,1), opacity 170ms ease"
                 : "none",
           willChange: phase === "entering" || phase === "closing" ? "transform, opacity" : "auto",
-          backgroundColor: "#121212",
-          border: metrics.isStacked ? "0px solid transparent" : `1px solid ${chromeVisible ? "rgba(255, 255, 255, 0.11)" : "rgba(255, 255, 255, 0.2)"}`,
-          boxShadow: !metrics.isStacked && chromeVisible ? "0 36px 104px rgba(0, 0, 0, 0.78)" : "none",
+          backgroundColor: "#151515",
+          boxShadow: chromeVisible ? "0 32px 96px rgba(0, 0, 0, 0.72)" : "none",
           opacity: phase === "closing" || (fadeOnly && !chromeVisible) ? 0 : 1,
         }}
       >
-        {metrics.isStacked ? (
-          <>
-            <header
-              className="relative z-20 flex min-h-[54px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#121212] px-4 py-2 transition-opacity duration-200"
-              style={{ opacity: chromeVisible ? 1 : 0, pointerEvents: chromeVisible ? "auto" : "none" }}
-            >
-              <h1
-                id={headingId}
-                className="min-w-0 truncate text-[0.96875rem] leading-[1.3] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]"
-              >
-                {title}
-              </h1>
-              {actionControls}
-            </header>
+        {/* Subtle Floating Close Button (Pinned Top-Right) */}
+        <button
+          type="button"
+          onClick={triggerClose}
+          aria-label={t.close}
+          className="absolute top-3.5 right-3.5 z-30 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-white/60 backdrop-blur-md transition-[opacity,background-color,color,transform] duration-150 ease-out hover:bg-white/[0.12] hover:text-white enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+          style={{ opacity: chromeVisible ? 1 : 0, pointerEvents: chromeVisible ? "auto" : "none" }}
+        >
+          <X className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden="true" />
+        </button>
 
-            <div className="relative min-h-0 flex-1 overflow-hidden">
-              <div
-                ref={stackedScrollRef}
-                className="overlay-scroll-native h-full overflow-y-auto overscroll-contain"
-              >
-                <div className="p-2.5">
-                  <div
-                    data-testid="front-media-stage"
-                    className="relative h-[420px] w-full overflow-hidden rounded-[14px] ring-1 ring-white/[0.06]"
-                    style={{ background: specimen.stageBackdrop ?? "#0E0E0E" }}
-                  >
-                    <SpecimenPreview
-                      specimen={specimen}
-                      locale={locale}
-                      playing={phase === "open" && !reducedMotion}
-                      interactive
-                      large
-                    />
-                  </div>
-                </div>
-                <aside
-                  data-testid="specimen-sheet"
-                  className="bg-[#121212] px-5 pt-3 pb-8 text-[var(--ink-primary)]"
-                >
-                  {specimenSheetBody}
-                </aside>
-              </div>
-              <OverlayScrollbar scrollRef={stackedScrollRef} insetY={8} />
-            </div>
-          </>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-row overflow-hidden">
-            {/* Left Live Stage Matted Inside the Charcoal Frame */}
-            <div className="flex h-full min-w-0 flex-1 p-2.5 pr-0">
-              <div
-                data-testid="front-media-stage"
-                className="relative h-full w-full overflow-hidden rounded-[14px] ring-1 ring-white/[0.06]"
-                style={{ background: specimen.stageBackdrop ?? "#121212" }}
-              >
-                <SpecimenPreview
-                  specimen={specimen}
-                  locale={locale}
-                  playing={phase === "open" && !reducedMotion}
-                  interactive
-                  large
-                />
-              </div>
-            </div>
-
-            {/* Right Integrated Specimen Sheet (Title + Notes + Unified AI Export + Shortcuts) */}
-            <aside
-              data-testid="specimen-sheet"
-              className="relative flex h-full shrink-0 flex-col overflow-hidden bg-[#121212] text-[var(--ink-primary)] transition-opacity duration-200"
+        {/* Single Unified Scroll Flow: Top Full-Bleed Demo -> Compact Header + 3-Col Spec Strip + Export */}
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <div
+            ref={scrollRef}
+            tabIndex={0}
+            role="region"
+            aria-label={title}
+            className="overlay-scroll-native max-h-[inherit] overflow-y-auto overscroll-contain focus-visible:outline-none"
+            style={{ maxHeight: `${metrics.maxH}px` }}
+          >
+            {/* Top Pure Dark Interactive Demo Stage */}
+            <div
+              data-testid="front-media-stage"
+              className="relative w-full shrink-0 overflow-hidden"
               style={{
-                width: `${metrics.sheetWidth}px`,
-                opacity: chromeVisible ? 1 : 0,
-                pointerEvents: chromeVisible ? "auto" : "none",
+                height: `${metrics.stageMediaH}px`,
+                background: specimen.stageBackdrop ?? "#0D0D0D",
               }}
             >
-              {/* Integrated Sheet Header */}
-              <header className="flex shrink-0 items-center justify-between gap-3 px-6 pt-6 pb-4">
-                <h1
-                  id={headingId}
-                  className="min-w-0 truncate text-[1.25rem] leading-[1.25] font-semibold tracking-[-0.025em] text-[var(--ink-primary)]"
-                >
-                  {title}
-                </h1>
-                {actionControls}
-              </header>
+              <SpecimenPreview
+                specimen={specimen}
+                locale={locale}
+                playing={phase === "open" && !reducedMotion}
+                interactive
+                large
+              />
+            </div>
 
-              {/* Scrollable Editorial Body */}
-              <div className="relative min-h-0 flex-1 overflow-hidden">
-                <div
-                  ref={sheetScrollRef}
-                  tabIndex={0}
-                  role="region"
-                  aria-label={title}
-                  className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-4 px-6 pb-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)]"
-                >
-                  {specimenSheetBody}
-                </div>
-                <OverlayScrollbar scrollRef={sheetScrollRef} insetY={8} />
+            {/* Bottom Integrated Sheet: Title + 1-Line Subtitle -> 3-Col Spec Strip -> Compact Export */}
+            <section
+              data-testid="specimen-sheet"
+              className="flex flex-col px-5 pt-5 pb-5 text-[var(--ink-primary)] transition-opacity duration-200 sm:px-6 sm:pb-6"
+              style={{ opacity: chromeVisible ? 1 : 0, pointerEvents: chromeVisible ? "auto" : "none" }}
+            >
+              {/* Grouped Header Unit: Title + Like + Crisp 1-Sentence Subtitle */}
+              <div className="flex flex-col gap-1">
+                <header className="flex items-center justify-between gap-3">
+                  <h1
+                    id={headingId}
+                    className="min-w-0 flex-1 truncate text-[1.125rem] leading-[1.3] font-semibold tracking-[-0.02em] text-white"
+                  >
+                    {title}
+                  </h1>
+                  <button
+                    type="button"
+                    onClick={onToggleLike}
+                    aria-label={t.likeSpecimen(title)}
+                    aria-pressed={isLiked}
+                    className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.08] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+                      isLiked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
+                    }`}
+                  >
+                    <Heart className="h-[15.5px] w-[15.5px]" strokeWidth={1.7} fill={isLiked ? "currentColor" : "none"} aria-hidden="true" />
+                  </button>
+                </header>
+
+                {intro ? (
+                  <p data-testid="skill-intro" className="text-[0.84375rem] leading-[1.55] text-pretty text-white/55">
+                    {renderRichInline(intro, false)}
+                  </p>
+                ) : null}
               </div>
-            </aside>
+
+              {/* 3-Column Scannable Matte Spec Strip */}
+              {notes?.length ? (
+                <dl data-testid="skill-highlights" className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {notes.map((item, idx) => {
+                    const { label, body } = splitSpecNote(item);
+                    return (
+                      <div
+                        key={idx}
+                        className="flex flex-col gap-0.5 rounded-[12px] bg-white/[0.035] px-3.5 py-2.5"
+                      >
+                        {label ? (
+                          <dt className="text-[0.6875rem] leading-[1.35] font-medium text-white/40">
+                            {label}
+                          </dt>
+                        ) : null}
+                        <dd className="text-[0.8125rem] leading-[1.4] font-medium tracking-[-0.01em] text-white/88">
+                          {renderRichInline(body, false)}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              ) : null}
+
+              {promptText || codeText ? (
+                <div className="mt-3.5">
+                  <SpecimenExportPanel
+                    key={specimen.id}
+                    promptText={promptText}
+                    codeText={codeText}
+                    copiedWhich={copiedWhich}
+                    labels={{
+                      copyPrompt: t.copyPrompt,
+                      copiedPrompt: t.copiedPrompt,
+                      copyCode: t.copyCode,
+                      copiedCode: t.copiedCode,
+                      previewPrompt: isZh ? "预览 Prompt" : "Preview prompt",
+                      previewCode: isZh ? "查看源码" : "Preview code",
+                      hidePreview: isZh ? "收起" : "Hide",
+                    }}
+                    onCopy={handleCopy}
+                  />
+                </div>
+              ) : null}
+            </section>
           </div>
-        )}
+          <OverlayScrollbar scrollRef={scrollRef} insetY={12} />
+        </div>
       </div>
     </dialog>
   );
