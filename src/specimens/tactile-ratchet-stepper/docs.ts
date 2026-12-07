@@ -1,7 +1,7 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone minimalist monochrome tactile pill number stepper (default range 0–12, initial 5) with ±1 taps, accelerating hold-to-repeat, rubber-band horizontal drag scrubbing, 2nd-order damped spring snap-back, and per-digit vertical rolling transitions. Every token and constant below matches the live demo verbatim — adapt colors only if I explicitly ask to match a different theme.
+  prompt: `Build a standalone minimalist borderless monochrome tactile pill number stepper (default range 0–12, initial 5) with ±1 micro-switch taps, accelerating hold-to-repeat, rubber-band horizontal drag scrubbing with hard-stop wall resistance, tactile grab squeeze, 2nd-order damped spring snap-back, and per-digit vertical rolling transitions. Every token and constant below matches the live demo verbatim — adapt colors only if I explicitly ask to match a different theme.
 
 0. Start from what exists
 - Inspect my project's stack (framework, CSS setup, icon library, existing form/slider/button primitives, theme tokens, and reduced-motion helper) and tell me briefly what you found.
@@ -9,17 +9,17 @@ export const docs: SpecimenDocs = {
 
 1. Geometry, Palette & Flat Borderless Monochrome States (strictly R = G = B, zero strokes, zero 3D bevels, zero red/blue flashes)
 - Smooth borderless pill track: 208×52px rounded-full (p-[4px], bg-[#0C0C0C], select-none), focus-visible 2px outline-white/40 outline-offset-4. Separated from the surrounding surface purely by tonal depth—no borders, no hairline strokes, no shadows.
-- ± buttons: 52×44px rounded-full with 17px stroke-1.65 Minus/Plus icons (lucide-react). Monochrome opacity hierarchy: text-white/45 idle (hover text-white/90 bg-white/[0.035]), text-white active/pressed/dragging (bg-white/[0.06]), text-white/[0.22] locked at min/max (no hover halo), and text-white/40 for 320ms when blocked at bounds.
-- Flat borderless capsule thumb: h-[44px] min-w-[70px] px-4 rounded-full, touch-action: none, transition-colors 150ms. Uniform neutral fill #242424 idle → #2C2C2C while dragging/engaged. No border, no vertical gradient, no top specular inset highlight, no drop shadow.
+- ± buttons: 52×44px rounded-full with 17px stroke-1.65 Minus/Plus icons (lucide-react). Guard hover styles with @media(hover:hover) so touch taps never leave sticky halos. Monochrome opacity hierarchy: text-white/45 idle (hover text-white/90 bg-white/[0.035]), text-white active/pressed/dragging (bg-white/[0.06], icon micro-switch scale-[0.88] when not at limit), text-white/[0.22] locked at min/max (no hover halo), and text-white/40 for 320ms when blocked at bounds.
+- Flat borderless capsule thumb: h-[44px] min-w-[70px] px-4 rounded-full, touch-action: none, transition-colors 150ms. Uniform neutral fill #242424 idle → #2A2A2A on desktop non-touch hover → #2E2E2E while dragging/engaged. Grabbing on pointerdown springs targetScale to 0.96 and snaps back to 1.00 on release. No border, no vertical gradient, no top specular inset highlight, no drop shadow.
 
 2. Interaction, Timing & Physics (defaults: stiffness 300, resistance 1.0, rate 1.0)
 - Run a demand-driven rAF simulation (stops when settled; dt clamped <= 0.032s). Support:
-  - ±1 tap & hold-to-repeat: 320ms initial delay, subsequent intervals max(58, 170 - stepCount * 14) / rate ms, while leaning targetShellX = side * 2.2 and targetThumbX = side * 1.4.
+  - ±1 tap & hold-to-repeat: 320ms initial delay, subsequent intervals max(58, 170 - stepCount * 14) / rate ms, while leaning targetShellX = side * 2.2 and targetThumbX = side * 1.4. Stop repeating immediately once hitting min/max so holding at a bound produces a single clean wall thud instead of repeated jitter.
   - Mouse wheel: axis = |deltaX| > |deltaY| ? deltaX : -deltaY, ignore |delta| < 2.
-  - Keyboard: ArrowRight/ArrowUp (+1), ArrowLeft/ArrowDown (-1) on the single focusable pill track (tabIndex={0}, role="spinbutton"); keep ± buttons tabIndex={-1}.
+  - Keyboard (standard WAI-ARIA spinbutton): ArrowRight/ArrowUp (+1), ArrowLeft/ArrowDown (-1), Home (jump to min), End (jump to max) on the single focusable pill track (tabIndex={0}, role="spinbutton"); keep ± buttons tabIndex={-1}.
   - Double-click on thumb: toggle between defaultValue (5) and min (0) with tickVel += 1.8.
-- Horizontal drag scrubbing: call setPointerCapture on pointerdown and prime lastRatchetTs = now - 160ms. Map raw horizontal delta dx to rubber = sign(dx) * 28 * |dx| / (|dx| + 32 * resistance); smooth chase thumbX += (rubber - thumbX) * min(1, dt * 28); pull outer track 16% (targetShellX = rubber * 0.16). Beyond a 10px deadzone, step every (320 - min(1, (|dx| - 10) / 86)^1.3 * 255) / rate ms.
-- Release & secondary impulses: snap thumb back via 2nd-order spring (ratio = 0.58 + ((k - 140) / 320) * 0.2, damping = 2 * sqrt(k) * ratio, settle < 0.02px & |vel| < 0.1); track spring shellK = 0.9 * k (damping ratio 0.78); each step adds shellVel += dir * 30 and thumb tickVel += 1.8 against (1 - tickScale) * (360 + 0.6 * k) - tickVel * 28.
+- Horizontal drag scrubbing & wall-stop resistance: call setPointerCapture on pointerdown, set targetScale = 0.96, and prime lastRatchetTs = now - 160ms. Normally map raw horizontal delta dx to rubber = sign(dx) * 28 * |dx| / (|dx| + 32 * resistance); smooth chase thumbX += (rubber - thumbX) * min(1, dt * 28); pull outer track 16% (targetShellX = rubber * 0.16). Beyond a 10px deadzone, step every (320 - min(1, (|dx| - 10) / 86)^1.3 * 255) / rate ms. When hitting min/max during a drag, fire ONE damped recoil shake and lock hitWallDir so pulling further into the wall doubles resistance (maxPull = 13, divisor = 64 * resistance) without repeating jitter; unlock as soon as the user reverses direction or releases.
+- Release & secondary impulses: snap thumb back via 2nd-order spring (ratio = 0.58 + ((k - 140) / 320) * 0.2, damping = 2 * sqrt(k) * ratio, settle < 0.02px & |vel| < 0.1); track spring shellK = 0.9 * k (damping ratio 0.78); each step adds shellVel += dir * 30 and thumb tickVel += 1.5..1.8 against (targetScale - tickScale) * (360 + 0.6 * k) - tickVel * 28.
 - Glyph avoidance & boundary recoil: normalize pull norm = clamp(-1, 1, pullPx / 28); fade opposing ± opacity to 1 - pull * 0.45 while nudging active ± outward ±1.8px and scale 1 - pull * 0.08. On blocked step at min/max, shake track via sin(t * 48) * exp(-t * 12) * 5 * dir over 0.34s alongside the subtle text-white/40 icon pulse.
 
 3. Digit Rolling Drum
@@ -28,11 +28,11 @@ export const docs: SpecimenDocs = {
 
 4. Keep it cheap & Fallbacks
 - Animate only transform and opacity/filter on composited elements; never mutate layout geometry inside rAF. Clear hold/blocked timers and cancel rAF on unmount or pointercancel/blur.
-- Under prefers-reduced-motion: reduce, disable spring overshoot, shake, and digit roll blur/keyframes while keeping instant numeric stepping, hold-to-repeat, and drag stepping.
+- Under prefers-reduced-motion: reduce, disable spring overshoot, grab squeeze, shake, and digit roll blur/keyframes while keeping instant numeric stepping, hold-to-repeat, Home/End, and drag stepping.
 
 5. Check
-- Visuals match the flat borderless monochrome studio aesthetic: #0C0C0C track, #242424→#2C2C2C flat thumb, zero border strokes/gradients/shadows, zero red/blue flashes.
-- Tapping ±, holding to accelerate, wheeling, Arrow keys, double-clicking, and dragging outside the thumb all step smoothly and snap cleanly to center; 9 ↔ 10 widens smoothly with 24ms stagger; hitting 0 or 12 recoils cleanly.`,
+- Visuals match the flat borderless monochrome studio aesthetic: #0C0C0C track, #242424→#2A2A2A(hover)→#2E2E2E(drag) flat thumb, zero border strokes/gradients/shadows, zero red/blue flashes.
+- Grabbing the thumb squeezes smoothly to 0.96 and springs back on release; dragging into 0 or 12 fires one clean recoil and doubles wall resistance without continuous jitter; tapping ±, holding, wheeling, Arrow/Home/End keys, and double-clicking all step smoothly.`,
   code: `"use client";
 
 // Required CSS keyframes (add to globals.css):
@@ -90,17 +90,19 @@ function RollingDigit({
           key={\`o-\${s.v}\`}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none text-[#FAFAFA] motion-reduce:hidden"
-          style={{
-            "--ry": s.dir === 1 ? "-72%" : "72%",
-            animation: \`ratchet-out \${durationMs}ms \${ease} forwards\`,
-          } as React.CSSProperties}
+          style={
+            {
+              "--ry": s.dir === 1 ? "-72%" : "72%",
+              animation: \`ratchet-out \${durationMs}ms \${ease} forwards\`,
+            } as React.CSSProperties
+          }
         >
           {s.previous}
         </span>
       ) : null}
       <span
         key={\`i-\${s.v}\`}
-        className="flex h-full w-full items-center justify-center leading-none text-[#FAFAFA] motion-reduce:!animate-none"
+        className="flex h-full w-full items-center justify-center leading-none text-[#FAFAFA] motion-reduce:animate-none"
         style={
           s.v > 0
             ? ({
@@ -116,7 +118,7 @@ function RollingDigit({
   );
 }
 
-export function TactileStepper({
+export function TactileNumberStepper({
   value: controlledValue,
   defaultValue = 5,
   min = 0,
@@ -130,6 +132,7 @@ export function TactileStepper({
   const value = controlledValue ?? internal;
   const [lastDir, setLastDir] = useState<1 | -1>(1);
   const [isDragging, setIsDragging] = useState(false);
+  const [isThumbHovered, setIsThumbHovered] = useState(false);
   const [pressedSide, setPressedSide] = useState<-1 | 0 | 1>(0);
   const [blockedSide, setBlockedSide] = useState<-1 | 0 | 1>(0);
   const [dragDir, setDragDir] = useState<-1 | 0 | 1>(0);
@@ -140,8 +143,10 @@ export function TactileStepper({
   const plusRef = useRef<HTMLButtonElement | null>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
-  const holdTimer = useRef<number | null>(null);
-  const blockedTimer = useRef<number | null>(null);
+  const paramsRef = useRef({ stiffness, resistance, rate });
+  paramsRef.current = { stiffness, resistance, rate };
+  const holdTimerRef = useRef<number | null>(null);
+  const blockedTimerRef = useRef<number | null>(null);
   const wakeRef = useRef<() => void>(() => {});
   const phys = useRef({
     dragging: false,
@@ -155,8 +160,10 @@ export function TactileStepper({
     targetShellX: 0,
     tickScale: 1,
     tickVel: 0,
+    targetScale: 1,
     shakeTime: -1,
     shakeDir: 1 as 1 | -1,
+    hitWallDir: 0 as -1 | 0 | 1,
     lastRatchetTs: 0,
   });
 
@@ -164,9 +171,7 @@ export function TactileStepper({
     const norm = Math.max(-1, Math.min(1, pullPx / 28));
     const rp = Math.max(0, norm);
     const lp = Math.max(0, -norm);
-    if (shellRef.current) {
-      shellRef.current.style.transform = \`translate3d(\${shellTotalX.toFixed(2)}px, 0, 0)\`;
-    }
+    if (shellRef.current) shellRef.current.style.transform = \`translate3d(\${shellTotalX.toFixed(2)}px, 0, 0)\`;
     if (minusRef.current) {
       minusRef.current.style.opacity = (1 - rp * 0.45).toFixed(3);
       minusRef.current.style.transform = \`translate3d(\${(-lp * 1.8).toFixed(2)}px, 0, 0) scale(\${(1 - lp * 0.08).toFixed(3)})\`;
@@ -180,69 +185,96 @@ export function TactileStepper({
     }
   }, []);
 
+  const triggerBoundaryRecoil = useCallback((dir: 1 | -1) => {
+    setBlockedSide(dir);
+    if (blockedTimerRef.current) window.clearTimeout(blockedTimerRef.current);
+    blockedTimerRef.current = window.setTimeout(() => setBlockedSide(0), 320);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      phys.current.shakeTime = 0;
+      phys.current.shakeDir = dir;
+      wakeRef.current();
+    }
+  }, []);
+
   const stepValue = useCallback(
-    (dir: 1 | -1) => {
+    (dir: 1 | -1): boolean => {
       const next = valueRef.current + dir;
       if (next < min || next > max) {
-        setBlockedSide(dir);
-        if (blockedTimer.current) window.clearTimeout(blockedTimer.current);
-        blockedTimer.current = window.setTimeout(() => setBlockedSide(0), 320);
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          phys.current.shakeTime = 0;
-          phys.current.shakeDir = dir;
-          wakeRef.current();
-        }
-        return;
+        triggerBoundaryRecoil(dir);
+        return false;
       }
       valueRef.current = next;
       setLastDir(dir);
       if (controlledValue === undefined) setInternal(next);
       onChange?.(next);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        phys.current.tickVel += 1.8;
+        phys.current.tickVel += phys.current.dragging ? 1.5 : 1.8;
         phys.current.shellVel += dir * 30;
         wakeRef.current();
       }
+      return true;
     },
-    [controlledValue, max, min, onChange]
+    [controlledValue, min, max, onChange, triggerBoundaryRecoil]
+  );
+
+  const jumpToValue = useCallback(
+    (target: number) => {
+      const clamped = Math.max(min, Math.min(max, target));
+      if (clamped === valueRef.current) {
+        triggerBoundaryRecoil(clamped >= max ? 1 : -1);
+        return;
+      }
+      const dir: 1 | -1 = clamped > valueRef.current ? 1 : -1;
+      valueRef.current = clamped;
+      setLastDir(dir);
+      if (controlledValue === undefined) setInternal(clamped);
+      onChange?.(clamped);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        phys.current.tickVel += 1.8;
+        phys.current.shellVel += dir * 26;
+        wakeRef.current();
+      }
+    },
+    [controlledValue, min, max, onChange, triggerBoundaryRecoil]
   );
 
   const clearHold = useCallback(() => {
-    if (holdTimer.current !== null) {
-      window.clearTimeout(holdTimer.current);
-      holdTimer.current = null;
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
     }
   }, []);
 
-  useEffect(
-    () => () => {
-      clearHold();
-      if (blockedTimer.current) window.clearTimeout(blockedTimer.current);
-    },
-    [clearHold]
-  );
+  useEffect(() => () => {
+    clearHold();
+    if (blockedTimerRef.current) window.clearTimeout(blockedTimerRef.current);
+  }, [clearHold]);
 
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
-    const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const tick = (now: number) => {
       rafId = 0;
       const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
       const p = phys.current;
+      const { stiffness: k, resistance: res, rate: spd } = paramsRef.current;
+      const damp = 2 * Math.sqrt(k) * (0.58 + ((k - 140) / 320) * 0.2);
 
-      if (reduced()) {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         p.thumbX = p.thumbVel = p.shellX = p.shellVel = p.tickVel = 0;
         p.tickScale = 1;
         p.shakeTime = -1;
         const absDx = Math.abs(p.rawDx);
         if (p.dragging && absDx > 10) {
-          const interval = (320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255) / rate;
-          if (now - p.lastRatchetTs >= interval) {
-            p.lastRatchetTs = now;
-            stepValue(p.rawDx > 0 ? 1 : -1);
+          const dir: 1 | -1 = p.rawDx > 0 ? 1 : -1;
+          if (p.hitWallDir !== dir) {
+            const interval = (320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255) / spd;
+            if (now - p.lastRatchetTs >= interval) {
+              p.lastRatchetTs = now;
+              if (!stepValue(dir)) p.hitWallDir = dir;
+            }
           }
         }
         syncVisuals(0, 1, 0);
@@ -251,30 +283,36 @@ export function TactileStepper({
         return;
       }
 
-      const damp = 2 * Math.sqrt(stiffness) * (0.58 + ((stiffness - 140) / 320) * 0.2);
       if (p.dragging) {
         const absDx = Math.abs(p.rawDx);
-        const rubber = (Math.sign(p.rawDx) * 28 * absDx) / (absDx + 32 * resistance);
+        const dir: 1 | -1 = p.rawDx >= 0 ? 1 : -1;
+        if (p.hitWallDir !== 0 && p.hitWallDir !== dir) p.hitWallDir = 0;
+        const pullingIntoWall =
+          (p.rawDx > 0 && valueRef.current >= max) ||
+          (p.rawDx < 0 && valueRef.current <= min);
+        const maxPull = pullingIntoWall ? 13 : 28;
+        const resDiv = (pullingIntoWall ? 64 : 32) * res;
+        const rubber = (Math.sign(p.rawDx) * maxPull * absDx) / (absDx + resDiv);
         p.targetThumbX = rubber;
         p.targetShellX = rubber * 0.16;
         p.thumbX += (p.targetThumbX - p.thumbX) * Math.min(1, dt * 28);
         p.thumbVel = 0;
-        if (absDx > 10) {
-          const interval = (320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255) / rate;
+        if (absDx > 10 && p.hitWallDir !== dir) {
+          const interval = (320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255) / spd;
           if (now - p.lastRatchetTs >= interval) {
             p.lastRatchetTs = now;
-            stepValue(p.rawDx > 0 ? 1 : -1);
+            if (!stepValue(dir)) p.hitWallDir = dir;
           }
         }
       } else {
-        p.thumbVel += ((p.targetThumbX - p.thumbX) * stiffness - p.thumbVel * damp) * dt;
+        p.thumbVel += ((p.targetThumbX - p.thumbX) * k - p.thumbVel * damp) * dt;
         p.thumbX += p.thumbVel * dt;
       }
 
-      const sk = stiffness * 0.9;
+      const sk = k * 0.9;
       p.shellVel += ((p.targetShellX - p.shellX) * sk - p.shellVel * 2 * Math.sqrt(sk) * 0.78) * dt;
       p.shellX += p.shellVel * dt;
-      p.tickVel += ((1 - p.tickScale) * (360 + stiffness * 0.6) - p.tickVel * 28) * dt;
+      p.tickVel += ((p.targetScale - p.tickScale) * (360 + k * 0.6) - p.tickVel * 28) * dt;
       p.tickScale += p.tickVel * dt;
 
       let shake = 0;
@@ -284,24 +322,15 @@ export function TactileStepper({
         else shake = Math.sin(p.shakeTime * 48) * Math.exp(-p.shakeTime * 12) * 5 * p.shakeDir;
       }
 
-      const settled =
-        !p.dragging &&
-        p.shakeTime < 0 &&
-        Math.abs(p.thumbX - p.targetThumbX) < 0.02 &&
-        Math.abs(p.thumbVel) < 0.1 &&
-        Math.abs(p.shellX - p.targetShellX) < 0.02 &&
-        Math.abs(p.shellVel) < 0.1 &&
-        Math.abs(p.tickScale - 1) < 0.001 &&
-        Math.abs(p.tickVel) < 0.01;
+      const td = !p.dragging && Math.abs(p.thumbX - p.targetThumbX) < 0.02 && Math.abs(p.thumbVel) < 0.1;
+      const sd = Math.abs(p.shellX - p.targetShellX) < 0.02 && Math.abs(p.shellVel) < 0.1;
+      const kd = Math.abs(p.tickScale - p.targetScale) < 0.001 && Math.abs(p.tickVel) < 0.01;
+      if (td) { p.thumbX = p.targetThumbX; p.thumbVel = 0; }
+      if (sd) { p.shellX = p.targetShellX; p.shellVel = 0; }
+      if (kd) { p.tickScale = p.targetScale; p.tickVel = 0; }
 
-      if (settled) {
-        p.thumbX = p.targetThumbX;
-        p.shellX = p.targetShellX;
-        p.tickScale = 1;
-        p.thumbVel = p.shellVel = p.tickVel = 0;
-      }
       syncVisuals(p.thumbX, p.tickScale, p.shellX + shake);
-      if (!settled) rafId = requestAnimationFrame(tick);
+      if (!td || !sd || !kd || p.dragging || p.shakeTime >= 0) rafId = requestAnimationFrame(tick);
       else lastTs = 0;
     };
 
@@ -315,12 +344,19 @@ export function TactileStepper({
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [rate, resistance, stepValue, stiffness, syncVisuals]);
+  }, [max, min, stepValue, syncVisuals]);
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!phys.current.dragging) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    Object.assign(phys.current, { dragging: false, rawDx: 0, targetThumbX: 0, targetShellX: 0 });
+    Object.assign(phys.current, {
+      dragging: false,
+      rawDx: 0,
+      targetThumbX: 0,
+      targetShellX: 0,
+      targetScale: 1,
+      hitWallDir: 0,
+    });
     setIsDragging(false);
     setDragDir(0);
     wakeRef.current();
@@ -332,14 +368,23 @@ export function TactileStepper({
   const renderBtn = (side: -1 | 1) => {
     const Icon = side === -1 ? Minus : Plus;
     const atLimit = side === -1 ? value <= min : value >= max;
-    const color =
-      blockedSide === side
-        ? "text-white/40"
-        : dragDir === side || pressedSide === side
-          ? "text-white"
-          : atLimit
-            ? "text-white/[0.22]"
-            : "text-white/45 hover:text-white/90";
+    const active = dragDir === side || pressedSide === side;
+    const blocked = blockedSide === side;
+    const color = blocked
+      ? "text-white/40"
+      : active
+        ? "text-white"
+        : atLimit
+          ? "text-white/[0.22]"
+          : "text-white/45 [@media(hover:hover)]:hover:text-white/90";
+
+    const releaseSide = () => {
+      clearHold();
+      setPressedSide(0);
+      phys.current.targetShellX = 0;
+      phys.current.targetThumbX = 0;
+      wakeRef.current();
+    };
 
     return (
       <button
@@ -352,24 +397,33 @@ export function TactileStepper({
           setPressedSide(side);
           phys.current.targetShellX = side * 2.2;
           phys.current.targetThumbX = side * 1.4;
-          stepValue(side);
+          const stepped = stepValue(side);
           clearHold();
+          if (!stepped) return;
           let c = 0;
           const nextStep = () => {
             c += 1;
-            holdTimer.current = window.setTimeout(() => {
-              stepValue(side);
-              nextStep();
-            }, Math.max(58, 170 - c * 14) / rate);
+            holdTimerRef.current = window.setTimeout(() => {
+              if (stepValue(side)) nextStep();
+              else clearHold();
+            }, Math.max(58, 170 - c * 14) / paramsRef.current.rate);
           };
-          holdTimer.current = window.setTimeout(nextStep, 320);
+          holdTimerRef.current = window.setTimeout(nextStep, 320);
         }}
-        onPointerUp={() => { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); }}
-        onPointerLeave={() => { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); }}
-        onPointerCancel={() => { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); }}
-        className={\`relative z-10 inline-flex h-[44px] w-[52px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150 \${atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"} \${color}\`}
+        onPointerUp={releaseSide}
+        onPointerLeave={releaseSide}
+        onPointerCancel={releaseSide}
+        className={\`relative z-10 inline-flex h-[44px] w-[52px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150 \${
+          atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "[@media(hover:hover)]:hover:bg-white/[0.035]"
+        } \${color}\`}
       >
-        <Icon className="h-[17px] w-[17px]" strokeWidth={1.65} aria-hidden="true" />
+        <Icon
+          className={\`h-[17px] w-[17px] transition-transform duration-120 motion-reduce:transition-none \${
+            pressedSide === side && !atLimit ? "scale-[0.88]" : ""
+          }\`}
+          strokeWidth={1.65}
+          aria-hidden="true"
+        />
       </button>
     );
   };
@@ -388,6 +442,8 @@ export function TactileStepper({
       onKeyDown={(e) => {
         if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); stepValue(1); }
         else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); stepValue(-1); }
+        else if (e.key === "Home") { e.preventDefault(); jumpToValue(min); }
+        else if (e.key === "End") { e.preventDefault(); jumpToValue(max); }
       }}
       onWheel={(e) => {
         const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
@@ -398,10 +454,23 @@ export function TactileStepper({
       {renderBtn(-1)}
       <div
         ref={thumbRef}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "touch") setIsThumbHovered(true);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "touch") setIsThumbHovered(false);
+        }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           setIsDragging(true);
-          Object.assign(phys.current, { dragging: true, startX: e.clientX, rawDx: 0, lastRatchetTs: performance.now() - 160 });
+          Object.assign(phys.current, {
+            dragging: true,
+            startX: e.clientX,
+            rawDx: 0,
+            targetScale: 0.96,
+            hitWallDir: 0,
+            lastRatchetTs: performance.now() - 160,
+          });
           wakeRef.current();
         }}
         onPointerMove={(e) => {
@@ -413,20 +482,14 @@ export function TactileStepper({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onDoubleClick={() => {
-          const next = valueRef.current === defaultValue ? min : defaultValue;
-          setLastDir(next >= valueRef.current ? 1 : -1);
-          valueRef.current = next;
-          if (controlledValue === undefined) setInternal(next);
-          onChange?.(next);
-          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            phys.current.tickVel += 1.8;
-            wakeRef.current();
-          }
+          jumpToValue(valueRef.current === defaultValue ? min : defaultValue);
         }}
-        className={\`relative z-20 flex h-[44px] min-w-[70px] items-center justify-center rounded-full px-4 transition-colors duration-150 \${isDragging ? "cursor-grabbing" : "cursor-grab"}\`}
+        className={\`relative z-20 flex h-[44px] min-w-[70px] items-center justify-center rounded-full px-4 transition-colors duration-150 \${
+          isDragging ? "cursor-grabbing" : "cursor-grab"
+        }\`}
         style={{
           touchAction: "none",
-          backgroundColor: engaged ? "#2C2C2C" : "#242424",
+          backgroundColor: engaged ? "#2E2E2E" : isThumbHovered ? "#2A2A2A" : "#242424",
         }}
       >
         <div
