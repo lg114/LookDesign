@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Check, Code2, Heart, Maximize2, Terminal } from "lucide-react";
+import { Check, Code2, Heart, Terminal } from "lucide-react";
 import { getCachedSpecimenDocs, loadSpecimenDocs, type Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
@@ -23,31 +23,25 @@ const SpecimenCard = memo(function SpecimenCard({
   specimen,
   locale,
   isPlaying,
-  isHiddenDuringExpand,
   liked,
   onToggleLike,
   onCopiedNotice,
   registerCard,
   onCardEnter,
   onCardLeave,
-  onOpenSpecimen,
 }: {
   specimen: Specimen;
   locale: Locale;
   isPlaying: boolean;
-  isHiddenDuringExpand: boolean;
   liked: boolean;
   onToggleLike: (id: string) => void;
   onCopiedNotice: (msg: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
-  onOpenSpecimen: (specimen: Specimen, sourceRect: DOMRect, invoker: HTMLElement | null) => void;
 }) {
   const t = MESSAGES[locale];
   const articleRef = useRef<HTMLElement | null>(null);
-  const mediaRef = useRef<HTMLDivElement | null>(null);
-  const titleLinkRef = useRef<HTMLAnchorElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   const [copiedWhich, setCopiedWhich] = useState<"prompt" | "code" | null>(null);
@@ -63,11 +57,6 @@ const SpecimenCard = memo(function SpecimenCard({
   useEffect(() => () => {
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
   }, []);
-
-  const open = (invoker: HTMLElement | null) => {
-    const target = mediaRef.current ?? invoker;
-    if (target) onOpenSpecimen(specimen, target.getBoundingClientRect(), invoker);
-  };
 
   const handleQuickCopy = useCallback(
     async (which: "prompt" | "code", e: React.MouseEvent<HTMLButtonElement>) => {
@@ -109,65 +98,38 @@ const SpecimenCard = memo(function SpecimenCard({
       onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
       className="bench-vt-card specimen-bento-item specimen-box group flex flex-col rounded-[20px] bg-[#141414] p-3 transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-[#181818] motion-reduce:transition-none"
-      style={{ viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}` }}
+      style={{ viewTransitionName: `bench-card-${specimen.id}` }}
     >
       {/* Live Interactive Dark Stage (Auto-demo yields immediately to user control) */}
       <div
-        ref={mediaRef}
         data-specimen-media
         className="specimen-media-frame relative w-full overflow-hidden rounded-[12px]"
-        style={{ opacity: isHiddenDuringExpand ? 0 : 1 }}
       >
         <div className="h-full w-full">
           <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive />
         </div>
       </div>
 
-      {/* Integrated Card Footer: Single-Line Title + Expand + Like */}
+      {/* Integrated Card Footer: Single-Line Title + Like */}
       <div className="flex items-center justify-between gap-2 px-1 pt-2 pb-2.5">
-        <a
-          ref={titleLinkRef}
-          href={`/s/${specimen.slug}`}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-            e.preventDefault();
-            open(e.currentTarget);
-          }}
-          className="min-w-0 flex-1 truncate rounded-[4px] text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)]"
-        >
+        <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
           {title}
-        </a>
+        </h2>
 
-        <div className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            data-testid={`card-expand-${specimen.slug}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              open(e.currentTarget);
-            }}
-            aria-label={t.expandSpecimen(title)}
-            title={t.expandStage}
-            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] hover:text-[var(--ink-primary)] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-          >
-            <Maximize2 className="h-[13.5px] w-[13.5px]" strokeWidth={1.7} aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleLike(specimen.id);
-            }}
-            aria-label={t.likeSpecimen(title)}
-            aria-pressed={liked}
-            className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
-              liked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
-            }`}
-          >
-            <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleLike(specimen.id);
+          }}
+          aria-label={t.likeSpecimen(title)}
+          aria-pressed={liked}
+          className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+            liked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
+          }`}
+        >
+          <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
+        </button>
       </div>
 
       {/* Zero-Click-In Bottom Export Bar (Copy Prompt | Copy Code) */}
@@ -215,20 +177,17 @@ export function SpecimenBench({
   specimens,
   locale,
   activeVideoId,
-  hiddenCardId,
   isLiked,
   ...callbacks
 }: {
   specimens: Specimen[];
   locale: Locale;
   activeVideoId: string | null;
-  hiddenCardId: string | null;
   isLiked: (id: string) => boolean;
   onToggleLike: (id: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
-  onOpenSpecimen: (specimen: Specimen, sourceRect: DOMRect, invoker: HTMLElement | null) => void;
 }) {
   const [liveCopyMsg, setLiveCopyMsg] = useState("");
   const countMode = specimens.length <= 1 ? "1" : specimens.length === 2 ? "2" : "many";
@@ -250,7 +209,6 @@ export function SpecimenBench({
             specimen={s}
             locale={locale}
             isPlaying={activeVideoId === s.id}
-            isHiddenDuringExpand={hiddenCardId === s.id}
             liked={isLiked(s.id)}
             onCopiedNotice={handleCopiedNotice}
             {...callbacks}

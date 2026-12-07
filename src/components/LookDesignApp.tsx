@@ -3,13 +3,12 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDown } from "lucide-react";
-import { SPECIMENS, type Specimen } from "@/data/specimens";
+import { SPECIMENS } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
 import { MESSAGES, type FilterCategory, type Locale } from "@/lib/i18n";
 import { SpecimenBench } from "@/components/SpecimenBench";
-import { SpecimenModal, type ModalRect } from "@/components/SpecimenModal";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
@@ -34,18 +33,12 @@ function runSmoothTransition(update: () => void) {
   update();
 }
 
-export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenSlug?: string | null }) {
+export function LookDesignApp() {
   const [category, setCategory] = useState<FilterCategory>("all");
   const [blinkTrigger, setBlinkTrigger] = useState(0);
   const [isWideNav, setIsWideNav] = useState(true);
   const [popoverOpen, setPopoverOpen] = useState(false);
-  const [activeSpecimen, setActiveSpecimen] = useState<Specimen | null>(() =>
-    initialSpecimenSlug ? SPECIMENS.find((s) => s.slug === initialSpecimenSlug || s.id === initialSpecimenSlug) ?? null : null
-  );
-  const [modalSourceRect, setModalSourceRect] = useState<ModalRect | null>(null);
 
-  const invokerRef = useRef<HTMLElement | null>(null);
-  const pushedHistoryRef = useRef(false);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const headerInnerRef = useRef<HTMLDivElement | null>(null);
@@ -60,21 +53,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
   useEffect(() => {
     document.documentElement.lang = "en";
     document.documentElement.dataset.ready = "1";
-  }, []);
-
-  useEffect(() => {
-    document.title = activeSpecimen ? `${activeSpecimen.titleEn} · LookDesign` : "LookDesign";
-  }, [activeSpecimen]);
-
-  useEffect(() => {
-    const onPopState = () => {
-      pushedHistoryRef.current = false;
-      const m = window.location.pathname.match(/^\/s\/([^/]+)$/);
-      setModalSourceRect(null);
-      setActiveSpecimen(m ? SPECIMENS.find((s) => s.slug === m[1] || s.id === m[1]) ?? null : null);
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    document.title = "LookDesign";
   }, []);
 
   // Dynamically measure whether the single nav tree fits inline at the top bar or switches to a native popover
@@ -178,7 +157,7 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
   );
 
   const spotlight = useSpotlightPlayer({
-    suspended: Boolean(activeSpecimen) || reducedMotion,
+    suspended: reducedMotion,
     videoSpecimenIds,
     scrollContainerRef: feedScrollRef,
   });
@@ -208,37 +187,6 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
       }
     },
     [category, closeNavPopover]
-  );
-
-  const handleOpenFromBench = useCallback((specimen: Specimen, rect: DOMRect, invoker: HTMLElement | null) => {
-    invokerRef.current = invoker;
-    setModalSourceRect({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
-    setActiveSpecimen(specimen);
-    pushedHistoryRef.current = true;
-    window.history.pushState({ specimenSlug: specimen.slug }, "", `/s/${specimen.slug}`);
-  }, []);
-
-  const handleCloseModal = useCallback(() => {
-    setActiveSpecimen(null);
-    setModalSourceRect(null);
-    if (window.location.pathname.startsWith("/s/")) {
-      if (pushedHistoryRef.current) { pushedHistoryRef.current = false; window.history.back(); }
-      else window.history.replaceState({}, "", "/");
-    }
-    invokerRef.current?.focus();
-    invokerRef.current = null;
-  }, []);
-
-  const getLiveOriginRect = useCallback(
-    (id: string): ModalRect | null => {
-      const card = spotlight.getCardElement(id);
-      if (!card) return null;
-      const r = (card.querySelector<HTMLElement>("[data-specimen-media]") ?? card).getBoundingClientRect();
-      return r.bottom < 0 || r.top > window.innerHeight || r.width === 0
-        ? null
-        : { left: r.left, top: r.top, width: r.width, height: r.height };
-    },
-    [spotlight]
   );
 
   const activeTabItem = FILTER_ITEMS.find((item) => item.id === category) ?? FILTER_ITEMS[0];
@@ -359,29 +307,17 @@ export function LookDesignApp({ initialSpecimenSlug = null }: { initialSpecimenS
                 specimens={filteredSpecimens}
                 locale={LOCALE}
                 activeVideoId={spotlight.activeId}
-                hiddenCardId={activeSpecimen && modalSourceRect ? activeSpecimen.id : null}
                 isLiked={likes.isLiked}
                 onToggleLike={likes.toggleLike}
                 registerCard={spotlight.registerCard}
                 onCardEnter={spotlight.onCardEnter}
                 onCardLeave={spotlight.onCardLeave}
-                onOpenSpecimen={handleOpenFromBench}
               />
             )}
           </main>
         </div>
         <OverlayScrollbar scrollRef={feedScrollRef} insetY={8} />
       </div>
-
-      <SpecimenModal
-        specimen={activeSpecimen}
-        sourceRect={modalSourceRect}
-        getLiveOriginRect={getLiveOriginRect}
-        locale={LOCALE}
-        isLiked={activeSpecimen ? likes.isLiked(activeSpecimen.id) : false}
-        onToggleLike={() => activeSpecimen && likes.toggleLike(activeSpecimen.id)}
-        onRequestClose={handleCloseModal}
-      />
     </div>
   );
 }

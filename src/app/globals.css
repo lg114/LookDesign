@@ -11,9 +11,7 @@
   --ink-muted: #858585;
   --accent-cobalt: #5b86ff;
   --hairline-card: rgba(255, 255, 255, 0.08);
-  --hairline-modal: rgba(255, 255, 255, 0.14);
   --hairline-hover: rgba(255, 255, 255, 0.24);
-  --scrim-modal: rgba(0, 0, 0, 0.84);
   --state-copied: #22c55e;
   --state-liked: #fb5b7e;
   --scrollbar-thumb: #6b6b6b;
@@ -64,44 +62,8 @@
     --scrollbar-thumb: #ffffff;
     --scrollbar-thumb-hover: #ffffff;
     --hairline-card: rgba(255, 255, 255, 0.32);
-    --hairline-modal: rgba(255, 255, 255, 0.48);
     --hairline-hover: rgba(255, 255, 255, 0.72);
   }
-}
-
-dialog.look-dialog {
-  margin: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-primary);
-  max-width: none;
-  max-height: none;
-  overflow: hidden;
-}
-
-dialog.look-dialog:modal {
-  overscroll-behavior: contain;
-}
-
-dialog.look-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: rgba(0, 0, 0, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-dialog.look-dialog.look-dialog-stage::backdrop {
-  background: rgba(0, 0, 0, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-dialog.look-dialog[open] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 @layer base {
