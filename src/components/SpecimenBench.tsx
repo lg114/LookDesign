@@ -97,78 +97,80 @@ const SpecimenCard = memo(function SpecimenCard({
       ref={articleRef}
       onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
-      className="bench-vt-card specimen-bento-item specimen-box group flex flex-col rounded-[20px] bg-[#141414] p-3 transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-[#181818] motion-reduce:transition-none"
+      className="bench-vt-card specimen-bento-item specimen-box group isolate flex flex-col overflow-hidden rounded-[20px] bg-[#141414] transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-[#181818] motion-reduce:transition-none"
       style={{ viewTransitionName: `bench-card-${specimen.id}` }}
     >
-      {/* Live Interactive Dark Stage (Auto-demo yields immediately to user control) */}
+      {/* Full-Bleed Top Interactive Stage (Zero Inner Frame / Zero Inner Radius) */}
       <div
         data-specimen-media
-        className="specimen-media-frame relative w-full overflow-hidden rounded-[12px]"
+        className="specimen-media-frame relative isolate w-full overflow-hidden rounded-t-[20px]"
       >
         <div className="h-full w-full">
           <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive />
         </div>
       </div>
 
-      {/* Integrated Card Footer: Single-Line Title + Like */}
-      <div className="flex items-center justify-between gap-2 px-1 pt-2 pb-2.5">
-        <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-          {title}
-        </h2>
+      {/* Integrated Card Footer & Bottom Export Bar */}
+      <div className="flex flex-col px-3 pt-2.5 pb-3">
+        <div className="flex items-center justify-between gap-2 px-1 pb-2.5">
+          <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+            {title}
+          </h2>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleLike(specimen.id);
-          }}
-          aria-label={t.likeSpecimen(title)}
-          aria-pressed={liked}
-          className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
-            liked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
-          }`}
-        >
-          <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Zero-Click-In Bottom Export Bar (Copy Prompt | Copy Code) */}
-      {hasExport ? (
-        <div className="grid grid-cols-2 gap-1.5 px-0.5 pt-0.5">
-          {(["prompt", "code"] as const).map((which) => {
-            const isCopied = copiedWhich === which;
-            const isLoading = loadingWhich === which;
-            const label =
-              which === "prompt"
-                ? isCopied ? t.copiedPrompt : t.copyPrompt
-                : isCopied ? t.copiedCode : t.copyCode;
-
-            return (
-              <button
-                key={which}
-                type="button"
-                data-testid={`card-copy-${which}-${specimen.slug}`}
-                disabled={isLoading}
-                onClick={(e) => void handleQuickCopy(which, e)}
-                className={`group/btn inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-[0.78125rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
-                  isCopied
-                    ? "bg-[#22c55e]/[0.16] text-[#4ade80]"
-                    : "bg-white/[0.05] text-[var(--ink-body)] hover:bg-white/[0.1] hover:text-[var(--ink-primary)]"
-                }`}
-              >
-                {isCopied ? (
-                  <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-                ) : which === "prompt" ? (
-                  <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
-                ) : (
-                  <Code2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
-                )}
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleLike(specimen.id);
+            }}
+            aria-label={t.likeSpecimen(title)}
+            aria-pressed={liked}
+            className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+              liked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
+            }`}
+          >
+            <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
+          </button>
         </div>
-      ) : null}
+
+        {/* Zero-Click-In Bottom Export Bar (Copy Prompt | Copy Code) */}
+        {hasExport ? (
+          <div className="grid grid-cols-2 gap-1.5 px-0.5 pt-0.5">
+            {(["prompt", "code"] as const).map((which) => {
+              const isCopied = copiedWhich === which;
+              const isLoading = loadingWhich === which;
+              const label =
+                which === "prompt"
+                  ? isCopied ? t.copiedPrompt : t.copyPrompt
+                  : isCopied ? t.copiedCode : t.copyCode;
+
+              return (
+                <button
+                  key={which}
+                  type="button"
+                  data-testid={`card-copy-${which}-${specimen.slug}`}
+                  disabled={isLoading}
+                  onClick={(e) => void handleQuickCopy(which, e)}
+                  className={`group/btn inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-[0.78125rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
+                    isCopied
+                      ? "bg-[#22c55e]/[0.16] text-[#4ade80]"
+                      : "bg-white/[0.05] text-[var(--ink-body)] hover:bg-white/[0.1] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  {isCopied ? (
+                    <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                  ) : which === "prompt" ? (
+                    <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
+                  ) : (
+                    <Code2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
+                  )}
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
     </article>
   );
 });

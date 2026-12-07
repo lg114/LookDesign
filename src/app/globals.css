@@ -109,10 +109,19 @@
   }
 }
 
-/* Eclipse theme toggle radial reveal (opt into spatial clip-path motion only when reduced motion is off) */
+/* Eclipse theme toggle bidirectional outward circular reveal (GPU scale, zero corner bleed) */
+@keyframes eclipse-circle-grow {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .eclipse-reveal {
-    transition: clip-path 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  .eclipse-circle-grow {
+    animation: eclipse-circle-grow 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 }
 
@@ -142,8 +151,7 @@
   .ratchet-digit-anim {
     animation: none !important;
   }
-  .eclipse-anim,
-  .eclipse-reveal {
+  .eclipse-anim {
     transition: none !important;
   }
   ::view-transition-group(*),
@@ -165,7 +173,7 @@
 
 .specimen-media-frame {
   container: card / inline-size;
-  aspect-ratio: 4 / 3.9;
+  aspect-ratio: 4 / 3;
 }
 
 /* Pure dark minimalist studio stepper sizing inside bench cards */
@@ -203,6 +211,10 @@
   .specimen-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
+  }
+
+  .specimen-media-frame {
+    aspect-ratio: 4 / 3.9;
   }
 }
 

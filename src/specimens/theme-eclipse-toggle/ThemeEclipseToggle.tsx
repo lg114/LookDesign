@@ -6,30 +6,67 @@ import type { SpecimenComponentProps } from "@/data/specimens";
 
 const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
+interface ThemeState {
+  isLight: boolean;
+  prevLight: boolean;
+  v: number;
+}
+
 export function ThemeEclipseToggle({
   interactive = false,
   playing = false,
   compact = false,
 }: SpecimenComponentProps) {
-  const [isLight, setIsLight] = useState(false);
-  const { userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  const [state, setState] = useState<ThemeState>({
+    isLight: false,
+    prevLight: false,
+    v: 0,
+  });
+  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
   const maskId = useId();
+  const revealMaskId = useId();
+  const { isLight, prevLight, v } = state;
+  const isTransitioning = prevLight !== isLight;
+
+  const setMode = useCallback(
+    (nextLight: boolean) => {
+      setState((prev) =>
+        prev.isLight === nextLight
+          ? prev
+          : { isLight: nextLight, prevLight: reducedMotion ? nextLight : prev.isLight, v: prev.v + 1 }
+      );
+    },
+    [reducedMotion]
+  );
 
   const toggle = useCallback(() => {
-    setIsLight((prev) => !prev);
-  }, []);
+    setState((prev) => ({
+      isLight: !prev.isLight,
+      prevLight: reducedMotion ? !prev.isLight : prev.isLight,
+      v: prev.v + 1,
+    }));
+  }, [reducedMotion]);
+
+  // Clear previous surface layer once the 540ms ripple finishes so light #EAEAEA never bleeds under dark rounded corners
+  useEffect(() => {
+    if (!isTransitioning) return;
+    const id = window.setTimeout(() => {
+      setState((prev) => (prev.v === v ? { ...prev, prevLight: prev.isLight } : prev));
+    }, 560);
+    return () => window.clearTimeout(id);
+  }, [isTransitioning, v]);
 
   useEffect(() => {
     if (!runAutoDemo) {
-      if (!userTookControl) setIsLight(false);
+      if (!userTookControl) setMode(false);
       return;
     }
 
     let intervalId: number | null = null;
     const startTimer = window.setTimeout(() => {
-      if (!document.hidden) setIsLight(true);
+      if (!document.hidden) setMode(true);
       intervalId = window.setInterval(() => {
-        if (!document.hidden) setIsLight((prev) => !prev);
+        if (!document.hidden) toggle();
       }, 2200);
     }, 360);
 
@@ -37,7 +74,7 @@ export function ThemeEclipseToggle({
       window.clearTimeout(startTimer);
       if (intervalId !== null) window.clearInterval(intervalId);
     };
-  }, [runAutoDemo, userTookControl]);
+  }, [runAutoDemo, userTookControl, setMode, toggle]);
 
   const iconSvg = (sizeClass: string) => (
     <svg
@@ -115,17 +152,55 @@ export function ThemeEclipseToggle({
   }
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden select-none">
-      {/* Light-Mode Circular Reveal Layer (strictly neutral #F2F2F2, zero color tint) */}
-      <div
-        aria-hidden="true"
-        className="eclipse-reveal pointer-events-none absolute inset-0 rounded-[inherit] bg-[#F2F2F2]"
-        style={{
-          clipPath: isLight ? "circle(100% at 50% 50%)" : "circle(0% at 50% 50%)",
-        }}
-      />
+    <div className="relative isolate flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] select-none">
+      {/* Single-Layer Outward Radial Surface (grows light circle on Dark→Light; erases light via circular hole mask on Light→Dark so white never sits under dark corners) */}
+      {isLight || isTransitioning ? (
+        <svg
+          key={isTransitioning ? `t-${v}` : "settled-light"}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        >
+          {isTransitioning && !isLight ? (
+            <>
+              <defs>
+                <mask id={revealMaskId}>
+                  <rect x="0" y="0" width="100" height="100" fill="white" />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="76"
+                    fill="black"
+                    className="eclipse-circle-grow"
+                    style={{ transformOrigin: "50px 50px" }}
+                    onAnimationEnd={() =>
+                      setState((prev) => (prev.v === v ? { ...prev, prevLight: prev.isLight } : prev))
+                    }
+                  />
+                </mask>
+              </defs>
+              <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" mask={`url(#${revealMaskId})`} />
+            </>
+          ) : isTransitioning && isLight ? (
+            <circle
+              cx="50"
+              cy="50"
+              r="76"
+              fill="#EAEAEA"
+              className="eclipse-circle-grow"
+              style={{ transformOrigin: "50px 50px" }}
+              onAnimationEnd={() =>
+                setState((prev) => (prev.v === v ? { ...prev, prevLight: prev.isLight } : prev))
+              }
+            />
+          ) : (
+            <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" />
+          )}
+        </svg>
+      ) : null}
 
-      {/* Flat Monochrome Eclipse Toggle Button (above clipped layer so focus outline is never clipped) */}
+      {/* Flat Monochrome Eclipse Toggle Button (above clipped layers so focus outline is never clipped) */}
       <button
         type="button"
         data-testid="theme-eclipse-toggle"
@@ -145,7 +220,7 @@ export function ThemeEclipseToggle({
         } ${
           interactive
             ? isLight
-              ? "cursor-pointer hover:bg-[#FAFAFA] active:scale-[0.93]"
+              ? "cursor-pointer hover:bg-[#F7F7F7] active:scale-[0.93]"
               : "cursor-pointer hover:bg-[#191919] active:scale-[0.93]"
             : "pointer-events-none"
         }`}

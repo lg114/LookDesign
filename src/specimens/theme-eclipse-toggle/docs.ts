@@ -9,7 +9,7 @@ export const docs: SpecimenDocs = {
 
 1. Visual & Material Tokens (strictly neutral R = G = B, flat planar surfaces, zero 3D bevels)
 - Dark surface: #141414 canvas, #0C0C0C button (hover #191919), 0 0 0 1px rgba(255,255,255,0.10) hairline ring, #FAFAFA icon, focus-visible 2px outline-white/40 outline-offset-4.
-- Light surface: #F2F2F2 canvas, #FFFFFF button (hover #FAFAFA), 0 0 0 1px rgba(0,0,0,0.08) hairline ring, #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
+- Light surface: #EAEAEA canvas, #FFFFFF button (hover #F7F7F7), 0 0 0 1px rgba(0,0,0,0.08) hairline ring, #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
 - Button geometry: 56×56px rounded-full (active:scale-[0.93], transition 220ms cubic-bezier(0.22, 1, 0.36, 1)). Place the focusable button on z-10 above any clipped backdrop layer so its focus-visible outline is never clipped.
 
 2. Continuous Geometric Eclipse SVG Morph (single 24×24 SVG, unique useId() mask)
@@ -20,24 +20,29 @@ export const docs: SpecimenDocs = {
   - Light: opacity 1, scale(1) rotate(0deg), entering after a subtle 60–100ms delay (520ms transform, 320ms opacity) so rays bloom cleanly out from behind the shrinking disc.
   - Dark: opacity 0, scale(0.45) rotate(-45deg), collapsing swiftly (180ms opacity, 340ms transform) as the eclipse forms.
 
-3. Radial Circular Reveal & Reduced Motion
-- Scoped container mode (as in the card demo): overlay a pointer-events-none absolute inset-0 bg-[#F2F2F2] layer transitioning clip-path between circle(0% at 50% 50%) and circle(100% at 50% 50%) over 620ms cubic-bezier(0.22, 1, 0.36, 1).
+3. Bidirectional Outward Circular Reveal & Reduced Motion
+- Scoped container mode (as in the card demo): use a single SVG overlay (viewBox="0 0 100 100", preserveAspectRatio="xMidYMid slice") so a light layer NEVER sits beneath a dark layer along rounded corners (preventing Porter-Duff white corner fringe):
+  - Dark → Light: grow a #EAEAEA <circle cx="50" cy="50" r="76"> from scale(0) → scale(1) over 540ms cubic-bezier(0.22, 1, 0.36, 1).
+  - Light → Dark: mask the #EAEAEA <rect> with a white rect + black <circle cx="50" cy="50" r="76"> scaling 0 → 1 to erase the light layer from the center outward, revealing the true dark card underneath; unmount the SVG cleanly onAnimationEnd.
 - Full-page theme mode: wrap the theme class update in document.startViewTransition when available and animate ::view-transition-new(root) from circle(0px at x y) to circle(maxRadius at x y) where x, y is the button center and maxRadius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)).
-- Opt into motion under @media (prefers-reduced-motion: no-preference) (or disable clip-path/transform transitions when reduced motion is preferred) while keeping instant accessible theme swaps and aria-pressed state.
+- Opt into motion under @media (prefers-reduced-motion: no-preference) while keeping instant accessible theme swaps and aria-pressed state.
 
 4. Check
 - Clicking the button smoothly morphs Moon ↔ Sun with zero icon pop/cross-fade artifact, sweeps the neutral radial reveal cleanly from the button center, keeps focus outlines unclipped, and swaps instantaneously with reduced motion enabled.`,
   code: `"use client";
 
 // Recommended CSS (add to globals.css — opts into motion only when reduced motion is off):
+// @keyframes eclipse-circle-grow {
+//   from { transform: scale(0); }
+//   to   { transform: scale(1); }
+// }
 // @media (prefers-reduced-motion: no-preference) {
-//   .eclipse-reveal {
-//     transition: clip-path 620ms cubic-bezier(0.22, 1, 0.36, 1);
+//   .eclipse-circle-grow {
+//     animation: eclipse-circle-grow 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 //   }
 // }
 // @media (prefers-reduced-motion: reduce) {
-//   .eclipse-anim,
-//   .eclipse-reveal {
+//   .eclipse-anim {
 //     transition: none !important;
 //   }
 // }
@@ -118,7 +123,7 @@ export function ThemeEclipseToggle({
       onClick={handleToggle}
       className={\`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full select-none transition-[background-color,color,box-shadow,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.93] \${
         isLight
-          ? "bg-[#FFFFFF] text-[#111111] hover:bg-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
+          ? "bg-[#FFFFFF] text-[#111111] hover:bg-[#F7F7F7] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
           : "bg-[#0C0C0C] text-[#FAFAFA] hover:bg-[#191919] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
       }\`}
       style={{
@@ -191,30 +196,76 @@ export function ThemeEclipseToggle({
   );
 }
 
-/** Container-scoped preview wrapper matching the LookDesign specimen box */
+/** Container-scoped preview wrapper with zero-bleed bidirectional outward circular reveal */
 export function ThemeEclipseCard() {
-  const [isLight, setIsLight] = useState(false);
+  const [state, setState] = useState({ isLight: false, prevLight: false, v: 0 });
+  const revealMaskId = useId();
+  const isTransitioning = state.prevLight !== state.isLight;
 
   return (
-    <div className="relative flex h-[320px] w-full items-center justify-center overflow-hidden rounded-[12px] bg-[#141414]">
-      <div
-        aria-hidden="true"
-        className="eclipse-reveal pointer-events-none absolute inset-0 rounded-[inherit] bg-[#F2F2F2]"
-        style={{
-          clipPath: isLight ? "circle(100% at 50% 50%)" : "circle(0% at 50% 50%)",
+    <div className="relative isolate flex h-[320px] w-full items-center justify-center overflow-hidden rounded-[20px] bg-[#141414]">
+      {state.isLight || isTransitioning ? (
+        <svg
+          key={isTransitioning ? \`t-\${state.v}\` : "settled-light"}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        >
+          {isTransitioning && !state.isLight ? (
+            <>
+              <defs>
+                <mask id={revealMaskId}>
+                  <rect x="0" y="0" width="100" height="100" fill="white" />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="76"
+                    fill="black"
+                    className="eclipse-circle-grow"
+                    style={{ transformOrigin: "50px 50px" }}
+                    onAnimationEnd={() =>
+                      setState((prev) => (prev.v === state.v ? { ...prev, prevLight: prev.isLight } : prev))
+                    }
+                  />
+                </mask>
+              </defs>
+              <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" mask={\`url(#\${revealMaskId})\`} />
+            </>
+          ) : isTransitioning && state.isLight ? (
+            <circle
+              cx="50"
+              cy="50"
+              r="76"
+              fill="#EAEAEA"
+              className="eclipse-circle-grow"
+              style={{ transformOrigin: "50px 50px" }}
+              onAnimationEnd={() =>
+                setState((prev) => (prev.v === state.v ? { ...prev, prevLight: prev.isLight } : prev))
+              }
+            />
+          ) : (
+            <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" />
+          )}
+        </svg>
+      ) : null}
+      <ThemeEclipseToggle
+        isLight={state.isLight}
+        onChange={(next) => {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          setState((prev) => ({ isLight: next, prevLight: reduced ? next : prev.isLight, v: prev.v + 1 }));
         }}
       />
-      <ThemeEclipseToggle isLight={isLight} onChange={setIsLight} />
     </div>
   );
 }`,
   skillMd: `# Theme Eclipse Toggle
 
 ## When to Use
-- Dark/light mode switchers needing a continuous geometric SVG sun-moon eclipse morph paired with a smooth radial circular reveal.
+- Dark/light mode switchers needing a continuous geometric SVG sun-moon eclipse morph paired with a zero-bleed bidirectional outward circular reveal.
 
 ## Visual & Motion Tokens
-- **Flat Neutral Palette**: Dark \`#141414\` canvas / \`#0C0C0C\` button / \`#FAFAFA\` icon / \`rgba(255,255,255,0.10)\` ring; Light \`#F2F2F2\` canvas / \`#FFFFFF\` button / \`#111111\` icon / \`rgba(0,0,0,0.08)\` ring.
+- **Flat Neutral Palette**: Dark \`#141414\` canvas / \`#0C0C0C\` button / \`#FAFAFA\` icon / \`rgba(255,255,255,0.10)\` ring; Light \`#EAEAEA\` canvas / \`#FFFFFF\` button / \`#111111\` icon / \`rgba(0,0,0,0.08)\` ring.
 - **Eclipse SVG (\`24×24\`)**: Mask circle \`(16.8, 7.2, r=6.2)\` translates \`(0,0) ↔ (10px,-10px)\`, central disc \`r=7.4\` scales \`1 ↔ 0.58\`, whole SVG rotates \`-16deg ↔ 0deg\` over \`520ms cubic-bezier(0.22, 1, 0.36, 1)\`, and 8 radial rays bloom with \`60–100ms\` stagger.
-- **Circular Reveal**: \`clip-path: circle(0% at 50% 50%) ↔ circle(100% at 50% 50%)\` over \`620ms cubic-bezier(0.22, 1, 0.36, 1)\` inside \`@media (prefers-reduced-motion: no-preference)\`, or View Transitions API \`::view-transition-new(root)\` for full-page theme toggles.`,
+- **Zero-Bleed Bidirectional Outward Reveal**: Single SVG overlay (\`viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"\`): grows a \`#EAEAEA\` circle (\`r=76\`, \`scale(0→1)\`, \`540ms\`) on Dark → Light, and erases \`#EAEAEA\` via a growing black circular \`<mask>\` on Light → Dark so a light layer never sits beneath dark rounded corners.`,
 };

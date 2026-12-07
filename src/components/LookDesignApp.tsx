@@ -97,7 +97,7 @@ export function LookDesignApp() {
       header.classList.add("is-measuring");
       header.classList.add("is-wide");
       if (hasNativePopover) menu.removeAttribute("popover");
-      const fitsInline = inner.scrollWidth <= inner.clientWidth;
+      const fitsInline = w >= 540 && inner.scrollWidth <= inner.clientWidth;
 
       if (!fitsInline) {
         header.classList.remove("is-wide");
