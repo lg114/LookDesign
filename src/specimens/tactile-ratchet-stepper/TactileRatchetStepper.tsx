@@ -27,12 +27,12 @@ function RollingDigit({
   const s = prev.current;
   const ease = `cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms`;
   const slotCls = large
-    ? "h-[34px] w-[15px] text-[24px]"
+    ? "h-[30px] w-[14px] text-[21px]"
     : "stepper-pure-digit";
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-semibold tracking-[-0.03em] text-[#0A0A0A] tabular-nums ${slotCls}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium tracking-[-0.025em] text-[#FAFAFA] tabular-nums ${slotCls}`}
       style={{
         maskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
         WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
@@ -42,7 +42,7 @@ function RollingDigit({
         <span
           key={`o-${s.v}`}
           aria-hidden="true"
-          className="ratchet-digit-anim pointer-events-none absolute inset-0 flex items-center justify-center text-[#0A0A0A] motion-reduce:hidden"
+          className="ratchet-digit-anim pointer-events-none absolute inset-0 flex items-center justify-center text-[#FAFAFA] motion-reduce:hidden"
           style={{
             "--ry": s.dir === 1 ? "-72%" : "72%",
             animation: `ratchet-out ${durationMs}ms ${ease} forwards`,
@@ -53,7 +53,7 @@ function RollingDigit({
       ) : null}
       <span
         key={`i-${s.v}`}
-        className="ratchet-digit-anim flex h-full w-full items-center justify-center text-[#0A0A0A]"
+        className="ratchet-digit-anim flex h-full w-full items-center justify-center text-[#FAFAFA]"
         style={
           s.v > 0
             ? ({
@@ -382,14 +382,17 @@ export function TactileRatchetStepper({
     const Icon = side === -1 ? Minus : Plus;
     const ref = side === -1 ? minusElRef : plusElRef;
     const atLimit = side === -1 ? value <= MIN_VAL : value >= MAX_VAL;
-    const color =
-      blockedSide === side
-        ? "text-[#FF453A]"
-        : dragDir === side || pressedSide === side
-          ? "text-[#60A5FA]"
-          : atLimit
-            ? "text-white/22"
-            : "text-white/80";
+    const isActive = dragDir === side || pressedSide === side;
+    const isBlocked = blockedSide === side;
+    const color = isBlocked
+      ? "text-white/35"
+      : isActive
+        ? "text-white"
+        : atLimit
+          ? "text-white/[0.15]"
+          : interactive
+            ? "text-white/45 hover:text-white/90"
+            : "text-white/45";
 
     return (
       <button
@@ -423,16 +426,18 @@ export function TactileRatchetStepper({
         onPointerCancel={() => { if (interactive) { clearHold(); setPressedSide(0); phys.current.targetShellX = 0; phys.current.targetThumbX = 0; wakeRef.current(); } }}
         className={`relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
           large
-            ? `h-[54px] w-[58px] ${interactive ? `cursor-pointer ${pressedSide === side ? "bg-white/[0.08]" : "hover:bg-white/[0.05]"}` : "pointer-events-none"}`
+            ? `h-[44px] w-[52px] ${interactive ? `cursor-pointer ${pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"}` : "pointer-events-none"}`
             : compact
               ? "h-6 w-7 pointer-events-none"
               : "stepper-pure-btn pointer-events-none"
         } ${color}`}
       >
-        <Icon className={large ? "h-[20px] w-[20px]" : compact ? "h-3 w-3" : "stepper-pure-icon"} strokeWidth={1.95} aria-hidden="true" />
+        <Icon className={large ? "h-[17px] w-[17px]" : compact ? "h-3 w-3" : "stepper-pure-icon"} strokeWidth={1.65} aria-hidden="true" />
       </button>
     );
   };
+
+  const thumbEngaged = isDragging || dragDir !== 0;
 
   const stepperShell = (
     <div
@@ -450,16 +455,20 @@ export function TactileRatchetStepper({
       }}
       onClick={(e) => interactive && e.stopPropagation()}
       onPointerDown={(e) => interactive && e.stopPropagation()}
-      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[#0A0A0A] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#60A5FA] ${
+      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] transition-shadow duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
         large
-          ? "h-[62px] w-[224px] p-[4px]"
+          ? "h-[52px] w-[208px] p-[4px]"
           : compact
             ? "h-[28px] w-[92px] p-[2px]"
             : "stepper-pure-shell"
       }`}
       style={{
         boxShadow:
-          "inset 0 2px 6px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 40px rgba(0, 0, 0, 0.45)",
+          blockedSide !== 0
+            ? "0 0 0 1px rgba(255, 255, 255, 0.22)"
+            : thumbEngaged
+              ? "0 0 0 1px rgba(255, 255, 255, 0.14)"
+              : "0 0 0 1px rgba(255, 255, 255, 0.08)",
       }}
     >
       {renderSideBtn(-1)}
@@ -495,28 +504,29 @@ export function TactileRatchetStepper({
           phys.current.tickVel += 1.8;
           wakeRef.current();
         }}
-        className={`relative z-20 flex items-center justify-center rounded-full bg-[#FAFAFA] transition-shadow duration-150 ${
+        className={`relative z-20 flex items-center justify-center rounded-full transition-[background-color,box-shadow] duration-150 ${
           large
-            ? `h-[54px] min-w-[76px] px-4 ${interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""}`
+            ? `h-[44px] min-w-[70px] px-4 ${interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""}`
             : compact
               ? "h-[24px] min-w-[30px] px-1.5"
               : "stepper-pure-thumb"
         }`}
         style={{
           touchAction: "none",
-          boxShadow: isDragging
-            ? "0 10px 24px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 1)"
-            : "0 6px 16px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 1)",
+          backgroundColor: thumbEngaged ? "#262626" : "#1E1E1E",
+          boxShadow: thumbEngaged
+            ? "0 0 0 1px rgba(255, 255, 255, 0.14)"
+            : "0 0 0 1px rgba(255, 255, 255, 0.07)",
         }}
       >
         <div
           className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{
             width: large
-              ? `${digits.length * 15}px`
+              ? `${digits.length * 14}px`
               : compact
                 ? `${digits.length * 9}px`
-                : `calc(${digits.length} * var(--pure-digit-w, 13px))`,
+                : `calc(${digits.length} * var(--pure-digit-w, 12px))`,
           }}
         >
           {digits.map((ch, idx) => (
