@@ -7,10 +7,10 @@ export const docs: SpecimenDocs = {
 - Inspect my project's stack (framework, CSS setup, icon library, existing form/slider/button primitives, theme tokens, and reduced-motion helper) and tell me briefly what you found.
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact dark monochrome demo styling or adapt to my project's existing tokens, (b) min/max bounds and default value (default 0–12, initial 5), and (c) whether the stepper should be standalone or connected to an existing state/display. Wait for my go-ahead.
 
-1. Geometry, Palette & Flat Monochrome States (strictly R = G = B, zero 3D bevels, zero red/blue flashes)
-- Smooth flat pill track: 208×52px rounded-full (p-[4px], bg-[#0C0C0C], select-none), transition-shadow 200ms, focus-visible 2px outline-white/40 outline-offset-4. Hairline 1px ring via box-shadow: 0 0 0 1px rgba(255,255,255,0.08) idle, 0.14 while dragging/engaged, 0.22 for 320ms when blocked at min/max bounds. No inset shadows or drop shadows.
+1. Geometry, Palette & Flat Borderless Monochrome States (strictly R = G = B, zero strokes, zero 3D bevels, zero red/blue flashes)
+- Smooth borderless pill track: 208×52px rounded-full (p-[4px], bg-[#0C0C0C], select-none), focus-visible 2px outline-white/40 outline-offset-4. Separated from the surrounding surface purely by tonal depth—no borders, no hairline strokes, no shadows.
 - ± buttons: 52×44px rounded-full with 17px stroke-1.65 Minus/Plus icons (lucide-react). Monochrome opacity hierarchy: text-white/45 idle (hover text-white/90 bg-white/[0.035]), text-white active/pressed/dragging (bg-white/[0.06]), text-white/[0.22] locked at min/max (no hover halo), and text-white/40 for 320ms when blocked at bounds.
-- Flat smooth capsule thumb: h-[44px] min-w-[70px] px-4 rounded-full, touch-action: none, transition-[background-color,box-shadow] 150ms. Uniform neutral fill #1E1E1E idle → #262626 while dragging/engaged, with an even 1px hairline ring 0 0 0 1px rgba(255,255,255,0.07) idle → 0.14 engaged. No vertical gradient, no top specular inset highlight, no drop shadow.
+- Flat borderless capsule thumb: h-[44px] min-w-[70px] px-4 rounded-full, touch-action: none, transition-colors 150ms. Uniform neutral fill #242424 idle → #2C2C2C while dragging/engaged. No border, no vertical gradient, no top specular inset highlight, no drop shadow.
 
 2. Interaction, Timing & Physics (defaults: stiffness 300, resistance 1.0, rate 1.0)
 - Run a demand-driven rAF simulation (stops when settled; dt clamped <= 0.032s). Support:
@@ -20,7 +20,7 @@ export const docs: SpecimenDocs = {
   - Double-click on thumb: toggle between defaultValue (5) and min (0) with tickVel += 1.8.
 - Horizontal drag scrubbing: call setPointerCapture on pointerdown and prime lastRatchetTs = now - 160ms. Map raw horizontal delta dx to rubber = sign(dx) * 28 * |dx| / (|dx| + 32 * resistance); smooth chase thumbX += (rubber - thumbX) * min(1, dt * 28); pull outer track 16% (targetShellX = rubber * 0.16). Beyond a 10px deadzone, step every (320 - min(1, (|dx| - 10) / 86)^1.3 * 255) / rate ms.
 - Release & secondary impulses: snap thumb back via 2nd-order spring (ratio = 0.58 + ((k - 140) / 320) * 0.2, damping = 2 * sqrt(k) * ratio, settle < 0.02px & |vel| < 0.1); track spring shellK = 0.9 * k (damping ratio 0.78); each step adds shellVel += dir * 30 and thumb tickVel += 1.8 against (1 - tickScale) * (360 + 0.6 * k) - tickVel * 28.
-- Glyph avoidance & boundary recoil: normalize pull norm = clamp(-1, 1, pullPx / 28); fade opposing ± opacity to 1 - pull * 0.45 while nudging active ± outward ±1.8px and scale 1 - pull * 0.08. On blocked step at min/max, shake track via sin(t * 48) * exp(-t * 12) * 5 * dir over 0.34s alongside the neutral 0.22 hairline rim pulse.
+- Glyph avoidance & boundary recoil: normalize pull norm = clamp(-1, 1, pullPx / 28); fade opposing ± opacity to 1 - pull * 0.45 while nudging active ± outward ±1.8px and scale 1 - pull * 0.08. On blocked step at min/max, shake track via sin(t * 48) * exp(-t * 12) * 5 * dir over 0.34s alongside the subtle text-white/40 icon pulse.
 
 3. Digit Rolling Drum
 - Render luminous white (#FAFAFA) digits right-to-left keyed by place value (ones=0, tens=1) inside 14×30px overflow-hidden slots (21px font-medium leading-none tracking-[-0.025em] tabular-nums). Animate digit wrapper width (digits.length * 14px) over 220ms cubic-bezier(0.22, 1, 0.36, 1) so 9 ↔ 10 expands seamlessly.
@@ -31,8 +31,8 @@ export const docs: SpecimenDocs = {
 - Under prefers-reduced-motion: reduce, disable spring overshoot, shake, and digit roll blur/keyframes while keeping instant numeric stepping, hold-to-repeat, and drag stepping.
 
 5. Check
-- Visuals match the flat monochrome studio aesthetic: #0C0C0C track, #1E1E1E→#262626 flat thumb, crisp 1px hairlines, zero 3D gradients/shadows, zero red/blue flashes.
-- Tapping ±, holding to accelerate, wheeling, Arrow keys, double-clicking, and dragging outside the thumb all step smoothly and snap cleanly to center; 9 ↔ 10 widens smoothly with 24ms stagger; hitting 0 or 12 pulses the hairline rim neutrally and recoils cleanly.`,
+- Visuals match the flat borderless monochrome studio aesthetic: #0C0C0C track, #242424→#2C2C2C flat thumb, zero border strokes/gradients/shadows, zero red/blue flashes.
+- Tapping ±, holding to accelerate, wheeling, Arrow keys, double-clicking, and dragging outside the thumb all step smoothly and snap cleanly to center; 9 ↔ 10 widens smoothly with 24ms stagger; hitting 0 or 12 recoils cleanly.`,
   code: `"use client";
 
 // Required CSS keyframes (add to globals.css):
@@ -393,15 +393,7 @@ export function TactileStepper({
         const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
         if (Math.abs(d) >= 2) stepValue(d > 0 ? 1 : -1);
       }}
-      className="relative flex h-[52px] w-[208px] shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] p-[4px] select-none transition-shadow duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
-      style={{
-        boxShadow:
-          blockedSide !== 0
-            ? "0 0 0 1px rgba(255, 255, 255, 0.22)"
-            : engaged
-              ? "0 0 0 1px rgba(255, 255, 255, 0.14)"
-              : "0 0 0 1px rgba(255, 255, 255, 0.08)",
-      }}
+      className="relative flex h-[52px] w-[208px] shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] p-[4px] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
     >
       {renderBtn(-1)}
       <div
@@ -431,13 +423,10 @@ export function TactileStepper({
             wakeRef.current();
           }
         }}
-        className={\`relative z-20 flex h-[44px] min-w-[70px] items-center justify-center rounded-full px-4 transition-[background-color,box-shadow] duration-150 \${isDragging ? "cursor-grabbing" : "cursor-grab"}\`}
+        className={\`relative z-20 flex h-[44px] min-w-[70px] items-center justify-center rounded-full px-4 transition-colors duration-150 \${isDragging ? "cursor-grabbing" : "cursor-grab"}\`}
         style={{
           touchAction: "none",
-          backgroundColor: engaged ? "#262626" : "#1E1E1E",
-          boxShadow: engaged
-            ? "0 0 0 1px rgba(255, 255, 255, 0.14)"
-            : "0 0 0 1px rgba(255, 255, 255, 0.07)",
+          backgroundColor: engaged ? "#2C2C2C" : "#242424",
         }}
       >
         <div

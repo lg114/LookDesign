@@ -2,7 +2,8 @@ import type { FilterCategory, Locale } from "@/lib/i18n";
 
 export type SpecimenVisualId =
   | "tactile-ratchet-stepper"
-  | "theme-eclipse-toggle";
+  | "theme-eclipse-toggle"
+  | "spring-tab-pill";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

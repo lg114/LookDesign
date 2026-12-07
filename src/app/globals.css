@@ -148,22 +148,6 @@
   }
 }
 
-/* Specimen: Theme Eclipse Toggle bidirectional outward circular reveal */
-@keyframes eclipse-circle-grow {
-  from {
-    transform: scale(0);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .eclipse-circle-grow {
-    animation: eclipse-circle-grow 540ms var(--ease-out-expo) forwards;
-  }
-}
-
 /* Scoped category view transitions */
 :root {
   view-transition-name: none;
@@ -207,10 +191,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ratchet-digit-anim {
     animation: none !important;
-  }
-
-  .eclipse-anim {
-    transition: none !important;
   }
 
   ::view-transition-group(*),

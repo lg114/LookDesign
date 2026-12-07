@@ -458,15 +458,7 @@ export function TactileRatchetStepper({
         }}
         onClick={(e) => interactive && e.stopPropagation()}
         onPointerDown={(e) => interactive && e.stopPropagation()}
-        className="stepper-pure-shell relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] transition-shadow duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
-        style={{
-          boxShadow:
-            blockedSide !== 0
-              ? "0 0 0 1px rgba(255, 255, 255, 0.22)"
-              : thumbEngaged
-                ? "0 0 0 1px rgba(255, 255, 255, 0.14)"
-                : "0 0 0 1px rgba(255, 255, 255, 0.08)",
-        }}
+        className="stepper-pure-shell relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
       >
         {renderSideBtn(-1)}
         <div
@@ -501,15 +493,12 @@ export function TactileRatchetStepper({
             phys.current.tickVel += 1.8;
             wakeRef.current();
           }}
-          className={`stepper-pure-thumb relative z-20 flex items-center justify-center rounded-full transition-[background-color,box-shadow] duration-150 ${
+          className={`stepper-pure-thumb relative z-20 flex items-center justify-center rounded-full transition-colors duration-150 ${
             interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""
           }`}
           style={{
             touchAction: "none",
-            backgroundColor: thumbEngaged ? "#262626" : "#1E1E1E",
-            boxShadow: thumbEngaged
-              ? "0 0 0 1px rgba(255, 255, 255, 0.14)"
-              : "0 0 0 1px rgba(255, 255, 255, 0.07)",
+            backgroundColor: thumbEngaged ? "#2C2C2C" : "#242424",
           }}
         >
           <div

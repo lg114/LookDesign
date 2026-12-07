@@ -1,5 +1,6 @@
 import { meta as tactileRatchetStepperMeta } from "@/specimens/tactile-ratchet-stepper/meta";
 import { meta as themeEclipseToggleMeta } from "@/specimens/theme-eclipse-toggle/meta";
+import { meta as springTabPillMeta } from "@/specimens/spring-tab-pill/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -21,11 +22,13 @@ export type {
 export const SPECIMENS: Specimen[] = [
   tactileRatchetStepperMeta,
   themeEclipseToggleMeta,
+  springTabPillMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
   "tactile-ratchet-stepper": () => import("@/specimens/tactile-ratchet-stepper/docs"),
   "theme-eclipse-toggle": () => import("@/specimens/theme-eclipse-toggle/docs"),
+  "spring-tab-pill": () => import("@/specimens/spring-tab-pill/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

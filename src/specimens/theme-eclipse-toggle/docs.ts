@@ -1,63 +1,64 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone flat monochrome Theme Eclipse Toggle button pairing a continuous geometric SVG sun-to-moon eclipse morph with a smooth radial circular reveal (clip-path: circle(...) expanding from the button center) between pure dark and pure light themes. Every SVG coordinate, neutral color token, and timing curve below matches the live demo verbatim — adapt colors only if I explicitly ask to match a different theme.
+  prompt: `Build a standalone flat borderless monochrome Theme Eclipse Toggle button pairing a continuous geometric SVG sun-to-moon eclipse morph (with hover anticipation and micro-staggered radial rays) and an edge-start, rapid-click-interruptible concentric radial reveal between pure dark and pure light themes. Every SVG coordinate, neutral color token, and timing curve below matches the live demo verbatim — zero extra CSS keyframes required; adapt colors only if I explicitly ask to match a different theme.
 
 0. Start from what exists
 - Inspect my project's stack (framework, CSS setup, existing dark/light theme provider or CSS class toggle, theme tokens, and reduced-motion preferences) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether clicking should drive my app's whole-page theme via View Transitions API (with fallback) or stay scoped to a container, (b) whether to keep the exact pure-neutral monochrome styling (#0C0C0C / #141414 dark ↔ #FFFFFF / #F2F2F2 light) or bind to my existing theme tokens, and (c) button size (default 56×56px showcase or compact 36–40px header button). Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether clicking should drive my app's whole-page theme via View Transitions API (with fallback) or stay scoped to a container, (b) whether to keep the exact borderless pure-neutral monochrome styling (#141414 canvas / #222222 button dark ↔ #EAEAEA canvas / #FFFFFF button light) or bind to my existing theme tokens, and (c) button size (default 56×56px showcase or compact 36–40px header button). Wait for my go-ahead.
 
-1. Visual & Material Tokens (strictly neutral R = G = B, flat planar surfaces, zero 3D bevels)
-- Dark surface: #141414 canvas, #0C0C0C button (hover #191919), 0 0 0 1px rgba(255,255,255,0.10) hairline ring, #FAFAFA icon, focus-visible 2px outline-white/40 outline-offset-4.
-- Light surface: #EAEAEA canvas, #FFFFFF button (hover #F7F7F7), 0 0 0 1px rgba(0,0,0,0.08) hairline ring, #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
-- Button geometry: 56×56px rounded-full (active:scale-[0.93], transition 220ms cubic-bezier(0.22, 1, 0.36, 1)). Place the focusable button on z-10 above any clipped backdrop layer so its focus-visible outline is never clipped.
+1. Visual & Material Tokens (strictly neutral R = G = B, flat borderless tonal surfaces, zero strokes/3D bevels)
+- Dark surface: #141414 canvas, borderless raised #222222 button (hover #2B2B2B on hover-capable devices), #FAFAFA icon, focus-visible 2px outline-white/40 outline-offset-4.
+- Light surface: #EAEAEA canvas, borderless #FFFFFF button (hover #F5F5F5 on hover-capable devices), #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
+- Button geometry: 56×56px rounded-full (active:scale-[0.91], transition-[background-color,color,transform] 260ms cubic-bezier(0.22, 1, 0.36, 1)). Place the focusable button on z-10 above any clipped backdrop layer so its focus-visible outline is never clipped.
 
-2. Continuous Geometric Eclipse SVG Morph (single 24×24 SVG, unique useId() mask)
-- Whole SVG rotates from -16deg (dark moon) to 0deg (light sun) over 520ms cubic-bezier(0.22, 1, 0.36, 1).
-- Mask <circle cx="16.8" cy="7.2" r="6.2" fill="black"> inside <mask>: translates (0, 0) in dark mode to carve a crisp crescent, and translates (10px, -10px) in light mode to uncover the full disc (520ms cubic-bezier(0.22, 1, 0.36, 1)).
-- Central disc <circle cx="12" cy="12" r="7.4" fill="currentColor" mask="url(#...)">: scale(1) in dark mode → scale(0.58) in light mode around transformOrigin "12px 12px" (520ms cubic-bezier(0.22, 1, 0.36, 1)).
-- 8 radial rays (<line x1="12" y1="2.2" x2="12" y2="4.1" /> rotated at 0°, 45°, …, 315°, strokeWidth="1.75", strokeLinecap="round"):
-  - Light: opacity 1, scale(1) rotate(0deg), entering after a subtle 60–100ms delay (520ms transform, 320ms opacity) so rays bloom cleanly out from behind the shrinking disc.
-  - Dark: opacity 0, scale(0.45) rotate(-45deg), collapsing swiftly (180ms opacity, 340ms transform) as the eclipse forms.
+2. Continuous Geometric Eclipse SVG Morph + Hover Anticipation (single 24×24 SVG, unique useId() mask)
+- Non-touch desktop hover anticipation (ignore e.pointerType === "touch"):
+  - Whole SVG rotation (480ms cubic-bezier(0.22, 1, 0.36, 1)): Dark -16deg (hover -6deg) ↔ Light 0deg (hover +15deg).
+  - Mask <circle cx="16.8" cy="7.2" r="6.2" fill="black"> inside <mask>: translates (0, 0) in dark mode (hover (0.9px, -0.9px)) to carve a crisp crescent, and translates (10px, -10px) in light mode to uncover the full disc (480ms).
+  - Central disc <circle cx="12" cy="12" r="7.4" fill="currentColor" mask="url(#...)">: Dark scale(1) (pressed 0.94) ↔ Light scale(0.58) (hover 0.61, pressed 0.54) over 460ms around transformOrigin "12px 12px".
+- 8 staggered radial rays (each inside <g transform="rotate(deg 12 12)"> with <line x1="12" y1="2.2" x2="12" y2="4.1" />, strokeWidth="1.75", strokeLinecap="round", transformOrigin "12px 3.15px"):
+  - Light (bloom): opacity 1, translateY(0px) scaleY(1) (hover translateY(-0.55px)), staggered clockwise by 14ms per ray (opacity 240ms delay 55+idx*14ms, transform 380ms delay 45+idx*14ms, cubic-bezier(0.22, 1, 0.36, 1)).
+  - Dark (collapse): opacity 0, translateY(4.2px) scaleY(0.35), collapsing swiftly inward behind the disc (150ms opacity, 260ms transform, 0ms delay).
 
-3. Bidirectional Outward Circular Reveal & Reduced Motion
-- Scoped container mode (as in the card demo): use a single SVG overlay (viewBox="0 0 100 100", preserveAspectRatio="xMidYMid slice") so a light layer NEVER sits beneath a dark layer along rounded corners (preventing Porter-Duff white corner fringe):
-  - Dark → Light: grow a #EAEAEA <circle cx="50" cy="50" r="76"> from scale(0) → scale(1) over 540ms cubic-bezier(0.22, 1, 0.36, 1).
-  - Light → Dark: mask the #EAEAEA <rect> with a white rect + black <circle cx="50" cy="50" r="76"> scaling 0 → 1 to erase the light layer from the center outward, revealing the true dark card underneath; unmount the SVG cleanly onAnimationEnd.
-- Full-page theme mode: wrap the theme class update in document.startViewTransition when available and animate ::view-transition-new(root) from circle(0px at x y) to circle(maxRadius at x y) where x, y is the button center and maxRadius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)).
-- Opt into motion under @media (prefers-reduced-motion: no-preference) while keeping instant accessible theme swaps and aria-pressed state.
+3. Edge-Start Interruptible Concentric Reveal & Reduced Motion
+- Scoped container mode (zero external CSS keyframes): render ONE single #EAEAEA <rect> masked by ONE single SVG <mask> (viewBox="0 0 100 100", preserveAspectRatio="xMidYMid slice"):
+  - Mask base <rect> is fill={baseLight ? "white" : "black"}.
+  - Append each click's wave { id, toLight, startTs } (keeping up to 4 concurrent waves) and animate each <circle cx="50" cy="50" fill={wave.toLight ? "white" : "black"}> via a demand-driven rAF loop from r = 6.2 (right at the 56px button edge — zero hidden dead-zone delay!) to r = 76 using easeOutExpo over 520ms.
+  - Because rapid clicks simply stack concentric white/black circles inside the same mask, interrupting mid-flight NEVER flashes unreached outer corners, and unmounting the SVG when settled dark guarantees zero white corner bleed.
+- Full-page theme mode: wrap the theme class update in document.startViewTransition when available and animate ::view-transition-new(root) from circle(28px at x y) (button radius) to circle(maxRadius at x y).
+- Under prefers-reduced-motion: reduce, disable SVG transitions (motion-reduce:!transition-none) and swap baseLight instantaneously.
 
 4. Check
-- Clicking the button smoothly morphs Moon ↔ Sun with zero icon pop/cross-fade artifact, sweeps the neutral radial reveal cleanly from the button center, keeps focus outlines unclipped, and swaps instantaneously with reduced motion enabled.`,
+- Clicking immediately launches the ripple from the button edge on frame 1, rapid multi-clicking produces smooth concentric rings with zero white flashes or dark-corner bleed, desktop hovering gives crisp moon/sun anticipation, 8 rays bloom radially with subtle clockwise stagger, and reduced motion swaps instantaneously.`,
   code: `"use client";
 
-// Recommended CSS (add to globals.css — opts into motion only when reduced motion is off):
-// @keyframes eclipse-circle-grow {
-//   from { transform: scale(0); }
-//   to   { transform: scale(1); }
-// }
-// @media (prefers-reduced-motion: no-preference) {
-//   .eclipse-circle-grow {
-//     animation: eclipse-circle-grow 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-//   }
-// }
-// @media (prefers-reduced-motion: reduce) {
-//   .eclipse-anim {
-//     transition: none !important;
-//   }
-// }
-
-import React, { useCallback, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 
 const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
+
+const WAVE_START_R = 6.2;
+const WAVE_END_R = 76;
+const WAVE_DURATION_MS = 520;
+
+interface RadialWave {
+  id: number;
+  toLight: boolean;
+  startTs: number;
+}
+
+function easeOutExpo(t: number): number {
+  return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+}
 
 export interface ThemeEclipseToggleProps {
   /** Controlled light/dark state (true = light mode, false = dark mode) */
   isLight?: boolean;
   defaultLight?: boolean;
-  /** Enable full-page View Transitions circular reveal from click point */
+  /** Enable full-page View Transitions circular reveal starting from the button edge */
   viewTransition?: boolean;
   onChange?: (nextIsLight: boolean) => void;
+  className?: string;
 }
 
 export function ThemeEclipseToggle({
@@ -65,9 +66,12 @@ export function ThemeEclipseToggle({
   defaultLight = false,
   viewTransition = false,
   onChange,
+  className = "",
 }: ThemeEclipseToggleProps) {
   const [internalLight, setInternalLight] = useState(defaultLight);
-  const isLight = controlledLight ?? internalLight;
+  const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
+  const isLight = controlledLight !== undefined ? controlledLight : internalLight;
   const maskId = useId();
 
   const handleToggle = useCallback(
@@ -78,10 +82,10 @@ export function ThemeEclipseToggle({
         onChange?.(next);
       };
 
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const doc = document as Document & {
         startViewTransition?: (cb: () => void) => { ready: Promise<void> };
       };
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       if (!viewTransition || reduced || typeof doc.startViewTransition !== "function") {
         commit();
@@ -91,20 +95,21 @@ export function ThemeEclipseToggle({
       const rect = e.currentTarget.getBoundingClientRect();
       const x = rect.left + rect.width / 2;
       const y = rect.top + rect.height / 2;
+      const startR = rect.width / 2;
       const maxR = Math.hypot(
         Math.max(x, window.innerWidth - x),
         Math.max(y, window.innerHeight - y)
       );
 
-      const transition = doc.startViewTransition(() => commit());
+      const transition = doc.startViewTransition(commit);
       transition.ready
         .then(() => {
           document.documentElement.animate(
             {
-              clipPath: [\`circle(0px at \${x}px \${y}px)\`, \`circle(\${maxR}px at \${x}px \${y}px)\`],
+              clipPath: [\`circle(\${startR}px at \${x}px \${y}px)\`, \`circle(\${maxR}px at \${x}px \${y}px)\`],
             },
             {
-              duration: 620,
+              duration: 560,
               easing: "cubic-bezier(0.22, 1, 0.36, 1)",
               pseudoElement: "::view-transition-new(root)",
             }
@@ -115,31 +120,55 @@ export function ThemeEclipseToggle({
     [controlledLight, isLight, onChange, viewTransition]
   );
 
+  const svgRotate = isLight
+    ? isHovered ? 15 : 0
+    : isHovered ? -6 : -16;
+
+  const maskTranslate = isLight
+    ? "translate3d(10px, -10px, 0)"
+    : isHovered
+      ? "translate3d(0.9px, -0.9px, 0)"
+      : "translate3d(0px, 0px, 0)";
+
+  const discScale = isLight
+    ? isPressed ? 0.54 : isHovered ? 0.61 : 0.58
+    : isPressed ? 0.94 : 1;
+
   return (
     <button
       type="button"
       aria-pressed={isLight}
       aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
-      onClick={handleToggle}
-      className={\`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full select-none transition-[background-color,color,box-shadow,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.93] \${
-        isLight
-          ? "bg-[#FFFFFF] text-[#111111] hover:bg-[#F7F7F7] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
-          : "bg-[#0C0C0C] text-[#FAFAFA] hover:bg-[#191919] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
-      }\`}
-      style={{
-        boxShadow: isLight
-          ? "0 0 0 1px rgba(0, 0, 0, 0.08)"
-          : "0 0 0 1px rgba(255, 255, 255, 0.10)",
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") setIsHovered(true);
       }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "touch") {
+          setIsHovered(false);
+          setIsPressed(false);
+        }
+      }}
+      onPointerDown={() => setIsPressed(true)}
+      onPointerUp={() => setIsPressed(false)}
+      onPointerCancel={() => setIsPressed(false)}
+      onClick={(e) => {
+        setIsPressed(false);
+        handleToggle(e);
+      }}
+      className={\`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full select-none transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.91] motion-reduce:transition-none \${
+        isLight
+          ? "bg-[#FFFFFF] text-[#111111] [@media(hover:hover)]:hover:bg-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
+          : "bg-[#222222] text-[#FAFAFA] [@media(hover:hover)]:hover:bg-[#2B2B2B] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+      } \${className}\`}
     >
       <svg
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"
-        className="h-[22px] w-[22px] overflow-visible"
+        className="h-[22px] w-[22px] overflow-visible motion-reduce:!transition-none"
         style={{
-          transform: isLight ? "rotate(0deg)" : "rotate(-16deg)",
-          transition: "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+          transform: \`rotate(\${svgRotate}deg)\`,
+          transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       >
         <defs>
@@ -150,10 +179,10 @@ export function ThemeEclipseToggle({
               cy="7.2"
               r="6.2"
               fill="black"
-              className="eclipse-anim"
+              className="motion-reduce:!transition-none"
               style={{
-                transform: isLight ? "translate3d(10px, -10px, 0)" : "translate3d(0px, 0px, 0)",
-                transition: "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+                transform: maskTranslate,
+                transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             />
           </mask>
@@ -165,30 +194,35 @@ export function ThemeEclipseToggle({
           r="7.4"
           fill="currentColor"
           mask={\`url(#\${maskId})\`}
-          className="eclipse-anim"
+          className="motion-reduce:!transition-none"
           style={{
             transformOrigin: "12px 12px",
-            transform: isLight ? "scale(0.58)" : "scale(1)",
-            transition: "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+            transform: \`scale(\${discScale})\`,
+            transition: "transform 460ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         />
 
-        <g
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          className="eclipse-anim"
-          style={{
-            transformOrigin: "12px 12px",
-            opacity: isLight ? 1 : 0,
-            transform: isLight ? "scale(1) rotate(0deg)" : "scale(0.45) rotate(-45deg)",
-            transition: isLight
-              ? "opacity 320ms cubic-bezier(0.22, 1, 0.36, 1) 100ms, transform 520ms cubic-bezier(0.22, 1, 0.36, 1) 60ms"
-              : "opacity 180ms ease-out, transform 340ms cubic-bezier(0.32, 0.72, 0, 1)",
-          }}
-        >
-          {RAY_ANGLES.map((deg) => (
-            <line key={deg} x1="12" y1="2.2" x2="12" y2="4.1" transform={\`rotate(\${deg} 12 12)\`} />
+        <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+          {RAY_ANGLES.map((deg, idx) => (
+            <g key={deg} transform={\`rotate(\${deg} 12 12)\`}>
+              <line
+                x1="12"
+                y1="2.2"
+                x2="12"
+                y2="4.1"
+                className="motion-reduce:!transition-none"
+                style={{
+                  transformOrigin: "12px 3.15px",
+                  opacity: isLight ? 1 : 0,
+                  transform: isLight
+                    ? \`translateY(\${isHovered ? "-0.55px" : "0px"}) scaleY(1)\`
+                    : "translateY(4.2px) scaleY(0.35)",
+                  transition: isLight
+                    ? \`opacity 240ms cubic-bezier(0.22, 1, 0.36, 1) \${55 + idx * 14}ms, transform 380ms cubic-bezier(0.22, 1, 0.36, 1) \${45 + idx * 14}ms\`
+                    : "opacity 150ms ease-out 0ms, transform 260ms cubic-bezier(0.32, 0.72, 0, 1) 0ms",
+                }}
+              />
+            </g>
           ))}
         </g>
       </svg>
@@ -196,64 +230,89 @@ export function ThemeEclipseToggle({
   );
 }
 
-/** Container-scoped preview wrapper with zero-bleed bidirectional outward circular reveal */
-export function ThemeEclipseCard() {
-  const [state, setState] = useState({ isLight: false, prevLight: false, v: 0 });
+/** Optional scoped-stage demo matching the LookDesign card (edge-start, rapid-click-interruptible concentric waves) */
+export function ThemeEclipseStageDemo() {
+  const [isLight, setIsLight] = useState(false);
+  const [baseLight, setBaseLight] = useState(false);
+  const [waves, setWaves] = useState<RadialWave[]>([]);
   const revealMaskId = useId();
-  const isTransitioning = state.prevLight !== state.isLight;
+  const nextIdRef = useRef(1);
+  const wavesRef = useRef<RadialWave[]>([]);
+  wavesRef.current = waves;
+  const circleRefs = useRef(new Map<number, SVGCircleElement>());
+
+  useEffect(() => {
+    if (waves.length === 0) return;
+    let rafId = 0;
+    const tick = (now: number) => {
+      const current = wavesRef.current;
+      let latestDone: RadialWave | null = null;
+      for (const wave of current) {
+        const t = Math.max(0, Math.min(1, (now - wave.startTs) / WAVE_DURATION_MS));
+        const r = WAVE_START_R + (WAVE_END_R - WAVE_START_R) * easeOutExpo(t);
+        circleRefs.current.get(wave.id)?.setAttribute("r", r.toFixed(2));
+        if (t >= 1) latestDone = wave;
+      }
+      if (latestDone) {
+        const doneId = latestDone.id;
+        setBaseLight(latestDone.toLight);
+        setWaves((prev) => prev.filter((w) => w.id > doneId));
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [waves]);
+
+  const showLightLayer = baseLight || waves.length > 0;
 
   return (
     <div className="relative isolate flex h-[320px] w-full items-center justify-center overflow-hidden rounded-[20px] bg-[#141414]">
-      {state.isLight || isTransitioning ? (
+      {showLightLayer ? (
         <svg
-          key={isTransitioning ? \`t-\${state.v}\` : "settled-light"}
           viewBox="0 0 100 100"
           preserveAspectRatio="xMidYMid slice"
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          {isTransitioning && !state.isLight ? (
+          {waves.length > 0 ? (
             <>
               <defs>
                 <mask id={revealMaskId}>
-                  <rect x="0" y="0" width="100" height="100" fill="white" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="76"
-                    fill="black"
-                    className="eclipse-circle-grow"
-                    style={{ transformOrigin: "50px 50px" }}
-                    onAnimationEnd={() =>
-                      setState((prev) => (prev.v === state.v ? { ...prev, prevLight: prev.isLight } : prev))
-                    }
-                  />
+                  <rect x="0" y="0" width="100" height="100" fill={baseLight ? "white" : "black"} />
+                  {waves.map((wave) => (
+                    <circle
+                      key={wave.id}
+                      ref={(el) => {
+                        if (el) circleRefs.current.set(wave.id, el);
+                        else circleRefs.current.delete(wave.id);
+                      }}
+                      cx="50"
+                      cy="50"
+                      r={WAVE_START_R}
+                      fill={wave.toLight ? "white" : "black"}
+                    />
+                  ))}
                 </mask>
               </defs>
               <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" mask={\`url(#\${revealMaskId})\`} />
             </>
-          ) : isTransitioning && state.isLight ? (
-            <circle
-              cx="50"
-              cy="50"
-              r="76"
-              fill="#EAEAEA"
-              className="eclipse-circle-grow"
-              style={{ transformOrigin: "50px 50px" }}
-              onAnimationEnd={() =>
-                setState((prev) => (prev.v === state.v ? { ...prev, prevLight: prev.isLight } : prev))
-              }
-            />
           ) : (
             <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" />
           )}
         </svg>
       ) : null}
       <ThemeEclipseToggle
-        isLight={state.isLight}
+        isLight={isLight}
         onChange={(next) => {
-          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          setState((prev) => ({ isLight: next, prevLight: reduced ? next : prev.isLight, v: prev.v + 1 }));
+          setIsLight(next);
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            setBaseLight(next);
+            setWaves([]);
+            return;
+          }
+          setWaves((prev) => [...prev.slice(-3), { id: nextIdRef.current++, toLight: next, startTs: performance.now() }]);
         }}
       />
     </div>
