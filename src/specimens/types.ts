@@ -23,6 +23,7 @@ export interface SpecimenControl {
 /** Heavy AI export documentation loaded on demand when inspecting a specimen */
 export interface SpecimenDocs {
   prompt?: string;
+  code?: string;
   skillMd?: string;
 }
 
@@ -65,6 +66,7 @@ export interface Specimen {
   alignFirst?: boolean;
   /** Optional inline docs (prefer lazy-loading via `loadSpecimenDocs` to keep the homepage bundle small) */
   prompt?: string;
+  code?: string;
   skillMd?: string;
   designNotesZh?: string[];
   designNotesEn?: string[];

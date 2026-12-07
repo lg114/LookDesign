@@ -59,36 +59,37 @@ function DocMarkdown({ content, mode }: { content: string; mode: "markdown" | "p
 
 export function SpecimenExportPanel({
   promptText,
-  skillText,
+  codeText,
   alignProtocol,
   copiedWhich,
   labels,
   onCopy,
 }: {
   promptText?: string;
-  skillText?: string;
+  codeText?: string;
   alignProtocol?: boolean;
-  copiedWhich: "prompt" | "skill" | null;
+  copiedWhich: "prompt" | "code" | null;
   labels: {
     badge?: string;
     promptSummary: string;
-    skillSummary: string;
+    codeSummary: string;
     copyPrompt: string;
     copiedPrompt: string;
-    copySkill: string;
-    copiedSkill: string;
-    previewSpec: string;
-    hideSpec: string;
+    copyCode: string;
+    copiedCode: string;
+    previewPrompt: string;
+    previewCode: string;
+    hidePreview: string;
   };
-  onCopy: (which: "prompt" | "skill", text: string) => void;
+  onCopy: (which: "prompt" | "code", text: string) => void;
 }) {
-  const [tab, setTab] = React.useState<"prompt" | "skill">(promptText ? "prompt" : "skill");
+  const [tab, setTab] = React.useState<"prompt" | "code">(promptText ? "prompt" : "code");
   const [expanded, setExpanded] = React.useState(false);
 
-  const activeTab: "prompt" | "skill" =
-    tab === "prompt" && promptText ? "prompt" : skillText ? "skill" : "prompt";
-  const activeContent = activeTab === "prompt" ? promptText : skillText;
-  const hasBoth = Boolean(promptText && skillText);
+  const activeTab: "prompt" | "code" =
+    tab === "prompt" && promptText ? "prompt" : codeText ? "code" : "prompt";
+  const activeContent = activeTab === "prompt" ? promptText : codeText;
+  const hasBoth = Boolean(promptText && codeText);
   const isCopied = copiedWhich === activeTab;
 
   if (!activeContent) return null;
@@ -106,7 +107,7 @@ export function SpecimenExportPanel({
             aria-label="Export format"
             className="inline-flex items-center rounded-[8px] bg-white/[0.06] p-[2.5px]"
           >
-            {(["prompt", "skill"] as const).map((key) => {
+            {(["prompt", "code"] as const).map((key) => {
               const selected = activeTab === key;
               return (
                 <button
@@ -121,20 +122,20 @@ export function SpecimenExportPanel({
                       : "text-[var(--ink-muted)] hover:text-[var(--ink-body)]"
                   }`}
                 >
-                  {key === "prompt" ? "Prompt" : "SKILL.md"}
+                  {key === "prompt" ? "Prompt" : "Code"}
                 </button>
               );
             })}
           </div>
         ) : (
           <span className="text-[0.75rem] font-medium tracking-[0.04em] text-[var(--ink-primary)]">
-            {activeTab === "prompt" ? "Prompt" : "SKILL.md"}
+            {activeTab === "prompt" ? "Prompt" : "Code"}
           </span>
         )}
 
         <button
           type="button"
-          data-testid={activeTab === "prompt" ? "copy-prompt-btn" : "copy-skill-btn"}
+          data-testid={activeTab === "prompt" ? "copy-prompt-btn" : "copy-code-btn"}
           onClick={() => onCopy(activeTab, activeContent)}
           className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 text-[0.75rem] font-semibold transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96] ${
             isCopied
@@ -150,7 +151,7 @@ export function SpecimenExportPanel({
           <span>
             {activeTab === "prompt"
               ? isCopied ? labels.copiedPrompt : labels.copyPrompt
-              : isCopied ? labels.copiedSkill : labels.copySkill}
+              : isCopied ? labels.copiedCode : labels.copyCode}
           </span>
         </button>
       </div>
@@ -158,18 +159,24 @@ export function SpecimenExportPanel({
       {/* Concise Description + Subtle Align-First Indicator */}
       <div className="mt-3 flex flex-col gap-2">
         <p className="text-[0.78125rem] leading-[1.58] text-[var(--ink-secondary)]">
-          {activeTab === "prompt" ? labels.promptSummary : labels.skillSummary}
+          {activeTab === "prompt" ? labels.promptSummary : labels.codeSummary}
         </p>
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <button
             type="button"
-            data-testid={activeTab === "prompt" ? "expand-prompt-btn" : "expand-skill-btn"}
+            data-testid={activeTab === "prompt" ? "expand-prompt-btn" : "expand-code-btn"}
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
             className="inline-flex cursor-pointer items-center gap-1 font-sans text-[0.75rem] font-medium text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)]"
           >
-            <span>{expanded ? labels.hideSpec : labels.previewSpec}</span>
+            <span>
+              {expanded
+                ? labels.hidePreview
+                : activeTab === "prompt"
+                  ? labels.previewPrompt
+                  : labels.previewCode}
+            </span>
             {expanded ? (
               <ChevronUp className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
             ) : (
@@ -191,7 +198,18 @@ export function SpecimenExportPanel({
 
       {expanded ? (
         <div className="mt-3.5 border-t border-white/[0.08] pt-3.5">
-          <DocMarkdown content={activeContent} mode={activeTab === "prompt" ? "prompt" : "markdown"} />
+          {activeTab === "code" ? (
+            <div className="overflow-hidden rounded-[10px] bg-black/45">
+              <div className="px-3.5 pt-2.5 pb-0.5 font-mono text-[0.6875rem] uppercase tracking-wider text-[var(--ink-muted)]">
+                tsx
+              </div>
+              <pre className="dark-scroller max-h-[360px] overflow-auto px-3.5 py-2.5 font-mono text-[0.725rem] leading-[1.6] text-[var(--ink-primary)] select-text focus-visible:outline-none">
+                <code>{activeContent}</code>
+              </pre>
+            </div>
+          ) : (
+            <DocMarkdown content={activeContent} mode="prompt" />
+          )}
         </div>
       ) : null}
     </section>

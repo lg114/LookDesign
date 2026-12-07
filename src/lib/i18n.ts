@@ -9,6 +9,8 @@ export const MESSAGES = {
     filterLayout: "布局",
     filterAnimation: "动效",
     filterTypography: "排版",
+    copyCode: "复制 Code",
+    copiedCode: "已复制 Code",
     copySkill: "复制 SKILL.md",
     copiedSkill: "已复制 SKILL.md",
     copyPrompt: "复制 Prompt",
@@ -29,6 +31,8 @@ export const MESSAGES = {
     promptAlignSummary:
       "粘贴给 Agent 后会先检查现有技术栈并逐项提问确认，优先复用你的项目主题，不会粗暴覆盖样式。",
     promptAlignSteps: ["盘点技术栈", "逐项提问对齐", "复用现有主题"],
+    codeSummary:
+      "独立可运行的 React + TypeScript 组件源码，可直接粘贴到项目中复用。",
     skillMdSummary:
       "结构化规范、Token 与参考实现，适合存入项目规则或 Agent Skill 目录。",
     expandDoc: "展开全文",
@@ -46,6 +50,8 @@ export const MESSAGES = {
     filterLayout: "Layout",
     filterAnimation: "Animation",
     filterTypography: "Typography",
+    copyCode: "Copy Code",
+    copiedCode: "Copied Code",
     copySkill: "Copy SKILL.md",
     copiedSkill: "Copied SKILL.md",
     copyPrompt: "Copy Prompt",
@@ -66,6 +72,8 @@ export const MESSAGES = {
     promptAlignSummary:
       "Inspects your stack and confirms key choices one by one before editing—adapts to your theme instead of overwriting it.",
     promptAlignSteps: ["Inspect stack", "Confirm choices", "Reuse your theme"],
+    codeSummary:
+      "Self-contained React + TypeScript component source, ready to drop into your project.",
     skillMdSummary:
       "Structured spec, tokens, and reference math for project rules or agent skill folders.",
     expandDoc: "Show full",

@@ -531,7 +531,7 @@ dialog.look-dialog[open] {
    ========================================================================== */
 @container bench (min-width: 760px) {
   .specimen-bento {
-    --bench-row-h: clamp(510px, 44cqi, 620px);
+    --bench-row-h: clamp(470px, 41cqi, 570px);
   }
 
   .specimen-bento[data-count="1"] {
@@ -554,8 +554,8 @@ dialog.look-dialog[open] {
   }
 
   .specimen-bento[data-count="2"] {
-    grid-template-columns: minmax(340px, 0.72fr) minmax(0, 1.28fr);
-    gap: 28px;
+    grid-template-columns: minmax(340px, 0.74fr) minmax(0, 1.26fr);
+    gap: 20px;
     align-items: stretch;
   }
 

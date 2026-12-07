@@ -71,12 +71,12 @@ export function SpecimenModal({
   const [chromeVisible, setChromeVisible] = useState(false);
   const [metrics, setMetrics] = useState(() => computeMetrics(1440, 900));
   const [loadedDocs, setLoadedDocs] = useState<SpecimenDocs | null>(null);
-  const [copiedWhich, setCopiedWhich] = useState<"prompt" | "skill" | null>(null);
+  const [copiedWhich, setCopiedWhich] = useState<"prompt" | "code" | null>(null);
 
   const t = MESSAGES[locale];
   const reducedMotion = usePrefersReducedMotion();
   const promptText = loadedDocs?.prompt ?? specimen?.prompt;
-  const skillText = loadedDocs?.skillMd ?? specimen?.skillMd;
+  const codeText = loadedDocs?.code ?? specimen?.code ?? loadedDocs?.skillMd ?? specimen?.skillMd;
   const hasAlign = specimen ? hasAlignFirstProtocol(specimen, loadedDocs) : false;
 
   const clearTimers = useCallback(() => {
@@ -195,7 +195,7 @@ export function SpecimenModal({
     };
   }, [triggerClose]);
 
-  const handleCopy = useCallback(async (which: "prompt" | "skill", text: string) => {
+  const handleCopy = useCallback(async (which: "prompt" | "code", text: string) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -265,24 +265,25 @@ export function SpecimenModal({
         </ul>
       ) : null}
 
-      {promptText || skillText ? (
+      {promptText || codeText ? (
         <div className="pt-1">
           <SpecimenExportPanel
             key={specimen.id}
             promptText={promptText}
-            skillText={skillText}
+            codeText={codeText}
             alignProtocol={hasAlign}
             copiedWhich={copiedWhich}
             labels={{
               badge: t.promptAlignBadge,
               promptSummary: t.promptAlignSummary,
-              skillSummary: t.skillMdSummary,
+              codeSummary: t.codeSummary,
               copyPrompt: t.copyPrompt,
               copiedPrompt: t.copiedPrompt,
-              copySkill: t.copySkill,
-              copiedSkill: t.copiedSkill,
-              previewSpec: isZh ? "预览规范全文" : "Preview spec",
-              hideSpec: isZh ? "收起规范" : "Hide spec",
+              copyCode: t.copyCode,
+              copiedCode: t.copiedCode,
+              previewPrompt: isZh ? "预览 Prompt" : "Preview prompt",
+              previewCode: isZh ? "查看源码" : "Preview code",
+              hidePreview: isZh ? "收起" : "Hide",
             }}
             onCopy={handleCopy}
           />
@@ -300,7 +301,7 @@ export function SpecimenModal({
       {...({ closedby: "any" } as Record<string, string>)}
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {copiedWhich === "prompt" ? t.copiedPrompt : copiedWhich === "skill" ? t.copiedSkill : ""}
+        {copiedWhich === "prompt" ? t.copiedPrompt : copiedWhich === "code" ? t.copiedCode : ""}
       </span>
 
       <div
