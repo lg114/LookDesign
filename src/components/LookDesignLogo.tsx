@@ -4,13 +4,9 @@ import React, { useEffect, useRef } from "react";
 
 export function LookDesignLogo({
   interactive = true,
-  size = "md",
-  collapsed = false,
   blinkTrigger = 0,
 }: {
   interactive?: boolean;
-  size?: "md" | "sm";
-  collapsed?: boolean;
   blinkTrigger?: number;
 }) {
   const eyesRef = useRef<SVGSVGElement | null>(null);
@@ -53,35 +49,25 @@ export function LookDesignLogo({
     return () => { window.removeEventListener("pointermove", onMove); if (rafId) cancelAnimationFrame(rafId); };
   }, [interactive]);
 
-  const sm = size === "sm";
-
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex items-center leading-none text-[var(--ink-primary)] select-none sm:items-baseline ${
-        sm ? "text-[14px] font-bold tracking-[-0.025em]" : "text-[18px] font-bold tracking-[-0.03em]"
-      }`}
+      className="inline-flex items-center text-[18px] leading-none font-bold tracking-[-0.03em] text-ink select-none sm:items-baseline"
     >
-      {!collapsed ? <span className="hidden sm:inline">L</span> : null}
+      <span className="hidden sm:inline">L</span>
       <svg
         ref={eyesRef}
         viewBox="0 0 22.5 11"
         fill="none"
         aria-hidden="true"
-        className={`inline-block overflow-visible ${
-          collapsed
-            ? "h-[14.7px] w-[30px]"
-            : sm
-              ? "h-[12.2px] w-[25px] sm:mx-[0.5px] sm:h-[8.6px] sm:w-[17.5px] sm:translate-y-[0.4px]"
-              : "h-[14.7px] w-[30px] sm:mx-[0.5px] sm:h-[11px] sm:w-[22.5px] sm:translate-y-[0.5px]"
-        }`}
+        className="inline-block h-[14.7px] w-[30px] overflow-visible sm:mx-[0.5px] sm:h-[11px] sm:w-[22.5px] sm:translate-y-[0.5px]"
       >
         <circle cx="5.4" cy="5.5" r="4.275" stroke="currentColor" strokeWidth="2.05" />
         <circle ref={leftPupilRef} cx="6.45" cy="5.5" r="1.55" fill="currentColor" />
         <circle cx="17.1" cy="5.5" r="4.275" stroke="currentColor" strokeWidth="2.05" />
-        <circle ref={rightPupilRef} cx="18.15" cy="5.5" r="1.55" fill="var(--accent-cobalt)" />
+        <circle ref={rightPupilRef} cx="18.15" cy="5.5" r="1.55" fill="var(--accent-brand)" />
       </svg>
-      {!collapsed ? <span className="hidden sm:inline">kDesign</span> : null}
+      <span className="hidden sm:inline">kDesign</span>
     </span>
   );
 }

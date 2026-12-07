@@ -99,7 +99,7 @@ export function OverlayScrollbar({ scrollRef, insetY = 6 }: { scrollRef: React.R
           window.addEventListener("pointerup", endDrag);
           window.addEventListener("pointercancel", endDrag);
         }}
-        className={`rounded-full transition-[width,background-color] duration-150 motion-reduce:transition-none ${active ? "w-[7px] bg-[var(--ink-secondary)]" : "w-[5px] bg-[var(--scrollbar-thumb)] hover:w-[7px] hover:bg-[var(--scrollbar-thumb-hover)]"}`}
+        className={`rounded-full transition-[width,background-color] duration-150 motion-reduce:transition-none ${active ? "w-[7px] bg-ink-secondary" : "w-[5px] bg-ink-muted/55 hover:w-[7px] hover:bg-ink-secondary/80"}`}
         style={active ? { willChange: "transform" } : undefined}
       />
     </div>

@@ -259,13 +259,4 @@ export function ThemeEclipseCard() {
     </div>
   );
 }`,
-  skillMd: `# Theme Eclipse Toggle
-
-## When to Use
-- Dark/light mode switchers needing a continuous geometric SVG sun-moon eclipse morph paired with a zero-bleed bidirectional outward circular reveal.
-
-## Visual & Motion Tokens
-- **Flat Neutral Palette**: Dark \`#141414\` canvas / \`#0C0C0C\` button / \`#FAFAFA\` icon / \`rgba(255,255,255,0.10)\` ring; Light \`#EAEAEA\` canvas / \`#FFFFFF\` button / \`#111111\` icon / \`rgba(0,0,0,0.08)\` ring.
-- **Eclipse SVG (\`24×24\`)**: Mask circle \`(16.8, 7.2, r=6.2)\` translates \`(0,0) ↔ (10px,-10px)\`, central disc \`r=7.4\` scales \`1 ↔ 0.58\`, whole SVG rotates \`-16deg ↔ 0deg\` over \`520ms cubic-bezier(0.22, 1, 0.36, 1)\`, and 8 radial rays bloom with \`60–100ms\` stagger.
-- **Zero-Bleed Bidirectional Outward Reveal**: Single SVG overlay (\`viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"\`): grows a \`#EAEAEA\` circle (\`r=76\`, \`scale(0→1)\`, \`540ms\`) on Dark → Light, and erases \`#EAEAEA\` via a growing black circular \`<mask>\` on Light → Dark so a light layer never sits beneath dark rounded corners.`,
 };

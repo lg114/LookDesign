@@ -192,16 +192,16 @@ export function LookDesignApp() {
   const activeTabItem = FILTER_ITEMS.find((item) => item.id === category) ?? FILTER_ITEMS[0];
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-[var(--bg-void)] text-[var(--ink-primary)]">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
       <a
         href="#specimen-bench-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[80] focus:rounded-[6px] focus:bg-[var(--bg-elevated)] focus:px-3 focus:py-1.5 focus:text-[0.8125rem] focus:font-medium focus:text-[var(--ink-primary)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[80] focus:rounded-nav focus:bg-card-hover focus:px-3 focus:py-1.5 focus:text-[0.8125rem] focus:font-medium focus:text-ink"
       >
         {t.skipToContent}
       </a>
 
       {/* Unified Monochrome Top Header */}
-      <header ref={headerRef} className={`site-header relative z-20 shrink-0 bg-[var(--bg-void)] ${isWideNav ? "is-wide" : ""}`}>
+      <header ref={headerRef} className={`site-header relative z-20 shrink-0 bg-canvas ${isWideNav ? "is-wide" : ""}`}>
         <div
           ref={headerInnerRef}
           className="header-inner flex h-16 w-full items-center justify-between gap-6 px-4 sm:px-6 md:px-8 lg:px-10"
@@ -210,9 +210,9 @@ export function LookDesignApp() {
             type="button"
             onClick={() => handleCategoryChange("all")}
             aria-label="LookDesign"
-            className="inline-flex cursor-pointer items-center rounded-[8px] py-1 transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-90"
+            className="inline-flex cursor-pointer items-center rounded-nav py-1 transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-90"
           >
-            <LookDesignLogo interactive size="md" blinkTrigger={blinkTrigger} />
+            <LookDesignLogo interactive blinkTrigger={blinkTrigger} />
           </button>
 
           <nav ref={navRef} aria-label={t.categoryFilterLabel}>
@@ -227,11 +227,11 @@ export function LookDesignApp() {
                   setPopoverOpen((prev) => !prev);
                 }
               }}
-              className="nav-menu-trigger inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] bg-white/[0.08] pl-3 pr-2.5 text-[0.84375rem] font-medium text-[var(--ink-primary)] transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-white/[0.12] enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
+              className="nav-menu-trigger inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-nav bg-control pl-3 pr-2.5 text-[0.84375rem] font-medium text-ink transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-control-hover enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
             >
               <span>{t[activeTabItem.msgKey]}</span>
               <ChevronDown
-                className={`h-3.5 w-3.5 text-[var(--ink-secondary)] transition-transform duration-150 motion-reduce:transition-none ${popoverOpen ? "rotate-180" : ""}`}
+                className={`h-3.5 w-3.5 text-ink-secondary transition-transform duration-150 motion-reduce:transition-none ${popoverOpen ? "rotate-180" : ""}`}
                 strokeWidth={1.8}
                 aria-hidden="true"
               />
@@ -252,10 +252,10 @@ export function LookDesignApp() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleCategoryChange(id)}
-                      className={`inline-flex h-8 w-full cursor-pointer items-center rounded-[8px] px-3.5 text-[0.84375rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 ${
+                      className={`inline-flex h-8 w-full cursor-pointer items-center rounded-nav px-3.5 text-[0.84375rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 ${
                         active
-                          ? "bg-white/[0.11] text-[var(--ink-primary)]"
-                          : "text-[var(--ink-secondary)] [@media(hover:hover)]:hover:bg-white/[0.05] [@media(hover:hover)]:hover:text-[var(--ink-primary)]"
+                          ? "bg-control-hover text-ink"
+                          : "text-ink-secondary [@media(hover:hover)]:hover:bg-control [@media(hover:hover)]:hover:text-ink"
                       }`}
                     >
                       <span>{label}</span>
@@ -275,7 +275,7 @@ export function LookDesignApp() {
           tabIndex={0}
           role="region"
           aria-label={t.benchLabel}
-          className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-cobalt)]"
+          className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
         >
           <main
             id="specimen-bench-main"
@@ -289,7 +289,7 @@ export function LookDesignApp() {
 
             {filteredSpecimens.length === 0 ? (
               <div className="flex min-h-[56vh] flex-col items-center justify-center text-center select-none">
-                <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-white/55">
+                <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-ink-secondary">
                   {SPECIMENS.length === 0 ? t.emptyArchiveTitle : t.emptyCategoryTitle(t[activeTabItem.msgKey])}
                 </p>
 
@@ -297,10 +297,10 @@ export function LookDesignApp() {
                   <button
                     type="button"
                     onClick={() => handleCategoryChange("all")}
-                    className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.06] px-4 text-[0.8125rem] font-medium text-white/80 transition-[background-color,color,transform] duration-150 ease-out hover:bg-white/[0.11] hover:text-white active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
+                    className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-control px-4 text-[0.8125rem] font-medium text-ink-body transition-[background-color,color,transform] duration-150 ease-out hover:bg-control-hover hover:text-ink active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
                   >
                     <ArrowLeft
-                      className="h-3.5 w-3.5 shrink-0 text-white/45 transition-[color,transform] duration-150 ease-out group-hover/back:-translate-x-0.5 group-hover/back:text-white"
+                      className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-[color,transform] duration-150 ease-out group-hover/back:-translate-x-0.5 group-hover/back:text-ink"
                       strokeWidth={1.85}
                       aria-hidden="true"
                     />

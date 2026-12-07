@@ -64,16 +64,13 @@ const SpecimenCard = memo(function SpecimenCard({
       if (loadingWhich) return;
 
       const cached = getCachedSpecimenDocs(specimen.visualId);
-      let text =
-        which === "prompt"
-          ? (cached?.prompt ?? specimen.prompt)
-          : (cached?.code ?? specimen.code ?? cached?.skillMd ?? specimen.skillMd);
+      let text = which === "prompt" ? cached?.prompt : cached?.code;
 
       if (!text && specimen.hasDocs) {
         setLoadingWhich(which);
         try {
           const docs = await loadSpecimenDocs(specimen);
-          text = which === "prompt" ? docs?.prompt : (docs?.code ?? docs?.skillMd);
+          text = which === "prompt" ? docs?.prompt : docs?.code;
         } finally {
           setLoadingWhich(null);
         }
@@ -90,20 +87,20 @@ const SpecimenCard = memo(function SpecimenCard({
   );
 
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
-  const hasExport = Boolean(specimen.hasDocs || specimen.prompt || specimen.code || specimen.skillMd);
+  const hasExport = Boolean(specimen.hasDocs);
 
   return (
     <article
       ref={articleRef}
       onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
-      className="bench-vt-card specimen-bento-item specimen-box group isolate flex flex-col overflow-hidden rounded-[20px] bg-[#141414] transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-[#181818] motion-reduce:transition-none"
+      className="bench-vt-card specimen-bento-item specimen-box group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
       style={{ viewTransitionName: `bench-card-${specimen.id}` }}
     >
       {/* Full-Bleed Top Interactive Stage (Zero Inner Frame / Zero Inner Radius) */}
       <div
         data-specimen-media
-        className="specimen-media-frame relative isolate w-full overflow-hidden rounded-t-[20px]"
+        className="specimen-media-frame relative isolate w-full overflow-hidden rounded-t-card"
       >
         <div className="h-full w-full">
           <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive />
@@ -113,7 +110,7 @@ const SpecimenCard = memo(function SpecimenCard({
       {/* Integrated Card Footer & Bottom Export Bar */}
       <div className="flex flex-col px-3 pt-2.5 pb-3">
         <div className="flex items-center justify-between gap-2 px-1 pb-2.5">
-          <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+          <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink">
             {title}
           </h2>
 
@@ -125,8 +122,8 @@ const SpecimenCard = memo(function SpecimenCard({
             }}
             aria-label={t.likeSpecimen(title)}
             aria-pressed={liked}
-            className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
-              liked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
+            className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-nav transition-[color,background-color,transform] duration-150 ease-out hover:bg-control enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+              liked ? "text-liked" : "text-ink-muted hover:text-liked"
             }`}
           >
             <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
@@ -151,18 +148,18 @@ const SpecimenCard = memo(function SpecimenCard({
                   data-testid={`card-copy-${which}-${specimen.slug}`}
                   disabled={isLoading}
                   onClick={(e) => void handleQuickCopy(which, e)}
-                  className={`group/btn inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-[0.78125rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
+                  className={`group/btn inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 text-[0.78125rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
                     isCopied
-                      ? "bg-[#22c55e]/[0.16] text-[#4ade80]"
-                      : "bg-white/[0.05] text-[var(--ink-body)] hover:bg-white/[0.1] hover:text-[var(--ink-primary)]"
+                      ? "bg-copied-surface text-copied"
+                      : "bg-control text-ink-body hover:bg-control-hover hover:text-ink"
                   }`}
                 >
                   {isCopied ? (
                     <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                   ) : which === "prompt" ? (
-                    <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
+                    <Terminal className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-colors duration-150 group-hover/btn:text-ink" strokeWidth={1.85} aria-hidden="true" />
                   ) : (
-                    <Code2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
+                    <Code2 className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-colors duration-150 group-hover/btn:text-ink" strokeWidth={1.85} aria-hidden="true" />
                   )}
                   <span className="truncate">{label}</span>
                 </button>

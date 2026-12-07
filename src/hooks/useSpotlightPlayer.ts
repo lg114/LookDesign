@@ -114,6 +114,5 @@ export function useSpotlightPlayer({
     }, []),
     onCardEnter: useCallback((id: string) => { if (!isTouch) { graceUntil.current = performance.now() + 2000; setHoveredId(id); } }, [isTouch]),
     onCardLeave: useCallback((id: string) => { if (!isTouch) { graceUntil.current = performance.now() + 2000; setHoveredId((p) => (p === id ? null : p)); } }, [isTouch]),
-    getCardElement: useCallback((id: string) => cards.current.get(id) ?? null, []),
   };
 }

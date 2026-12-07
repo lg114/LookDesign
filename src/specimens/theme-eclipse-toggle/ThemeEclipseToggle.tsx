@@ -15,7 +15,6 @@ interface ThemeState {
 export function ThemeEclipseToggle({
   interactive = false,
   playing = false,
-  compact = false,
 }: SpecimenComponentProps) {
   const [state, setState] = useState<ThemeState>({
     isLight: false,
@@ -76,12 +75,12 @@ export function ThemeEclipseToggle({
     };
   }, [runAutoDemo, userTookControl, setMode, toggle]);
 
-  const iconSvg = (sizeClass: string) => (
+  const eclipseIcon = (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
-      className={`${sizeClass} overflow-visible`}
+      className="h-[22px] w-[22px] overflow-visible"
       style={{
         transform: isLight ? "rotate(0deg)" : "rotate(-16deg)",
         transition: "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -140,16 +139,6 @@ export function ThemeEclipseToggle({
       </g>
     </svg>
   );
-
-  if (compact) {
-    return (
-      <div className="relative flex h-full w-full items-center justify-center overflow-hidden select-none">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0C0C0C] text-[#FAFAFA] ring-1 ring-white/10">
-          {iconSvg("h-4 w-4")}
-        </span>
-      </div>
-    );
-  }
 
   return (
     <div className="relative isolate flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] select-none">
@@ -230,7 +219,7 @@ export function ThemeEclipseToggle({
             : "0 0 0 1px rgba(255, 255, 255, 0.10)",
         }}
       >
-        {iconSvg("h-[22px] w-[22px]")}
+        {eclipseIcon}
       </button>
     </div>
   );

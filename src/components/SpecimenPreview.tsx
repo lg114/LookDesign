@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import type { Specimen, SpecimenComponentProps, SpecimenVisualId } from "@/data/specimens";
 import type { Locale } from "@/lib/i18n";
 
-const loading = () => <div className="h-full w-full bg-[var(--bg-surface)]" aria-hidden="true" />;
+const loading = () => <div className="h-full w-full bg-card" aria-hidden="true" />;
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": dynamic(() => import("@/specimens/tactile-ratchet-stepper/TactileRatchetStepper").then((m) => m.TactileRatchetStepper), { loading }),
@@ -14,21 +14,15 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
 
 export function SpecimenPreview({
   specimen,
-  locale = "zh-CN",
+  locale = "en-US",
   playing,
   interactive = true,
-  params,
-  large = false,
-  compact = false,
 }: {
   specimen: Specimen;
   locale?: Locale;
   playing: boolean;
   interactive?: boolean;
-  params?: Record<string, number>;
-  large?: boolean;
-  compact?: boolean;
 }) {
   const Component = SPECIMEN_COMPONENTS[specimen.visualId];
-  return <Component locale={locale} playing={playing} interactive={interactive && !compact} params={params} large={large} compact={compact} />;
+  return <Component locale={locale} playing={playing} interactive={interactive} />;
 }

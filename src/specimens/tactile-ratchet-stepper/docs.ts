@@ -459,18 +459,4 @@ export function TactileStepper({
     </div>
   );
 }`,
-  skillMd: `# Tactile Number Stepper
-
-## When to Use
-- Any dark-mode numeric input, quantity selector, quota picker, or compact studio control needing crisp \`±1\` taps and fluid horizontal scrubbing with flat monochrome restraint.
-
-## Visual & Material Tokens
-- **Flat Neutral Palette (\`R = G = B\`, Zero Red/Blue)**: Outer pill track \`208×52px\` \`rounded-full p-[4px] bg-[#0C0C0C]\` with an even \`1px\` ring (\`0 0 0 1px rgba(255,255,255,0.08)\` idle, \`0.14\` engaged, \`0.22\` on boundary recoil) and \`focus-visible:outline-white/40\`.
-- **± Buttons**: \`52×44px\` \`rounded-full\` with \`17×17px\` \`strokeWidth={1.65}\` icons using opacity hierarchy: \`text-white/45\` idle (\`hover:text-white/90 hover:bg-white/[0.035]\`), \`text-white\` active/dragging (\`bg-white/[0.06]\`), \`text-white/[0.22]\` at min/max (no hover halo), \`text-white/40\` during boundary recoil.
-- **Flat Smooth Capsule Thumb**: \`h-[44px] min-w-[70px] px-4 rounded-full\` (\`touch-action: none\`), uniform \`#1E1E1E\` idle → \`#262626\` engaged with \`0 0 0 1px rgba(255,255,255,0.07)\` → \`0.14\` (no vertical gradient, no top specular inset, no drop shadow).
-- **Typography**: Luminous white \`#FAFAFA\` \`tabular-nums\` (\`21px font-medium leading-none tracking-[-0.025em]\`) in \`14×30px\` slots with \`ratchet-in ... backwards\` (releases GPU compositing when settled); digit wrapper eases \`digits.length * 14px\` over \`220ms cubic-bezier(0.22, 1, 0.36, 1)\`.
-
-## Physics & Rolling Number Grammar
-- **Rubber-band Drag**: Capture pointer on \`pointerdown\`, prime \`lastRatchetTs = now - 160\`, clamp \`dt <= 0.032s\`, map \`dx\` via \`rubber = sign(dx) * 28 * |dx| / (|dx| + 32 * resistance)\` with fast chase (\`dt * 28\`) and \`16%\` coupled track pull. Beyond \`10px\` deadzone, step every \`(320 - min(1, (|dx| - 10) / 86)^1.3 * 255) / rate\` ms.
-- **Spring Snap-back & Boundary Recoil**: 2nd-order thumb spring (\`stiffness = 300\`, \`ratio = 0.58 + ((k - 140) / 320) * 0.2\`), track spring \`0.9 * k\` (\`ratio = 0.78\`), step impulses (\`shellVel += dir * 30\`, \`tickVel += 1.8\`), glyph avoidance (\`pullPx / 28\`, opposing opacity \`1 - pull * 0.45\`, active nudge \`±1.8px\` & \`scale(1 - pull * 0.08)\`), and neutral boundary shake \`sin(t * 48) * exp(-t * 12) * 5 * dir\` over \`0.34s\`.`,
 };

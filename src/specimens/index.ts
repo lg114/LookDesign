@@ -1,28 +1,22 @@
 import { meta as tactileRatchetStepperMeta } from "@/specimens/tactile-ratchet-stepper/meta";
 import { meta as themeEclipseToggleMeta } from "@/specimens/theme-eclipse-toggle/meta";
-import {
-  hasAlignFirstProtocol,
-  type DesignTokenSwatch,
-  type Specimen,
-  type SpecimenComponentProps,
-  type SpecimenControl,
-  type SpecimenDocs,
-  type SpecimenVisualId,
+import type {
+  Specimen,
+  SpecimenComponentProps,
+  SpecimenDocs,
+  SpecimenVisualId,
 } from "@/specimens/types";
 
-export {
-  hasAlignFirstProtocol,
-  type DesignTokenSwatch,
-  type Specimen,
-  type SpecimenComponentProps,
-  type SpecimenControl,
-  type SpecimenDocs,
-  type SpecimenVisualId,
+export type {
+  Specimen,
+  SpecimenComponentProps,
+  SpecimenDocs,
+  SpecimenVisualId,
 };
 
 /**
  * Lightweight catalog shipped in the initial bench bundle.
- * Heavy Prompt / SKILL.md bodies live in per-specimen `docs.ts` chunks loaded on demand.
+ * Heavy Prompt / Code payloads live in per-specimen `docs.ts` chunks loaded on demand.
  */
 export const SPECIMENS: Specimen[] = [
   tactileRatchetStepperMeta,
@@ -36,27 +30,14 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
 
-export function getSpecimenBySlug(slug: string): Specimen | undefined {
-  return SPECIMENS.find((item) => item.slug === slug || item.id === slug);
-}
-
 export function getCachedSpecimenDocs(visualId: SpecimenVisualId): SpecimenDocs | null {
   return docsCache.get(visualId) ?? null;
 }
 
-/** Lazy-loads and caches a specimen's Prompt + SKILL.md chunk on demand. */
+/** Lazy-loads and caches a specimen's Prompt + Code chunk on demand. */
 export async function loadSpecimenDocs(specimen: Specimen): Promise<SpecimenDocs | null> {
   const cached = docsCache.get(specimen.visualId);
   if (cached) return cached;
-
-  if (specimen.prompt || specimen.skillMd) {
-    const inlineDocs: SpecimenDocs = {
-      prompt: specimen.prompt,
-      skillMd: specimen.skillMd,
-    };
-    docsCache.set(specimen.visualId, inlineDocs);
-    return inlineDocs;
-  }
 
   const loader = DOC_LOADERS[specimen.visualId];
   if (!loader) return null;
