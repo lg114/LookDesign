@@ -220,7 +220,6 @@ export function SpecimenModal({
   const intro = isZh ? specimen.introZh : specimen.introEn;
   const notes = isZh ? specimen.designNotesZh : specimen.designNotesEn;
   const headingId = `specimen-modal-title-${specimen.id}`;
-  const isPhone = specimen.deviceFrame === "iphone";
 
   const actionControls = (
     <div className="flex shrink-0 items-center gap-1">
@@ -249,7 +248,7 @@ export function SpecimenModal({
   const specimenSheetBody = (
     <div className="flex flex-col gap-5">
       {intro ? (
-        <p data-testid="skill-intro" className="text-[0.875rem] leading-[1.64] text-[#D4D4D8]">
+        <p data-testid="skill-intro" className="text-[0.875rem] leading-[1.64] text-[var(--ink-body)]">
           {renderRichInline(intro, false)}
         </p>
       ) : null}
@@ -322,7 +321,7 @@ export function SpecimenModal({
                 ? "transform 220ms cubic-bezier(0.32,0,0.2,1), opacity 170ms ease"
                 : "none",
           willChange: phase === "entering" || phase === "closing" ? "transform, opacity" : "auto",
-          backgroundColor: "#121214",
+          backgroundColor: "#121212",
           border: metrics.isStacked ? "0px solid transparent" : `1px solid ${chromeVisible ? "rgba(255, 255, 255, 0.11)" : "rgba(255, 255, 255, 0.2)"}`,
           boxShadow: !metrics.isStacked && chromeVisible ? "0 36px 104px rgba(0, 0, 0, 0.78)" : "none",
           opacity: phase === "closing" || (fadeOnly && !chromeVisible) ? 0 : 1,
@@ -331,7 +330,7 @@ export function SpecimenModal({
         {metrics.isStacked ? (
           <>
             <header
-              className="relative z-20 flex min-h-[54px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#121214] px-4 py-2 transition-opacity duration-200"
+              className="relative z-20 flex min-h-[54px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#121212] px-4 py-2 transition-opacity duration-200"
               style={{ opacity: chromeVisible ? 1 : 0, pointerEvents: chromeVisible ? "auto" : "none" }}
             >
               <h1
@@ -351,8 +350,8 @@ export function SpecimenModal({
                 <div className="p-2.5">
                   <div
                     data-testid="front-media-stage"
-                    className={`relative w-full overflow-hidden rounded-[14px] ring-1 ring-white/[0.06] ${isPhone ? "h-[580px]" : "h-[460px]"}`}
-                    style={{ background: specimen.stageBackdrop ?? "#121214" }}
+                    className="relative h-[420px] w-full overflow-hidden rounded-[14px] ring-1 ring-white/[0.06]"
+                    style={{ background: specimen.stageBackdrop ?? "#0E0E0E" }}
                   >
                     <SpecimenPreview
                       specimen={specimen}
@@ -365,7 +364,7 @@ export function SpecimenModal({
                 </div>
                 <aside
                   data-testid="specimen-sheet"
-                  className="bg-[#121214] px-5 pt-3 pb-8 text-[var(--ink-primary)]"
+                  className="bg-[#121212] px-5 pt-3 pb-8 text-[var(--ink-primary)]"
                 >
                   {specimenSheetBody}
                 </aside>
@@ -380,7 +379,7 @@ export function SpecimenModal({
               <div
                 data-testid="front-media-stage"
                 className="relative h-full w-full overflow-hidden rounded-[14px] ring-1 ring-white/[0.06]"
-                style={{ background: specimen.stageBackdrop ?? "#121214" }}
+                style={{ background: specimen.stageBackdrop ?? "#121212" }}
               >
                 <SpecimenPreview
                   specimen={specimen}
@@ -395,7 +394,7 @@ export function SpecimenModal({
             {/* Right Integrated Specimen Sheet (Title + Notes + Unified AI Export + Shortcuts) */}
             <aside
               data-testid="specimen-sheet"
-              className="relative flex h-full shrink-0 flex-col overflow-hidden bg-[#121214] text-[var(--ink-primary)] transition-opacity duration-200"
+              className="relative flex h-full shrink-0 flex-col overflow-hidden bg-[#121212] text-[var(--ink-primary)] transition-opacity duration-200"
               style={{
                 width: `${metrics.sheetWidth}px`,
                 opacity: chromeVisible ? 1 : 0,

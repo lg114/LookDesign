@@ -6,14 +6,14 @@ export const meta: Specimen = {
   visualId: "bilingual-text-morph",
   titleZh: "多语言平滑切换过渡",
   titleEn: "Multilingual Text Morph",
-  subtitleZh: "动效 · 多语言桌面端产品工作台",
-  subtitleEn: "Animation · Multilingual web workspace",
+  subtitleZh: "动效 · 多语言平滑变形",
+  subtitleEn: "Animation · Multilingual text morph",
   introZh:
-    "在全幅桌面多语言工作台中，让导航、主标题、按钮与词条在四种语言间平滑伸缩且基线零抖动。",
+    "跨语言文字与按钮宽度平滑过渡：在中文、EN、日本語、FR 间切换时基线精确锁定，零布局抖动。",
   introEn:
-    "An edge-to-edge multilingual workspace where nav links, headlines, CTAs, and live copy tokens morph smoothly with zero baseline shift.",
-  deviceFrame: "browser",
-  stageBackdrop: "radial-gradient(ellipse at 50% 0%, #171A21 0%, #0C0C0E 72%)",
+    "Fluid cross-script text and button width morphing across ZH, EN, JA, and FR with locked baselines and zero layout shift.",
+  deviceFrame: "stage",
+  stageBackdrop: "#0E0E0E",
   designNotesZh: [
     "任意语种伸缩：离流预测量每种语言真实宽度并显式过渡 width，相邻控件自然让位。",
     "基线精确锁定：仅活跃语种保留 relative 占位，其余全部 absolute 叠放不推偏中心。",

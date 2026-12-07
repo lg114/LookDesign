@@ -186,412 +186,83 @@ dialog.look-dialog[open] {
 .specimen-bento {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 36px;
+  gap: 18px;
 }
 
 .specimen-media-frame {
   container: card / inline-size;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 4 / 3.9;
 }
 
-.specimen-media-frame[data-frame="iphone"] {
-  width: 100%;
-  aspect-ratio: auto;
-  height: clamp(500px, 118cqi, 590px);
+/* Pure dark tactile stepper sizing inside bench cards */
+.stepper-pure-shell {
+  --pure-digit-w: clamp(11px, 3.2cqi, 14px);
+  height: clamp(44px, 12.8cqi, 54px);
+  width: clamp(158px, 46cqi, 198px);
+  padding: clamp(3px, 0.9cqi, 4px);
 }
 
-.specimen-media-frame[data-frame="browser"] {
-  width: 100%;
-  aspect-ratio: auto;
-  min-height: 460px;
-}
-
-/* ==========================================================================
-   Minimalist Misty Seascape Backdrop (for iPhone Specimen Card & Modal)
-   ========================================================================== */
-.iphone-studio-backdrop {
-  background-color: #dce4ef;
-}
-
-/* ==========================================================================
-   1:1 Reference Matte-Black iPhone Frame (328×691, single-element uniform border)
-   ========================================================================== */
-.iphone-chassis {
-  container: phone / inline-size;
-}
-
-.iphone-screen {
-  border: clamp(6.5px, 2.75cqi, 9.5px) solid #0a0a0b;
-  border-radius: clamp(38px, 15.6cqi, 52px);
-}
-
-.iphone-statusbar {
-  padding: clamp(6px, 2.45cqi, 9px) clamp(8px, 3cqi, 12px) clamp(4px, 1.5cqi, 6px);
-}
-
-.iphone-island {
-  height: clamp(19px, 7.95cqi, 28px);
-  width: clamp(68px, 27.5cqi, 96px);
-}
-
-.iphone-status-time {
-  font-size: clamp(10.5px, 4.1cqi, 14px);
-  line-height: 1;
-}
-
-.iphone-status-icons {
-  gap: clamp(3.5px, 1.45cqi, 5.5px);
-}
-
-.iphone-icon-signal {
-  height: clamp(8px, 3.2cqi, 11px);
-  width: auto;
-}
-
-.iphone-icon-wifi {
-  height: clamp(8.4px, 3.3cqi, 11.2px);
-  width: auto;
-}
-
-.iphone-icon-battery {
-  height: clamp(8.6px, 3.4cqi, 11.5px);
-  width: auto;
-}
-
-.iphone-home-wrap {
-  padding-top: clamp(5px, 1.8cqi, 7px);
-  padding-bottom: clamp(6px, 2.2cqi, 8.5px);
-}
-
-.iphone-home-bar {
-  height: clamp(3.5px, 1.25cqi, 4.5px);
-  width: 36%;
-}
-
-/* ==========================================================================
-   8-Cup Bouncy Water-Fill UI & Hero Tactile Stepper (phone container cqi)
-   ========================================================================== */
-.ios-cups-screen {
-  padding: clamp(10px, 4.2cqi, 16px) clamp(14px, 6cqi, 22px) clamp(18px, 7.5cqi, 28px);
-}
-
-.ios-cups-title {
-  font-size: clamp(18px, 7.4cqi, 25px);
-  line-height: 1.15;
-}
-
-.ios-cups-counter {
-  font-size: clamp(11.5px, 4.4cqi, 15px);
-  line-height: 1.2;
-}
-
-.ios-cups-grid {
-  gap: clamp(14px, 6cqi, 24px) clamp(8px, 3.4cqi, 14px);
-  padding-block: clamp(12px, 5cqi, 20px);
-}
-
-.ios-cup-item {
-  width: clamp(38px, 15.8cqi, 56px);
-  height: clamp(46px, 19.2cqi, 68px);
-  transform-origin: center bottom;
-}
-
-.cup-water-fill {
-  transform: translateY(54px);
-  opacity: 0;
-  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
-}
-
-.cup-filled .cup-water-fill {
-  transform: translateY(0px);
-  opacity: 1;
-}
-
-@keyframes cup-q-bounce {
-  0% {
-    transform: translateY(0) scale(1, 1);
-  }
-  26% {
-    transform: translateY(4%) scale(1.13, 0.86);
-  }
-  54% {
-    transform: translateY(-6%) scale(0.92, 1.12);
-  }
-  76% {
-    transform: translateY(1.5%) scale(1.04, 0.96);
-  }
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-}
-
-.cup-filled {
-  animation: cup-q-bounce 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cup-filled {
-    animation: none !important;
-  }
-  .cup-water-fill {
-    transition: none !important;
-  }
-}
-
-.ios-cups-stepper-track {
-  background: rgba(118, 118, 128, 0.13);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
-}
-
-.ios-cups-stepper-wrap {
-  padding-bottom: clamp(4px, 2cqi, 10px);
-}
-
-.ios-stepper-shell {
-  --ios-digit-w: clamp(12.5px, 5cqi, 17px);
-  height: clamp(44px, 18.2cqi, 60px);
-  width: clamp(154px, 68cqi, 214px);
-  padding: clamp(3px, 1.3cqi, 4.5px);
-}
-
-.ios-stepper-btn {
+.stepper-pure-btn {
   height: 100%;
-  width: clamp(40px, 16.6cqi, 54px);
+  width: clamp(40px, 11.8cqi, 52px);
 }
 
-.ios-stepper-icon {
-  height: clamp(14px, 5.8cqi, 19.5px);
-  width: clamp(14px, 5.8cqi, 19.5px);
+.stepper-pure-icon {
+  height: clamp(14px, 4.1cqi, 18px);
+  width: clamp(14px, 4.1cqi, 18px);
 }
 
-.ios-stepper-thumb {
+.stepper-pure-thumb {
   height: 100%;
-  min-width: clamp(54px, 22.5cqi, 74px);
-  padding-inline: clamp(9px, 3.8cqi, 16px);
+  min-width: clamp(54px, 16cqi, 68px);
+  padding-inline: clamp(10px, 3cqi, 14px);
 }
 
-.ios-stepper-digit {
-  height: calc(var(--ios-digit-w) * 2.02);
-  width: var(--ios-digit-w);
-  font-size: calc(var(--ios-digit-w) * 1.48);
+.stepper-pure-digit {
+  height: calc(var(--pure-digit-w) * 2.15);
+  width: var(--pure-digit-w);
+  font-size: calc(var(--pure-digit-w) * 1.52);
 }
 
-/* ==========================================================================
-   macOS Browser Window & Multilingual Workspace (full-bleed, container-scaled)
-   ========================================================================== */
-.browser-window-frame {
-  container: browser / inline-size;
-}
-
-.browser-chrome-bar {
-  padding: clamp(7px, 1.1cqi, 11px) clamp(11px, 1.8cqi, 16px);
-}
-
-.browser-dot {
-  height: clamp(8px, 1.15cqi, 10.5px);
-  width: clamp(8px, 1.15cqi, 10.5px);
-  border-radius: 9999px;
-}
-
-.browser-url-pill {
-  padding: clamp(3px, 0.45cqi, 4.5px) clamp(10px, 2.2cqi, 22px);
-  font-size: clamp(10px, 1.3cqi, 12px);
+/* Pure dark multilingual morph sizing inside bench cards */
+.morph-pure-toggle {
+  padding: clamp(3.5px, 1.1cqi, 5.5px) clamp(8px, 2.4cqi, 12px);
+  font-size: clamp(10px, 2.9cqi, 12px);
   line-height: 1.25;
 }
 
-.browser-live-pill {
-  padding: clamp(2px, 0.35cqi, 3.5px) clamp(7px, 1.1cqi, 10px);
-  font-size: clamp(9.5px, 1.2cqi, 11px);
-  line-height: 1.2;
+.morph-pure-h1 {
+  font-size: clamp(18px, 5.8cqi, 25px);
+  line-height: 1.22;
 }
 
-.browser-nav-wide {
-  display: none;
-}
-
-@container browser (min-width: 460px) {
-  .browser-nav-wide {
-    display: flex;
-  }
-}
-
-.bilingual-card-header {
-  padding: clamp(8px, 1.35cqi, 13px) clamp(14px, 2.6cqi, 26px);
-  gap: clamp(8px, 1.6cqi, 16px);
-}
-
-.bilingual-card-meta {
-  font-size: clamp(11px, 1.45cqi, 13.5px);
-  line-height: 1.3;
-}
-
-.bilingual-card-dot {
-  height: clamp(16px, 2.1cqi, 20px);
-  width: clamp(16px, 2.1cqi, 20px);
-}
-
-.bilingual-body-stack {
-  padding: clamp(14px, 2.8cqi, 26px) clamp(14px, 3.4cqi, 36px) clamp(12px, 2.2cqi, 22px);
-  gap: clamp(14px, 2.4cqi, 24px);
-}
-
-.bilingual-card-hero {
-  gap: clamp(6px, 1.15cqi, 11px);
-}
-
-.bilingual-card-eyebrow {
-  padding: clamp(3px, 0.5cqi, 4.5px) clamp(9px, 1.4cqi, 13px);
-  font-size: clamp(10px, 1.3cqi, 12px);
-  line-height: 1.3;
-}
-
-.bilingual-card-h1 {
-  font-size: clamp(17px, 3.2cqi, 30px);
-  line-height: 1.18;
-}
-
-.bilingual-card-sub {
-  font-size: clamp(11px, 1.55cqi, 14px);
+.morph-pure-sub {
+  font-size: clamp(10.5px, 3.1cqi, 13px);
   line-height: 1.4;
 }
 
-.bilingual-card-nav {
-  gap: clamp(8px, 1.8cqi, 20px);
-}
-
-.bilingual-card-pill {
-  padding: clamp(6px, 0.95cqi, 9px) clamp(13px, 2cqi, 20px);
-  line-height: 1.35;
-}
-
-.bilingual-card-label {
-  font-size: clamp(11px, 1.45cqi, 13.5px);
-  line-height: 1.35;
-}
-
-.bilingual-card-toggle {
-  padding: clamp(3px, 0.5cqi, 5px) clamp(7px, 1.15cqi, 11px);
-  font-size: clamp(10px, 1.3cqi, 12px);
-  line-height: 1.25;
-}
-
-.bilingual-workspace-wrap {
-  max-width: 720px;
-  width: 100%;
-  margin-inline: auto;
-}
-
-.bilingual-ws-header {
-  padding: clamp(6px, 1cqi, 9px) clamp(10px, 1.6cqi, 14px);
-  font-size: clamp(10px, 1.25cqi, 11.5px);
-}
-
-.bilingual-metric-cell {
-  padding: clamp(7px, 1.2cqi, 12px) clamp(9px, 1.6cqi, 15px);
-  gap: 2px;
-}
-
-.bilingual-metric-val {
-  font-size: clamp(13px, 2cqi, 18px);
-  line-height: 1.2;
-}
-
-.bilingual-metric-label {
-  font-size: clamp(9.5px, 1.25cqi, 11.5px);
+.morph-pure-pill {
+  padding: clamp(6px, 1.8cqi, 8.5px) clamp(12px, 3.6cqi, 17px);
   line-height: 1.3;
 }
 
-.bilingual-row {
-  padding: clamp(6px, 1cqi, 9px) clamp(10px, 1.6cqi, 14px);
-}
-
-.bilingual-row-key {
-  padding: 2px clamp(5px, 0.8cqi, 7px);
-  font-size: clamp(9.5px, 1.2cqi, 11px);
-}
-
-.bilingual-row-val {
-  font-size: clamp(10.5px, 1.4cqi, 12.5px);
-}
-
-.bilingual-row-badge {
-  padding: 2px clamp(6px, 0.9cqi, 9px);
-  font-size: clamp(9.5px, 1.2cqi, 11px);
-}
-
-.bilingual-card-footer {
-  padding: clamp(7px, 1.1cqi, 11px) clamp(12px, 2cqi, 24px);
-  gap: clamp(10px, 2.2cqi, 24px);
-  font-size: clamp(10px, 1.3cqi, 12px);
+.morph-pure-pill-label {
+  font-size: clamp(11px, 3.2cqi, 13px);
   line-height: 1.3;
 }
 
-/* ==========================================================================
-   Bench Responsive Grid (matches iPhone height to Browser window cleanly)
-   ========================================================================== */
-@container bench (min-width: 760px) {
+/* Uniform scalable specimen grid (2 columns tablet, 3 columns desktop) */
+@container bench (min-width: 620px) {
   .specimen-bento {
-    --bench-row-h: clamp(470px, 41cqi, 570px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
   }
+}
 
-  .specimen-bento[data-count="1"] {
-    grid-template-columns: minmax(0, min(100%, 880px));
-  }
-
-  .specimen-bento[data-count="1"] > .specimen-bento-item[data-frame="iphone"] {
-    width: min(100%, 480px);
-  }
-
-  .specimen-bento[data-count="1"] .specimen-media-frame[data-frame="iphone"] {
-    width: 100%;
-    height: var(--bench-row-h);
-    aspect-ratio: auto;
-  }
-
-  .specimen-bento[data-count="1"] .specimen-media-frame[data-frame="browser"] {
-    height: var(--bench-row-h);
-    min-height: 0;
-  }
-
-  .specimen-bento[data-count="2"] {
-    grid-template-columns: minmax(340px, 0.74fr) minmax(0, 1.26fr);
+@container bench (min-width: 1020px) {
+  .specimen-bento {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
-    align-items: stretch;
-  }
-
-  .specimen-bento[data-count="2"] .specimen-media-frame[data-frame="iphone"] {
-    width: 100%;
-    height: var(--bench-row-h);
-    aspect-ratio: auto;
-  }
-
-  .specimen-bento[data-count="2"] .specimen-media-frame[data-frame="browser"] {
-    height: var(--bench-row-h);
-    min-height: 0;
-  }
-
-  .specimen-bento[data-count="many"] {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 36px 28px;
-    align-items: stretch;
-  }
-
-  .specimen-bento[data-count="many"] > .specimen-bento-item[data-frame="iphone"] {
-    grid-column: span 5;
-  }
-
-  .specimen-bento[data-count="many"] > .specimen-bento-item[data-frame="browser"],
-  .specimen-bento[data-count="many"] > .specimen-bento-item[data-frame="stage"] {
-    grid-column: span 7;
-  }
-
-  .specimen-bento[data-count="many"] .specimen-media-frame[data-frame="iphone"],
-  .specimen-bento[data-count="many"] .specimen-media-frame[data-frame="browser"],
-  .specimen-bento[data-count="many"] .specimen-media-frame[data-frame="stage"] {
-    width: 100%;
-    height: var(--bench-row-h);
-    min-height: 0;
-    aspect-ratio: auto;
   }
 }
 

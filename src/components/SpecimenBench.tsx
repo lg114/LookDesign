@@ -101,37 +101,23 @@ const SpecimenCard = memo(function SpecimenCard({
   );
 
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
-  const frame = specimen.deviceFrame ?? "stage";
-  const isPhone = frame === "iphone";
-  const isBrowser = frame === "browser";
   const hasExport = Boolean(specimen.hasDocs || specimen.prompt || specimen.code || specimen.skillMd);
 
   return (
     <article
       ref={articleRef}
-      data-frame={frame}
       onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
-      className="bench-vt-card specimen-bento-item specimen-box group flex flex-col rounded-[20px] bg-[#141416] p-2.5 transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-[#17171a] motion-reduce:transition-none"
+      className="bench-vt-card specimen-bento-item specimen-box group flex flex-col rounded-[20px] bg-[#141414] p-3 transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-[#181818] motion-reduce:transition-none"
       style={{ viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}` }}
     >
-      {/* Matted Visual Stage */}
+      {/* Seamless Pure-Effect Dark Stage */}
       <div
         ref={mediaRef}
         data-specimen-media
-        data-frame={frame}
         onClick={() => open(titleLinkRef.current)}
-        className={`specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[13px] ${
-          isPhone
-            ? "bg-[#DCE4EF]"
-            : isBrowser
-              ? "bg-[#FCFDFF]"
-              : "bg-[#1a1a1d]"
-        }`}
-        style={{
-          opacity: isHiddenDuringExpand ? 0 : 1,
-          background: isPhone || isBrowser ? undefined : (specimen.stageBackdrop ?? "#1a1a1d"),
-        }}
+        className="specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[12px]"
+        style={{ opacity: isHiddenDuringExpand ? 0 : 1 }}
       >
         <div inert className="pointer-events-none h-full w-full">
           <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive={false} />
@@ -139,7 +125,7 @@ const SpecimenCard = memo(function SpecimenCard({
       </div>
 
       {/* Integrated Card Footer: Single-Line Title + Like */}
-      <div className="flex items-center justify-between gap-2 px-1.5 pt-3 pb-2.5">
+      <div className="flex items-center justify-between gap-2 px-1 pt-2 pb-2.5">
         <a
           ref={titleLinkRef}
           href={`/s/${specimen.slug}`}
@@ -148,7 +134,7 @@ const SpecimenCard = memo(function SpecimenCard({
             e.preventDefault();
             open(e.currentTarget);
           }}
-          className="min-w-0 flex-1 truncate rounded-[4px] text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)] transition-opacity hover:opacity-80"
+          className="min-w-0 flex-1 truncate rounded-[4px] text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-[var(--ink-primary)]"
         >
           {title}
         </a>
@@ -187,7 +173,7 @@ const SpecimenCard = memo(function SpecimenCard({
                 data-testid={`card-copy-${which}-${specimen.slug}`}
                 disabled={isLoading}
                 onClick={(e) => void handleQuickCopy(which, e)}
-                className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-[0.78125rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
+                className={`group/btn inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-[0.78125rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
                   isCopied
                     ? "bg-[#22c55e]/[0.16] text-[#4ade80]"
                     : "bg-white/[0.05] text-[var(--ink-body)] hover:bg-white/[0.1] hover:text-[var(--ink-primary)]"
@@ -196,9 +182,9 @@ const SpecimenCard = memo(function SpecimenCard({
                 {isCopied ? (
                   <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                 ) : which === "prompt" ? (
-                  <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.85} aria-hidden="true" />
+                  <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
                 ) : (
-                  <Code2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.85} aria-hidden="true" />
+                  <Code2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-colors duration-150 group-hover/btn:text-[var(--ink-primary)]" strokeWidth={1.85} aria-hidden="true" />
                 )}
                 <span className="truncate">{label}</span>
               </button>
