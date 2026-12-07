@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDown } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { SPECIMENS } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -288,17 +288,23 @@ export function LookDesignApp() {
             </p>
 
             {filteredSpecimens.length === 0 ? (
-              <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-                <p className="text-[0.875rem] text-[var(--ink-muted)]">
+              <div className="flex min-h-[56vh] flex-col items-center justify-center text-center select-none">
+                <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-white/55">
                   {SPECIMENS.length === 0 ? t.emptyArchiveTitle : t.emptyCategoryTitle(t[activeTabItem.msgKey])}
                 </p>
+
                 {SPECIMENS.length > 0 && category !== "all" ? (
                   <button
                     type="button"
                     onClick={() => handleCategoryChange("all")}
-                    className="mt-4 rounded-[6px] border border-white/15 bg-[var(--bg-elevated)] px-4 py-2 text-[0.84375rem] font-medium text-[var(--ink-primary)] hover:border-white/30"
+                    className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.06] px-4 text-[0.8125rem] font-medium text-white/80 transition-[background-color,color,transform] duration-150 ease-out hover:bg-white/[0.11] hover:text-white active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
                   >
-                    {t.viewAllSpecimens}
+                    <ArrowLeft
+                      className="h-3.5 w-3.5 shrink-0 text-white/45 transition-[color,transform] duration-150 ease-out group-hover/back:-translate-x-0.5 group-hover/back:text-white"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                    <span>{t.viewAllSpecimens}</span>
                   </button>
                 ) : null}
               </div>
