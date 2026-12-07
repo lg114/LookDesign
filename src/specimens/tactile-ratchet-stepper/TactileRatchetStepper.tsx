@@ -76,7 +76,7 @@ export function TactileRatchetStepper({
   compact = false,
   params,
 }: SpecimenComponentProps) {
-  const { reducedMotion, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
   const stiffness = params?.stiffness ?? 300;
   const resistance = params?.resistance ?? 1.0;
   const rate = params?.rate ?? 1.0;
@@ -264,11 +264,15 @@ export function TactileRatchetStepper({
   // Autonomous showcase loop: 0 -> 12 (shows 9 <-> 10 width ease & max shake) -> 0 (shows min shake)
   useEffect(() => {
     if (!runAutoDemo) {
-      if (!interactive) {
+      if (!userTookControl) {
         setValue(INITIAL_VAL);
         valueRef.current = INITIAL_VAL;
         setDragDir(0);
         setBlockedSide(0);
+        phys.current.thumbX = 0;
+        phys.current.shellX = 0;
+        phys.current.targetThumbX = 0;
+        phys.current.targetShellX = 0;
         syncVisuals(0, 1, 0);
       }
       return;
@@ -336,7 +340,7 @@ export function TactileRatchetStepper({
 
     rafId = requestAnimationFrame(tickDemo);
     return () => cancelAnimationFrame(rafId);
-  }, [runAutoDemo, interactive, large, syncVisuals]);
+  }, [runAutoDemo, userTookControl, large, syncVisuals]);
 
   useEffect(() => {
     if (!interactive) {
@@ -420,7 +424,7 @@ export function TactileRatchetStepper({
             ? `h-[44px] w-[52px] ${interactive ? `cursor-pointer ${atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"}` : "pointer-events-none"}`
             : compact
               ? "h-6 w-7 pointer-events-none"
-              : "stepper-pure-btn pointer-events-none"
+              : `stepper-pure-btn ${interactive ? `cursor-pointer ${atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "hover:bg-white/[0.035]"}` : "pointer-events-none"}`
         } ${color}`}
       >
         <Icon className={large ? "h-[17px] w-[17px]" : compact ? "h-3 w-3" : "stepper-pure-icon"} strokeWidth={1.65} aria-hidden="true" />
@@ -500,7 +504,7 @@ export function TactileRatchetStepper({
             ? `h-[44px] min-w-[70px] px-4 ${interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""}`
             : compact
               ? "h-[24px] min-w-[30px] px-1.5"
-              : "stepper-pure-thumb"
+              : `stepper-pure-thumb ${interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""}`
         }`}
         style={{
           touchAction: "none",
@@ -547,7 +551,7 @@ export function TactileRatchetStepper({
   return (
     <div
       onWheel={(e) => {
-        if (!interactive) return;
+        if (!interactive || (!large && document.activeElement !== shellElRef.current)) return;
         e.stopPropagation();
         takeControl();
         const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;

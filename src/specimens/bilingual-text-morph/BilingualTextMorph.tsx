@@ -54,11 +54,11 @@ export function BilingualTextMorph({
   const blurPx = params?.blur ?? 2.5;
   const staggerMs = params?.stagger ?? 25;
   const [lang, setLang] = useState<SpecimenLocale>("zh");
-  const { runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  const { userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
 
   useEffect(() => {
     if (!runAutoDemo) {
-      if (!interactive) setLang("zh");
+      if (!userTookControl) setLang("zh");
       return;
     }
     const id = window.setInterval(() => {
@@ -67,7 +67,7 @@ export function BilingualTextMorph({
       }
     }, Math.max(1800, 2100 + durationMs + staggerMs * 3));
     return () => window.clearInterval(id);
-  }, [runAutoDemo, interactive, durationMs, staggerMs]);
+  }, [runAutoDemo, userTookControl, durationMs, staggerMs]);
 
   const localeSwitcher = (
     <div

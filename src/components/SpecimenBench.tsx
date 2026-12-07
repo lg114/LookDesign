@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Check, Code2, Heart, Terminal } from "lucide-react";
+import { Check, Code2, Heart, Maximize2, Terminal } from "lucide-react";
 import { getCachedSpecimenDocs, loadSpecimenDocs, type Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
@@ -111,20 +111,19 @@ const SpecimenCard = memo(function SpecimenCard({
       className="bench-vt-card specimen-bento-item specimen-box group flex flex-col rounded-[20px] bg-[#141414] p-3 transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-[#181818] motion-reduce:transition-none"
       style={{ viewTransitionName: isHiddenDuringExpand ? undefined : `bench-card-${specimen.id}` }}
     >
-      {/* Seamless Pure-Effect Dark Stage */}
+      {/* Live Interactive Dark Stage (Auto-demo yields immediately to user control) */}
       <div
         ref={mediaRef}
         data-specimen-media
-        onClick={() => open(titleLinkRef.current)}
-        className="specimen-media-frame relative w-full cursor-pointer overflow-hidden rounded-[12px]"
+        className="specimen-media-frame relative w-full overflow-hidden rounded-[12px]"
         style={{ opacity: isHiddenDuringExpand ? 0 : 1 }}
       >
-        <div inert className="pointer-events-none h-full w-full">
-          <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive={false} />
+        <div className="h-full w-full">
+          <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive />
         </div>
       </div>
 
-      {/* Integrated Card Footer: Single-Line Title + Like */}
+      {/* Integrated Card Footer: Single-Line Title + Expand + Like */}
       <div className="flex items-center justify-between gap-2 px-1 pt-2 pb-2.5">
         <a
           ref={titleLinkRef}
@@ -139,20 +138,36 @@ const SpecimenCard = memo(function SpecimenCard({
           {title}
         </a>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleLike(specimen.id);
-          }}
-          aria-label={t.likeSpecimen(title)}
-          aria-pressed={liked}
-          className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
-            liked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
-          }`}
-        >
-          <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            data-testid={`card-expand-${specimen.slug}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              open(e.currentTarget);
+            }}
+            aria-label={t.expandSpecimen(title)}
+            title={t.expandStage}
+            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-[var(--ink-muted)] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] hover:text-[var(--ink-primary)] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+          >
+            <Maximize2 className="h-[13.5px] w-[13.5px]" strokeWidth={1.7} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleLike(specimen.id);
+            }}
+            aria-label={t.likeSpecimen(title)}
+            aria-pressed={liked}
+            className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+              liked ? "text-[var(--state-liked)]" : "text-[var(--ink-muted)] hover:text-[var(--state-liked)]"
+            }`}
+          >
+            <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {/* Zero-Click-In Bottom Export Bar (Copy Prompt | Copy Code) */}
