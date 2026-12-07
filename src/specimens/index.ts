@@ -1,5 +1,5 @@
 import { meta as tactileRatchetStepperMeta } from "@/specimens/tactile-ratchet-stepper/meta";
-import { meta as bilingualTextMorphMeta } from "@/specimens/bilingual-text-morph/meta";
+import { meta as themeEclipseToggleMeta } from "@/specimens/theme-eclipse-toggle/meta";
 import {
   hasAlignFirstProtocol,
   type DesignTokenSwatch,
@@ -26,12 +26,12 @@ export {
  */
 export const SPECIMENS: Specimen[] = [
   tactileRatchetStepperMeta,
-  bilingualTextMorphMeta,
+  themeEclipseToggleMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
   "tactile-ratchet-stepper": () => import("@/specimens/tactile-ratchet-stepper/docs"),
-  "bilingual-text-morph": () => import("@/specimens/bilingual-text-morph/docs"),
+  "theme-eclipse-toggle": () => import("@/specimens/theme-eclipse-toggle/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

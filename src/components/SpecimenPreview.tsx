@@ -9,7 +9,7 @@ const loading = () => <div className="h-full w-full bg-[var(--bg-surface)]" aria
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": dynamic(() => import("@/specimens/tactile-ratchet-stepper/TactileRatchetStepper").then((m) => m.TactileRatchetStepper), { loading }),
-  "bilingual-text-morph": dynamic(() => import("@/specimens/bilingual-text-morph/BilingualTextMorph").then((m) => m.BilingualTextMorph), { loading }),
+  "theme-eclipse-toggle": dynamic(() => import("@/specimens/theme-eclipse-toggle/ThemeEclipseToggle").then((m) => m.ThemeEclipseToggle), { loading }),
 };
 
 export function SpecimenPreview({

@@ -2,7 +2,7 @@ import type { FilterCategory, Locale } from "@/lib/i18n";
 
 export type SpecimenVisualId =
   | "tactile-ratchet-stepper"
-  | "bilingual-text-morph";
+  | "theme-eclipse-toggle";
 
 export interface DesignTokenSwatch {
   name: string;
