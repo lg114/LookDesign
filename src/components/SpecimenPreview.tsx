@@ -11,6 +11,7 @@ import { StackedCardDeck } from "@/specimens/stacked-card-deck/StackedCardDeck";
 import { VariableWeightWave } from "@/specimens/variable-weight-wave/VariableWeightWave";
 import { AccordionSplitDeck } from "@/specimens/accordion-split-deck/AccordionSplitDeck";
 import { HoldLike } from "@/specimens/hold-like/HoldLike";
+import { DisclosureAccordion } from "@/specimens/disclosure-accordion/DisclosureAccordion";
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": TactileRatchetStepper,
@@ -21,6 +22,7 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
   "variable-weight-wave": VariableWeightWave,
   "accordion-split-deck": AccordionSplitDeck,
   "hold-like": HoldLike,
+  "disclosure-accordion": DisclosureAccordion,
 };
 
 export function SpecimenPreview({

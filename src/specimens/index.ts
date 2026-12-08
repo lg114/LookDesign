@@ -6,6 +6,7 @@ import { meta as stackedCardDeckMeta } from "@/specimens/stacked-card-deck/meta"
 import { meta as variableWeightWaveMeta } from "@/specimens/variable-weight-wave/meta";
 import { meta as accordionSplitDeckMeta } from "@/specimens/accordion-split-deck/meta";
 import { meta as holdLikeMeta } from "@/specimens/hold-like/meta";
+import { meta as disclosureAccordionMeta } from "@/specimens/disclosure-accordion/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -33,6 +34,7 @@ export const SPECIMENS: Specimen[] = [
   variableWeightWaveMeta,
   accordionSplitDeckMeta,
   holdLikeMeta,
+  disclosureAccordionMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -44,6 +46,7 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "variable-weight-wave": () => import("@/specimens/variable-weight-wave/docs"),
   "accordion-split-deck": () => import("@/specimens/accordion-split-deck/docs"),
   "hold-like": () => import("@/specimens/hold-like/docs"),
+  "disclosure-accordion": () => import("@/specimens/disclosure-accordion/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

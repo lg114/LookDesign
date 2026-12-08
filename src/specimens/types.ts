@@ -8,7 +8,8 @@ export type SpecimenVisualId =
   | "stacked-card-deck"
   | "variable-weight-wave"
   | "accordion-split-deck"
-  | "hold-like";
+  | "hold-like"
+  | "disclosure-accordion";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {
