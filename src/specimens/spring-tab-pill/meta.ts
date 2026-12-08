@@ -6,7 +6,7 @@ export const meta: Specimen = {
   visualId: "spring-tab-pill",
   titleZh: "弹性药丸标签栏",
   titleEn: "Spring Tab Pill",
-  categories: ["component", "animation"],
+  categories: ["component"],
   hasVideo: true,
   hasDocs: true,
 };

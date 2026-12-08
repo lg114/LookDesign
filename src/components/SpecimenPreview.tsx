@@ -6,11 +6,13 @@ import type { Locale } from "@/lib/i18n";
 import { TactileRatchetStepper } from "@/specimens/tactile-ratchet-stepper/TactileRatchetStepper";
 import { ThemeEclipseToggle } from "@/specimens/theme-eclipse-toggle/ThemeEclipseToggle";
 import { SpringTabPill } from "@/specimens/spring-tab-pill/SpringTabPill";
+import { LikeBurst } from "@/specimens/like-burst/LikeBurst";
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": TactileRatchetStepper,
   "theme-eclipse-toggle": ThemeEclipseToggle,
   "spring-tab-pill": SpringTabPill,
+  "like-burst": LikeBurst,
 };
 
 export function SpecimenPreview({

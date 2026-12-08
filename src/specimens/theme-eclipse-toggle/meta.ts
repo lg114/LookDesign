@@ -6,7 +6,7 @@ export const meta: Specimen = {
   visualId: "theme-eclipse-toggle",
   titleZh: "日蚀亮暗切换动效",
   titleEn: "Theme Eclipse Toggle",
-  categories: ["component", "animation"],
+  categories: ["motion"],
   hasVideo: true,
   hasDocs: true,
 };

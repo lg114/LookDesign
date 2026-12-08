@@ -13,14 +13,14 @@ import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
 const LOCALE: Locale = "en-US";
+const DEFAULT_CATEGORY: FilterCategory = "motion";
 
-type FilterMsgKey = "filterAll" | "filterComponent" | "filterLayout" | "filterAnimation" | "filterTypography";
+type FilterMsgKey = "filterMotion" | "filterComponent" | "filterLayout" | "filterTypography";
 
 const FILTER_ITEMS: { id: FilterCategory; msgKey: FilterMsgKey }[] = [
-  { id: "all", msgKey: "filterAll" },
+  { id: "motion", msgKey: "filterMotion" },
   { id: "component", msgKey: "filterComponent" },
   { id: "layout", msgKey: "filterLayout" },
-  { id: "animation", msgKey: "filterAnimation" },
   { id: "typography", msgKey: "filterTypography" },
 ];
 
@@ -34,7 +34,7 @@ function runSmoothTransition(update: () => void) {
 }
 
 export function LookDesignApp() {
-  const [category, setCategory] = useState<FilterCategory>("all");
+  const [category, setCategory] = useState<FilterCategory>(DEFAULT_CATEGORY);
   const [blinkTrigger, setBlinkTrigger] = useState(0);
   const [isWideNav, setIsWideNav] = useState(true);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -148,7 +148,7 @@ export function LookDesignApp() {
   }, [popoverOpen, isWideNav]);
 
   const filteredSpecimens = useMemo(
-    () => (category === "all" ? SPECIMENS : SPECIMENS.filter((s) => s.categories.includes(category))),
+    () => SPECIMENS.filter((s) => s.categories.includes(category)),
     [category]
   );
   const videoSpecimenIds = useMemo(
@@ -208,7 +208,7 @@ export function LookDesignApp() {
         >
           <button
             type="button"
-            onClick={() => handleCategoryChange("all")}
+            onClick={() => handleCategoryChange(DEFAULT_CATEGORY)}
             aria-label="LookDesign"
             className="inline-flex cursor-pointer items-center rounded-nav py-1 transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-90"
           >
@@ -293,10 +293,10 @@ export function LookDesignApp() {
                   {SPECIMENS.length === 0 ? t.emptyArchiveTitle : t.emptyCategoryTitle(t[activeTabItem.msgKey])}
                 </p>
 
-                {SPECIMENS.length > 0 && category !== "all" ? (
+                {SPECIMENS.length > 0 && category !== DEFAULT_CATEGORY ? (
                   <button
                     type="button"
-                    onClick={() => handleCategoryChange("all")}
+                    onClick={() => handleCategoryChange(DEFAULT_CATEGORY)}
                     className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-control px-4 text-[0.8125rem] font-medium text-ink-body transition-[background-color,color,transform] duration-150 ease-out hover:bg-control-hover hover:text-ink active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
                   >
                     <ArrowLeft
@@ -304,7 +304,7 @@ export function LookDesignApp() {
                       strokeWidth={1.85}
                       aria-hidden="true"
                     />
-                    <span>{t.viewAllSpecimens}</span>
+                    <span>{t.backToDefault}</span>
                   </button>
                 ) : null}
               </div>

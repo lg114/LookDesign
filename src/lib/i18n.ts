@@ -1,13 +1,12 @@
 export type Locale = "zh-CN" | "en-US";
 
-export type FilterCategory = "all" | "component" | "layout" | "animation" | "typography";
+export type FilterCategory = "motion" | "component" | "layout" | "typography";
 
 export const MESSAGES = {
   "zh-CN": {
-    filterAll: "全部",
+    filterMotion: "动效",
     filterComponent: "组件",
     filterLayout: "布局",
-    filterAnimation: "动效",
     filterTypography: "排版",
     copyCode: "复制 Code",
     copiedCode: "已复制 Code",
@@ -15,7 +14,7 @@ export const MESSAGES = {
     copiedPrompt: "已复制 Prompt",
     emptyArchiveTitle: "暂无示例",
     emptyCategoryTitle: (label: string) => `${label} 分类暂未收录`,
-    viewAllSpecimens: "返回全部",
+    backToDefault: "返回动效",
     categoryFilterLabel: "样本分类筛选",
     benchLabel: "交互示例列表",
     skipToContent: "跳至主内容",
@@ -24,10 +23,9 @@ export const MESSAGES = {
     likeSpecimen: (title: string) => `点赞「${title}」`,
   },
   "en-US": {
-    filterAll: "All",
+    filterMotion: "Motion",
     filterComponent: "Component",
     filterLayout: "Layout",
-    filterAnimation: "Animation",
     filterTypography: "Typography",
     copyCode: "Copy Code",
     copiedCode: "Copied Code",
@@ -35,7 +33,7 @@ export const MESSAGES = {
     copiedPrompt: "Copied Prompt",
     emptyArchiveTitle: "Nothing here yet",
     emptyCategoryTitle: (label: string) => `Nothing in ${label} yet`,
-    viewAllSpecimens: "Back to All",
+    backToDefault: "Back to Motion",
     categoryFilterLabel: "Category filter",
     benchLabel: "Interactive UI demos",
     skipToContent: "Skip to main content",

@@ -6,7 +6,7 @@ export const meta: Specimen = {
   visualId: "tactile-ratchet-stepper",
   titleZh: "弹性数字步进器",
   titleEn: "Tactile Number Stepper",
-  categories: ["component", "animation"],
+  categories: ["component"],
   hasVideo: true,
   hasDocs: true,
 };

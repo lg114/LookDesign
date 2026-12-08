@@ -3,7 +3,8 @@ import type { FilterCategory, Locale } from "@/lib/i18n";
 export type SpecimenVisualId =
   | "tactile-ratchet-stepper"
   | "theme-eclipse-toggle"
-  | "spring-tab-pill";
+  | "spring-tab-pill"
+  | "like-burst";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {
@@ -18,7 +19,7 @@ export interface Specimen {
   visualId: SpecimenVisualId;
   titleZh: string;
   titleEn: string;
-  categories: Exclude<FilterCategory, "all">[];
+  categories: FilterCategory[];
   hasVideo: boolean;
   hasDocs?: boolean;
 }

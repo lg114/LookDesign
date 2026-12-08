@@ -1,10 +1,11 @@
 "use client";
 
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Check, Code2, Heart, Terminal } from "lucide-react";
+import { Check, Code2, Terminal } from "lucide-react";
 import { getCachedSpecimenDocs, loadSpecimenDocs, type Specimen } from "@/data/specimens";
 import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
+import { CardLikeButton } from "@/components/CardLikeButton";
 
 async function copyTextToClipboard(text: string): Promise<void> {
   try {
@@ -114,20 +115,11 @@ const SpecimenCard = memo(function SpecimenCard({
             {title}
           </h2>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleLike(specimen.id);
-            }}
-            aria-label={t.likeSpecimen(title)}
-            aria-pressed={liked}
-            className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-nav transition-[color,background-color,transform] duration-150 ease-out hover:bg-control enabled:active:scale-[0.95] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
-              liked ? "text-liked" : "text-ink-muted hover:text-liked"
-            }`}
-          >
-            <Heart className="h-[14.5px] w-[14.5px]" strokeWidth={1.7} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
-          </button>
+          <CardLikeButton
+            liked={liked}
+            ariaLabel={t.likeSpecimen(title)}
+            onToggle={() => onToggleLike(specimen.id)}
+          />
         </div>
 
         {/* Zero-Click-In Bottom Export Bar (Copy Prompt | Copy Code) */}
