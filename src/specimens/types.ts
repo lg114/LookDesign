@@ -4,7 +4,11 @@ export type SpecimenVisualId =
   | "tactile-ratchet-stepper"
   | "theme-eclipse-toggle"
   | "spring-tab-pill"
-  | "like-burst";
+  | "like-burst"
+  | "stacked-card-deck"
+  | "variable-weight-wave"
+  | "accordion-split-deck"
+  | "hold-like";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

@@ -2,6 +2,10 @@ import { meta as tactileRatchetStepperMeta } from "@/specimens/tactile-ratchet-s
 import { meta as themeEclipseToggleMeta } from "@/specimens/theme-eclipse-toggle/meta";
 import { meta as springTabPillMeta } from "@/specimens/spring-tab-pill/meta";
 import { meta as likeBurstMeta } from "@/specimens/like-burst/meta";
+import { meta as stackedCardDeckMeta } from "@/specimens/stacked-card-deck/meta";
+import { meta as variableWeightWaveMeta } from "@/specimens/variable-weight-wave/meta";
+import { meta as accordionSplitDeckMeta } from "@/specimens/accordion-split-deck/meta";
+import { meta as holdLikeMeta } from "@/specimens/hold-like/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -25,6 +29,10 @@ export const SPECIMENS: Specimen[] = [
   themeEclipseToggleMeta,
   springTabPillMeta,
   likeBurstMeta,
+  stackedCardDeckMeta,
+  variableWeightWaveMeta,
+  accordionSplitDeckMeta,
+  holdLikeMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -32,6 +40,10 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "theme-eclipse-toggle": () => import("@/specimens/theme-eclipse-toggle/docs"),
   "spring-tab-pill": () => import("@/specimens/spring-tab-pill/docs"),
   "like-burst": () => import("@/specimens/like-burst/docs"),
+  "stacked-card-deck": () => import("@/specimens/stacked-card-deck/docs"),
+  "variable-weight-wave": () => import("@/specimens/variable-weight-wave/docs"),
+  "accordion-split-deck": () => import("@/specimens/accordion-split-deck/docs"),
+  "hold-like": () => import("@/specimens/hold-like/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

@@ -7,12 +7,20 @@ import { TactileRatchetStepper } from "@/specimens/tactile-ratchet-stepper/Tacti
 import { ThemeEclipseToggle } from "@/specimens/theme-eclipse-toggle/ThemeEclipseToggle";
 import { SpringTabPill } from "@/specimens/spring-tab-pill/SpringTabPill";
 import { LikeBurst } from "@/specimens/like-burst/LikeBurst";
+import { StackedCardDeck } from "@/specimens/stacked-card-deck/StackedCardDeck";
+import { VariableWeightWave } from "@/specimens/variable-weight-wave/VariableWeightWave";
+import { AccordionSplitDeck } from "@/specimens/accordion-split-deck/AccordionSplitDeck";
+import { HoldLike } from "@/specimens/hold-like/HoldLike";
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": TactileRatchetStepper,
   "theme-eclipse-toggle": ThemeEclipseToggle,
   "spring-tab-pill": SpringTabPill,
   "like-burst": LikeBurst,
+  "stacked-card-deck": StackedCardDeck,
+  "variable-weight-wave": VariableWeightWave,
+  "accordion-split-deck": AccordionSplitDeck,
+  "hold-like": HoldLike,
 };
 
 export function SpecimenPreview({

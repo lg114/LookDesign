@@ -1,0 +1,334 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
+import type { SpecimenComponentProps } from "@/data/specimens";
+
+interface DeckCardItem {
+  id: string;
+  label: string;
+  index: string;
+}
+
+const DECK_CARDS: readonly DeckCardItem[] = [
+  { id: "design", label: "Design", index: "01" },
+  { id: "motion", label: "Motion", index: "02" },
+  { id: "layout", label: "Layout", index: "03" },
+] as const;
+
+// Collapsed tonal ladder (front -> mid -> back, zero strokes/shadows)
+const STACKED_TONES = ["#2A2A2A", "#222222", "#1B1B1B"] as const;
+const STACKED_Y = [-7, 3, 12] as const;
+const STACKED_Y_HOVER = [-10, 4, 17] as const;
+const STACKED_SCALE = [1, 0.93, 0.86] as const;
+const EXPANDED_Y = [-62, 0, 62] as const;
+
+const INITIAL_TRANSFORM: Record<string, string> = Object.fromEntries(
+  DECK_CARDS.map((card, i) => [
+    card.id,
+    `translate3d(0px, ${STACKED_Y[i]}px, 0) scale(${STACKED_SCALE[i]})`,
+  ])
+);
+
+interface CardSpring {
+  y: number;
+  yVel: number;
+  targetY: number;
+  scale: number;
+  scaleVel: number;
+  targetScale: number;
+  stiffness: number;
+  damp: number;
+}
+
+function makeInitialSprings(): Record<string, CardSpring> {
+  const map: Record<string, CardSpring> = {};
+  DECK_CARDS.forEach((card, rank) => {
+    const k = 360 - rank * 32;
+    map[card.id] = {
+      y: STACKED_Y[rank],
+      yVel: 0,
+      targetY: STACKED_Y[rank],
+      scale: STACKED_SCALE[rank],
+      scaleVel: 0,
+      targetScale: STACKED_SCALE[rank],
+      stiffness: k,
+      damp: 2 * Math.sqrt(k) * 0.76,
+    };
+  });
+  return map;
+}
+
+export function StackedCardDeck({
+  interactive = false,
+  playing = false,
+}: SpecimenComponentProps) {
+  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+
+  const [expanded, setExpanded] = useState(false);
+  const [order, setOrder] = useState<string[]>(() => DECK_CARDS.map((c) => c.id));
+  const [isStackHovered, setIsStackHovered] = useState(false);
+  const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
+
+  const cardElsRef = useRef<Record<string, HTMLButtonElement | null>>({});
+  const springsRef = useRef<Record<string, CardSpring>>(makeInitialSprings());
+  const wakeRef = useRef<() => void>(() => {});
+  const reducedRef = useRef(reducedMotion);
+  reducedRef.current = reducedMotion;
+
+  const applyCardTransforms = useCallback(() => {
+    const springs = springsRef.current;
+    for (const card of DECK_CARDS) {
+      const el = cardElsRef.current[card.id];
+      const sp = springs[card.id];
+      if (el && sp) {
+        el.style.transform = `translate3d(0px, ${sp.y.toFixed(2)}px, 0) scale(${sp.scale.toFixed(4)})`;
+      }
+    }
+  }, []);
+
+  // Demand-driven per-card 2nd-order spring simulation
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = 0;
+
+    const tick = (now: number) => {
+      rafId = 0;
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+      lastTs = now;
+      const springs = springsRef.current;
+      let anyMoving = false;
+
+      for (const card of DECK_CARDS) {
+        const sp = springs[card.id];
+        if (!sp) continue;
+
+        if (reducedRef.current) {
+          sp.y = sp.targetY;
+          sp.scale = sp.targetScale;
+          sp.yVel = sp.scaleVel = 0;
+          continue;
+        }
+
+        sp.yVel += ((sp.targetY - sp.y) * sp.stiffness - sp.yVel * sp.damp) * dt;
+        sp.y += sp.yVel * dt;
+
+        sp.scaleVel += ((sp.targetScale - sp.scale) * sp.stiffness - sp.scaleVel * sp.damp) * dt;
+        sp.scale += sp.scaleVel * dt;
+
+        const yDone = Math.abs(sp.targetY - sp.y) < 0.05 && Math.abs(sp.yVel) < 0.2;
+        const sDone = Math.abs(sp.targetScale - sp.scale) < 0.0008 && Math.abs(sp.scaleVel) < 0.01;
+        if (yDone) { sp.y = sp.targetY; sp.yVel = 0; }
+        if (sDone) { sp.scale = sp.targetScale; sp.scaleVel = 0; }
+        if (!yDone || !sDone) anyMoving = true;
+      }
+
+      applyCardTransforms();
+
+      if (anyMoving) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        lastTs = 0;
+      }
+    };
+
+    wakeRef.current = () => {
+      if (!rafId) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    applyCardTransforms();
+
+    return () => {
+      wakeRef.current = () => {};
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [applyCardTransforms]);
+
+  // Update spring targets whenever expanded, card order, or collapsed hover breath changes
+  useEffect(() => {
+    const springs = springsRef.current;
+    const hoverFan = interactive && !expanded && isStackHovered;
+
+    order.forEach((id, rank) => {
+      const sp = springs[id];
+      if (!sp) return;
+      const k = 360 - rank * 32;
+      sp.stiffness = k;
+      sp.damp = 2 * Math.sqrt(k) * 0.76;
+      sp.targetY = expanded
+        ? EXPANDED_Y[rank]
+        : hoverFan
+          ? STACKED_Y_HOVER[rank]
+          : STACKED_Y[rank];
+      sp.targetScale = expanded ? 1 : STACKED_SCALE[rank];
+    });
+
+    if (reducedRef.current) {
+      for (const id of order) {
+        const sp = springs[id];
+        if (!sp) continue;
+        sp.y = sp.targetY;
+        sp.scale = sp.targetScale;
+        sp.yVel = sp.scaleVel = 0;
+      }
+      applyCardTransforms();
+      return;
+    }
+
+    wakeRef.current();
+  }, [expanded, order, interactive, isStackHovered, applyCardTransforms]);
+
+  // Autonomous gallery choreography: expand -> promote next card & collapse
+  useEffect(() => {
+    if (!runAutoDemo) {
+      if (!userTookControl) {
+        setExpanded(false);
+        setOrder(DECK_CARDS.map((c) => c.id));
+      }
+      return;
+    }
+
+    let timerId: number | null = null;
+    let step = 0;
+
+    const schedule = (delayMs: number) => {
+      timerId = window.setTimeout(() => {
+        if (document.hidden) {
+          schedule(900);
+          return;
+        }
+        if (step % 2 === 0) {
+          setExpanded(true);
+          step += 1;
+          schedule(1900);
+        } else {
+          setOrder((prev) => [prev[1], prev[0], prev[2]]);
+          setExpanded(false);
+          step += 1;
+          schedule(1500);
+        }
+      }, delayMs);
+    };
+
+    schedule(600);
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [runAutoDemo, userTookControl]);
+
+  const handleCardActivate = (cardId: string) => {
+    if (!interactive) return;
+    stopAutoDemo();
+
+    if (!expanded) {
+      setExpanded(true);
+      return;
+    }
+
+    setOrder((prev) => (prev[0] === cardId ? prev : [cardId, ...prev.filter((id) => id !== cardId)]));
+    setExpanded(false);
+    setHoveredCardId(null);
+  };
+
+  return (
+    <div
+      className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none"
+      onClick={(e) => {
+        if (!interactive || !expanded) return;
+        e.stopPropagation();
+        stopAutoDemo();
+        setExpanded(false);
+      }}
+      onKeyDown={(e) => {
+        if (interactive && expanded && e.key === "Escape") {
+          e.preventDefault();
+          stopAutoDemo();
+          setExpanded(false);
+        }
+      }}
+    >
+      <div
+        role="region"
+        aria-label="Stacked card deck"
+        data-testid="stacked-card-deck"
+        data-expanded={expanded ? "true" : "false"}
+        onPointerEnter={(e) => {
+          if (interactive && e.pointerType !== "touch") setIsStackHovered(true);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "touch") {
+            setIsStackHovered(false);
+            setHoveredCardId(null);
+          }
+        }}
+        className="relative flex h-[184px] w-[228px] max-w-full items-center justify-center"
+      >
+        {DECK_CARDS.map((card) => {
+          const rank = order.indexOf(card.id);
+          const isFront = rank === 0;
+          const showText = expanded || isFront;
+          const isCardHovered = interactive && expanded && hoveredCardId === card.id;
+          const bg = expanded
+            ? isCardHovered
+              ? "#2B2B2B"
+              : "#242424"
+            : STACKED_TONES[rank] ?? "#1B1B1B";
+
+          return (
+            <button
+              key={card.id}
+              ref={(el) => {
+                cardElsRef.current[card.id] = el;
+              }}
+              type="button"
+              data-testid={`deck-card-${card.id}`}
+              data-rank={rank}
+              disabled={!interactive}
+              tabIndex={interactive ? (expanded || isFront ? 0 : -1) : -1}
+              aria-expanded={isFront ? expanded : undefined}
+              aria-label={
+                expanded
+                  ? `Select ${card.label} and collapse deck`
+                  : `Expand stacked card deck (${card.label})`
+              }
+              onPointerEnter={(e) => {
+                if (interactive && e.pointerType !== "touch") setHoveredCardId(card.id);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType !== "touch") setHoveredCardId((cur) => (cur === card.id ? null : cur));
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleCardActivate(card.id);
+              }}
+              className={`absolute flex h-[52px] w-full items-center rounded-[14px] px-4 text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+                interactive ? "cursor-pointer" : "pointer-events-none"
+              }`}
+              style={{
+                zIndex: 30 - rank * 10,
+                backgroundColor: bg,
+                transform: INITIAL_TRANSFORM[card.id],
+                willChange: "transform",
+              }}
+            >
+              <div
+                className="flex w-full items-center justify-between gap-3 transition-opacity duration-180 motion-reduce:transition-none"
+                style={{ opacity: showText ? 1 : 0 }}
+              >
+                <span className="truncate text-[13.5px] leading-none font-medium tracking-[-0.015em] text-[#FAFAFA]">
+                  {card.label}
+                </span>
+                <span className="shrink-0 text-[12px] leading-none text-[#787878] tabular-nums">
+                  {card.index}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
