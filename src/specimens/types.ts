@@ -18,7 +18,8 @@ export type SpecimenVisualId =
   | "collapsible-sidebar"
   | "prompt-box"
   | "streaming-reply"
-  | "hold-to-confirm";
+  | "hold-to-confirm"
+  | "otp-input";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

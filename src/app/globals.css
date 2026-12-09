@@ -213,6 +213,51 @@
   animation: prompt-orbit-spin 0.9s linear infinite;
 }
 
+/* Specimen: OTP Verification digit pop, success wave hop & caret blink */
+@keyframes otp-digit-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0) scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes otp-success-hop {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  42% {
+    transform: translate3d(0, -5px, 0) scale(1.045);
+  }
+}
+
+@keyframes otp-caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.otp-digit-in-anim {
+  animation: otp-digit-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.otp-success-hop-anim {
+  animation: otp-success-hop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.otp-caret-anim {
+  animation: otp-caret-blink 1.05s steps(1, end) infinite;
+}
+
 /* Scoped category view transitions */
 :root {
   view-transition-name: none;
@@ -258,7 +303,10 @@
   .stream-word-anim,
   .stream-shimmer-text,
   .prompt-dot-anim,
-  .prompt-orbit-anim {
+  .prompt-orbit-anim,
+  .otp-digit-in-anim,
+  .otp-success-hop-anim,
+  .otp-caret-anim {
     animation: none !important;
   }
 

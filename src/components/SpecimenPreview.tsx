@@ -112,6 +112,10 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
     () => import("@/specimens/hold-to-confirm/HoldToConfirm").then((m) => m.HoldToConfirm),
     { ssr: false, loading: SpecimenStageFallback }
   ),
+  "otp-input": dynamic(
+    () => import("@/specimens/otp-input/OTPInput").then((m) => m.OTPInput),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
 };
 
 export function SpecimenPreview({

@@ -16,6 +16,7 @@ import { meta as collapsibleSidebarMeta } from "@/specimens/collapsible-sidebar/
 import { meta as promptBoxMeta } from "@/specimens/prompt-box/meta";
 import { meta as streamingReplyMeta } from "@/specimens/streaming-reply/meta";
 import { meta as holdToConfirmMeta } from "@/specimens/hold-to-confirm/meta";
+import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -53,6 +54,7 @@ export const SPECIMENS: Specimen[] = [
   promptBoxMeta,
   streamingReplyMeta,
   holdToConfirmMeta,
+  otpInputMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -74,6 +76,7 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "prompt-box": () => import("@/specimens/prompt-box/docs"),
   "streaming-reply": () => import("@/specimens/streaming-reply/docs"),
   "hold-to-confirm": () => import("@/specimens/hold-to-confirm/docs"),
+  "otp-input": () => import("@/specimens/otp-input/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
