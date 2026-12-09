@@ -138,8 +138,8 @@ const SpecimenCard = memo(function SpecimenCard({
         </div>
       </div>
 
-      <div className="flex flex-col px-3 pt-2.5 pb-3">
-        <div className="flex items-center justify-between gap-2 px-1 pb-2.5">
+      <div className="flex flex-col px-3 pt-2 pb-2.5">
+        <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
           <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink">
             {title}
           </h2>
@@ -151,7 +151,7 @@ const SpecimenCard = memo(function SpecimenCard({
         </div>
 
         {specimen.hasDocs ? (
-          <div className="grid grid-cols-2 gap-1.5 px-0.5 pt-0.5">
+          <div className="grid grid-cols-2 gap-1.5">
             {(["prompt", "code"] as const).map((which) => {
               const isCopied = copiedWhich === which;
               const isLoading = loadingWhich === which;
@@ -167,18 +167,26 @@ const SpecimenCard = memo(function SpecimenCard({
                   data-testid={`card-copy-${which}-${specimen.slug}`}
                   disabled={isLoading}
                   onClick={(e) => void handleQuickCopy(which, e)}
-                  className={`group/btn inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 text-[0.78125rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
+                  className={`group/btn inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 text-[0.75rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
                     isCopied
                       ? "bg-copied-surface text-copied"
-                      : "bg-control text-ink-body hover:bg-control-hover hover:text-ink"
+                      : "bg-control text-ink-body [@media(hover:hover)]:bg-transparent [@media(hover:hover)]:text-[#8C8C8C] [@media(hover:hover)]:group-hover:bg-white/[0.05] [@media(hover:hover)]:group-hover:text-ink-body group-focus-within:bg-white/[0.05] group-focus-within:text-ink-body [@media(hover:hover)]:hover:!bg-control-hover [@media(hover:hover)]:hover:!text-ink"
                   }`}
                 >
                   {isCopied ? (
-                    <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                    <Check className="h-3 w-3 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                   ) : which === "prompt" ? (
-                    <Terminal className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-colors duration-150 group-hover/btn:text-ink" strokeWidth={1.85} aria-hidden="true" />
+                    <Terminal
+                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#6E6E6E] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <Code2 className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-colors duration-150 group-hover/btn:text-ink" strokeWidth={1.85} aria-hidden="true" />
+                    <Code2
+                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#6E6E6E] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
                   )}
                   <span className="truncate">{label}</span>
                 </button>
