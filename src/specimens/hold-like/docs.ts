@@ -30,10 +30,7 @@ export const docs: SpecimenDocs = {
   code: `"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-
-const THUMB_BODY_PATH =
-  "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z";
-const THUMB_CUFF_PATH = "M7 10v12";
+import { ThumbsUp } from "lucide-react";
 
 const HOLD_INITIAL_DELAY_MS = 210;
 const FLOAT_DURATION_MS = 780;
@@ -379,28 +376,12 @@ export function HoldLike({
           style={{ touchAction: "none" }}
         >
           <span ref={iconWrapRef} className="inline-flex items-center justify-center will-change-transform">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
+            <ThumbsUp
+              className="h-[20px] w-[20px]"
+              strokeWidth={1.75}
+              fill={engaged || isHoldingVisual ? "currentColor" : "none"}
               aria-hidden="true"
-              className="h-[20px] w-[20px] overflow-visible"
-            >
-              <path
-                d={THUMB_BODY_PATH}
-                fill={engaged || isHoldingVisual ? "currentColor" : "none"}
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d={THUMB_CUFF_PATH}
-                stroke={engaged || isHoldingVisual ? "#222222" : "currentColor"}
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            />
           </span>
         </button>
       </div>

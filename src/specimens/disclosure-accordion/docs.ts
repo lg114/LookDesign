@@ -39,6 +39,7 @@ export const docs: SpecimenDocs = {
   code: `"use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 
 export interface AccordionItem {
   id: string;
@@ -285,26 +286,17 @@ export function DisclosureAccordion({
                   transform: isPressed ? "scale(0.9)" : isHovered && !isOpen ? "scale(1.04)" : "scale(1)",
                 }}
               >
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 10 10"
-                  fill="none"
-                  className="motion-reduce:!transition-none"
+                <Plus
+                  className="h-[13px] w-[13px] motion-reduce:!transition-none"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
                   style={{
                     color: isOpen ? "#141414" : isHovered ? "#FAFAFA" : "#A3A3A3",
                     transform: isOpen ? "rotate(45deg)" : "rotate(0deg)",
                     transition:
                       "transform 280ms cubic-bezier(0.34, 1.45, 0.64, 1), color 180ms ease-out",
                   }}
-                >
-                  <path
-                    d="M5 1.5V8.5M1.5 5H8.5"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                />
               </span>
             </button>
 

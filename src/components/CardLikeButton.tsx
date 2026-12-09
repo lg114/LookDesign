@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Heart } from "lucide-react";
 import { clamp, easeOutCubic, easeOutExpo, prefersReducedMotion, springDamp, stepDt } from "@/lib/motion";
-import { HEART_PATH, HeartBurstLayer, type BurstInstance, type HeartBurstConfig } from "@/components/HeartBurstLayer";
+import { HeartBurstLayer, type BurstInstance, type HeartBurstConfig } from "@/components/HeartBurstLayer";
 
 const FILL_LIKE_MS = 190;
 const FILL_UNLIKE_MS = 140;
@@ -44,31 +45,32 @@ export function CardLikeButton({
   ariaLabel: string;
   onToggle: () => void;
 }) {
-  const fillClipId = useId();
-  const initialFillRRef = useRef(liked ? 14.5 : 0);
+  const initialFillPctRef = useRef(liked ? 75 : 0);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
 
   const userTriggeredRef = useRef(false);
   const prevLikedRef = useRef(liked);
   const nextBurstIdRef = useRef(1);
 
-  const heartGroupRef = useRef<SVGGElement | null>(null);
-  const fillClipCircleRef = useRef<SVGCircleElement | null>(null);
+  const heartWrapRef = useRef<HTMLSpanElement | null>(null);
+  const fillWrapRef = useRef<HTMLSpanElement | null>(null);
   const wakeHeartRef = useRef<() => void>(() => {});
   const phys = useRef({
     scale: 1,
     vel: 0,
     damp: HEART_DAMP_LIKE,
-    fillR: liked ? 14.5 : 0,
-    fillFrom: liked ? 14.5 : 0,
-    fillTo: liked ? 14.5 : 0,
+    fillPct: liked ? 75 : 0,
+    fillFrom: liked ? 75 : 0,
+    fillTo: liked ? 75 : 0,
     fillStartTs: 0,
     fillDur: FILL_LIKE_MS,
   });
 
-  const applyHeart = useCallback((scale: number, fillR: number) => {
-    if (heartGroupRef.current) heartGroupRef.current.style.transform = `scale(${scale.toFixed(4)})`;
-    if (fillClipCircleRef.current) fillClipCircleRef.current.setAttribute("r", Math.max(0, fillR).toFixed(2));
+  const applyHeart = useCallback((scale: number, fillPct: number) => {
+    if (heartWrapRef.current) heartWrapRef.current.style.transform = `scale(${scale.toFixed(4)})`;
+    if (fillWrapRef.current) {
+      fillWrapRef.current.style.clipPath = `circle(${Math.max(0, fillPct).toFixed(2)}% at 50% 48%)`;
+    }
   }, []);
 
   useEffect(() => {
@@ -84,8 +86,8 @@ export function CardLikeButton({
       if (prefersReducedMotion()) {
         p.scale = 1;
         p.vel = 0;
-        p.fillR = p.fillTo;
-        applyHeart(1, p.fillR);
+        p.fillPct = p.fillTo;
+        applyHeart(1, p.fillPct);
         lastTs = 0;
         return;
       }
@@ -95,14 +97,14 @@ export function CardLikeButton({
 
       const fillT = p.fillDur > 0 ? clamp((now - p.fillStartTs) / p.fillDur, 0, 1) : 1;
       const ease = p.fillTo > p.fillFrom ? easeOutExpo(fillT) : easeOutCubic(fillT);
-      p.fillR = p.fillFrom + (p.fillTo - p.fillFrom) * ease;
+      p.fillPct = p.fillFrom + (p.fillTo - p.fillFrom) * ease;
 
       const scaleDone = Math.abs(1 - p.scale) < 0.0015 && Math.abs(p.vel) < 0.015;
       const fillDone = fillT >= 1;
       if (scaleDone) { p.scale = 1; p.vel = 0; }
-      if (fillDone) { p.fillR = p.fillTo; }
+      if (fillDone) { p.fillPct = p.fillTo; }
 
-      applyHeart(p.scale, p.fillR);
+      applyHeart(p.scale, p.fillPct);
       if (!scaleDone || !fillDone) rafId = requestAnimationFrame(tick);
       else lastTs = 0;
     };
@@ -132,13 +134,13 @@ export function CardLikeButton({
     if (!triggeredByUser || prefersReducedMotion()) {
       p.scale = 1;
       p.vel = 0;
-      p.fillR = p.fillFrom = p.fillTo = liked ? 14.5 : 0;
-      applyHeart(1, p.fillR);
+      p.fillPct = p.fillFrom = p.fillTo = liked ? 75 : 0;
+      applyHeart(1, p.fillPct);
       return;
     }
 
-    p.fillFrom = p.fillR;
-    p.fillTo = liked ? 14.5 : 0;
+    p.fillFrom = p.fillPct;
+    p.fillTo = liked ? 75 : 0;
     p.fillStartTs = now;
     p.fillDur = liked ? FILL_LIKE_MS : FILL_UNLIKE_MS;
 
@@ -176,32 +178,24 @@ export function CardLikeButton({
     >
       <HeartBurstLayer bursts={bursts} config={MINI_BURST_CONFIG} onPrune={pruneBursts} />
 
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="relative z-10 h-[15.5px] w-[15.5px] overflow-visible">
-        <defs>
-          <clipPath id={fillClipId}>
-            <circle ref={fillClipCircleRef} cx="12" cy="11.6" r={initialFillRRef.current} />
-          </clipPath>
-        </defs>
-        <g ref={heartGroupRef} style={{ transformOrigin: "12px 12px" }}>
-          <path
-            d={HEART_PATH}
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            style={{ opacity: liked ? 0 : 1, transition: "opacity 180ms ease" }}
-          />
-          <path
-            d={HEART_PATH}
-            fill="var(--state-liked)"
-            stroke="var(--state-liked)"
-            strokeWidth="0.9"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            clipPath={`url(#${fillClipId})`}
-          />
-        </g>
-      </svg>
+      <span
+        ref={heartWrapRef}
+        aria-hidden="true"
+        className="relative z-10 inline-flex h-[15.5px] w-[15.5px] items-center justify-center will-change-transform"
+      >
+        <Heart
+          className="h-full w-full"
+          strokeWidth={1.75}
+          style={{ opacity: liked ? 0 : 1, transition: "opacity 180ms ease" }}
+        />
+        <span
+          ref={fillWrapRef}
+          className="pointer-events-none absolute inset-0 inline-flex items-center justify-center"
+          style={{ clipPath: `circle(${initialFillPctRef.current}% at 50% 48%)` }}
+        >
+          <Heart className="h-full w-full text-liked" fill="currentColor" strokeWidth={1.5} />
+        </span>
+      </span>
     </button>
   );
 }

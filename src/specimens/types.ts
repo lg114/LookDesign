@@ -14,7 +14,8 @@ export type SpecimenVisualId =
   | "spotlight-text-reveal"
   | "progress-pagination"
   | "liquid-pull-refresh"
-  | "dynamic-bento-grid";
+  | "dynamic-bento-grid"
+  | "collapsible-sidebar";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

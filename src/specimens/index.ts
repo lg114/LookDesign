@@ -12,6 +12,7 @@ import { meta as spotlightTextRevealMeta } from "@/specimens/spotlight-text-reve
 import { meta as progressPaginationMeta } from "@/specimens/progress-pagination/meta";
 import { meta as liquidPullRefreshMeta } from "@/specimens/liquid-pull-refresh/meta";
 import { meta as dynamicBentoGridMeta } from "@/specimens/dynamic-bento-grid/meta";
+import { meta as collapsibleSidebarMeta } from "@/specimens/collapsible-sidebar/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -45,6 +46,7 @@ export const SPECIMENS: Specimen[] = [
   progressPaginationMeta,
   liquidPullRefreshMeta,
   dynamicBentoGridMeta,
+  collapsibleSidebarMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -62,6 +64,7 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "progress-pagination": () => import("@/specimens/progress-pagination/docs"),
   "liquid-pull-refresh": () => import("@/specimens/liquid-pull-refresh/docs"),
   "dynamic-bento-grid": () => import("@/specimens/dynamic-bento-grid/docs"),
+  "collapsible-sidebar": () => import("@/specimens/collapsible-sidebar/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

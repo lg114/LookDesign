@@ -3,9 +3,6 @@
 import React, { useEffect, useRef } from "react";
 import { clamp, easeOutCubic, easeOutExpo, easeOutQuad } from "@/lib/motion";
 
-export const HEART_PATH =
-  "M12 6.2C10.9 4.4 9.1 3.5 7.2 3.5C4.3 3.5 2.2 5.7 2.2 8.8C2.2 13.6 6.8 17 11.15 20.25Q12 20.88 12.85 20.25C17.2 17 21.8 13.6 21.8 8.8C21.8 5.7 19.7 3.5 16.8 3.5C14.9 3.5 13.1 4.4 12 6.2Z";
-
 export interface BurstInstance {
   id: number;
   startTs: number;

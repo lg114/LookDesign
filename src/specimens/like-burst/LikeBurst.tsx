@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Heart } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { clamp, easeOutCubic, easeOutExpo, formatCompactCount, springDamp, stepDt } from "@/lib/motion";
-import { HEART_PATH, HeartBurstLayer, type BurstInstance, type HeartBurstConfig } from "@/components/HeartBurstLayer";
+import { HeartBurstLayer, type BurstInstance, type HeartBurstConfig } from "@/components/HeartBurstLayer";
 
 const INITIAL_COUNT = 999;
 const FILL_LIKE_MS = 200;
@@ -107,7 +108,6 @@ function RollingChar({
 
 export function LikeBurst({ interactive = false, playing = false }: SpecimenComponentProps) {
   const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
-  const fillClipId = useId();
 
   const [liked, setLiked] = useState(false);
   const [count, setCount] = useState(INITIAL_COUNT);
@@ -124,24 +124,26 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
   reducedRef.current = reducedMotion;
   const nextBurstIdRef = useRef(1);
 
-  const heartGroupRef = useRef<SVGGElement | null>(null);
-  const fillClipCircleRef = useRef<SVGCircleElement | null>(null);
+  const heartWrapRef = useRef<HTMLSpanElement | null>(null);
+  const fillWrapRef = useRef<HTMLSpanElement | null>(null);
   const counterWrapRef = useRef<HTMLSpanElement | null>(null);
   const wakeHeartRef = useRef<() => void>(() => {});
   const phys = useRef({
     scale: 1,
     vel: 0,
     damp: HEART_DAMP_LIKE,
-    fillR: 0,
+    fillPct: 0,
     fillFrom: 0,
     fillTo: 0,
     fillStartTs: 0,
     fillDur: FILL_LIKE_MS,
   });
 
-  const applyHeart = useCallback((scale: number, fillR: number) => {
-    if (heartGroupRef.current) heartGroupRef.current.style.transform = `scale(${scale.toFixed(4)})`;
-    if (fillClipCircleRef.current) fillClipCircleRef.current.setAttribute("r", Math.max(0, fillR).toFixed(2));
+  const applyHeart = useCallback((scale: number, fillPct: number) => {
+    if (heartWrapRef.current) heartWrapRef.current.style.transform = `scale(${scale.toFixed(4)})`;
+    if (fillWrapRef.current) {
+      fillWrapRef.current.style.clipPath = `circle(${Math.max(0, fillPct).toFixed(2)}% at 50% 48%)`;
+    }
   }, []);
 
   useEffect(() => {
@@ -157,8 +159,8 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
       if (reducedRef.current) {
         p.scale = 1;
         p.vel = 0;
-        p.fillR = p.fillTo;
-        applyHeart(1, p.fillR);
+        p.fillPct = p.fillTo;
+        applyHeart(1, p.fillPct);
         lastTs = 0;
         return;
       }
@@ -168,14 +170,14 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
 
       const fillT = p.fillDur > 0 ? clamp((now - p.fillStartTs) / p.fillDur, 0, 1) : 1;
       const ease = p.fillTo > p.fillFrom ? easeOutExpo(fillT) : easeOutCubic(fillT);
-      p.fillR = p.fillFrom + (p.fillTo - p.fillFrom) * ease;
+      p.fillPct = p.fillFrom + (p.fillTo - p.fillFrom) * ease;
 
       const scaleDone = Math.abs(1 - p.scale) < 0.0015 && Math.abs(p.vel) < 0.015;
       const fillDone = fillT >= 1;
       if (scaleDone) { p.scale = 1; p.vel = 0; }
-      if (fillDone) { p.fillR = p.fillTo; }
+      if (fillDone) { p.fillPct = p.fillTo; }
 
-      applyHeart(p.scale, p.fillR);
+      applyHeart(p.scale, p.fillPct);
       if (!scaleDone || !fillDone) rafId = requestAnimationFrame(tick);
       else lastTs = 0;
     };
@@ -212,8 +214,8 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
       if (reducedRef.current) {
         p.scale = 1;
         p.vel = 0;
-        p.fillR = p.fillFrom = p.fillTo = next ? 14.5 : 0;
-        applyHeart(1, p.fillR);
+        p.fillPct = p.fillFrom = p.fillTo = next ? 75 : 0;
+        applyHeart(1, p.fillPct);
         setBursts([]);
         return;
       }
@@ -229,8 +231,8 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
         );
       }
 
-      p.fillFrom = p.fillR;
-      p.fillTo = next ? 14.5 : 0;
+      p.fillFrom = p.fillPct;
+      p.fillTo = next ? 75 : 0;
       p.fillStartTs = now;
       p.fillDur = next ? FILL_LIKE_MS : FILL_UNLIKE_MS;
 
@@ -313,11 +315,9 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
         <span className="relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center">
           <HeartBurstLayer bursts={bursts} config={HERO_BURST_CONFIG} onPrune={pruneBursts} />
 
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
+          <span
             aria-hidden="true"
-            className={`relative z-10 h-[19.5px] w-[19.5px] overflow-visible transition-colors duration-200 motion-reduce:!transition-none ${
+            className={`relative z-10 inline-flex h-[19.5px] w-[19.5px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none ${
               liked ? "text-[#FB5B7E]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
             }`}
             style={{
@@ -329,31 +329,21 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
               transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease",
             }}
           >
-            <defs>
-              <clipPath id={fillClipId}>
-                <circle ref={fillClipCircleRef} cx="12" cy="11.6" r="0" />
-              </clipPath>
-            </defs>
-            <g ref={heartGroupRef} style={{ transformOrigin: "12px 12px" }}>
-              <path
-                d={HEART_PATH}
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinejoin="round"
-                strokeLinecap="round"
+            <span ref={heartWrapRef} className="relative inline-flex h-full w-full items-center justify-center will-change-transform">
+              <Heart
+                className="h-full w-full"
+                strokeWidth={1.75}
                 style={{ opacity: liked ? 0 : 1, transition: "opacity 180ms ease" }}
               />
-              <path
-                d={HEART_PATH}
-                fill="#FB5B7E"
-                stroke="#FB5B7E"
-                strokeWidth="0.9"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                clipPath={`url(#${fillClipId})`}
-              />
-            </g>
-          </svg>
+              <span
+                ref={fillWrapRef}
+                className="pointer-events-none absolute inset-0 inline-flex items-center justify-center"
+                style={{ clipPath: "circle(0% at 50% 48%)" }}
+              >
+                <Heart className="h-full w-full text-[#FB5B7E]" fill="currentColor" strokeWidth={1.5} />
+              </span>
+            </span>
+          </span>
         </span>
 
         <span
