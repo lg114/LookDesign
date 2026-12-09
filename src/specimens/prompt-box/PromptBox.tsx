@@ -5,9 +5,18 @@ import { ArrowUp, Square } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
-type SubmitPhase = "idle" | "thinking";
+type SubmitPhase = "idle" | "launching" | "thinking";
 
-const DEMO_PROMPT = "Explain 2nd-order spring damping in dark UI.";
+const DEMO_PROMPT = "Tune dark spring damping";
+const LAUNCH_MS = 190;
+const THINKING_MS = 2350;
+
+const EQUALIZER_BARS = [
+  { height: 9, delay: 0 },
+  { height: 13, delay: 140 },
+  { height: 11, delay: 280 },
+  { height: 8, delay: 420 },
+] as const;
 
 export function PromptBox({
   interactive = false,
@@ -17,32 +26,63 @@ export function PromptBox({
   const inputId = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const launchTimerRef = useRef<number | null>(null);
   const sendTimerRef = useRef<number | null>(null);
 
   const [value, setValue] = useState("");
+  const [launchedPrompt, setLaunchedPrompt] = useState("");
   const [phase, setPhase] = useState<SubmitPhase>("idle");
 
-  const clearSendTimer = useCallback(() => {
+  const clearTimers = useCallback(() => {
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+      launchTimerRef.current = null;
+    }
     if (sendTimerRef.current !== null) {
       window.clearTimeout(sendTimerRef.current);
       sendTimerRef.current = null;
     }
   }, []);
 
-  useEffect(() => clearSendTimer, [clearSendTimer]);
+  useEffect(() => clearTimers, [clearTimers]);
 
   const hasContent = value.trim().length > 0;
+  const isLaunching = phase === "launching";
   const isThinking = phase === "thinking";
+  const isBusy = phase !== "idle";
 
   const stopThinking = useCallback(
     (focusInput = false) => {
-      clearSendTimer();
+      clearTimers();
       setPhase("idle");
+      setLaunchedPrompt("");
       if (focusInput) {
         requestAnimationFrame(() => textareaRef.current?.focus());
       }
     },
-    [clearSendTimer]
+    [clearTimers]
+  );
+
+  const beginSubmission = useCallback(
+    (promptText: string, onDone?: () => void) => {
+      clearTimers();
+      setLaunchedPrompt(promptText);
+      setValue("");
+      setPhase("launching");
+
+      launchTimerRef.current = window.setTimeout(() => {
+        launchTimerRef.current = null;
+        setLaunchedPrompt("");
+        setPhase("thinking");
+      }, LAUNCH_MS);
+
+      sendTimerRef.current = window.setTimeout(() => {
+        sendTimerRef.current = null;
+        setPhase("idle");
+        onDone?.();
+      }, LAUNCH_MS + THINKING_MS);
+    },
+    [clearTimers]
   );
 
   const handleSubmit = useCallback(
@@ -51,7 +91,7 @@ export function PromptBox({
       if (!interactive) return;
       stopAutoDemo();
 
-      if (isThinking) {
+      if (isBusy) {
         stopThinking(true);
         return;
       }
@@ -60,75 +100,69 @@ export function PromptBox({
         return;
       }
 
+      const submitted = value.trim();
       textareaRef.current?.blur();
-      setValue("");
-      setPhase("thinking");
-      clearSendTimer();
-      sendTimerRef.current = window.setTimeout(() => {
-        sendTimerRef.current = null;
-        setPhase("idle");
-      }, 2400);
+      beginSubmission(submitted);
     },
-    [interactive, isThinking, hasContent, stopAutoDemo, stopThinking, clearSendTimer]
+    [interactive, isBusy, hasContent, value, stopAutoDemo, stopThinking, beginSubmission]
   );
 
   // IME-safe Enter-to-submit (guards both standard isComposing and Safari keyCode 229)
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) {
-          return;
-        }
-        formRef.current?.requestSubmit();
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) {
+        return;
       }
-    },
-    []
-  );
+      formRef.current?.requestSubmit();
+    }
+  }, []);
 
-  // Autonomous gallery choreography: fill multi-line prompt -> thinking -> settle
+  // Autonomous showcase: steady sculpted fill -> launch swoosh -> equalizer & sheen -> settle
   useEffect(() => {
     if (!runAutoDemo) {
       if (!userTookControl) {
-        clearSendTimer();
+        clearTimers();
         setValue("");
+        setLaunchedPrompt("");
         setPhase("idle");
       }
       return;
     }
 
     let timerId: number | null = null;
-    let step = 0;
+    let active = true;
 
-    const schedule = (delayMs: number) => {
+    const runStep = (stage: number, delayMs: number) => {
       timerId = window.setTimeout(() => {
+        if (!active) return;
         if (document.hidden) {
-          schedule(900);
+          runStep(stage, 900);
           return;
         }
-        const stage = step % 3;
         if (stage === 0) {
           setValue(DEMO_PROMPT);
-          step += 1;
-          schedule(1350);
-        } else if (stage === 1) {
-          setValue("");
-          setPhase("thinking");
-          step += 1;
-          schedule(2200);
+          runStep(1, 1450);
         } else {
-          setPhase("idle");
-          step += 1;
-          schedule(1100);
+          beginSubmission(DEMO_PROMPT, () => {
+            if (active) runStep(0, 1050);
+          });
         }
       }, delayMs);
     };
 
-    schedule(650);
+    runStep(0, 650);
     return () => {
+      active = false;
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [runAutoDemo, userTookControl, clearSendTimer]);
+  }, [runAutoDemo, userTookControl, clearTimers, beginSubmission]);
+
+  const shellToneClass = isBusy
+    ? "bg-[#242424] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)]"
+    : hasContent
+      ? "bg-[#232323] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)] focus-within:bg-[#272727] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.095)]"
+      : "bg-[#1E1E1E] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus-within:bg-[#272727] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.095)]";
 
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
@@ -137,11 +171,24 @@ export function PromptBox({
         onSubmit={handleSubmit}
         data-testid="prompt-box-form"
         data-phase={phase}
-        className={`flex w-[264px] max-w-full items-end gap-[8px] rounded-[23px] py-[8px] pr-[8px] pl-[16px] transition-colors duration-200 focus-within:bg-[#262626] ${
-          isThinking ? "bg-[#252525]" : "bg-[#222222]"
-        }`}
+        className={`relative flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px] transition-[background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${shellToneClass}`}
       >
-        <div className="relative flex min-h-[30px] flex-1 items-center">
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 left-0 w-[44%] transition-opacity duration-200 motion-reduce:hidden ${
+            isThinking ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <span
+            className={isThinking ? "prompt-sheen-anim block h-full w-full" : "block h-full w-full"}
+            style={{
+              background:
+                "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.055) 50%, transparent 100%)",
+            }}
+          />
+        </div>
+
+        <div className="relative z-10 flex min-h-[30px] flex-1 items-center">
           <label htmlFor={inputId} className="sr-only">
             Prompt
           </label>
@@ -154,29 +201,38 @@ export function PromptBox({
             autoComplete="off"
             autoCorrect="off"
             disabled={!interactive}
-            tabIndex={isThinking ? -1 : 0}
-            aria-hidden={isThinking || undefined}
+            tabIndex={isBusy ? -1 : 0}
+            aria-hidden={isBusy || undefined}
             data-testid="prompt-textarea"
             placeholder="Ask anything…"
             onClick={(e) => {
               e.stopPropagation();
-              if (isThinking) {
+              if (isBusy) {
                 stopAutoDemo();
                 stopThinking(true);
               }
             }}
             onChange={(e) => {
               stopAutoDemo();
-              if (isThinking) stopThinking();
+              if (isBusy) stopThinking();
               setValue(e.target.value);
             }}
             onKeyDown={handleKeyDown}
-            className={`h-auto max-h-[96px] min-h-[30px] w-full resize-none bg-transparent py-[5px] text-[13px] leading-[1.45] tracking-[-0.01em] text-[#FAFAFA] outline-none transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-text placeholder:text-[#6C6C6C] [field-sizing:content] motion-reduce:transition-none ${
-              isThinking
-                ? "pointer-events-none -translate-y-[3px] opacity-0"
-                : "translate-y-0 opacity-100"
+            className={`h-auto max-h-[96px] min-h-[30px] w-full resize-none bg-transparent py-[5px] text-[13px] leading-[1.45] tracking-[-0.01em] text-[#FAFAFA] outline-none transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] select-text placeholder:text-[#7D7D7D] [field-sizing:content] motion-reduce:transition-none ${
+              isBusy ? "pointer-events-none opacity-0" : "opacity-100"
             }`}
           />
+
+          {isLaunching && launchedPrompt ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center overflow-hidden motion-reduce:hidden"
+            >
+              <span className="prompt-launch-anim block w-full truncate text-[13px] leading-[1.45] tracking-[-0.01em] text-[#FAFAFA]">
+                {launchedPrompt}
+              </span>
+            </div>
+          ) : null}
 
           <div
             data-testid="prompt-thinking-indicator"
@@ -188,25 +244,23 @@ export function PromptBox({
               stopAutoDemo();
               stopThinking(true);
             }}
-            className={`absolute inset-0 flex items-center gap-[8px] transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            className={`absolute inset-0 flex items-center gap-[9px] transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
               isThinking
                 ? "pointer-events-auto translate-y-0 cursor-text opacity-100"
                 : "pointer-events-none translate-y-[4px] opacity-0"
             }`}
           >
-            <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
-              <span
-                className="prompt-dot-anim h-[3.5px] w-[3.5px] rounded-full bg-[#D8D8D8]"
-                style={{ animationDelay: "0ms" }}
-              />
-              <span
-                className="prompt-dot-anim h-[3.5px] w-[3.5px] rounded-full bg-[#D8D8D8]"
-                style={{ animationDelay: "150ms" }}
-              />
-              <span
-                className="prompt-dot-anim h-[3.5px] w-[3.5px] rounded-full bg-[#D8D8D8]"
-                style={{ animationDelay: "300ms" }}
-              />
+            <span className="inline-flex h-[14px] items-center gap-[2.5px]" aria-hidden="true">
+              {EQUALIZER_BARS.map((bar, idx) => (
+                <span
+                  key={idx}
+                  className="prompt-bar-anim w-[2px] origin-center rounded-full bg-[#E4E4E4]"
+                  style={{
+                    height: `${bar.height}px`,
+                    animationDelay: `${bar.delay}ms`,
+                  }}
+                />
+              ))}
             </span>
             <span className="stream-shimmer-text text-[12.5px] leading-none font-medium tracking-[-0.01em]">
               Thinking…
@@ -217,17 +271,19 @@ export function PromptBox({
         <button
           type="submit"
           data-testid="prompt-submit"
-          aria-label={isThinking ? "Stop thinking" : "Send prompt"}
+          aria-label={isBusy ? "Stop thinking" : "Send prompt"}
           disabled={!interactive}
           onClick={(e) => e.stopPropagation()}
-          className={`group/btn relative inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 motion-reduce:transition-none ${
+          className={`group/btn relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
             interactive ? "cursor-pointer active:scale-[0.9]" : "pointer-events-none"
           } ${
-            isThinking
-              ? "scale-100 bg-[#2E2E2E] text-[#FAFAFA] [@media(hover:hover)]:hover:bg-[#383838]"
-              : hasContent
-                ? "scale-100 bg-[#FAFAFA] text-[#141414]"
-                : "scale-[0.96] bg-[#2D2D2D] text-[#666666]"
+            isLaunching
+              ? "scale-[0.88] bg-[#363636] text-[#FAFAFA]"
+              : isThinking
+                ? "scale-100 bg-[#2E2E2E] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] [@media(hover:hover)]:hover:bg-[#3A3A3A]"
+                : hasContent
+                  ? "scale-100 bg-[#FAFAFA] text-[#141414] [@media(hover:hover)]:hover:scale-[1.04]"
+                  : "scale-[0.96] bg-[#292929] text-[#757575] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
           }`}
         >
           <svg
@@ -241,7 +297,7 @@ export function PromptBox({
               cy="15"
               r="13.5"
               fill="none"
-              stroke="rgba(255,255,255,0.12)"
+              stroke="rgba(255,255,255,0.14)"
               strokeWidth="1.5"
             />
             <circle
@@ -262,19 +318,21 @@ export function PromptBox({
             strokeWidth={2.2}
             aria-hidden="true"
             style={{
-              opacity: isThinking ? 0 : 1,
-              transform: isThinking ? "scale(0.55) rotate(-45deg)" : "scale(1) rotate(0deg)",
+              opacity: isBusy ? 0 : 1,
+              transform: isBusy
+                ? "translate3d(0, -6px, 0) scale(0.65)"
+                : "translate3d(0, 0, 0) scale(1)",
             }}
           />
 
           <Square
-            className="absolute h-[10.5px] w-[10.5px] fill-current transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover/btn:scale-110 motion-reduce:transition-none"
+            className="absolute h-[10px] w-[10px] fill-current transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover/btn:scale-110 motion-reduce:transition-none"
             strokeWidth={2.2}
             strokeLinejoin="round"
             aria-hidden="true"
             style={{
-              opacity: isThinking ? 1 : 0,
-              transform: isThinking ? "scale(1)" : "scale(0.5)",
+              opacity: isBusy ? 1 : 0,
+              transform: isBusy ? "scale(1)" : "scale(0.5)",
             }}
           />
         </button>
