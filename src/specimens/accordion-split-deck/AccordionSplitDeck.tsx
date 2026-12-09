@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
+import { clamp, springDamp, stepDt } from "@/lib/motion";
 
 interface SplitPanelItem {
   id: string;
@@ -21,7 +22,7 @@ const IDLE_WEIGHT = 46;
 const HOVER_BOOST = 7;
 
 const SPLIT_STIFFNESS = 380;
-const SPLIT_DAMP = 2 * Math.sqrt(SPLIT_STIFFNESS) * 0.78;
+const SPLIT_DAMP = springDamp(SPLIT_STIFFNESS, 0.78);
 
 interface PanelSpring {
   val: number;
@@ -78,7 +79,7 @@ export function AccordionSplitDeck({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+      const dt = stepDt(now, lastTs);
       lastTs = now;
       const springs = springsRef.current;
       let anyMoving = false;
@@ -172,7 +173,7 @@ export function AccordionSplitDeck({
   }, [runAutoDemo, userTookControl]);
 
   const selectPanel = (nextIndex: number, focusPanel = false) => {
-    const clamped = Math.max(0, Math.min(PANELS.length - 1, nextIndex));
+    const clamped = clamp(nextIndex, 0, PANELS.length - 1);
     setActiveIndex(clamped);
     if (focusPanel) panelRefs.current[clamped]?.focus();
   };

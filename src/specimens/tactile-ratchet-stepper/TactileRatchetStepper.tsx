@@ -4,15 +4,16 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
+import { capturePointer, clamp, releasePointer, springDamp, stepDt } from "@/lib/motion";
 
 const MIN_VAL = 0;
 const MAX_VAL = 12;
 const INITIAL_VAL = 5;
 
 const THUMB_STIFFNESS = 300;
-const THUMB_DAMP = 2 * Math.sqrt(THUMB_STIFFNESS) * 0.68;
+const THUMB_DAMP = springDamp(THUMB_STIFFNESS, 0.68);
 const SHELL_STIFFNESS = THUMB_STIFFNESS * 0.9;
-const SHELL_DAMP = 2 * Math.sqrt(SHELL_STIFFNESS) * 0.78;
+const SHELL_DAMP = springDamp(SHELL_STIFFNESS, 0.78);
 const TICK_STIFFNESS = 360 + THUMB_STIFFNESS * 0.6;
 const ROLL_MS = 204;
 const DEMO_CYCLE_MS = 8000;
@@ -119,7 +120,7 @@ export function TactileRatchetStepper({
   });
 
   const syncVisuals = useCallback((pullPx: number, scale = 1, shellTotalX = 0) => {
-    const norm = Math.max(-1, Math.min(1, pullPx / 28));
+    const norm = clamp(pullPx / 28, -1, 1);
     const rp = Math.max(0, norm);
     const lp = Math.max(0, -norm);
     if (shellElRef.current) shellElRef.current.style.transform = `translate3d(${shellTotalX.toFixed(2)}px, 0, 0)`;
@@ -194,9 +195,17 @@ export function TactileRatchetStepper({
     }
   }, []);
 
-  useEffect(() => () => {
-    clearHold();
-    if (blockedTimerRef.current) window.clearTimeout(blockedTimerRef.current);
+  useEffect(() => {
+    const onBlur = () => clearHold();
+    const onVis = () => { if (document.hidden) clearHold(); };
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVis);
+      clearHold();
+      if (blockedTimerRef.current) window.clearTimeout(blockedTimerRef.current);
+    };
   }, [clearHold]);
 
   // Demand-driven spring loop when user interacts
@@ -210,7 +219,7 @@ export function TactileRatchetStepper({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+      const dt = stepDt(now, lastTs);
       lastTs = now;
       const p = phys.current;
 
@@ -411,7 +420,7 @@ export function TactileRatchetStepper({
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!phys.current.dragging) return;
     e.stopPropagation();
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    releasePointer(e.currentTarget, e.pointerId);
     Object.assign(phys.current, {
       dragging: false,
       rawDx: 0,
@@ -483,6 +492,7 @@ export function TactileRatchetStepper({
         onPointerUp={releaseSide}
         onPointerLeave={releaseSide}
         onPointerCancel={releaseSide}
+        onBlur={releaseSide}
         className={`stepper-pure-btn relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
           interactive
             ? `cursor-pointer ${atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "[@media(hover:hover)]:hover:bg-white/[0.035]"}`
@@ -545,7 +555,7 @@ export function TactileRatchetStepper({
           onPointerDown={(e) => {
             if (!interactive) return;
             e.stopPropagation();
-            e.currentTarget.setPointerCapture(e.pointerId);
+            capturePointer(e.currentTarget, e.pointerId);
             takeControl();
             setIsDragging(true);
             Object.assign(phys.current, {

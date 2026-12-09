@@ -479,14 +479,22 @@ export function LikeBurst({
     return () => cancelAnimationFrame(rafId);
   }, [bursts]);
 
-  const getOrCreateBurstDom = (id: number): BurstDomRefs => {
+  const setBurstDom = (id: number, assign: (entry: BurstDomRefs) => void, mounting: boolean) => {
     let entry = burstDomMapRef.current.get(id);
     if (!entry) {
+      if (!mounting) return;
       entry = { ring: null, rays: [], mainDots: [], subDots: [] };
       burstDomMapRef.current.set(id, entry);
     }
-    return entry;
+    assign(entry);
   };
+
+  useEffect(() => {
+    const alive = new Set(bursts.map((b) => b.id));
+    for (const id of burstDomMapRef.current.keys()) {
+      if (!alive.has(id)) burstDomMapRef.current.delete(id);
+    }
+  }, [bursts]);
 
   const formattedCount = formatCompactCount(count);
   const chars = formattedCount ? formattedCount.split("") : [];
@@ -538,11 +546,7 @@ export function LikeBurst({
             {bursts.map((burst) => (
               <g key={burst.id}>
                 <circle
-                  ref={(el) => {
-                    const entry = getOrCreateBurstDom(burst.id);
-                    entry.ring = el;
-                    if (!el) burstDomMapRef.current.delete(burst.id);
-                  }}
+                  ref={(el) => setBurstDom(burst.id, (e) => { e.ring = el; }, Boolean(el))}
                   cx="58"
                   cy="58"
                   r="9"
@@ -553,9 +557,7 @@ export function LikeBurst({
                 {RAY_INDICES.map((i) => (
                   <line
                     key={\`ray-\${i}\`}
-                    ref={(el) => {
-                      getOrCreateBurstDom(burst.id).rays[i] = el;
-                    }}
+                    ref={(el) => setBurstDom(burst.id, (e) => { e.rays[i] = el; }, Boolean(el))}
                     x1="58"
                     y1="58"
                     x2="58"
@@ -569,9 +571,7 @@ export function LikeBurst({
                 {RAY_INDICES.map((i) => (
                   <React.Fragment key={\`dots-\${i}\`}>
                     <circle
-                      ref={(el) => {
-                        getOrCreateBurstDom(burst.id).mainDots[i] = el;
-                      }}
+                      ref={(el) => setBurstDom(burst.id, (e) => { e.mainDots[i] = el; }, Boolean(el))}
                       cx="58"
                       cy="58"
                       r="0"
@@ -579,9 +579,7 @@ export function LikeBurst({
                       opacity="0"
                     />
                     <circle
-                      ref={(el) => {
-                        getOrCreateBurstDom(burst.id).subDots[i] = el;
-                      }}
+                      ref={(el) => setBurstDom(burst.id, (e) => { e.subDots[i] = el; }, Boolean(el))}
                       cx="58"
                       cy="58"
                       r="0"

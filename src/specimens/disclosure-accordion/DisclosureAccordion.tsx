@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
+import { springDamp, stepDt } from "@/lib/motion";
 
 interface AccordionEntry {
   id: string;
@@ -36,7 +37,7 @@ const INITIAL_PANEL_HEIGHT: Record<string, string> = Object.fromEntries(
 );
 
 const SPRING_STIFFNESS = 380;
-const SPRING_DAMP = 2 * Math.sqrt(SPRING_STIFFNESS) * 0.88;
+const SPRING_DAMP = springDamp(SPRING_STIFFNESS, 0.88);
 
 interface HeightSpring {
   val: number;
@@ -118,7 +119,7 @@ export function DisclosureAccordion({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+      const dt = stepDt(now, lastTs);
       lastTs = now;
       const springs = springsRef.current;
       let anyMoving = false;

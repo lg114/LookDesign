@@ -7,16 +7,27 @@ import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { CardLikeButton } from "@/components/CardLikeButton";
 
-async function copyTextToClipboard(text: string): Promise<void> {
+async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
   } catch {
-    const ta = Object.assign(document.createElement("textarea"), { value: text });
-    ta.style.cssText = "position:fixed;opacity:0";
+    // Fall through to legacy copy command
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.readOnly = true;
+    ta.style.cssText = "position:fixed;inset:0;opacity:0;pointer-events:none";
     document.body.appendChild(ta);
     ta.select();
-    document.execCommand("copy");
+    const ok = document.execCommand("copy");
     document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
   }
 }
 
@@ -44,6 +55,7 @@ const SpecimenCard = memo(function SpecimenCard({
   const t = MESSAGES[locale];
   const articleRef = useRef<HTMLElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   const [copiedWhich, setCopiedWhich] = useState<"prompt" | "code" | null>(null);
   const [loadingWhich, setLoadingWhich] = useState<"prompt" | "code" | null>(null);
@@ -55,8 +67,12 @@ const SpecimenCard = memo(function SpecimenCard({
     return () => registerCard(specimen.id, null);
   }, [specimen.id, registerCard]);
 
-  useEffect(() => () => {
-    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
   const handleQuickCopy = useCallback(
@@ -73,12 +89,14 @@ const SpecimenCard = memo(function SpecimenCard({
           const docs = await loadSpecimenDocs(specimen);
           text = which === "prompt" ? docs?.prompt : docs?.code;
         } finally {
-          setLoadingWhich(null);
+          if (mountedRef.current) setLoadingWhich(null);
         }
       }
 
-      if (!text) return;
-      await copyTextToClipboard(text);
+      if (!text || !mountedRef.current) return;
+      const copied = await copyTextToClipboard(text);
+      if (!copied || !mountedRef.current) return;
+
       setCopiedWhich(which);
       onCopiedNotice(which === "prompt" ? t.copiedPrompt : t.copiedCode);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
@@ -88,7 +106,6 @@ const SpecimenCard = memo(function SpecimenCard({
   );
 
   const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
-  const hasExport = Boolean(specimen.hasDocs);
 
   return (
     <article
@@ -98,7 +115,6 @@ const SpecimenCard = memo(function SpecimenCard({
       className="bench-vt-card specimen-bento-item specimen-box group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
       style={{ viewTransitionName: `bench-card-${specimen.id}` }}
     >
-      {/* Full-Bleed Top Interactive Stage (Zero Inner Frame / Zero Inner Radius) */}
       <div
         data-specimen-media
         className="specimen-media-frame relative isolate w-full overflow-hidden rounded-t-card"
@@ -108,13 +124,11 @@ const SpecimenCard = memo(function SpecimenCard({
         </div>
       </div>
 
-      {/* Integrated Card Footer & Bottom Export Bar */}
       <div className="flex flex-col px-3 pt-2.5 pb-3">
         <div className="flex items-center justify-between gap-2 px-1 pb-2.5">
           <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink">
             {title}
           </h2>
-
           <CardLikeButton
             liked={liked}
             ariaLabel={t.likeSpecimen(title)}
@@ -122,8 +136,7 @@ const SpecimenCard = memo(function SpecimenCard({
           />
         </div>
 
-        {/* Zero-Click-In Bottom Export Bar (Copy Prompt | Copy Code) */}
-        {hasExport ? (
+        {specimen.hasDocs ? (
           <div className="grid grid-cols-2 gap-1.5 px-0.5 pt-0.5">
             {(["prompt", "code"] as const).map((which) => {
               const isCopied = copiedWhich === which;

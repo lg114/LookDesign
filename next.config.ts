@@ -1,11 +1,21 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 export default function nextConfig(phase: string): NextConfig {
   return {
     reactStrictMode: true,
-    // Isolate dev artifacts from production builds so running `next build`
-    // while `next dev` is running never corrupts Webpack module IDs.
+    poweredByHeader: false,
+    // Isolate dev artifacts from production builds so `next build` never corrupts `next dev`.
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
+    async headers() {
+      return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    },
   };
 }

@@ -17,16 +17,19 @@ const DEFAULT_CATEGORY: FilterCategory = "motion";
 
 type FilterMsgKey = "filterMotion" | "filterComponent" | "filterLayout" | "filterTypography";
 
-const FILTER_ITEMS: { id: FilterCategory; msgKey: FilterMsgKey }[] = [
+const FILTER_ITEMS: readonly { id: FilterCategory; msgKey: FilterMsgKey }[] = [
   { id: "motion", msgKey: "filterMotion" },
   { id: "component", msgKey: "filterComponent" },
   { id: "layout", msgKey: "filterLayout" },
   { id: "typography", msgKey: "filterTypography" },
 ];
 
-function runSmoothTransition(update: () => void) {
+const supportsPopover = () =>
+  typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
+
+function runSmoothTransition(update: () => void, reducedMotion: boolean) {
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && typeof doc.startViewTransition === "function") {
+  if (!reducedMotion && typeof doc.startViewTransition === "function") {
     doc.startViewTransition(() => flushSync(update));
     return;
   }
@@ -47,23 +50,16 @@ export function LookDesignApp() {
   const navMenuId = useId();
   const likes = useLikes();
   const reducedMotion = usePrefersReducedMotion();
-
   const t = MESSAGES[LOCALE];
 
-  useEffect(() => {
-    document.documentElement.lang = "en";
-    document.documentElement.dataset.ready = "1";
-    document.title = "LookDesign";
-  }, []);
-
-  // Dynamically measure whether the single nav tree fits inline at the top bar or switches to a native popover
+  // Dynamically measure whether the single nav tree fits inline or switches to a native popover
   useEffect(() => {
     const header = headerRef.current;
     const inner = headerInnerRef.current;
     const menu = navMenuRef.current;
     if (!header || !inner || !menu) return;
 
-    const hasNativePopover = Object.hasOwn(HTMLElement.prototype, "popover");
+    const nativePopover = supportsPopover();
     let currentWide = true;
     let lastHeaderWidth = header.clientWidth;
     let rafId = 0;
@@ -71,16 +67,12 @@ export function LookDesignApp() {
     const applyNavMode = (wide: boolean, preserveOpen = false) => {
       currentWide = wide;
       if (wide) {
-        if (hasNativePopover && menu.matches(":popover-open")) {
-          menu.hidePopover();
-        }
+        if (nativePopover && menu.matches(":popover-open")) menu.hidePopover();
         menu.removeAttribute("popover");
         setPopoverOpen(false);
       } else {
         menu.setAttribute("popover", "auto");
-        if (hasNativePopover && preserveOpen && !menu.matches(":popover-open")) {
-          menu.showPopover();
-        }
+        if (nativePopover && preserveOpen && !menu.matches(":popover-open")) menu.showPopover();
       }
       setIsWideNav(wide);
     };
@@ -93,30 +85,21 @@ export function LookDesignApp() {
       }
       lastHeaderWidth = w;
 
-      const wasOpen = hasNativePopover && menu.matches(":popover-open");
-      header.classList.add("is-measuring");
-      header.classList.add("is-wide");
-      if (hasNativePopover) menu.removeAttribute("popover");
+      const wasOpen = nativePopover && menu.matches(":popover-open");
+      header.classList.add("is-measuring", "is-wide");
+      if (nativePopover) menu.removeAttribute("popover");
       const fitsInline = w >= 540 && inner.scrollWidth <= inner.clientWidth;
+      if (!fitsInline) header.classList.remove("is-wide");
 
-      if (!fitsInline) {
-        header.classList.remove("is-wide");
-      }
       void header.offsetHeight;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => header.classList.remove("is-measuring"));
-
-      if (fitsInline !== currentWide || wasOpen) {
-        applyNavMode(fitsInline, wasOpen);
-      }
+      if (fitsInline !== currentWide || wasOpen) applyNavMode(fitsInline, wasOpen);
     };
 
     syncLayout(true);
 
-    const onToggle = (e: Event) => {
-      const te = e as ToggleEvent;
-      setPopoverOpen(te.newState === "open");
-    };
+    const onToggle = (e: Event) => setPopoverOpen((e as ToggleEvent).newState === "open");
     menu.addEventListener("toggle", onToggle);
 
     const ro = new ResizeObserver(() => syncLayout(false));
@@ -130,9 +113,9 @@ export function LookDesignApp() {
     };
   }, []);
 
-  // Fallback light-dismiss only for older browsers lacking native HTML popover support
+  // Fallback light-dismiss for browsers lacking native HTML popover support
   useEffect(() => {
-    if (!popoverOpen || isWideNav || Object.hasOwn(HTMLElement.prototype, "popover")) return;
+    if (!popoverOpen || isWideNav || supportsPopover()) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setPopoverOpen(false);
     };
@@ -164,9 +147,7 @@ export function LookDesignApp() {
 
   const closeNavPopover = useCallback(() => {
     const menu = navMenuRef.current;
-    if (menu && Object.hasOwn(HTMLElement.prototype, "popover") && menu.matches(":popover-open")) {
-      menu.hidePopover();
-    }
+    if (menu && supportsPopover() && menu.matches(":popover-open")) menu.hidePopover();
     setPopoverOpen(false);
   }, []);
 
@@ -175,18 +156,14 @@ export function LookDesignApp() {
       setBlinkTrigger((n) => n + 1);
       closeNavPopover();
       const el = feedScrollRef.current;
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (el && el.scrollTop > 40) {
         if (next !== category) setCategory(next);
-        el.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+        el.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
         return;
       }
-
-      if (next !== category) {
-        runSmoothTransition(() => setCategory(next));
-      }
+      if (next !== category) runSmoothTransition(() => setCategory(next), reducedMotion);
     },
-    [category, closeNavPopover]
+    [category, closeNavPopover, reducedMotion]
   );
 
   const activeTabItem = FILTER_ITEMS.find((item) => item.id === category) ?? FILTER_ITEMS[0];
@@ -200,7 +177,6 @@ export function LookDesignApp() {
         {t.skipToContent}
       </a>
 
-      {/* Unified Monochrome Top Header */}
       <header ref={headerRef} className={`site-header relative z-20 shrink-0 bg-canvas ${isWideNav ? "is-wide" : ""}`}>
         <div
           ref={headerInnerRef}
@@ -223,9 +199,7 @@ export function LookDesignApp() {
               aria-controls={navMenuId}
               aria-expanded={popoverOpen}
               onClick={() => {
-                if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-                  setPopoverOpen((prev) => !prev);
-                }
+                if (!supportsPopover()) setPopoverOpen((prev) => !prev);
               }}
               className="nav-menu-trigger inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-nav bg-control pl-3 pr-2.5 text-[0.84375rem] font-medium text-ink transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-control-hover enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
             >
@@ -245,7 +219,6 @@ export function LookDesignApp() {
             >
               {FILTER_ITEMS.map(({ id, msgKey }) => {
                 const active = category === id;
-                const label = t[msgKey];
                 return (
                   <li key={id} className="w-full">
                     <button
@@ -258,7 +231,7 @@ export function LookDesignApp() {
                           : "text-ink-secondary [@media(hover:hover)]:hover:bg-control [@media(hover:hover)]:hover:text-ink"
                       }`}
                     >
-                      <span>{label}</span>
+                      <span>{t[msgKey]}</span>
                     </button>
                   </li>
                 );
@@ -268,7 +241,6 @@ export function LookDesignApp() {
         </div>
       </header>
 
-      {/* Main Content Bench */}
       <div className="relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden">
         <div
           ref={feedScrollRef}
@@ -292,7 +264,6 @@ export function LookDesignApp() {
                 <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-ink-secondary">
                   {SPECIMENS.length === 0 ? t.emptyArchiveTitle : t.emptyCategoryTitle(t[activeTabItem.msgKey])}
                 </p>
-
                 {SPECIMENS.length > 0 && category !== DEFAULT_CATEGORY ? (
                   <button
                     type="button"

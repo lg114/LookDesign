@@ -7,6 +7,9 @@ import { meta as variableWeightWaveMeta } from "@/specimens/variable-weight-wave
 import { meta as accordionSplitDeckMeta } from "@/specimens/accordion-split-deck/meta";
 import { meta as holdLikeMeta } from "@/specimens/hold-like/meta";
 import { meta as disclosureAccordionMeta } from "@/specimens/disclosure-accordion/meta";
+import { meta as textScrambleDecodeMeta } from "@/specimens/text-scramble-decode/meta";
+import { meta as spotlightTextRevealMeta } from "@/specimens/spotlight-text-reveal/meta";
+import { meta as progressPaginationMeta } from "@/specimens/progress-pagination/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -35,6 +38,9 @@ export const SPECIMENS: Specimen[] = [
   accordionSplitDeckMeta,
   holdLikeMeta,
   disclosureAccordionMeta,
+  textScrambleDecodeMeta,
+  spotlightTextRevealMeta,
+  progressPaginationMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -47,6 +53,9 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "accordion-split-deck": () => import("@/specimens/accordion-split-deck/docs"),
   "hold-like": () => import("@/specimens/hold-like/docs"),
   "disclosure-accordion": () => import("@/specimens/disclosure-accordion/docs"),
+  "text-scramble-decode": () => import("@/specimens/text-scramble-decode/docs"),
+  "spotlight-text-reveal": () => import("@/specimens/spotlight-text-reveal/docs"),
+  "progress-pagination": () => import("@/specimens/progress-pagination/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

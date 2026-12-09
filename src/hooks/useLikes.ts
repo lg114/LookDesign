@@ -1,26 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const LIKES_KEY = "lookdesign_likes_v1";
+const MAX_LIKES = 256;
 
 function parseIds(raw: string | null): string[] {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((id): id is string => typeof id === "string");
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    for (const id of parsed) {
+      if (typeof id === "string" && id.length > 0 && id.length <= 64) {
+        seen.add(id);
+        if (seen.size >= MAX_LIKES) break;
+      }
     }
-  } catch {
-    // Ignore corrupted storage payloads
-  }
-  return [];
-}
-
-function readStoredLikes(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    return parseIds(window.localStorage.getItem(LIKES_KEY));
+    return [...seen];
   } catch {
     return [];
   }
@@ -31,7 +28,11 @@ export function useLikes() {
   const [likedIds, setLikedIds] = useState<string[]>([]);
 
   useEffect(() => {
-    setLikedIds(readStoredLikes());
+    try {
+      setLikedIds(parseIds(window.localStorage.getItem(LIKES_KEY)));
+    } catch {
+      // Ignore restricted storage environments
+    }
     const onStorage = (e: StorageEvent) => {
       if (e.key === LIKES_KEY) setLikedIds(parseIds(e.newValue));
     };
@@ -39,11 +40,13 @@ export function useLikes() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
+  const likedSet = useMemo(() => new Set(likedIds), [likedIds]);
+
   const toggleLike = useCallback((specimenId: string) => {
     setLikedIds((prev) => {
       const next = prev.includes(specimenId)
         ? prev.filter((id) => id !== specimenId)
-        : [specimenId, ...prev];
+        : [specimenId, ...prev].slice(0, MAX_LIKES);
       try {
         window.localStorage.setItem(LIKES_KEY, JSON.stringify(next));
       } catch {
@@ -53,10 +56,7 @@ export function useLikes() {
     });
   }, []);
 
-  const isLiked = useCallback(
-    (specimenId: string) => likedIds.includes(specimenId),
-    [likedIds]
-  );
+  const isLiked = useCallback((specimenId: string) => likedSet.has(specimenId), [likedSet]);
 
   return { likedIds, isLiked, toggleLike };
 }

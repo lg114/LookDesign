@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
+import { clamp, easeOutExpo } from "@/lib/motion";
 
 const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
@@ -14,10 +15,6 @@ interface RadialWave {
   id: number;
   toLight: boolean;
   startTs: number;
-}
-
-function easeOutExpo(t: number): number {
-  return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
 }
 
 export function ThemeEclipseToggle({
@@ -76,7 +73,7 @@ export function ThemeEclipseToggle({
       let latestDone: RadialWave | null = null;
 
       for (const wave of current) {
-        const t = Math.max(0, Math.min(1, (now - wave.startTs) / WAVE_DURATION_MS));
+        const t = clamp((now - wave.startTs) / WAVE_DURATION_MS, 0, 1);
         const r = WAVE_START_R + (WAVE_END_R - WAVE_START_R) * easeOutExpo(t);
         const el = circleRefs.current.get(wave.id);
         if (el) el.setAttribute("r", r.toFixed(2));

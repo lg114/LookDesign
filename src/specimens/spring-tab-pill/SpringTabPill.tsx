@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
+import { clamp, springDamp, stepDt } from "@/lib/motion";
 
 interface TabItem {
   id: string;
@@ -20,11 +21,11 @@ const TABS: readonly TabItem[] = [
 const DEMO_SEQUENCE = [0, 2, 3, 1, 3, 0] as const;
 
 const PILL_STIFFNESS = 460;
-const PILL_DAMP = 2 * Math.sqrt(PILL_STIFFNESS) * 0.8;
+const PILL_DAMP = springDamp(PILL_STIFFNESS, 0.8);
 const SHELL_STIFFNESS = 380;
-const SHELL_DAMP = 2 * Math.sqrt(SHELL_STIFFNESS) * 0.82;
+const SHELL_DAMP = springDamp(SHELL_STIFFNESS, 0.82);
 const PRESS_STIFFNESS = 520;
-const PRESS_DAMP = 2 * Math.sqrt(PRESS_STIFFNESS) * 0.86;
+const PRESS_DAMP = springDamp(PRESS_STIFFNESS, 0.86);
 
 const GHOST_TRANSITION =
   "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1)";
@@ -92,8 +93,8 @@ export function SpringTabPill({
         const pressX = reducedRef.current ? 0 : Math.max(0, press) * 2;
         const pressY = reducedRef.current ? 0 : Math.max(0, press) * 1.5;
 
-        const lx = Math.max(0, Math.min(trackW - 1, x - leftExpand + pressX));
-        const rx = Math.max(lx + 1, Math.min(trackW, x + w + rightExpand - pressX));
+        const lx = clamp(x - leftExpand + pressX, 0, trackW - 1);
+        const rx = clamp(x + w + rightExpand - pressX, lx + 1, trackW);
         const rightInset = trackW - rx;
 
         clipElRef.current.style.clipPath = `inset(${pressY.toFixed(2)}px ${rightInset.toFixed(2)}px ${pressY.toFixed(2)}px ${lx.toFixed(2)}px round 999px)`;
@@ -195,7 +196,7 @@ export function SpringTabPill({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+      const dt = stepDt(now, lastTs);
       lastTs = now;
       const p = phys.current;
       if (!p.ready) return;
@@ -260,7 +261,7 @@ export function SpringTabPill({
 
   const selectTab = useCallback(
     (nextIndex: number, focusTab = false) => {
-      const clamped = Math.max(0, Math.min(TABS.length - 1, nextIndex));
+      const clamped = clamp(nextIndex, 0, TABS.length - 1);
       if (focusTab) tabRefs.current[clamped]?.focus();
       if (clamped === activeIndexRef.current) return;
 

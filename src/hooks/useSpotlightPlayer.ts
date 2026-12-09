@@ -43,21 +43,32 @@ export function useSpotlightPlayer({
   }, []);
 
   const pickCenter = useCallback(() => {
-    const vh = window.innerHeight || 800, mid = vh / 2;
-    let best: string | null = null, bestDist = Infinity;
+    const vh = window.innerHeight || 800;
+    const mid = vh / 2;
+    let best: string | null = null;
+    let bestDist = Infinity;
     visible.current.forEach((id) => {
       if (!videoSetRef.current.has(id)) return;
       const r = cards.current.get(id)?.getBoundingClientRect();
       if (!r || r.bottom < 0 || r.top > vh) return;
       const d = Math.abs((r.top + r.bottom) / 2 - mid);
-      if (d < bestDist) { bestDist = d; best = id; }
+      if (d < bestDist) {
+        bestDist = d;
+        best = id;
+      }
     });
     return best;
   }, []);
 
   const syncIdle = useCallback(() => {
     if (suspended || document.hidden) return;
-    setIdleId((p) => (isTouch ? pickCenter() : p && visible.current.has(p) && videoSetRef.current.has(p) ? p : pickNext(null)));
+    setIdleId((p) =>
+      isTouch
+        ? pickCenter()
+        : p && visible.current.has(p) && videoSetRef.current.has(p)
+          ? p
+          : pickNext(null)
+    );
   }, [suspended, isTouch, pickCenter, pickNext]);
 
   useEffect(() => {
@@ -75,7 +86,17 @@ export function useSpotlightPlayer({
     );
     ioRef.current = io;
     cards.current.forEach((el) => io.observe(el));
-    return () => { io.disconnect(); ioRef.current = null; };
+
+    const onVisible = () => {
+      if (!document.hidden) syncIdle();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      io.disconnect();
+      ioRef.current = null;
+    };
   }, [scrollContainerRef, syncIdle]);
 
   useEffect(() => {
@@ -101,7 +122,10 @@ export function useSpotlightPlayer({
       scrollTimer.current = window.setTimeout(() => setIdleId(pickCenter()), 300);
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
-    return () => { scroller.removeEventListener("scroll", onScroll); if (scrollTimer.current) window.clearTimeout(scrollTimer.current); };
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+    };
   }, [suspended, isTouch, scrollContainerRef, pickCenter]);
 
   return {
@@ -109,10 +133,26 @@ export function useSpotlightPlayer({
     registerCard: useCallback((id: string, node: HTMLElement | null) => {
       const prev = cards.current.get(id);
       if (prev) ioRef.current?.unobserve(prev);
-      if (node) { node.dataset.specimenId = id; cards.current.set(id, node); ioRef.current?.observe(node); }
-      else { cards.current.delete(id); visible.current.delete(id); }
+      if (node) {
+        node.dataset.specimenId = id;
+        cards.current.set(id, node);
+        ioRef.current?.observe(node);
+      } else {
+        cards.current.delete(id);
+        visible.current.delete(id);
+      }
     }, []),
-    onCardEnter: useCallback((id: string) => { if (!isTouch) { graceUntil.current = performance.now() + 2000; setHoveredId(id); } }, [isTouch]),
-    onCardLeave: useCallback((id: string) => { if (!isTouch) { graceUntil.current = performance.now() + 2000; setHoveredId((p) => (p === id ? null : p)); } }, [isTouch]),
+    onCardEnter: useCallback((id: string) => {
+      if (!isTouch) {
+        graceUntil.current = performance.now() + 2000;
+        setHoveredId(id);
+      }
+    }, [isTouch]),
+    onCardLeave: useCallback((id: string) => {
+      if (!isTouch) {
+        graceUntil.current = performance.now() + 2000;
+        setHoveredId((p) => (p === id ? null : p));
+      }
+    }, [isTouch]),
   };
 }

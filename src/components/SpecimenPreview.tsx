@@ -12,6 +12,9 @@ import { VariableWeightWave } from "@/specimens/variable-weight-wave/VariableWei
 import { AccordionSplitDeck } from "@/specimens/accordion-split-deck/AccordionSplitDeck";
 import { HoldLike } from "@/specimens/hold-like/HoldLike";
 import { DisclosureAccordion } from "@/specimens/disclosure-accordion/DisclosureAccordion";
+import { TextScrambleDecode } from "@/specimens/text-scramble-decode/TextScrambleDecode";
+import { SpotlightTextReveal } from "@/specimens/spotlight-text-reveal/SpotlightTextReveal";
+import { ProgressPagination } from "@/specimens/progress-pagination/ProgressPagination";
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": TactileRatchetStepper,
@@ -23,6 +26,9 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
   "accordion-split-deck": AccordionSplitDeck,
   "hold-like": HoldLike,
   "disclosure-accordion": DisclosureAccordion,
+  "text-scramble-decode": TextScrambleDecode,
+  "spotlight-text-reveal": SpotlightTextReveal,
+  "progress-pagination": ProgressPagination,
 };
 
 export function SpecimenPreview({

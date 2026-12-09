@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
+import { clamp, springDamp, stepDt } from "@/lib/motion";
 
 const WORD = "Kinetic";
 const CHARS = WORD.split("");
@@ -17,7 +18,7 @@ const RIPPLE_SIGMA = 0.85;
 const RIPPLE_DURATION_MS = 760;
 
 const CHAR_STIFFNESS = 220;
-const CHAR_DAMP = 2 * Math.sqrt(CHAR_STIFFNESS) * 0.78;
+const CHAR_DAMP = springDamp(CHAR_STIFFNESS, 0.78);
 
 const AUTO_CYCLE_MS = 3200;
 
@@ -32,7 +33,7 @@ interface CharSpring {
 }
 
 function applyCharStyle(el: HTMLSpanElement, intensity: number) {
-  const clamped = Math.max(0, Math.min(1, intensity));
+  const clamped = clamp(intensity, 0, 1);
   const wght = MIN_WEIGHT + (MAX_WEIGHT - MIN_WEIGHT) * clamped;
   const lum = Math.round(140 + (250 - 140) * clamped); // #8C8C8C -> #FAFAFA
   const liftY = -2.5 * clamped;
@@ -83,7 +84,7 @@ export function VariableWeightWave({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+      const dt = stepDt(now, lastTs);
       lastTs = now;
 
       if (reducedRef.current) {
@@ -190,7 +191,7 @@ export function VariableWeightWave({
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0) return null;
-    const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const norm = clamp((clientX - rect.left) / rect.width, 0, 1);
     return norm * (CHARS.length - 1);
   };
 

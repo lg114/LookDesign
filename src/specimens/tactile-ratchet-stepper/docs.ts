@@ -348,7 +348,7 @@ export function TactileNumberStepper({
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!phys.current.dragging) return;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
     Object.assign(phys.current, {
       dragging: false,
       rawDx: 0,
@@ -413,6 +413,7 @@ export function TactileNumberStepper({
         onPointerUp={releaseSide}
         onPointerLeave={releaseSide}
         onPointerCancel={releaseSide}
+        onBlur={releaseSide}
         className={\`relative z-10 inline-flex h-[44px] w-[52px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150 \${
           atLimit ? "" : pressedSide === side ? "bg-white/[0.06]" : "[@media(hover:hover)]:hover:bg-white/[0.035]"
         } \${color}\`}
@@ -461,7 +462,7 @@ export function TactileNumberStepper({
           if (e.pointerType !== "touch") setIsThumbHovered(false);
         }}
         onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
           setIsDragging(true);
           Object.assign(phys.current, {
             dragging: true,

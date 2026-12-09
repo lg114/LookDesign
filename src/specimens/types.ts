@@ -9,7 +9,10 @@ export type SpecimenVisualId =
   | "variable-weight-wave"
   | "accordion-split-deck"
   | "hold-like"
-  | "disclosure-accordion";
+  | "disclosure-accordion"
+  | "text-scramble-decode"
+  | "spotlight-text-reveal"
+  | "progress-pagination";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

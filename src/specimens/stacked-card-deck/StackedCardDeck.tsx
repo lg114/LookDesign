@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
+import { springDamp, stepDt } from "@/lib/motion";
 
 interface DeckCardItem {
   id: string;
@@ -53,7 +54,7 @@ function makeInitialSprings(): Record<string, CardSpring> {
       scaleVel: 0,
       targetScale: STACKED_SCALE[rank],
       stiffness: k,
-      damp: 2 * Math.sqrt(k) * 0.76,
+      damp: springDamp(k, 0.76),
     };
   });
   return map;
@@ -94,7 +95,7 @@ export function StackedCardDeck({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+      const dt = stepDt(now, lastTs);
       lastTs = now;
       const springs = springsRef.current;
       let anyMoving = false;
@@ -157,7 +158,7 @@ export function StackedCardDeck({
       if (!sp) return;
       const k = 360 - rank * 32;
       sp.stiffness = k;
-      sp.damp = 2 * Math.sqrt(k) * 0.76;
+      sp.damp = springDamp(k, 0.76);
       sp.targetY = expanded
         ? EXPANDED_Y[rank]
         : hoverFan
