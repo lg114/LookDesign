@@ -12,7 +12,8 @@ export type SpecimenVisualId =
   | "disclosure-accordion"
   | "text-scramble-decode"
   | "spotlight-text-reveal"
-  | "progress-pagination";
+  | "progress-pagination"
+  | "liquid-pull-refresh";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {
