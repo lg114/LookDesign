@@ -1,22 +1,34 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, RotateCcw, Sparkles } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
-type StreamPhase = "thinking" | "streaming" | "done";
+type StreamPhase = "streaming" | "done";
 
-const REPLIES = [
-  "Motion gives quiet interfaces a pulse. Each word arrives with soft clarity, never rushing the eye.",
-  "Good typography breathes in real time. Soft blur eases every token into place as thought takes shape.",
+interface Exchange {
+  question: string;
+  answer: string;
+}
+
+const EXCHANGES: readonly Exchange[] = [
+  {
+    question: "Why does motion feel alive?",
+    answer:
+      "Good motion carries real weight. Each word settles with quiet clarity, guiding the eye without rushing it.",
+  },
+  {
+    question: "How should dark UI layer depth?",
+    answer:
+      "Let tonal steps replace hard borders. Soft surfaces separate each layer while bright ink highlights what matters.",
+  },
 ] as const;
 
-const REPLY_TOKENS = REPLIES.map((text) => text.split(" "));
+const ANSWER_TOKENS = EXCHANGES.map((item) => item.answer.split(" "));
 
 function tokenDelayMs(word: string, index: number): number {
-  const base = 58 + ((index * 19) % 26);
-  if (/[.!?]$/.test(word)) return base + 150;
+  const base = 54 + ((index * 19) % 24);
+  if (/[.!?]$/.test(word)) return base + 145;
   if (/[,;:]$/.test(word)) return base + 95;
   return base;
 }
@@ -27,14 +39,12 @@ export function StreamingReply({
 }: SpecimenComponentProps) {
   const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
 
-  const [replyIndex, setReplyIndex] = useState(0);
+  const [exchangeIndex, setExchangeIndex] = useState(0);
   const [phase, setPhase] = useState<StreamPhase>("done");
-  const [visibleCount, setVisibleCount] = useState(REPLY_TOKENS[0].length);
+  const [visibleCount, setVisibleCount] = useState(ANSWER_TOKENS[0].length);
   const [runId, setRunId] = useState(0);
-  const [copied, setCopied] = useState(false);
 
   const timersRef = useRef<number[]>([]);
-  const copyTimerRef = useRef<number | null>(null);
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
 
@@ -43,19 +53,13 @@ export function StreamingReply({
     timersRef.current = [];
   }, []);
 
-  useEffect(() => {
-    return () => {
-      clearTimers();
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-    };
-  }, [clearTimers]);
+  useEffect(() => clearTimers, [clearTimers]);
 
   const startStream = useCallback(
     (nextIndex: number, onComplete?: () => void) => {
       clearTimers();
-      const tokens = REPLY_TOKENS[nextIndex];
-      setReplyIndex(nextIndex);
-      setCopied(false);
+      const tokens = ANSWER_TOKENS[nextIndex];
+      setExchangeIndex(nextIndex);
 
       if (reducedRef.current) {
         setPhase("done");
@@ -65,11 +69,10 @@ export function StreamingReply({
       }
 
       setRunId((n) => n + 1);
-      setPhase("thinking");
+      setPhase("streaming");
       setVisibleCount(0);
 
-      const thinkTimer = window.setTimeout(() => {
-        setPhase("streaming");
+      const leadTimer = window.setTimeout(() => {
         let idx = 0;
 
         const step = () => {
@@ -79,7 +82,7 @@ export function StreamingReply({
             const settleTimer = window.setTimeout(() => {
               setPhase("done");
               onComplete?.();
-            }, 220);
+            }, 200);
             timersRef.current.push(settleTimer);
             return;
           }
@@ -88,21 +91,21 @@ export function StreamingReply({
         };
 
         step();
-      }, 820);
+      }, 150);
 
-      timersRef.current.push(thinkTimer);
+      timersRef.current.push(leadTimer);
     },
     [clearTimers]
   );
 
-  // Autonomous gallery choreography: cycle thinking -> blur-fade stream -> pause
+  // Autonomous gallery choreography: stream opposing Q&A bubbles on loop
   useEffect(() => {
     if (!runAutoDemo) {
       if (!userTookControl) {
         clearTimers();
-        setReplyIndex(0);
+        setExchangeIndex(0);
         setPhase("done");
-        setVisibleCount(REPLY_TOKENS[0].length);
+        setVisibleCount(ANSWER_TOKENS[0].length);
       }
       return;
     }
@@ -117,7 +120,7 @@ export function StreamingReply({
           launch(900);
           return;
         }
-        const current = nextIdx % REPLIES.length;
+        const current = nextIdx % EXCHANGES.length;
         nextIdx += 1;
         startStream(current, () => {
           if (!cancelled) launch(1900);
@@ -126,128 +129,73 @@ export function StreamingReply({
       timersRef.current.push(id);
     };
 
-    launch(550);
+    launch(500);
     return () => {
       cancelled = true;
       clearTimers();
     };
   }, [runAutoDemo, userTookControl, startStream, clearTimers]);
 
-  const handleReplay = useCallback(
+  const handleTrigger = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
       if (!interactive) return;
       e.stopPropagation();
       stopAutoDemo();
-      startStream((replyIndex + 1) % REPLIES.length);
+      startStream((exchangeIndex + 1) % EXCHANGES.length);
     },
-    [interactive, stopAutoDemo, startStream, replyIndex]
+    [interactive, stopAutoDemo, startStream, exchangeIndex]
   );
 
-  const handleCopy = useCallback(
-    async (e: React.MouseEvent<HTMLButtonElement>) => {
-      if (!interactive) return;
-      e.stopPropagation();
-      stopAutoDemo();
-      const text = REPLIES[replyIndex];
-      try {
-        await navigator.clipboard?.writeText(text);
-      } catch {
-        // Ignore clipboard denial in restricted contexts
-      }
-      setCopied(true);
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1400);
-    },
-    [interactive, stopAutoDemo, replyIndex]
-  );
-
-  const tokens = REPLY_TOKENS[replyIndex];
-  const isDone = phase === "done";
-  const isThinking = phase === "thinking";
+  const exchange = EXCHANGES[exchangeIndex];
+  const tokens = ANSWER_TOKENS[exchangeIndex];
   const isStreaming = phase === "streaming";
 
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-5 select-none">
-      <div
+      <button
+        type="button"
         data-testid="streaming-reply"
         data-phase={phase}
-        aria-busy={!isDone}
-        className="flex w-[264px] max-w-full flex-col gap-[10px]"
+        aria-busy={isStreaming}
+        aria-label="Replay streaming reply"
+        disabled={!interactive}
+        onClick={handleTrigger}
+        className={`flex min-h-[158px] w-[272px] max-w-full flex-col justify-start gap-[10px] rounded-[16px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+          interactive ? "cursor-pointer" : "pointer-events-none"
+        }`}
       >
-        <div className="flex h-[20px] items-center gap-[6px]">
-          <Sparkles
-            className={`h-[12px] w-[12px] shrink-0 transition-colors duration-200 ${
-              isThinking ? "text-[#D4D4D4]" : "text-[#666666]"
-            }`}
-            strokeWidth={1.85}
-            aria-hidden="true"
-          />
-          {isThinking ? (
-            <span className="stream-shimmer-text text-[11.5px] leading-none font-medium tracking-[-0.01em]">
-              Thinking…
-            </span>
-          ) : (
-            <span className="text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#6E6E6E]">
-              Thought for 0.8s
-            </span>
-          )}
-        </div>
-
-        <p
-          aria-live="polite"
-          className="min-h-[92px] text-[14.5px] leading-[1.6] font-normal tracking-[-0.014em] text-[#EAEAEA] select-text"
+        <div
+          key={`q-${runId}`}
+          className={`max-w-[220px] self-end rounded-[16px] rounded-br-[4px] bg-[#303030] px-[13px] py-[8px] text-[12.5px] leading-[1.45] font-medium tracking-[-0.01em] text-[#FAFAFA] ${
+            runId > 0 ? "stream-word-anim" : ""
+          }`}
         >
-          {tokens.slice(0, visibleCount).map((word, idx) => (
-            <React.Fragment key={`${runId}-${idx}`}>
-              <span className={runId > 0 ? "stream-word-anim" : undefined}>{word}</span>
-              {idx < visibleCount - 1 ? " " : ""}
-            </React.Fragment>
-          ))}
-          {isStreaming ? (
-            <span
-              aria-hidden="true"
-              className="ml-[4px] inline-block h-[6px] w-[6px] rounded-full bg-[#FAFAFA] align-baseline opacity-85"
-            />
-          ) : null}
-        </p>
+          {exchange.question}
+        </div>
 
         <div
-          className="flex h-[26px] items-center gap-[4px] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{
-            opacity: isDone ? 1 : 0,
-            transform: isDone ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 4px, 0)",
-            pointerEvents: isDone && interactive ? "auto" : "none",
-          }}
+          className={`self-start rounded-[16px] rounded-bl-[4px] bg-[#212121] px-[14px] py-[10px] text-[13px] leading-[1.56] font-normal tracking-[-0.012em] text-[#E2E2E2] ${
+            visibleCount > 0 ? "w-[238px] max-w-[88%]" : "min-w-[44px]"
+          }`}
         >
-          <button
-            type="button"
-            data-testid="streaming-copy"
-            aria-label={copied ? "Copied reply" : "Copy reply"}
-            disabled={!interactive || !isDone}
-            onClick={handleCopy}
-            className="inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-full bg-[#222222] px-[9px] text-[11px] leading-none font-medium text-[#9A9A9A] transition-[background-color,color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2C2C2C] [@media(hover:hover)]:hover:text-[#FAFAFA] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
-          >
-            {copied ? (
-              <Check className="h-[11.5px] w-[11.5px] text-[#FAFAFA]" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Copy className="h-[11.5px] w-[11.5px]" strokeWidth={1.85} aria-hidden="true" />
-            )}
-            <span>{copied ? "Copied" : "Copy"}</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="streaming-replay"
-            aria-label="Replay streaming reply"
-            disabled={!interactive || !isDone}
-            onClick={handleReplay}
-            className="inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-full bg-[#222222] px-[9px] text-[11px] leading-none font-medium text-[#9A9A9A] transition-[background-color,color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2C2C2C] [@media(hover:hover)]:hover:text-[#FAFAFA] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
-          >
-            <RotateCcw className="h-[11.5px] w-[11.5px]" strokeWidth={1.85} aria-hidden="true" />
-            <span>Replay</span>
-          </button>
+          <p aria-live="polite" className="m-0">
+            {tokens.slice(0, visibleCount).map((word, idx) => (
+              <React.Fragment key={`${runId}-${idx}`}>
+                <span className={runId > 0 ? "stream-word-anim" : undefined}>{word}</span>
+                {idx < visibleCount - 1 ? " " : ""}
+              </React.Fragment>
+            ))}
+            {isStreaming ? (
+              <span
+                aria-hidden="true"
+                className={`inline-block h-[6px] w-[6px] rounded-full bg-[#FAFAFA] align-baseline opacity-85 ${
+                  visibleCount > 0 ? "ml-[4px]" : ""
+                }`}
+              />
+            ) : null}
+          </p>
         </div>
-      </div>
+      </button>
     </div>
   );
 }
