@@ -1,44 +1,113 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 import type { Specimen, SpecimenComponentProps, SpecimenVisualId } from "@/data/specimens";
 import type { Locale } from "@/lib/i18n";
-import { TactileRatchetStepper } from "@/specimens/tactile-ratchet-stepper/TactileRatchetStepper";
-import { ThemeEclipseToggle } from "@/specimens/theme-eclipse-toggle/ThemeEclipseToggle";
-import { SpringTabPill } from "@/specimens/spring-tab-pill/SpringTabPill";
-import { LikeBurst } from "@/specimens/like-burst/LikeBurst";
-import { StackedCardDeck } from "@/specimens/stacked-card-deck/StackedCardDeck";
-import { VariableWeightWave } from "@/specimens/variable-weight-wave/VariableWeightWave";
-import { AccordionSplitDeck } from "@/specimens/accordion-split-deck/AccordionSplitDeck";
-import { HoldLike } from "@/specimens/hold-like/HoldLike";
-import { DisclosureAccordion } from "@/specimens/disclosure-accordion/DisclosureAccordion";
-import { TextScrambleDecode } from "@/specimens/text-scramble-decode/TextScrambleDecode";
-import { SpotlightTextReveal } from "@/specimens/spotlight-text-reveal/SpotlightTextReveal";
-import { ProgressPagination } from "@/specimens/progress-pagination/ProgressPagination";
-import { LiquidPullRefresh } from "@/specimens/liquid-pull-refresh/LiquidPullRefresh";
-import { DynamicBentoGrid } from "@/specimens/dynamic-bento-grid/DynamicBentoGrid";
-import { CollapsibleSidebar } from "@/specimens/collapsible-sidebar/CollapsibleSidebar";
-import { PromptBox } from "@/specimens/prompt-box/PromptBox";
-import { StreamingReply } from "@/specimens/streaming-reply/StreamingReply";
+
+function SpecimenStageFallback() {
+  return <div aria-hidden="true" className="h-full w-full" />;
+}
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
-  "tactile-ratchet-stepper": TactileRatchetStepper,
-  "theme-eclipse-toggle": ThemeEclipseToggle,
-  "spring-tab-pill": SpringTabPill,
-  "like-burst": LikeBurst,
-  "stacked-card-deck": StackedCardDeck,
-  "variable-weight-wave": VariableWeightWave,
-  "accordion-split-deck": AccordionSplitDeck,
-  "hold-like": HoldLike,
-  "disclosure-accordion": DisclosureAccordion,
-  "text-scramble-decode": TextScrambleDecode,
-  "spotlight-text-reveal": SpotlightTextReveal,
-  "progress-pagination": ProgressPagination,
-  "liquid-pull-refresh": LiquidPullRefresh,
-  "dynamic-bento-grid": DynamicBentoGrid,
-  "collapsible-sidebar": CollapsibleSidebar,
-  "prompt-box": PromptBox,
-  "streaming-reply": StreamingReply,
+  "tactile-ratchet-stepper": dynamic(
+    () =>
+      import("@/specimens/tactile-ratchet-stepper/TactileRatchetStepper").then(
+        (m) => m.TactileRatchetStepper
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "theme-eclipse-toggle": dynamic(
+    () =>
+      import("@/specimens/theme-eclipse-toggle/ThemeEclipseToggle").then(
+        (m) => m.ThemeEclipseToggle
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "spring-tab-pill": dynamic(
+    () => import("@/specimens/spring-tab-pill/SpringTabPill").then((m) => m.SpringTabPill),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "like-burst": dynamic(
+    () => import("@/specimens/like-burst/LikeBurst").then((m) => m.LikeBurst),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "stacked-card-deck": dynamic(
+    () => import("@/specimens/stacked-card-deck/StackedCardDeck").then((m) => m.StackedCardDeck),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "variable-weight-wave": dynamic(
+    () =>
+      import("@/specimens/variable-weight-wave/VariableWeightWave").then(
+        (m) => m.VariableWeightWave
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "accordion-split-deck": dynamic(
+    () =>
+      import("@/specimens/accordion-split-deck/AccordionSplitDeck").then(
+        (m) => m.AccordionSplitDeck
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "hold-like": dynamic(
+    () => import("@/specimens/hold-like/HoldLike").then((m) => m.HoldLike),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "disclosure-accordion": dynamic(
+    () =>
+      import("@/specimens/disclosure-accordion/DisclosureAccordion").then(
+        (m) => m.DisclosureAccordion
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "text-scramble-decode": dynamic(
+    () =>
+      import("@/specimens/text-scramble-decode/TextScrambleDecode").then(
+        (m) => m.TextScrambleDecode
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "spotlight-text-reveal": dynamic(
+    () =>
+      import("@/specimens/spotlight-text-reveal/SpotlightTextReveal").then(
+        (m) => m.SpotlightTextReveal
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "progress-pagination": dynamic(
+    () =>
+      import("@/specimens/progress-pagination/ProgressPagination").then(
+        (m) => m.ProgressPagination
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "liquid-pull-refresh": dynamic(
+    () =>
+      import("@/specimens/liquid-pull-refresh/LiquidPullRefresh").then(
+        (m) => m.LiquidPullRefresh
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "dynamic-bento-grid": dynamic(
+    () => import("@/specimens/dynamic-bento-grid/DynamicBentoGrid").then((m) => m.DynamicBentoGrid),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "collapsible-sidebar": dynamic(
+    () =>
+      import("@/specimens/collapsible-sidebar/CollapsibleSidebar").then(
+        (m) => m.CollapsibleSidebar
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "prompt-box": dynamic(
+    () => import("@/specimens/prompt-box/PromptBox").then((m) => m.PromptBox),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
+  "streaming-reply": dynamic(
+    () => import("@/specimens/streaming-reply/StreamingReply").then((m) => m.StreamingReply),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
 };
 
 export function SpecimenPreview({

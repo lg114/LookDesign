@@ -7,17 +7,27 @@ import { SPECIMENS } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
-import { MESSAGES, type FilterCategory, type Locale } from "@/lib/i18n";
+import {
+  MESSAGES,
+  type Locale,
+  type ViewCategory,
+} from "@/lib/i18n";
 import { SpecimenBench } from "@/components/SpecimenBench";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
 const LOCALE: Locale = "en-US";
-const DEFAULT_CATEGORY: FilterCategory = "motion";
+const DEFAULT_CATEGORY: ViewCategory = "all";
 
-type FilterMsgKey = "filterMotion" | "filterComponent" | "filterLayout" | "filterTypography";
+type FilterMsgKey =
+  | "filterAll"
+  | "filterMotion"
+  | "filterComponent"
+  | "filterLayout"
+  | "filterTypography";
 
-const FILTER_ITEMS: readonly { id: FilterCategory; msgKey: FilterMsgKey }[] = [
+const FILTER_ITEMS: readonly { id: ViewCategory; msgKey: FilterMsgKey }[] = [
+  { id: "all", msgKey: "filterAll" },
   { id: "motion", msgKey: "filterMotion" },
   { id: "component", msgKey: "filterComponent" },
   { id: "layout", msgKey: "filterLayout" },
@@ -37,7 +47,7 @@ function runSmoothTransition(update: () => void, reducedMotion: boolean) {
 }
 
 export function LookDesignApp() {
-  const [category, setCategory] = useState<FilterCategory>(DEFAULT_CATEGORY);
+  const [category, setCategory] = useState<ViewCategory>(DEFAULT_CATEGORY);
   const [blinkTrigger, setBlinkTrigger] = useState(0);
   const [isWideNav, setIsWideNav] = useState(true);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -130,8 +140,22 @@ export function LookDesignApp() {
     };
   }, [popoverOpen, isWideNav]);
 
+  const categoryCounts = useMemo<Record<ViewCategory, number>>(() => {
+    const counts: Record<ViewCategory, number> = {
+      all: SPECIMENS.length,
+      motion: 0,
+      component: 0,
+      layout: 0,
+      typography: 0,
+    };
+    for (const s of SPECIMENS) {
+      for (const c of s.categories) counts[c] += 1;
+    }
+    return counts;
+  }, []);
+
   const filteredSpecimens = useMemo(
-    () => SPECIMENS.filter((s) => s.categories.includes(category)),
+    () => (category === "all" ? SPECIMENS : SPECIMENS.filter((s) => s.categories.includes(category))),
     [category]
   );
   const videoSpecimenIds = useMemo(
@@ -152,7 +176,7 @@ export function LookDesignApp() {
   }, []);
 
   const handleCategoryChange = useCallback(
-    (next: FilterCategory) => {
+    (next: ViewCategory) => {
       setBlinkTrigger((n) => n + 1);
       closeNavPopover();
       const el = feedScrollRef.current;
@@ -180,7 +204,7 @@ export function LookDesignApp() {
       <header ref={headerRef} className={`site-header relative z-20 shrink-0 bg-canvas ${isWideNav ? "is-wide" : ""}`}>
         <div
           ref={headerInnerRef}
-          className="header-inner flex h-16 w-full items-center justify-between gap-6 px-4 sm:px-6 md:px-8 lg:px-10"
+          className="header-inner bench-rail flex h-16 items-center justify-between gap-6"
         >
           <button
             type="button"
@@ -203,7 +227,12 @@ export function LookDesignApp() {
               }}
               className="nav-menu-trigger inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-nav bg-control pl-3 pr-2.5 text-[0.84375rem] font-medium text-ink transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-control-hover enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
             >
-              <span>{t[activeTabItem.msgKey]}</span>
+              <span>
+                {t[activeTabItem.msgKey]}
+                <sup className="ml-[2.5px] -top-[0.38em] text-[0.625rem] leading-none font-normal tabular-nums text-ink-secondary">
+                  {categoryCounts[activeTabItem.id]}
+                </sup>
+              </span>
               <ChevronDown
                 className={`h-3.5 w-3.5 text-ink-secondary transition-transform duration-150 motion-reduce:transition-none ${popoverOpen ? "rotate-180" : ""}`}
                 strokeWidth={1.8}
@@ -219,19 +248,32 @@ export function LookDesignApp() {
             >
               {FILTER_ITEMS.map(({ id, msgKey }) => {
                 const active = category === id;
+                const count = categoryCounts[id];
                 return (
                   <li key={id} className="w-full">
                     <button
                       type="button"
+                      data-testid={`nav-filter-${id}`}
                       aria-pressed={active}
                       onClick={() => handleCategoryChange(id)}
-                      className={`inline-flex h-8 w-full cursor-pointer items-center rounded-nav px-3.5 text-[0.84375rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 ${
+                      className={`group/nav inline-flex h-8 w-full cursor-pointer items-center rounded-nav px-3 text-[0.84375rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 ${
                         active
                           ? "bg-control-hover text-ink"
                           : "text-ink-secondary [@media(hover:hover)]:hover:bg-control [@media(hover:hover)]:hover:text-ink"
                       }`}
                     >
-                      <span>{t[msgKey]}</span>
+                      <span className="inline-flex items-baseline">
+                        <span>{t[msgKey]}</span>
+                        <sup
+                          className={`ml-[2.5px] -top-[0.38em] text-[0.625rem] leading-none font-normal tabular-nums transition-colors duration-150 ${
+                            active
+                              ? "text-ink-secondary"
+                              : "text-ink-muted [@media(hover:hover)]:group-hover/nav:text-ink-secondary"
+                          }`}
+                        >
+                          {count}
+                        </sup>
+                      </span>
                     </button>
                   </li>
                 );
@@ -252,7 +294,7 @@ export function LookDesignApp() {
           <main
             id="specimen-bench-main"
             tabIndex={-1}
-            className="w-full px-4 pt-3 pb-20 focus:outline-none sm:px-6 md:px-8 md:pt-4 md:pb-24 lg:px-10"
+            className="bench-rail pt-3 pb-20 focus:outline-none md:pt-4 md:pb-24"
           >
             <h1 className="sr-only">{t.pageHeading}</h1>
             <p role="status" aria-live="polite" className="sr-only">
@@ -284,6 +326,7 @@ export function LookDesignApp() {
                 specimens={filteredSpecimens}
                 locale={LOCALE}
                 activeVideoId={spotlight.activeId}
+                scrollContainerRef={feedScrollRef}
                 isLiked={likes.isLiked}
                 onToggleLike={likes.toggleLike}
                 registerCard={spotlight.registerCard}

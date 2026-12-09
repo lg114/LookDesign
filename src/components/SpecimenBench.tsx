@@ -35,20 +35,24 @@ const SpecimenCard = memo(function SpecimenCard({
   specimen,
   locale,
   isPlaying,
+  shouldMount,
   liked,
   onToggleLike,
   onCopiedNotice,
   registerCard,
+  registerLazyCard,
   onCardEnter,
   onCardLeave,
 }: {
   specimen: Specimen;
   locale: Locale;
   isPlaying: boolean;
+  shouldMount: boolean;
   liked: boolean;
   onToggleLike: (id: string) => void;
   onCopiedNotice: (msg: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
+  registerLazyCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
 }) {
@@ -64,8 +68,12 @@ const SpecimenCard = memo(function SpecimenCard({
     const node = articleRef.current;
     if (!node) return;
     registerCard(specimen.id, node);
-    return () => registerCard(specimen.id, null);
-  }, [specimen.id, registerCard]);
+    registerLazyCard(specimen.id, node);
+    return () => {
+      registerCard(specimen.id, null);
+      registerLazyCard(specimen.id, null);
+    };
+  }, [specimen.id, registerCard, registerLazyCard]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -110,6 +118,8 @@ const SpecimenCard = memo(function SpecimenCard({
   return (
     <article
       ref={articleRef}
+      data-specimen-slug={specimen.slug}
+      data-mounted={shouldMount ? "true" : "false"}
       onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
       className="bench-vt-card specimen-bento-item specimen-box group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
@@ -119,8 +129,12 @@ const SpecimenCard = memo(function SpecimenCard({
         data-specimen-media
         className="specimen-media-frame relative isolate w-full overflow-hidden rounded-t-card"
       >
-        <div className="h-full w-full">
-          <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive />
+        <div className="specimen-stage h-full w-full">
+          {shouldMount ? (
+            <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive />
+          ) : (
+            <div aria-hidden="true" className="h-full w-full" />
+          )}
         </div>
       </div>
 
@@ -181,12 +195,14 @@ export function SpecimenBench({
   specimens,
   locale,
   activeVideoId,
+  scrollContainerRef,
   isLiked,
   ...callbacks
 }: {
   specimens: Specimen[];
   locale: Locale;
   activeVideoId: string | null;
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
   isLiked: (id: string) => boolean;
   onToggleLike: (id: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
@@ -194,6 +210,72 @@ export function SpecimenBench({
   onCardLeave: (id: string) => void;
 }) {
   const [liveCopyMsg, setLiveCopyMsg] = useState("");
+  const [mountedIds, setMountedIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  const mountedIdsRef = useRef(mountedIds);
+  mountedIdsRef.current = mountedIds;
+  const lazyNodesRef = useRef(new Map<string, HTMLElement>());
+  const lazyIoRef = useRef<IntersectionObserver | null>(null);
+
+  useEffect(() => {
+    const root = scrollContainerRef?.current ?? null;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entered: string[] = [];
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = (entry.target as HTMLElement).dataset.lazyId;
+          if (id) entered.push(id);
+          io.unobserve(entry.target);
+        }
+        if (entered.length === 0) return;
+
+        setMountedIds((prev) => {
+          let dirty = false;
+          for (const id of entered) {
+            if (!prev.has(id)) {
+              dirty = true;
+              break;
+            }
+          }
+          if (!dirty) return prev;
+          const next = new Set(prev);
+          for (const id of entered) next.add(id);
+          return next;
+        });
+      },
+      { root, rootMargin: "180px 0px", threshold: 0.01 }
+    );
+
+    lazyIoRef.current = io;
+    lazyNodesRef.current.forEach((node, id) => {
+      if (!mountedIdsRef.current.has(id)) {
+        io.observe(node);
+      }
+    });
+
+    return () => {
+      io.disconnect();
+      lazyIoRef.current = null;
+    };
+  }, [scrollContainerRef]);
+
+  const registerLazyCard = useCallback((id: string, node: HTMLElement | null) => {
+    const prev = lazyNodesRef.current.get(id);
+    if (prev && prev !== node) {
+      lazyIoRef.current?.unobserve(prev);
+    }
+    if (node) {
+      node.dataset.lazyId = id;
+      lazyNodesRef.current.set(id, node);
+      if (!mountedIdsRef.current.has(id)) {
+        lazyIoRef.current?.observe(node);
+      }
+    } else {
+      lazyNodesRef.current.delete(id);
+    }
+  }, []);
+
   const countMode = specimens.length <= 1 ? "1" : specimens.length === 2 ? "2" : "many";
 
   const handleCopiedNotice = useCallback((msg: string) => {
@@ -213,8 +295,10 @@ export function SpecimenBench({
             specimen={s}
             locale={locale}
             isPlaying={activeVideoId === s.id}
+            shouldMount={mountedIds.has(s.id)}
             liked={isLiked(s.id)}
             onCopiedNotice={handleCopiedNotice}
+            registerLazyCard={registerLazyCard}
             {...callbacks}
           />
         ))}
