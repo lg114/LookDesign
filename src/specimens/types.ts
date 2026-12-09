@@ -13,7 +13,8 @@ export type SpecimenVisualId =
   | "text-scramble-decode"
   | "spotlight-text-reveal"
   | "progress-pagination"
-  | "liquid-pull-refresh";
+  | "liquid-pull-refresh"
+  | "dynamic-bento-grid";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

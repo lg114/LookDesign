@@ -16,6 +16,7 @@ import { TextScrambleDecode } from "@/specimens/text-scramble-decode/TextScrambl
 import { SpotlightTextReveal } from "@/specimens/spotlight-text-reveal/SpotlightTextReveal";
 import { ProgressPagination } from "@/specimens/progress-pagination/ProgressPagination";
 import { LiquidPullRefresh } from "@/specimens/liquid-pull-refresh/LiquidPullRefresh";
+import { DynamicBentoGrid } from "@/specimens/dynamic-bento-grid/DynamicBentoGrid";
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": TactileRatchetStepper,
@@ -31,6 +32,7 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
   "spotlight-text-reveal": SpotlightTextReveal,
   "progress-pagination": ProgressPagination,
   "liquid-pull-refresh": LiquidPullRefresh,
+  "dynamic-bento-grid": DynamicBentoGrid,
 };
 
 export function SpecimenPreview({
