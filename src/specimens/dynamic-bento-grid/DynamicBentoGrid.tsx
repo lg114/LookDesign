@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Flame, Footprints, HeartPulse, Moon, type LucideIcon } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { clamp, springDamp, stepDt } from "@/lib/motion";
@@ -9,15 +10,17 @@ interface BentoCell {
   id: string;
   index: string;
   label: string;
+  metric: string;
+  Icon: LucideIcon;
   row: 0 | 1;
   col: 0 | 1;
 }
 
 const CELLS: readonly BentoCell[] = [
-  { id: "grid", index: "01", label: "Grid", row: 0, col: 0 },
-  { id: "scale", index: "02", label: "Scale", row: 0, col: 1 },
-  { id: "flow", index: "03", label: "Flow", row: 1, col: 0 },
-  { id: "depth", index: "04", label: "Depth", row: 1, col: 1 },
+  { id: "grid", index: "01", label: "Daily Steps", metric: "8,420", Icon: Footprints, row: 0, col: 0 },
+  { id: "scale", index: "02", label: "Deep Sleep", metric: "7h 42m", Icon: Moon, row: 0, col: 1 },
+  { id: "flow", index: "03", label: "Resting Rate", metric: "62 bpm", Icon: HeartPulse, row: 1, col: 0 },
+  { id: "depth", index: "04", label: "Active Burn", metric: "420 kcal", Icon: Flame, row: 1, col: 1 },
 ] as const;
 
 const ACTIVE_RATIO = 0.65;
@@ -192,7 +195,8 @@ export function DynamicBentoGrid({
       >
         {CELLS.map((cell, idx) => {
           const isActive = idx === activeIndex;
-          const isHovered = interactive && hoveredIndex === idx && !isActive;
+          const isHovered = hoveredIndex === idx && !isActive;
+          const Icon = cell.Icon;
 
           return (
             <button
@@ -204,9 +208,8 @@ export function DynamicBentoGrid({
               role="tab"
               data-testid={`bento-cell-${cell.id}`}
               aria-selected={isActive}
-              aria-label={`${cell.index} ${cell.label}`}
+              aria-label={`${cell.index} ${cell.label} ${cell.metric}`}
               tabIndex={interactive ? (isActive ? 0 : -1) : -1}
-              disabled={!interactive}
               onPointerEnter={(e) => {
                 if (interactive && e.pointerType !== "touch") setHoveredIndex(idx);
               }}
@@ -219,10 +222,8 @@ export function DynamicBentoGrid({
               onKeyDown={(e) => {
                 if (!interactive) return;
                 let next: number | null = null;
-                if (e.key === "ArrowRight") next = cell.row * 2 + ((cell.col + 1) % 2);
-                else if (e.key === "ArrowLeft") next = cell.row * 2 + ((cell.col + 1) % 2);
-                else if (e.key === "ArrowDown") next = ((cell.row + 1) % 2) * 2 + cell.col;
-                else if (e.key === "ArrowUp") next = ((cell.row + 1) % 2) * 2 + cell.col;
+                if (e.key === "ArrowRight" || e.key === "ArrowLeft") next = cell.row * 2 + ((cell.col + 1) % 2);
+                else if (e.key === "ArrowDown" || e.key === "ArrowUp") next = ((cell.row + 1) % 2) * 2 + cell.col;
                 else if (e.key === "Home") next = 0;
                 else if (e.key === "End") next = CELLS.length - 1;
                 if (next !== null) {
@@ -248,17 +249,31 @@ export function DynamicBentoGrid({
 
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-3.5 left-3.5 whitespace-nowrap text-[14px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA] motion-reduce:!transition-none"
+                className="pointer-events-none absolute top-3.5 right-3.5 transition-colors duration-200"
+                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#787878" : "#4E4E4E" }}
+              >
+                <Icon className="h-[13px] w-[13px]" strokeWidth={1.8} aria-hidden="true" />
+              </span>
+
+              {/* Fixed inner width (130px) prevents text wrap jitter while grid cell compresses */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-3.5 left-3.5 w-[130px] motion-reduce:!transition-none"
                 style={{
                   opacity: isActive ? 1 : 0,
                   transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 5px, 0)",
                   transition: isActive
                     ? "opacity 210ms cubic-bezier(0.22, 1, 0.36, 1) 75ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 55ms"
-                    : "opacity 100ms ease-out 0ms, transform 130ms ease-out 0ms",
+                    : "opacity 95ms ease-out 0ms, transform 125ms ease-out 0ms",
                 }}
               >
-                {cell.label}
-              </span>
+                <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums">
+                  {cell.metric}
+                </div>
+                <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#8E8E8E]">
+                  {cell.label}
+                </div>
+              </div>
             </button>
           );
         })}

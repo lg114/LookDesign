@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Calendar, MessageCircle, Package, type LucideIcon } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { springDamp, stepDt } from "@/lib/motion";
@@ -8,21 +9,41 @@ import { springDamp, stepDt } from "@/lib/motion";
 interface DeckCardItem {
   id: string;
   label: string;
-  index: string;
+  subtitle: string;
+  meta: string;
+  Icon: LucideIcon;
 }
 
 const DECK_CARDS: readonly DeckCardItem[] = [
-  { id: "design", label: "Design", index: "01" },
-  { id: "motion", label: "Motion", index: "02" },
-  { id: "layout", label: "Layout", index: "03" },
+  {
+    id: "design",
+    label: "Team Sync",
+    subtitle: "10:30 · Room 4B",
+    meta: "now",
+    Icon: Calendar,
+  },
+  {
+    id: "motion",
+    label: "Maya Lin",
+    subtitle: "Sent updated wireframes",
+    meta: "4m",
+    Icon: MessageCircle,
+  },
+  {
+    id: "layout",
+    label: "Order #4821",
+    subtitle: "Arriving today by 5 PM",
+    meta: "1h",
+    Icon: Package,
+  },
 ] as const;
 
 // Collapsed tonal ladder (front -> mid -> back, zero strokes/shadows)
 const STACKED_TONES = ["#2A2A2A", "#222222", "#1B1B1B"] as const;
-const STACKED_Y = [-7, 3, 12] as const;
-const STACKED_Y_HOVER = [-10, 4, 17] as const;
+const STACKED_Y = [-8, 3, 13] as const;
+const STACKED_Y_HOVER = [-11, 4, 18] as const;
 const STACKED_SCALE = [1, 0.93, 0.86] as const;
-const EXPANDED_Y = [-62, 0, 62] as const;
+const EXPANDED_Y = [-63, 0, 63] as const;
 
 const INITIAL_TRANSFORM: Record<string, string> = Object.fromEntries(
   DECK_CARDS.map((card, i) => [
@@ -265,7 +286,7 @@ export function StackedCardDeck({
             setHoveredCardId(null);
           }
         }}
-        className="relative flex h-[184px] w-[228px] max-w-full items-center justify-center"
+        className="relative flex h-[188px] w-[244px] max-w-full items-center justify-center"
       >
         {DECK_CARDS.map((card) => {
           const rank = order.indexOf(card.id);
@@ -277,6 +298,7 @@ export function StackedCardDeck({
               ? "#2B2B2B"
               : "#242424"
             : STACKED_TONES[rank] ?? "#1B1B1B";
+          const Icon = card.Icon;
 
           return (
             <button
@@ -305,7 +327,7 @@ export function StackedCardDeck({
                 e.stopPropagation();
                 handleCardActivate(card.id);
               }}
-              className={`absolute flex h-[52px] w-full items-center rounded-[14px] px-4 text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+              className={`absolute flex h-[54px] w-full items-center rounded-[14px] px-3 text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
                 interactive ? "cursor-pointer" : "pointer-events-none"
               }`}
               style={{
@@ -316,15 +338,28 @@ export function StackedCardDeck({
               }}
             >
               <div
-                className="flex w-full items-center justify-between gap-3 transition-opacity duration-180 motion-reduce:transition-none"
+                className="flex w-full items-center gap-[10px] transition-opacity duration-180 motion-reduce:transition-none"
                 style={{ opacity: showText ? 1 : 0 }}
               >
-                <span className="truncate text-[13.5px] leading-none font-medium tracking-[-0.015em] text-[#FAFAFA]">
-                  {card.label}
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] bg-white/[0.06] text-[#DCDCDC]"
+                >
+                  <Icon className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />
                 </span>
-                <span className="shrink-0 text-[12px] leading-none text-[#787878] tabular-nums">
-                  {card.index}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[12.5px] leading-[1.2] font-medium tracking-[-0.015em] text-[#FAFAFA]">
+                      {card.label}
+                    </span>
+                    <span className="shrink-0 text-[10.5px] leading-none text-[#707070] tabular-nums">
+                      {card.meta}
+                    </span>
+                  </div>
+                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#888888]">
+                    {card.subtitle}
+                  </p>
+                </div>
               </div>
             </button>
           );

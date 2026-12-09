@@ -1,17 +1,17 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone borderless 2×2 Dynamic Bento Grid layout component where clicking any cell simultaneously springs both its row height and column width to 65% of the fixed container via synchronized 2nd-order fractional grid-track springs (zero outer-dimension wobble), with a subtle hover anticipation nudge and choreographed title reveal. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+  prompt: `Build a standalone borderless 2×2 Dynamic Bento Grid layout component where clicking any cell simultaneously springs both its row height and column width to 65% of the fixed container via synchronized 2nd-order fractional grid-track springs (zero outer-dimension wobble), keeping compact indices & optional micro icons visible in compressed corners while choreographing optional metric/title content inside a fixed-width wrapper so copy never reflows during compression. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, existing grid/bento layouts, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#282828 active / #222222 hover / #1C1C1C idle) or bind to my existing theme tokens, (b) the 4 cell titles/content and container dimensions, and (c) whether selection should be controlled (value + onChange) or uncontrolled (defaultValue). Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#282828 active / #222222 hover / #1C1C1C idle) or bind to my existing theme tokens, (b) the 4 cell titles, optional metric/icon slots, and container dimensions, and (c) whether selection should be controlled (value + onChange) or uncontrolled (defaultValue). Wait for my go-ahead.
 
 1. Visual & Spatial Tokens (pure borderless tonal hierarchy, zero strokes/shadows)
 - Outer grid: grid h-[196px] w-[252px] max-w-full gap-[8px], zero 1px borders or shadows.
 - Cells: relative min-h-0 min-w-0 overflow-hidden rounded-[14px], #282828 active, #222222 desktop non-touch hover, #1C1C1C idle.
-- Index ("01"–"04"): absolute top-3.5 left-3.5, 11px font-medium tabular-nums (#A3A3A3 active / #9A9A9A hover / #666666 idle).
-- Active title: absolute bottom-3.5 left-3.5, 14px font-medium tracking-[-0.02em] text-[#FAFAFA], fading in after opening (210ms delay 75ms) and exiting fast (100ms) before compression.
+- Corner header: index ("01"–"04") at top-3.5 left-3.5 (11px font-medium tabular-nums, #A3A3A3 active / #9A9A9A hover / #666666 idle) paired with optional 13px micro icon at top-3.5 right-3.5 (#9A9A9A active / #4E4E4E idle).
+- Expanded primary slot & anti-reflow guard: wrap primary metric/label content in a fixed-width container (e.g. w-[130px] at bottom-3.5 left-3.5) fading in after opening (210ms delay 75ms) and exiting fast (95ms, 0ms delay) before the quadrant compresses.
 
 2. Synchronized 2D Fractional Track Spring Engine (Zero Outer Wobble)
 - Drive two normalized scalar springs col1 and row1 (stiffness = 360, damping = 2 * sqrt(360) * 0.78) in a single demand-driven rAF loop and apply gridTemplateColumns = "<col1>fr <1-col1>fr" and gridTemplateRows = "<row1>fr <1-row1>fr" directly on the container ref.
@@ -22,7 +22,7 @@ export const docs: SpecimenDocs = {
 - WAI-ARIA Tabs pattern with 2D arrow support (ArrowLeft/ArrowRight toggle column, ArrowUp/ArrowDown toggle row, Home/End jump to first/last).
 
 4. Check
-- Clicking any quadrant smoothly springs both dividing seams at once without jittering the outer box; desktop hover subtly breathes the hovered quadrant; titles fade cleanly without clipping.`,
+- Clicking any quadrant smoothly springs both dividing seams at once without jittering the outer box; desktop hover subtly breathes the hovered quadrant; expanded metric/label content fades cleanly without line-wrap reflow or clipping.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -31,6 +31,8 @@ export interface BentoCellItem {
   id: string;
   index: string;
   label: string;
+  metric?: string;
+  icon?: React.ReactNode;
 }
 
 export interface DynamicBentoGridProps {
@@ -43,10 +45,10 @@ export interface DynamicBentoGridProps {
 }
 
 const DEFAULT_ITEMS: readonly [BentoCellItem, BentoCellItem, BentoCellItem, BentoCellItem] = [
-  { id: "grid", index: "01", label: "Grid" },
-  { id: "scale", index: "02", label: "Scale" },
-  { id: "flow", index: "03", label: "Flow" },
-  { id: "depth", index: "04", label: "Depth" },
+  { id: "steps", index: "01", label: "Daily Steps", metric: "8,420" },
+  { id: "sleep", index: "02", label: "Deep Sleep", metric: "7h 42m" },
+  { id: "pulse", index: "03", label: "Resting Rate", metric: "62 bpm" },
+  { id: "burn", index: "04", label: "Active Burn", metric: "420 kcal" },
 ];
 
 const ACTIVE_RATIO = 0.65;
@@ -210,7 +212,7 @@ export function DynamicBentoGrid({
             type="button"
             role="tab"
             aria-selected={isActive}
-            aria-label={\`\${cell.index} \${cell.label}\`}
+            aria-label={cell.metric ? \`\${cell.index} \${cell.label} \${cell.metric}\` : \`\${cell.index} \${cell.label}\`}
             tabIndex={isActive ? 0 : -1}
             onPointerEnter={(e) => {
               if (e.pointerType !== "touch") setHoveredIndex(idx);
@@ -239,19 +241,43 @@ export function DynamicBentoGrid({
             >
               {cell.index}
             </span>
-            <span
+
+            {cell.icon ? (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3.5 right-3.5 transition-colors duration-200"
+                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#787878" : "#4E4E4E" }}
+              >
+                {cell.icon}
+              </span>
+            ) : null}
+
+            <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-3.5 left-3.5 whitespace-nowrap text-[14px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA] motion-reduce:!transition-none"
+              className="pointer-events-none absolute bottom-3.5 left-3.5 w-[130px] motion-reduce:!transition-none"
               style={{
                 opacity: isActive ? 1 : 0,
                 transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 5px, 0)",
                 transition: isActive
                   ? "opacity 210ms cubic-bezier(0.22, 1, 0.36, 1) 75ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 55ms"
-                  : "opacity 100ms ease-out 0ms, transform 130ms ease-out 0ms",
+                  : "opacity 95ms ease-out 0ms, transform 125ms ease-out 0ms",
               }}
             >
-              {cell.label}
-            </span>
+              {cell.metric ? (
+                <>
+                  <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums">
+                    {cell.metric}
+                  </div>
+                  <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#8E8E8E]">
+                    {cell.label}
+                  </div>
+                </>
+              ) : (
+                <div className="truncate text-[14px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA]">
+                  {cell.label}
+                </div>
+              )}
+            </div>
           </button>
         );
       })}

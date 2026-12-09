@@ -1,33 +1,33 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone borderless Stacked Card Deck layout component where 3 flat minimal single-line dark-gray cards convey physical Z-depth purely through a neutral tonal ladder (#2A2A2A → #222222 → #1B1B1B) and stepped scale/offset—zero borders, zero drop shadows—expanding symmetrically into an evenly spaced list via staggered per-card 2nd-order springs, and letting the user click any expanded card to promote it cleanly to the front as the deck collapses. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+  prompt: `Build a standalone borderless Stacked Card Deck layout component where 3 flat dark-gray cards convey physical Z-depth purely through a neutral tonal ladder (#2A2A2A → #222222 → #1B1B1B) and stepped scale/offset—zero borders, zero drop shadows—expanding symmetrically into an evenly spaced list via staggered per-card 2nd-order springs, and letting the user click any expanded card to promote it cleanly to the front as the deck collapses. Support optional icon, subtitle, and right-aligned index/meta slots cleanly, fading tucked-card interiors to 0 opacity so back cards never peek underneath. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, existing card/notification/popover primitives, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark ladder (#2A2A2A / #222222 / #1B1B1B stacked ↔ #242424 expanded) or map to my existing theme tokens, (b) whether clicking an expanded card should promote it to the front while collapsing (default) or trigger a custom onSelect action, and (c) what minimal card labels/indices I want to render. Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark ladder (#2A2A2A / #222222 / #1B1B1B stacked ↔ #242424 expanded) or map to my existing theme tokens, (b) whether clicking an expanded card should promote it to the front while collapsing (default) or trigger a custom onSelect action, and (c) which optional slots (icon / subtitle / meta) to render inside each card. Wait for my go-ahead.
 
 1. Visual & Spatial Tokens (pure tonal Z-depth, strictly neutral R = G = B, zero strokes/shadows)
-- Deck container: relative flex h-[184px] w-[228px] max-w-full items-center justify-center (fits cleanly on both desktop and mobile stages).
-- Each card: absolute flex h-[52px] w-full items-center rounded-[14px] px-4 text-left, focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40.
+- Deck container: relative flex h-[188px] w-[244px] max-w-full items-center justify-center (fits cleanly on both desktop and mobile stages).
+- Each card: absolute flex h-[54px] w-full items-center rounded-[14px] px-3 text-left, focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40.
 - Pure tonal depth ladder (no borders, no box-shadow):
-  - Collapsed (by rank 0 / 1 / 2): background #2A2A2A (front) → #222222 (mid) → #1B1B1B (back), zIndex 30 / 20 / 10, Y offset -7px / +3px / +12px, scale 1.00 / 0.93 / 0.86.
-  - Collapsed desktop hover breath (non-touch only): gently fans Y offsets to -10px / +4px / +17px as subtle click anticipation.
-  - Expanded: all 3 cards equalize to #242424 (desktop hover #2B2B2B), Y offset -62px / 0px / +62px (crisp 10px gap between 52px cards), scale 1.00.
-- Clean occluded text fade: fade inner text container opacity to 0 for tucked non-front cards (expanded || rank === 0 ? 1 : 0 over 180ms) so clipped text never peeks beneath the front card's bottom edge.
-- Minimal single-row typography: left short label (13.5px font-medium leading-none tracking-[-0.015em] text-[#FAFAFA]) + right index (12px tabular-nums text-[#787878]).
+  - Collapsed (by rank 0 / 1 / 2): background #2A2A2A (front) → #222222 (mid) → #1B1B1B (back), zIndex 30 / 20 / 10, Y offset -8px / +3px / +13px, scale 1.00 / 0.93 / 0.86.
+  - Collapsed desktop hover breath (non-touch only): gently fans Y offsets to -11px / +4px / +18px as subtle click anticipation.
+  - Expanded: all 3 cards equalize to #242424 (desktop hover #2B2B2B), Y offset -63px / 0px / +63px (crisp 9px gap between 54px cards), scale 1.00.
+- Clean occluded content fade: fade the entire interior content wrapper opacity to 0 for tucked non-front cards (expanded || rank === 0 ? 1 : 0 over 180ms) so multi-line titles, subtitles, or icons never peek beneath the front card's bottom edge.
+- Optional structured slots inside each card: optional 28×28 rounded-[8px] bg-white/[0.06] leading icon badge, single-line title (12.5px font-medium text-[#FAFAFA]), optional truncated 1-line subtitle (11px text-[#888888]), and optional right-aligned meta/index (10.5px tabular-nums text-[#707070]).
 
 2. Staggered Per-Card 2nd-Order Spring Engine & Zero-Flash Front Promotion
 - Track each card's (y, yVel, scale, scaleVel) in a single demand-driven requestAnimationFrame loop (dt clamped <= 0.032s). Keep React's inline style.transform constant after initial SSR render so re-renders never overwrite live rAF transforms.
 - Stagger stiffness cleanly by rank: k = 360 - rank * 32, damping = 2 * sqrt(k) * 0.76, so the front card leads briskly and deeper cards follow with organic weight and subtle micro-overshoot.
-- Zero-flash promotion: when expanded (cards have a 10px non-overlapping gap), clicking any card immediately moves it to index 0 (zIndex 30) and sets expanded = false; because cards do not overlap at click time, raising zIndex has zero visual pop, and the chosen card glides smoothly to the front while the other two tuck cleanly behind it.
+- Zero-flash promotion: when expanded (cards have a 9px non-overlapping gap), clicking any card immediately moves it to index 0 (zIndex 30) and sets expanded = false; because cards do not overlap at click time, raising zIndex has zero visual pop, and the chosen card glides smoothly to the front while the other two tuck cleanly behind it.
 - Sleep the rAF loop once all cards settle; snap instantaneously under prefers-reduced-motion: reduce.
 
 3. Accessibility & Keyboard Interaction
 - Render each card as a semantic <button type="button"> (tabIndex 0 when expanded or front card, -1 when tucked behind; aria-expanded on the front card). Support Enter/Space to toggle/select, Escape to collapse, and clicking outside the expanded cards to collapse.
 
 4. Check
-- Stacked deck displays crisp 3-step borderless tonal depth (#2A2A2A / #222222 / #1B1B1B) with zero borders or shadows and ultra-clean single-line content; desktop hovering breathes the stack open slightly; clicking fans all 3 cards symmetrically apart; clicking any expanded card promotes it smoothly to the front with zero z-index flicker.`,
+- Stacked deck displays crisp 3-step borderless tonal depth (#2A2A2A / #222222 / #1B1B1B) with zero borders or shadows and crisp single/two-line card content; desktop hovering breathes the stack open slightly; clicking fans all 3 cards symmetrically apart; clicking any expanded card promotes it smoothly to the front with zero z-index flicker.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +35,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 export interface DeckCardItem {
   id: string;
   label: string;
-  index?: string;
+  subtitle?: string;
+  meta?: string;
+  icon?: React.ReactNode;
 }
 
 export interface StackedCardDeckProps {
@@ -46,10 +48,10 @@ export interface StackedCardDeckProps {
 }
 
 const STACKED_TONES = ["#2A2A2A", "#222222", "#1B1B1B"] as const;
-const STACKED_Y = [-7, 3, 12] as const;
-const STACKED_Y_HOVER = [-10, 4, 17] as const;
+const STACKED_Y = [-8, 3, 13] as const;
+const STACKED_Y_HOVER = [-11, 4, 18] as const;
 const STACKED_SCALE = [1, 0.93, 0.86] as const;
-const EXPANDED_Y = [-62, 0, 62] as const;
+const EXPANDED_Y = [-63, 0, 63] as const;
 
 interface CardSpring {
   y: number;
@@ -78,7 +80,7 @@ export function StackedCardDeck({
     Object.fromEntries(
       deckItems.map((card, i) => [
         card.id,
-        \`translate3d(0px, \${defaultExpanded ? EXPANDED_Y[i] ?? 0 : STACKED_Y[i] ?? 12}px, 0) scale(\${defaultExpanded ? 1 : STACKED_SCALE[i] ?? 0.86})\`,
+        \`translate3d(0px, \${defaultExpanded ? EXPANDED_Y[i] ?? 0 : STACKED_Y[i] ?? 13}px, 0) scale(\${defaultExpanded ? 1 : STACKED_SCALE[i] ?? 0.86})\`,
       ])
     )
   );
@@ -88,7 +90,7 @@ export function StackedCardDeck({
     Object.fromEntries(
       deckItems.map((card, rank) => {
         const k = 360 - rank * 32;
-        const initY = defaultExpanded ? EXPANDED_Y[rank] ?? 0 : STACKED_Y[rank] ?? 12;
+        const initY = defaultExpanded ? EXPANDED_Y[rank] ?? 0 : STACKED_Y[rank] ?? 13;
         const initScale = defaultExpanded ? 1 : STACKED_SCALE[rank] ?? 0.86;
         return [
           card.id,
@@ -161,11 +163,8 @@ export function StackedCardDeck({
 
       applyCardTransforms();
 
-      if (anyMoving) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (anyMoving) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -176,7 +175,6 @@ export function StackedCardDeck({
     };
 
     applyCardTransforms();
-
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -196,8 +194,8 @@ export function StackedCardDeck({
       sp.targetY = expanded
         ? EXPANDED_Y[rank] ?? 0
         : hoverFan
-          ? STACKED_Y_HOVER[rank] ?? 17
-          : STACKED_Y[rank] ?? 12;
+          ? STACKED_Y_HOVER[rank] ?? 18
+          : STACKED_Y[rank] ?? 13;
       sp.targetScale = expanded ? 1 : STACKED_SCALE[rank] ?? 0.86;
     });
 
@@ -246,7 +244,7 @@ export function StackedCardDeck({
           setHoveredCardId(null);
         }
       }}
-      className={\`relative flex h-[184px] w-[228px] max-w-full items-center justify-center select-none \${className}\`}
+      className={\`relative flex h-[188px] w-[244px] max-w-full items-center justify-center select-none \${className}\`}
     >
       {deckItems.map((card) => {
         const rank = Math.max(0, order.indexOf(card.id));
@@ -280,7 +278,7 @@ export function StackedCardDeck({
               if (e.pointerType !== "touch") setHoveredCardId((cur) => (cur === card.id ? null : cur));
             }}
             onClick={() => handleCardActivate(card)}
-            className="absolute flex h-[52px] w-full cursor-pointer items-center rounded-[14px] px-4 text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40"
+            className="absolute flex h-[54px] w-full cursor-pointer items-center rounded-[14px] px-3 text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40"
             style={{
               zIndex: 30 - rank * 10,
               backgroundColor: bg,
@@ -289,35 +287,39 @@ export function StackedCardDeck({
             }}
           >
             <div
-              className="flex w-full items-center justify-between gap-3 transition-opacity duration-180 motion-reduce:transition-none"
+              className="flex w-full items-center gap-[10px] transition-opacity duration-180 motion-reduce:transition-none"
               style={{ opacity: showText ? 1 : 0 }}
             >
-              <span className="truncate text-[13.5px] leading-none font-medium tracking-[-0.015em] text-[#FAFAFA]">
-                {card.label}
-              </span>
-              {card.index ? (
-                <span className="shrink-0 text-[12px] leading-none text-[#787878] tabular-nums">
-                  {card.index}
+              {card.icon ? (
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] bg-white/[0.06] text-[#DCDCDC]"
+                >
+                  {card.icon}
                 </span>
               ) : null}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-[12.5px] leading-[1.2] font-medium tracking-[-0.015em] text-[#FAFAFA]">
+                    {card.label}
+                  </span>
+                  {card.meta ? (
+                    <span className="shrink-0 text-[10.5px] leading-none text-[#707070] tabular-nums">
+                      {card.meta}
+                    </span>
+                  ) : null}
+                </div>
+                {card.subtitle ? (
+                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#888888]">
+                    {card.subtitle}
+                  </p>
+                ) : null}
+              </div>
             </div>
           </button>
         );
       })}
     </div>
-  );
-}
-
-// Example usage:
-export function StackedCardDeckDemo() {
-  return (
-    <StackedCardDeck
-      items={[
-        { id: "design", label: "Design", index: "01" },
-        { id: "motion", label: "Motion", index: "02" },
-        { id: "layout", label: "Layout", index: "03" },
-      ]}
-    />
   );
 }`,
 };

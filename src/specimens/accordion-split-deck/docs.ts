@@ -1,11 +1,11 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone borderless horizontal Accordion Split Deck layout component where 3 flat dark-gray vertical panels dynamically reallocate horizontal space via synchronized 2nd-order springs (zero outer-width wobble), keeping index numbers optically anchored at a fixed 16px inset so they sit centered inside collapsed strips and never shift when expanding, while fading in a crisp single-word title on the active panel. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+  prompt: `Build a standalone borderless horizontal Accordion Split Deck layout component where 3 flat dark-gray vertical panels dynamically reallocate horizontal space via synchronized 2nd-order springs (zero outer-width wobble), keeping index numbers optically anchored at a fixed 16px inset so they sit centered inside collapsed strips and never shift when expanding, while fading in structured title/description/icon slots inside a fixed-width wrapper so copy never reflows during narrowing. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, existing accordion/tab/bento primitives, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#282828 active / #222222 hover / #1C1C1C idle) or bind to my existing theme tokens, (b) whether active panel selection should be controlled (value + onChange) or uncontrolled (defaultValue), and (c) the panel count, dimensions, and labels/content to show when expanded. Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#282828 active / #222222 hover / #1C1C1C idle) or bind to my existing theme tokens, (b) whether active panel selection should be controlled (value + onChange) or uncontrolled (defaultValue), and (c) the panel count, dimensions, and optional slots (title / description / icon) to reveal when expanded. Wait for my go-ahead.
 
 1. Visual & Spatial Tokens (pure borderless tonal hierarchy, zero strokes/shadows)
 - Deck container: flex h-[168px] w-[264px] max-w-full items-stretch gap-[8px] (total inner panel width 248px = 156px active + 46px + 46px).
@@ -15,9 +15,9 @@ export const docs: SpecimenDocs = {
   - Inactive panel idle: #1C1C1C (weight 46)
   - Inactive panel desktop non-touch hover: #222222 with a subtle +7px anticipation breath (weight 53 while active yields to 149).
 - Zero-shift optical index anchor: place each panel's index ("01", "02", "03") at absolute top-4 left-4 (16px inset, 11.5px font-medium tabular-nums, #A3A3A3 active / #9A9A9A hover / #666666 idle). Because (46px - 14px) / 2 = 16px, the index sits optically centered inside the collapsed strip and stays completely stationary when the panel expands.
-- Choreographed title reveal: single-word title at bottom-4 left-4 (15px font-medium leading-none tracking-[-0.02em] text-[#FAFAFA], whitespace-nowrap):
+- Choreographed content reveal & anti-reflow guard: wrap expanded content inside a fixed-width container matching the active width minus insets (e.g. w-[124px] at bottom-4 left-4) plus optional top-4 right-4 micro icon so text never wraps or shifts while collapsing:
   - Entering active: opacity 0 → 1 (220ms delay 85ms) & translateY 6px → 0 (280ms delay 65ms, cubic-bezier(0.22, 1, 0.36, 1)).
-  - Exiting inactive: fast fade-out (110ms opacity, 150ms transform, 0ms delay) so text disappears cleanly before the strip narrows.
+  - Exiting inactive: fast fade-out (100ms opacity, 140ms transform, 0ms delay) so content disappears cleanly before the strip narrows.
 
 2. Synchronized 2nd-Order Spring Flex Engine (Zero Outer Wobble)
 - Drive each panel's flexGrow weight (flexShrink: 1, flexBasis: "0%") via a single demand-driven requestAnimationFrame loop (dt clamped <= 0.032s) with stiffness = 380 and damping = 2 * sqrt(380) * 0.78 (~30.4).
@@ -28,7 +28,7 @@ export const docs: SpecimenDocs = {
 - WAI-ARIA Tabs pattern: role="tablist" container, role="tab" panels with aria-selected, roving tabIndex (0 on active, -1 on inactive), and ArrowLeft / ArrowRight (wrapping), Home, End keyboard navigation.
 
 4. Check
-- Clicking any collapsed strip smoothly springs it open while the others compress cleanly without wobbling the outer edges; desktop hovering an inactive strip gently breathes it +7px wider; index numbers never jump horizontally; title fades out before narrowing and reveals cleanly after opening; Arrow/Home/End keys work seamlessly.`,
+- Clicking any collapsed strip smoothly springs it open while the others compress cleanly without wobbling the outer edges; desktop hovering an inactive strip gently breathes it +7px wider; index numbers never jump horizontally; expanded copy fades out cleanly without reflow before narrowing; Arrow/Home/End keys work seamlessly.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -37,6 +37,8 @@ export interface SplitPanelItem<T extends string = string> {
   id: T;
   index: string;
   label: string;
+  description?: string;
+  icon?: React.ReactNode;
 }
 
 export interface AccordionSplitDeckProps<T extends string = string> {
@@ -144,11 +146,8 @@ export function AccordionSplitDeck<T extends string = string>({
 
       applyPanelWidths();
 
-      if (anyMoving) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (anyMoving) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -159,7 +158,6 @@ export function AccordionSplitDeck<T extends string = string>({
     };
 
     applyPanelWidths();
-
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -256,36 +254,47 @@ export function AccordionSplitDeck<T extends string = string>({
             >
               {panel.index}
             </span>
-            <span
+
+            {panel.icon ? (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-[15px] right-4 text-[#888888] motion-reduce:!transition-none"
+                style={{
+                  opacity: isActive ? 1 : 0,
+                  transform: isActive ? "scale(1)" : "scale(0.8)",
+                  transition: isActive
+                    ? "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 95ms, transform 240ms cubic-bezier(0.22, 1, 0.36, 1) 80ms"
+                    : "opacity 90ms ease-out 0ms, transform 120ms ease-out 0ms",
+                }}
+              >
+                {panel.icon}
+              </span>
+            ) : null}
+
+            <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-4 left-4 whitespace-nowrap text-[15px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA] motion-reduce:!transition-none"
+              className="pointer-events-none absolute bottom-4 left-4 w-[124px] motion-reduce:!transition-none"
               style={{
                 opacity: isActive ? 1 : 0,
                 transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 6px, 0)",
                 transition: isActive
                   ? "opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 85ms, transform 280ms cubic-bezier(0.22, 1, 0.36, 1) 65ms"
-                  : "opacity 110ms ease-out 0ms, transform 150ms ease-out 0ms",
+                  : "opacity 100ms ease-out 0ms, transform 140ms ease-out 0ms",
               }}
             >
-              {panel.label}
-            </span>
+              <div className="truncate text-[15px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA]">
+                {panel.label}
+              </div>
+              {panel.description ? (
+                <p className="mt-[6px] truncate text-[11px] leading-none text-[#8A8A8A]">
+                  {panel.description}
+                </p>
+              ) : null}
+            </div>
           </button>
         );
       })}
     </div>
-  );
-}
-
-// Example usage:
-export function AccordionSplitDeckDemo() {
-  return (
-    <AccordionSplitDeck
-      items={[
-        { id: "design", index: "01", label: "Design" },
-        { id: "motion", index: "02", label: "Motion" },
-        { id: "layout", index: "03", label: "Layout" },
-      ]}
-    />
   );
 }`,
 };

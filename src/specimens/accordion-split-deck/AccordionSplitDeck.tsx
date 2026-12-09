@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { CloudRain, Headphones, Moon, type LucideIcon } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { clamp, springDamp, stepDt } from "@/lib/motion";
@@ -9,12 +10,32 @@ interface SplitPanelItem {
   id: string;
   index: string;
   label: string;
+  description: string;
+  Icon: LucideIcon;
 }
 
 const PANELS: readonly SplitPanelItem[] = [
-  { id: "design", index: "01", label: "Design" },
-  { id: "motion", index: "02", label: "Motion" },
-  { id: "layout", index: "03", label: "Layout" },
+  {
+    id: "design",
+    index: "01",
+    label: "Focus",
+    description: "Soft binaural flow",
+    Icon: Headphones,
+  },
+  {
+    id: "motion",
+    index: "02",
+    label: "Rain",
+    description: "Window drizzle",
+    Icon: CloudRain,
+  },
+  {
+    id: "layout",
+    index: "03",
+    label: "Night",
+    description: "Warm ambient drift",
+    Icon: Moon,
+  },
 ] as const;
 
 const ACTIVE_WEIGHT = 156;
@@ -192,6 +213,7 @@ export function AccordionSplitDeck({
         {PANELS.map((panel, index) => {
           const isActive = index === activeIndex;
           const isHovered = interactive && hoveredIndex === index && !isActive;
+          const Icon = panel.Icon;
 
           return (
             <button
@@ -256,20 +278,40 @@ export function AccordionSplitDeck({
                 {panel.index}
               </span>
 
-              {/* Single-word title fades in crisply after the panel opens, and exits fast before narrowing */}
+              {/* Top-right micro icon fades in cleanly once expanded */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-4 left-4 whitespace-nowrap text-[15px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA] motion-reduce:!transition-none"
+                className="pointer-events-none absolute top-[15px] right-4 text-[#888888] motion-reduce:!transition-none"
+                style={{
+                  opacity: isActive ? 1 : 0,
+                  transform: isActive ? "scale(1)" : "scale(0.8)",
+                  transition: isActive
+                    ? "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 95ms, transform 240ms cubic-bezier(0.22, 1, 0.36, 1) 80ms"
+                    : "opacity 90ms ease-out 0ms, transform 120ms ease-out 0ms",
+                }}
+              >
+                <Icon className="h-[13.5px] w-[13.5px]" strokeWidth={1.8} aria-hidden="true" />
+              </span>
+
+              {/* Fixed inner width (124px) prevents text reflow while panel width narrows */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-4 left-4 w-[124px] motion-reduce:!transition-none"
                 style={{
                   opacity: isActive ? 1 : 0,
                   transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 6px, 0)",
                   transition: isActive
                     ? "opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 85ms, transform 280ms cubic-bezier(0.22, 1, 0.36, 1) 65ms"
-                    : "opacity 110ms ease-out 0ms, transform 150ms ease-out 0ms",
+                    : "opacity 100ms ease-out 0ms, transform 140ms ease-out 0ms",
                 }}
               >
-                {panel.label}
-              </span>
+                <div className="truncate text-[15px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA]">
+                  {panel.label}
+                </div>
+                <p className="mt-[6px] truncate text-[11px] leading-none text-[#8A8A8A]">
+                  {panel.description}
+                </p>
+              </div>
             </button>
           );
         })}
