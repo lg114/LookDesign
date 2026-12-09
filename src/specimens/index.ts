@@ -15,6 +15,7 @@ import { meta as dynamicBentoGridMeta } from "@/specimens/dynamic-bento-grid/met
 import { meta as collapsibleSidebarMeta } from "@/specimens/collapsible-sidebar/meta";
 import { meta as promptBoxMeta } from "@/specimens/prompt-box/meta";
 import { meta as streamingReplyMeta } from "@/specimens/streaming-reply/meta";
+import { meta as holdToConfirmMeta } from "@/specimens/hold-to-confirm/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -51,6 +52,7 @@ export const SPECIMENS: Specimen[] = [
   collapsibleSidebarMeta,
   promptBoxMeta,
   streamingReplyMeta,
+  holdToConfirmMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -71,6 +73,7 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "collapsible-sidebar": () => import("@/specimens/collapsible-sidebar/docs"),
   "prompt-box": () => import("@/specimens/prompt-box/docs"),
   "streaming-reply": () => import("@/specimens/streaming-reply/docs"),
+  "hold-to-confirm": () => import("@/specimens/hold-to-confirm/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

@@ -108,6 +108,10 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
     () => import("@/specimens/streaming-reply/StreamingReply").then((m) => m.StreamingReply),
     { ssr: false, loading: SpecimenStageFallback }
   ),
+  "hold-to-confirm": dynamic(
+    () => import("@/specimens/hold-to-confirm/HoldToConfirm").then((m) => m.HoldToConfirm),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
 };
 
 export function SpecimenPreview({

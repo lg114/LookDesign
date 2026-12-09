@@ -17,7 +17,8 @@ export type SpecimenVisualId =
   | "dynamic-bento-grid"
   | "collapsible-sidebar"
   | "prompt-box"
-  | "streaming-reply";
+  | "streaming-reply"
+  | "hold-to-confirm";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {
