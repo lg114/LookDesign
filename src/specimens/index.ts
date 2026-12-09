@@ -13,6 +13,8 @@ import { meta as progressPaginationMeta } from "@/specimens/progress-pagination/
 import { meta as liquidPullRefreshMeta } from "@/specimens/liquid-pull-refresh/meta";
 import { meta as dynamicBentoGridMeta } from "@/specimens/dynamic-bento-grid/meta";
 import { meta as collapsibleSidebarMeta } from "@/specimens/collapsible-sidebar/meta";
+import { meta as promptBoxMeta } from "@/specimens/prompt-box/meta";
+import { meta as streamingReplyMeta } from "@/specimens/streaming-reply/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -47,6 +49,8 @@ export const SPECIMENS: Specimen[] = [
   liquidPullRefreshMeta,
   dynamicBentoGridMeta,
   collapsibleSidebarMeta,
+  promptBoxMeta,
+  streamingReplyMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -65,6 +69,8 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "liquid-pull-refresh": () => import("@/specimens/liquid-pull-refresh/docs"),
   "dynamic-bento-grid": () => import("@/specimens/dynamic-bento-grid/docs"),
   "collapsible-sidebar": () => import("@/specimens/collapsible-sidebar/docs"),
+  "prompt-box": () => import("@/specimens/prompt-box/docs"),
+  "streaming-reply": () => import("@/specimens/streaming-reply/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

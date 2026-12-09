@@ -18,6 +18,8 @@ import { ProgressPagination } from "@/specimens/progress-pagination/ProgressPagi
 import { LiquidPullRefresh } from "@/specimens/liquid-pull-refresh/LiquidPullRefresh";
 import { DynamicBentoGrid } from "@/specimens/dynamic-bento-grid/DynamicBentoGrid";
 import { CollapsibleSidebar } from "@/specimens/collapsible-sidebar/CollapsibleSidebar";
+import { PromptBox } from "@/specimens/prompt-box/PromptBox";
+import { StreamingReply } from "@/specimens/streaming-reply/StreamingReply";
 
 const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>> = {
   "tactile-ratchet-stepper": TactileRatchetStepper,
@@ -35,6 +37,8 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
   "liquid-pull-refresh": LiquidPullRefresh,
   "dynamic-bento-grid": DynamicBentoGrid,
   "collapsible-sidebar": CollapsibleSidebar,
+  "prompt-box": PromptBox,
+  "streaming-reply": StreamingReply,
 };
 
 export function SpecimenPreview({

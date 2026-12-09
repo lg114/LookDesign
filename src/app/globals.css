@@ -148,6 +148,71 @@
   }
 }
 
+/* Specimen: Streaming Reply blur-fade token & thinking shimmer */
+@keyframes stream-word-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(0, 2px, 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes stream-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.stream-word-anim {
+  display: inline-block;
+  animation: stream-word-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stream-shimmer-text {
+  background: linear-gradient(90deg, #686868 0%, #686868 34%, #fafafa 50%, #686868 66%, #686868 100%);
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: stream-shimmer 1.45s linear infinite;
+}
+
+/* Specimen: Prompt Box thinking wave & orbital stop ring */
+@keyframes prompt-dot-wave {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translate3d(0, 0, 0) scale(0.82);
+  }
+  40% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1);
+  }
+}
+
+@keyframes prompt-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.prompt-dot-anim {
+  animation: prompt-dot-wave 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.prompt-orbit-anim {
+  animation: prompt-orbit-spin 0.9s linear infinite;
+}
+
 /* Scoped category view transitions */
 :root {
   view-transition-name: none;
@@ -189,8 +254,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ratchet-digit-anim {
+  .ratchet-digit-anim,
+  .stream-word-anim,
+  .stream-shimmer-text,
+  .prompt-dot-anim,
+  .prompt-orbit-anim {
     animation: none !important;
+  }
+
+  .stream-shimmer-text {
+    background: none;
+    color: #9a9a9a;
   }
 
   ::view-transition-group(*),

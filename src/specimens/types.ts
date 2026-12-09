@@ -15,7 +15,9 @@ export type SpecimenVisualId =
   | "progress-pagination"
   | "liquid-pull-refresh"
   | "dynamic-bento-grid"
-  | "collapsible-sidebar";
+  | "collapsible-sidebar"
+  | "prompt-box"
+  | "streaming-reply";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {
