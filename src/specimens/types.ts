@@ -20,7 +20,8 @@ export type SpecimenVisualId =
   | "streaming-reply"
   | "hold-to-confirm"
   | "otp-input"
-  | "word-roll";
+  | "word-roll"
+  | "morphing-action-pill";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

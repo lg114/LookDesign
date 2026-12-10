@@ -120,6 +120,13 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
     () => import("@/specimens/word-roll/WordRoll").then((m) => m.WordRoll),
     { ssr: false, loading: SpecimenStageFallback }
   ),
+  "morphing-action-pill": dynamic(
+    () =>
+      import("@/specimens/morphing-action-pill/MorphingActionPill").then(
+        (m) => m.MorphingActionPill
+      ),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
 };
 
 export function SpecimenPreview({

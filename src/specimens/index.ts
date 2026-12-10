@@ -18,6 +18,7 @@ import { meta as streamingReplyMeta } from "@/specimens/streaming-reply/meta";
 import { meta as holdToConfirmMeta } from "@/specimens/hold-to-confirm/meta";
 import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
 import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
+import { meta as morphingActionPillMeta } from "@/specimens/morphing-action-pill/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -57,6 +58,7 @@ export const SPECIMENS: Specimen[] = [
   holdToConfirmMeta,
   otpInputMeta,
   wordRollMeta,
+  morphingActionPillMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -80,6 +82,7 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "hold-to-confirm": () => import("@/specimens/hold-to-confirm/docs"),
   "otp-input": () => import("@/specimens/otp-input/docs"),
   "word-roll": () => import("@/specimens/word-roll/docs"),
+  "morphing-action-pill": () => import("@/specimens/morphing-action-pill/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
