@@ -127,6 +127,11 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
       ),
     { ssr: false, loading: SpecimenStageFallback }
   ),
+  "depth-focus-rail": dynamic(
+    () =>
+      import("@/specimens/depth-focus-rail/DepthFocusRail").then((m) => m.DepthFocusRail),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
 };
 
 export function SpecimenPreview({

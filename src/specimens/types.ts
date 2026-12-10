@@ -21,7 +21,8 @@ export type SpecimenVisualId =
   | "hold-to-confirm"
   | "otp-input"
   | "word-roll"
-  | "morphing-action-pill";
+  | "morphing-action-pill"
+  | "depth-focus-rail";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {
