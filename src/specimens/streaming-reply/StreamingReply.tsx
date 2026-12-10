@@ -20,16 +20,16 @@ const EXCHANGES: readonly Exchange[] = [
   {
     question: "How should dark UI layer depth?",
     answer:
-      "Let tonal steps replace hard borders. Soft surfaces separate each layer while bright ink highlights what matters.",
+      "Let tonal steps replace borders. Soft layers build hierarchy while bright ink marks what matters.",
   },
 ] as const;
 
 const ANSWER_TOKENS = EXCHANGES.map((item) => item.answer.split(" "));
 
 function tokenDelayMs(word: string, index: number): number {
-  const base = 54 + ((index * 19) % 24);
-  if (/[.!?]$/.test(word)) return base + 145;
-  if (/[,;:]$/.test(word)) return base + 95;
+  const base = 52 + ((index * 17) % 22);
+  if (/[.!?]$/.test(word)) return base + 140;
+  if (/[,;:]$/.test(word)) return base + 90;
   return base;
 }
 
@@ -45,6 +45,7 @@ export function StreamingReply({
   const [runId, setRunId] = useState(0);
 
   const timersRef = useRef<number[]>([]);
+  const demoTimerRef = useRef<number | null>(null);
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
 
@@ -53,7 +54,19 @@ export function StreamingReply({
     timersRef.current = [];
   }, []);
 
-  useEffect(() => clearTimers, [clearTimers]);
+  const clearDemoTimer = useCallback(() => {
+    if (demoTimerRef.current !== null) {
+      window.clearTimeout(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearDemoTimer();
+      clearTimers();
+    };
+  }, [clearDemoTimer, clearTimers]);
 
   const startStream = useCallback(
     (nextIndex: number, onComplete?: () => void) => {
@@ -82,7 +95,7 @@ export function StreamingReply({
             const settleTimer = window.setTimeout(() => {
               setPhase("done");
               onComplete?.();
-            }, 200);
+            }, 180);
             timersRef.current.push(settleTimer);
             return;
           }
@@ -114,7 +127,9 @@ export function StreamingReply({
     let nextIdx = 0;
 
     const launch = (delayMs: number) => {
-      const id = window.setTimeout(() => {
+      clearDemoTimer();
+      demoTimerRef.current = window.setTimeout(() => {
+        demoTimerRef.current = null;
         if (cancelled) return;
         if (document.hidden) {
           launch(900);
@@ -126,15 +141,14 @@ export function StreamingReply({
           if (!cancelled) launch(1900);
         });
       }, delayMs);
-      timersRef.current.push(id);
     };
 
     launch(500);
     return () => {
       cancelled = true;
-      clearTimers();
+      clearDemoTimer();
     };
-  }, [runAutoDemo, userTookControl, startStream, clearTimers]);
+  }, [runAutoDemo, userTookControl, startStream, clearTimers, clearDemoTimer]);
 
   const handleTrigger = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -149,9 +163,10 @@ export function StreamingReply({
   const exchange = EXCHANGES[exchangeIndex];
   const tokens = ANSWER_TOKENS[exchangeIndex];
   const isStreaming = phase === "streaming";
+  const hasWords = visibleCount > 0;
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-5 select-none">
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
       <button
         type="button"
         data-testid="streaming-reply"
@@ -160,39 +175,46 @@ export function StreamingReply({
         aria-label="Replay streaming reply"
         disabled={!interactive}
         onClick={handleTrigger}
-        className={`flex min-h-[158px] w-[272px] max-w-full flex-col justify-start gap-[10px] rounded-[16px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+        className={`flex min-h-[126px] w-[260px] max-w-full flex-col justify-start gap-[10px] rounded-[16px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
           interactive ? "cursor-pointer" : "pointer-events-none"
         }`}
       >
         <div
           key={`q-${runId}`}
-          className={`max-w-[220px] self-end rounded-[16px] rounded-br-[4px] bg-[#303030] px-[13px] py-[8px] text-[12.5px] leading-[1.45] font-medium tracking-[-0.01em] text-[#FAFAFA] ${
-            runId > 0 ? "stream-word-anim" : ""
+          className={`max-w-[224px] self-end rounded-[16px] rounded-br-[5px] bg-[#2C2C2C] px-[13px] py-[7px] text-[12.5px] leading-[1.45] font-medium tracking-[-0.01em] text-[#F5F5F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
+            runId > 0 ? "stream-question-anim" : ""
           }`}
         >
           {exchange.question}
         </div>
 
         <div
-          className={`self-start rounded-[16px] rounded-bl-[4px] bg-[#212121] px-[14px] py-[10px] text-[13px] leading-[1.56] font-normal tracking-[-0.012em] text-[#E2E2E2] ${
-            visibleCount > 0 ? "w-[238px] max-w-[88%]" : "min-w-[44px]"
+          className={`self-start overflow-hidden rounded-[16px] rounded-bl-[5px] bg-[#1E1E1E] py-[10px] shadow-[inset_0_1px_0_rgba(255,255,255,0.055)] transition-[width,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            hasWords ? "w-[234px] px-[14px]" : "w-[40px] px-[12px]"
           }`}
         >
-          <p aria-live="polite" className="m-0">
+          <p
+            aria-live="polite"
+            className={`m-0 text-[12.5px] leading-[1.54] font-normal tracking-[-0.01em] text-[#EAEAEA] ${
+              hasWords ? "w-[206px]" : "flex h-[19px] items-center justify-center"
+            }`}
+          >
             {tokens.slice(0, visibleCount).map((word, idx) => (
               <React.Fragment key={`${runId}-${idx}`}>
                 <span className={runId > 0 ? "stream-word-anim" : undefined}>{word}</span>
                 {idx < visibleCount - 1 ? " " : ""}
               </React.Fragment>
             ))}
-            {isStreaming ? (
-              <span
-                aria-hidden="true"
-                className={`inline-block h-[6px] w-[6px] rounded-full bg-[#FAFAFA] align-baseline opacity-85 ${
-                  visibleCount > 0 ? "ml-[4px]" : ""
-                }`}
-              />
-            ) : null}
+            <span
+              aria-hidden="true"
+              className={`inline-block h-[5.5px] rounded-full bg-[#FAFAFA] align-middle transition-[width,margin,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                isStreaming
+                  ? `stream-cursor-anim relative -top-[0.5px] w-[5.5px] opacity-90 scale-100 ${
+                      hasWords ? "ml-[5px]" : "ml-0"
+                    }`
+                  : "pointer-events-none ml-0 w-0 opacity-0 scale-0 overflow-hidden"
+              }`}
+            />
           </p>
         </div>
       </button>
