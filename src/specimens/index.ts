@@ -17,6 +17,7 @@ import { meta as promptBoxMeta } from "@/specimens/prompt-box/meta";
 import { meta as streamingReplyMeta } from "@/specimens/streaming-reply/meta";
 import { meta as holdToConfirmMeta } from "@/specimens/hold-to-confirm/meta";
 import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
+import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -55,6 +56,7 @@ export const SPECIMENS: Specimen[] = [
   streamingReplyMeta,
   holdToConfirmMeta,
   otpInputMeta,
+  wordRollMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -77,6 +79,7 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "streaming-reply": () => import("@/specimens/streaming-reply/docs"),
   "hold-to-confirm": () => import("@/specimens/hold-to-confirm/docs"),
   "otp-input": () => import("@/specimens/otp-input/docs"),
+  "word-roll": () => import("@/specimens/word-roll/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();

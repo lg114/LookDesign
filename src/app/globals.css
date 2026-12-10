@@ -212,6 +212,62 @@
   animation: stream-cursor-pulse 1.1s ease-in-out infinite;
 }
 
+/* Specimen: Word Roll masked vertical spring roll & adaptive width slot */
+@keyframes word-roll-enter-move {
+  from {
+    transform: translate3d(0, 88%, 0) scale(0.96);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes word-roll-enter-fade {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes word-roll-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -88%, 0) scale(0.96);
+    filter: blur(2px);
+  }
+}
+
+.word-roll-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
+}
+
+.word-roll-width-anim {
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.word-roll-enter-anim {
+  animation:
+    word-roll-enter-move 440ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    word-roll-enter-fade 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-timing-function:
+    linear(0, 0.089 3.6%, 0.305 7.7%, 0.816 16.5%, 1.01 21.8%, 1.052 27.6%, 1.032 35%, 1.002 47%, 0.996 58%, 1),
+    cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.word-roll-exit-anim {
+  animation: word-roll-exit 290ms cubic-bezier(0.32, 0, 0.2, 1) both;
+}
+
 .stream-shimmer-text {
   background: linear-gradient(90deg, #686868 0%, #686868 34%, #fafafa 50%, #686868 66%, #686868 100%);
   background-size: 220% 100%;
@@ -376,6 +432,8 @@
   .stream-word-anim,
   .stream-question-anim,
   .stream-cursor-anim,
+  .word-roll-enter-anim,
+  .word-roll-exit-anim,
   .stream-shimmer-text,
   .prompt-launch-anim,
   .prompt-bar-anim,
@@ -390,6 +448,10 @@
   .stream-shimmer-text {
     background: none;
     color: #9a9a9a;
+  }
+
+  .word-roll-width-anim {
+    transition: none;
   }
 
   ::view-transition-group(*),

@@ -19,7 +19,8 @@ export type SpecimenVisualId =
   | "prompt-box"
   | "streaming-reply"
   | "hold-to-confirm"
-  | "otp-input";
+  | "otp-input"
+  | "word-roll";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

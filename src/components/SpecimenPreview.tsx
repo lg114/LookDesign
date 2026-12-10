@@ -116,6 +116,10 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
     () => import("@/specimens/otp-input/OTPInput").then((m) => m.OTPInput),
     { ssr: false, loading: SpecimenStageFallback }
   ),
+  "word-roll": dynamic(
+    () => import("@/specimens/word-roll/WordRoll").then((m) => m.WordRoll),
+    { ssr: false, loading: SpecimenStageFallback }
+  ),
 };
 
 export function SpecimenPreview({
