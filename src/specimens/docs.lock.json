@@ -28,7 +28,7 @@
     },
     "hold-like": {
       "component": "HoldLike.tsx",
-      "componentHash": "19d26bdd8ae9e37674801d2392ff7b4a19a564ad488b43f61645ea372260bb9d",
+      "componentHash": "7b6ccb4b5e7bf9b32c9d51b998a0ac06172c30185b18e47371861b9e1a057bf5",
       "docsHash": "0652726648f58192fe6ddcffab5fcae873abdccb841465bc1040cde737003b20"
     },
     "hold-to-confirm": {
@@ -43,8 +43,8 @@
     },
     "liquid-pull-refresh": {
       "component": "LiquidPullRefresh.tsx",
-      "componentHash": "82a3975e031c3b6cf8eabdc020c22c2ba57d46e219d8a6e5a62040ca4067d94a",
-      "docsHash": "39c30d76a56b0ca8b5ce05e086deb25961a089468fe1dfdb352fb4e3110a01ab"
+      "componentHash": "db2db491f78530ff8c56c2083d3490a6dcdbe2d89584e8553e7dbc460fb638e3",
+      "docsHash": "15f41348bf74f964a5836876e848dc5f963d6d337ea71a7626343de5c7e41294"
     },
     "morphing-action-pill": {
       "component": "MorphingActionPill.tsx",
@@ -83,7 +83,7 @@
     },
     "streaming-reply": {
       "component": "StreamingReply.tsx",
-      "componentHash": "89ff9565f29174814a34f0d4a4ea77524d957854b4c78134798775c2f1bcd492",
+      "componentHash": "3faceb5d54c375db75376f2c884d5e1afdf6169958c800e9eb31e167c652740f",
       "docsHash": "0f6a358e5daafe7e42a997b37da3605754c25e09db888491cf69d681b3524fc0"
     },
     "tactile-ratchet-stepper": {
@@ -105,6 +105,11 @@
       "component": "VariableWeightWave.tsx",
       "componentHash": "95a286e9b8773c21fcd8b0b9b33382be21c77f391e6b42b02560ce5fd515555c",
       "docsHash": "be507d9223bae5bda5a6b30dc71d40d55a454ab2797da105ef2fc4b424f0009b"
+    },
+    "view-mode-morph": {
+      "component": "ViewModeMorph.tsx",
+      "componentHash": "021747f63dfdde31ffbb8ff55f64d0e60c5c4f919e4497f83ea43ab0becd255e",
+      "docsHash": "25b26535a9ff930a6722bf10d37a05992c04113a00f32cfcdf068d70c8fe90ec"
     },
     "word-roll": {
       "component": "WordRoll.tsx",

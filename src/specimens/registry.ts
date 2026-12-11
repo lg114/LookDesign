@@ -23,6 +23,7 @@ import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
 import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
 import { meta as morphingActionPillMeta } from "@/specimens/morphing-action-pill/meta";
 import { meta as depthFocusRailMeta } from "@/specimens/depth-focus-rail/meta";
+import { meta as viewModeMorphMeta } from "@/specimens/view-mode-morph/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -183,6 +184,11 @@ export const SPECIMEN_REGISTRY = {
     meta: depthFocusRailMeta,
     component: () => import("@/specimens/depth-focus-rail/DepthFocusRail").then((m) => m.DepthFocusRail),
     docs: () => import("@/specimens/depth-focus-rail/docs"),
+  },
+  "view-mode-morph": {
+    meta: viewModeMorphMeta,
+    component: () => import("@/specimens/view-mode-morph/ViewModeMorph").then((m) => m.ViewModeMorph),
+    docs: () => import("@/specimens/view-mode-morph/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
