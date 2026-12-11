@@ -6,8 +6,9 @@
  * hand-written standalone port of it. Nothing type-checks those strings, so
  * this script does three things:
  *
- *   1. validates every payload (non-empty, parses as TSX, no `@/` alias imports
- *      that would break a copy-paste into another project);
+ *   1. validates every payload (non-empty, parses as TSX, and only imports
+ *      packages a fresh project already has — no `@/` aliases, no relative
+ *      paths into this repo);
  *   2. compares each specimen's component file against `docs.lock.json` to
  *      surface docs that were not revisited after the component changed;
  *   3. cross-checks that the registry and the folders on disk agree.
@@ -31,12 +32,41 @@ const WRITE = process.argv.includes("--write");
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const normalize = (text) => text.replace(/\r\n/g, "\n");
 
+/**
+ * A payload is pasted into someone else's project, so it may only rely on
+ * packages that project is expected to have. Everything else — `@/` aliases,
+ * relative paths back into this repo, app-only hooks — would break on paste.
+ */
+const ALLOWED_MODULES = new Set(["react", "react-dom", "lucide-react"]);
+
+function moduleSpecifiers(code) {
+  const specifiers = new Set();
+  const patterns = [
+    /\bfrom\s+["']([^"']+)["']/g,
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+    /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of code.matchAll(pattern)) specifiers.add(match[1]);
+  }
+  return [...specifiers];
+}
+
 /** Splits a file into plain records so the output is easy to scan. */
 const problems = [];
+const problemsBySlug = new Map();
 const rows = [];
 
 function fail(slug, kind, message) {
   problems.push({ slug, kind, message });
+  const kinds = problemsBySlug.get(slug) ?? [];
+  kinds.push(kind);
+  problemsBySlug.set(slug, kinds);
+}
+
+/** Payload problems outrank drift: a broken payload is never "ok". */
+function statusFor(slug, driftStatus) {
+  return problemsBySlug.has(slug) ? "INVALID" : driftStatus;
 }
 
 async function readRegistryKeys() {
@@ -132,12 +162,12 @@ for (const slug of entries) {
       fail(slug, "syntax", formatDiagnostic(diagnostic));
     }
 
-    const aliasImport = docs.code.match(/from\s+["']@\/[^"']+["']/);
-    if (aliasImport) {
+    for (const specifier of moduleSpecifiers(docs.code)) {
+      if (ALLOWED_MODULES.has(specifier)) continue;
       fail(
         slug,
         "portability",
-        `code imports a project alias (${aliasImport[0]}) — it must stay standalone`
+        `code imports "${specifier}" — only ${[...ALLOWED_MODULES].join(", ")} are safe to assume`
       );
     }
   }
@@ -150,15 +180,15 @@ for (const slug of entries) {
 
   const previous = lock[slug];
   if (!previous) {
-    rows.push({ slug, status: "NEW" });
+    rows.push({ slug, status: statusFor(slug, "NEW") });
     continue;
   }
   if (previous.componentHash === componentHash) {
-    rows.push({ slug, status: "ok" });
+    rows.push({ slug, status: statusFor(slug, "ok") });
     continue;
   }
   const docsTouched = previous.docsHash !== docsHash;
-  rows.push({ slug, status: docsTouched ? "UNREVIEWED" : "STALE" });
+  rows.push({ slug, status: statusFor(slug, docsTouched ? "UNREVIEWED" : "STALE") });
   fail(
     slug,
     "drift",
