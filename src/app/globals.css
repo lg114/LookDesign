@@ -667,37 +667,41 @@
   }
 }
 
-.site-header.is-wide .nav-menu-trigger {
-  display: none;
-}
+/* Below 540px the inline nav can never fit (same threshold as the JS in LookDesignApp), so the popover
+   layout must also win before hydration: the server markup ships with `is-wide` and no JS has run yet. */
+@media (min-width: 540px) {
+  .site-header.is-wide .nav-menu-trigger {
+    display: none;
+  }
 
-.site-header.is-wide .top-nav-menu {
-  position: static;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 4px;
-  inline-size: auto;
-  max-inline-size: none;
-  block-size: auto;
-  max-block-size: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  overflow: visible;
-  opacity: 1;
-  translate: none;
-}
+  .site-header.is-wide .top-nav-menu {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    inline-size: auto;
+    max-inline-size: none;
+    block-size: auto;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+    opacity: 1;
+    translate: none;
+  }
 
-.site-header.is-wide .top-nav-menu::backdrop {
-  display: none;
-}
+  .site-header.is-wide .top-nav-menu::backdrop {
+    display: none;
+  }
 
-.site-header.is-wide .top-nav-menu > li {
-  inline-size: auto;
+  .site-header.is-wide .top-nav-menu > li {
+    inline-size: auto;
+  }
 }
 
 @media (forced-colors: active) {

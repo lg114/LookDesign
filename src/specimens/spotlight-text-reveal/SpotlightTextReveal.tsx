@@ -53,6 +53,7 @@ export function SpotlightTextReveal({
   });
 
   const wakeRef = useRef<() => void>(() => {});
+  const autoStartRef = useRef(performance.now());
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
   const runAutoDemoRef = useRef(runAutoDemo);
@@ -83,11 +84,11 @@ export function SpotlightTextReveal({
     };
   }, []);
 
-  // Single unified demand-driven rAF simulation for pointer inertia, tap sweep, and idle auto-beam
+  // Single unified demand-driven rAF simulation for pointer inertia, tap sweep, and idle auto-beam.
+  // Gallery state is read through refs so the loop survives the user taking control mid-animation.
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
-    let autoStartTs = performance.now();
 
     const ensureInit = () => {
       const sp = spotRef.current;
@@ -139,7 +140,7 @@ export function SpotlightTextReveal({
         targetY = pointerPosRef.current.y;
         targetR = HOVER_RADIUS;
       } else if (runAutoDemoRef.current) {
-        const theta = ((now - autoStartTs) / AUTO_CYCLE_MS) * Math.PI * 2;
+        const theta = ((now - autoStartRef.current) / AUTO_CYCLE_MS) * Math.PI * 2;
         targetX = w * (0.5 + 0.38 * Math.sin(theta));
         targetY = h * (0.5 + 0.26 * Math.sin(theta * 2) * 0.85);
         targetR = 98 + 8 * Math.cos(theta);
@@ -189,24 +190,27 @@ export function SpotlightTextReveal({
     };
 
     ensureInit();
-    if (reducedMotion) {
-      paintMask(0, 0, REST_RADIUS);
-    } else if (runAutoDemo) {
-      autoStartTs = performance.now();
-      wakeRef.current();
-    } else if (!userTookControl) {
-      pointerPosRef.current = null;
-      sweepStartRef.current = null;
-      wakeRef.current();
-    } else {
-      paintMask(spotRef.current.x, spotRef.current.y, spotRef.current.r);
-    }
+    if (reducedMotion) paintMask(0, 0, REST_RADIUS);
+    else wakeRef.current();
 
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion, runAutoDemo, userTookControl, getLockupSize, paintMask]);
+  }, [reducedMotion, getLockupSize, paintMask]);
+
+  // Gallery hand-off: enter/leave auto-demo without tearing down the running simulation
+  useEffect(() => {
+    if (reducedMotion) return;
+    if (runAutoDemo) {
+      autoStartRef.current = performance.now();
+      wakeRef.current();
+    } else if (!userTookControl) {
+      pointerPosRef.current = null;
+      sweepStartRef.current = null;
+      wakeRef.current();
+    }
+  }, [runAutoDemo, userTookControl, reducedMotion]);
 
   const updatePointerFromEvent = (clientX: number, clientY: number) => {
     const lockup = lockupRef.current;

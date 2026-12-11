@@ -60,6 +60,7 @@ export function VariableWeightWave({
   reducedRef.current = reducedMotion;
   const runAutoDemoRef = useRef(runAutoDemo);
   runAutoDemoRef.current = runAutoDemo;
+  const autoStartRef = useRef(performance.now());
 
   const syncStaticReduced = useCallback(() => {
     for (let i = 0; i < CHARS.length; i++) {
@@ -76,11 +77,11 @@ export function VariableWeightWave({
     }
   }, []);
 
-  // Single unified demand-driven rAF simulation (handles hover wave, click ripples, and idle auto-sweep)
+  // Single unified demand-driven rAF simulation (handles hover wave, click ripples, and idle auto-sweep).
+  // Gallery state is read through refs so the loop survives the user taking control mid-animation.
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
-    let autoStartTs = performance.now();
 
     const tick = (now: number) => {
       rafId = 0;
@@ -102,7 +103,7 @@ export function VariableWeightWave({
       let autoCenter: number | null = null;
       let autoAmp = 0;
       if (runAutoDemoRef.current && hoverFocusRef.current === null && ripplesRef.current.length === 0) {
-        const phase = ((now - autoStartTs) % AUTO_CYCLE_MS) / AUTO_CYCLE_MS;
+        const phase = ((now - autoStartRef.current) % AUTO_CYCLE_MS) / AUTO_CYCLE_MS;
         if (phase < 0.72) {
           const u = phase / 0.72;
           autoCenter = -1.6 + (CHARS.length + 2.2) * u;
@@ -169,22 +170,28 @@ export function VariableWeightWave({
 
     if (reducedMotion) {
       syncStaticReduced();
-    } else if (runAutoDemo) {
-      autoStartTs = performance.now();
-      wakeRef.current();
-    } else if (!userTookControl) {
-      hoverFocusRef.current = null;
-      ripplesRef.current = [];
-      wakeRef.current();
     } else {
-      syncStaticReduced();
+      wakeRef.current();
     }
 
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion, runAutoDemo, userTookControl, syncStaticReduced]);
+  }, [reducedMotion, syncStaticReduced]);
+
+  // Gallery hand-off: enter/leave auto-demo without tearing down the running simulation
+  useEffect(() => {
+    if (reducedMotion) return;
+    if (runAutoDemo) {
+      autoStartRef.current = performance.now();
+      wakeRef.current();
+    } else if (!userTookControl) {
+      hoverFocusRef.current = null;
+      ripplesRef.current = [];
+      wakeRef.current();
+    }
+  }, [runAutoDemo, userTookControl, reducedMotion]);
 
   const computeLetterPos = (clientX: number): number | null => {
     const el = wordRef.current;

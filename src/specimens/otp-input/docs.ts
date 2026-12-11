@@ -118,6 +118,12 @@ export function OTPInput({
   const evaluateCode = useCallback(
     async (code: string) => {
       clearAllTimers();
+      // Return focus for the next attempt, but never steal it from another control the user moved to
+      const refocus = () => {
+        const input = inputRef.current;
+        const active = document.activeElement;
+        if (input && (active === input || active === document.body)) input.focus();
+      };
       const valid = onVerifyRef.current ? await onVerifyRef.current(code) : code === expectedCode;
 
       if (valid) {
@@ -126,7 +132,7 @@ export function OTPInput({
           window.setTimeout(() => {
             setValue("");
             setStatus("idle");
-            inputRef.current?.focus();
+            refocus();
           }, 1250)
         );
       } else {
@@ -140,7 +146,7 @@ export function OTPInput({
           window.setTimeout(() => {
             setValue("");
             setStatus("idle");
-            inputRef.current?.focus();
+            refocus();
           }, 580)
         );
       }
@@ -256,8 +262,10 @@ export function OTPInput({
             aria-describedby={status === "error" ? errorId : undefined}
             onFocus={(e) => {
               setFocused(true);
-              const len = e.currentTarget.value.length;
-              requestAnimationFrame(() => e.currentTarget?.setSelectionRange(len, len));
+              // currentTarget is nulled once the handler returns, so hold on to the element itself
+              const input = e.currentTarget;
+              const len = input.value.length;
+              requestAnimationFrame(() => input.setSelectionRange(len, len));
             }}
             onBlur={() => setFocused(false)}
             onChange={handleChange}

@@ -53,8 +53,8 @@
     },
     "otp-input": {
       "component": "OTPInput.tsx",
-      "componentHash": "394bc7291735e5398599509922ad844194a2f2e70f7a918155574d0cfb383467",
-      "docsHash": "a6246070e26248dfd7be741a49289631b870598f6c05e2f261e7af4f976a3e86"
+      "componentHash": "f53db989d5f7e2cc83061cb07cd52a249772d5fb49863d825784fa038a081fba",
+      "docsHash": "d39af9aab42cd0ae9da342e22b56c851d6db16917e799f7a49f9859a86efe821"
     },
     "progress-pagination": {
       "component": "ProgressPagination.tsx",
@@ -68,7 +68,7 @@
     },
     "spotlight-text-reveal": {
       "component": "SpotlightTextReveal.tsx",
-      "componentHash": "c5d3882bc003e4d27340b14baf0a7559a352f643c26b64342ede6c62b5d7225a",
+      "componentHash": "36db63b4dcf26d35fdbd96899fa28092cfed3467ef4bb6d8a30673c8bd2212ec",
       "docsHash": "eed5bef1a0a93fbeab9df31b43aa646527cb2b22495936862c862cd99d7b62bd"
     },
     "spring-tab-pill": {
@@ -93,7 +93,7 @@
     },
     "text-scramble-decode": {
       "component": "TextScrambleDecode.tsx",
-      "componentHash": "12d01ef79bfe88cba2fa19444b576c8777282aea818a02029ecb28df417e6d58",
+      "componentHash": "4d0bf1ba6444645546005470997bdf8cac95615d07dc4f3f92cdba03f4251715",
       "docsHash": "e9f9c43e6ab47a529f8c3ab8ad857bfb1aa673d7679141d651d324328dd3583f"
     },
     "theme-eclipse-toggle": {
@@ -103,7 +103,7 @@
     },
     "variable-weight-wave": {
       "component": "VariableWeightWave.tsx",
-      "componentHash": "3d741fa98f4a026273346bb53c60aef61113564c4b0886b064557220d6f23952",
+      "componentHash": "95a286e9b8773c21fcd8b0b9b33382be21c77f391e6b42b02560ce5fd515555c",
       "docsHash": "be507d9223bae5bda5a6b30dc71d40d55a454ab2797da105ef2fc4b424f0009b"
     },
     "word-roll": {

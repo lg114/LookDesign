@@ -103,6 +103,12 @@ export function OTPInput({
   const triggerOutcome = useCallback(
     (code: string, isPreview: boolean, focusOnReset: boolean) => {
       clearAllTimers();
+      // Return focus for the next attempt, but never steal it from another control the user moved to
+      const refocus = () => {
+        const input = inputRef.current;
+        const active = document.activeElement;
+        if (focusOnReset && input && (active === input || active === document.body)) input.focus();
+      };
       if (code === VALID_CODE) {
         setStatus("success");
         timersRef.current.push(
@@ -110,7 +116,7 @@ export function OTPInput({
             if (isPreview) setPreviewValue(null);
             else setUserValue("");
             setStatus("idle");
-            if (focusOnReset) inputRef.current?.focus();
+            refocus();
           }, 1250)
         );
       } else {
@@ -125,7 +131,7 @@ export function OTPInput({
             if (isPreview) setPreviewValue(null);
             else setUserValue("");
             setStatus("idle");
-            if (focusOnReset) inputRef.current?.focus();
+            refocus();
           }, 580)
         );
       }
@@ -349,8 +355,10 @@ export function OTPInput({
               if (!interactive) return;
               stopAutoDemo();
               setFocused(true);
-              const len = e.currentTarget.value.length;
-              requestAnimationFrame(() => e.currentTarget?.setSelectionRange(len, len));
+              // currentTarget is nulled once the handler returns, so hold on to the element itself
+              const input = e.currentTarget;
+              const len = input.value.length;
+              requestAnimationFrame(() => input.setSelectionRange(len, len));
             }}
             onBlur={() => setFocused(false)}
             onChange={handleChange}

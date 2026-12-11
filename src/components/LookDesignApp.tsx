@@ -98,6 +98,7 @@ export function LookDesignApp() {
       const wasOpen = nativePopover && menu.matches(":popover-open");
       header.classList.add("is-measuring", "is-wide");
       if (nativePopover) menu.removeAttribute("popover");
+      // 540 mirrors the (min-width: 540px) guard in globals.css, which keeps narrow screens in popover mode before hydration
       const fitsInline = w >= 540 && inner.scrollWidth <= inner.clientWidth;
       if (!fitsInline) header.classList.remove("is-wide");
 

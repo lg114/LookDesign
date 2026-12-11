@@ -131,6 +131,12 @@ export function TextScrambleDecode({
   useEffect(() => {
     if (!runAutoDemo) {
       if (!userTookControl) {
+        // Stop an in-flight decode, or its tick would repaint the stale word after the reset
+        if (rafRef.current) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = 0;
+        }
+        isAnimatingRef.current = false;
         setWordIndex(0);
         paintSettled(WORDS[0]);
       }
