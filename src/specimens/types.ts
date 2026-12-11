@@ -22,8 +22,7 @@ export type SpecimenVisualId =
   | "otp-input"
   | "word-roll"
   | "morphing-action-pill"
-  | "depth-focus-rail"
-  | "mini-bar-morph";
+  | "depth-focus-rail";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {

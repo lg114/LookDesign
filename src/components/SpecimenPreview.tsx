@@ -132,10 +132,6 @@ const SPECIMEN_COMPONENTS: Record<SpecimenVisualId, ComponentType<SpecimenCompon
       import("@/specimens/depth-focus-rail/DepthFocusRail").then((m) => m.DepthFocusRail),
     { ssr: false, loading: SpecimenStageFallback }
   ),
-  "mini-bar-morph": dynamic(
-    () => import("@/specimens/mini-bar-morph/MiniBarMorph").then((m) => m.MiniBarMorph),
-    { ssr: false, loading: SpecimenStageFallback }
-  ),
 };
 
 export function SpecimenPreview({

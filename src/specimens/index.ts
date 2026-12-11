@@ -20,7 +20,6 @@ import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
 import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
 import { meta as morphingActionPillMeta } from "@/specimens/morphing-action-pill/meta";
 import { meta as depthFocusRailMeta } from "@/specimens/depth-focus-rail/meta";
-import { meta as miniBarMorphMeta } from "@/specimens/mini-bar-morph/meta";
 import type {
   Specimen,
   SpecimenComponentProps,
@@ -62,7 +61,6 @@ export const SPECIMENS: Specimen[] = [
   wordRollMeta,
   morphingActionPillMeta,
   depthFocusRailMeta,
-  miniBarMorphMeta,
 ];
 
 const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }>> = {
@@ -88,7 +86,6 @@ const DOC_LOADERS: Record<SpecimenVisualId, () => Promise<{ docs: SpecimenDocs }
   "word-roll": () => import("@/specimens/word-roll/docs"),
   "morphing-action-pill": () => import("@/specimens/morphing-action-pill/docs"),
   "depth-focus-rail": () => import("@/specimens/depth-focus-rail/docs"),
-  "mini-bar-morph": () => import("@/specimens/mini-bar-morph/docs"),
 };
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
