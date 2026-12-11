@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "可折叠侧边栏",
   titleEn: "Collapsible Sidebar",
   categories: ["layout"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

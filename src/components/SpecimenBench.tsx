@@ -119,10 +119,9 @@ const SpecimenCard = memo(function SpecimenCard({
     <article
       ref={articleRef}
       data-specimen-slug={specimen.slug}
-      data-mounted={shouldMount ? "true" : "false"}
-      onMouseEnter={specimen.hasVideo ? () => onCardEnter(specimen.id) : undefined}
-      onMouseLeave={specimen.hasVideo ? () => onCardLeave(specimen.id) : undefined}
-      className="bench-vt-card specimen-bento-item specimen-box group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
+      onMouseEnter={specimen.autoPlay ? () => onCardEnter(specimen.id) : undefined}
+      onMouseLeave={specimen.autoPlay ? () => onCardLeave(specimen.id) : undefined}
+      className="bench-vt-card group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
       style={{ viewTransitionName: `bench-card-${specimen.id}` }}
     >
       <div
@@ -202,14 +201,14 @@ const SpecimenCard = memo(function SpecimenCard({
 export function SpecimenBench({
   specimens,
   locale,
-  activeVideoId,
+  activeAutoPlayId,
   scrollContainerRef,
   isLiked,
   ...callbacks
 }: {
   specimens: Specimen[];
   locale: Locale;
-  activeVideoId: string | null;
+  activeAutoPlayId: string | null;
   scrollContainerRef?: React.RefObject<HTMLElement | null>;
   isLiked: (id: string) => boolean;
   onToggleLike: (id: string) => void;
@@ -302,7 +301,7 @@ export function SpecimenBench({
             key={s.id}
             specimen={s}
             locale={locale}
-            isPlaying={activeVideoId === s.id}
+            isPlaying={activeAutoPlayId === s.id}
             shouldMount={mountedIds.has(s.id)}
             liked={isLiked(s.id)}
             onCopiedNotice={handleCopiedNotice}

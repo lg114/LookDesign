@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "长按确认",
   titleEn: "Hold to Confirm",
   categories: ["motion"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

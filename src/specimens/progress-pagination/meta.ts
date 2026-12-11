@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "分页指示圆点",
   titleEn: "Pagination Dots",
   categories: ["component"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

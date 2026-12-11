@@ -38,7 +38,8 @@ export interface Specimen {
   titleZh: string;
   titleEn: string;
   categories: FilterCategory[];
-  hasVideo: boolean;
+  /** Opts this specimen into the single-focus auto-demo scheduler. */
+  autoPlay: boolean;
   hasDocs?: boolean;
 }
 

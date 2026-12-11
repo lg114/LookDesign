@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "层叠卡片展开",
   titleEn: "Stacked Card Deck",
   categories: ["layout"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

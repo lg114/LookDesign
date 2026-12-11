@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "液滴下拉刷新",
   titleEn: "Liquid Pull Refresh",
   categories: ["motion"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "横向景深卡廊",
   titleEn: "Depth Focus Rail",
   categories: ["layout"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

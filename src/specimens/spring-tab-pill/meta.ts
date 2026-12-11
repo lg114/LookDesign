@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "弹性药丸标签栏",
   titleEn: "Spring Tab Pill",
   categories: ["component"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

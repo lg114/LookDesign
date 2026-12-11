@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "日蚀亮暗切换动效",
   titleEn: "Theme Eclipse Toggle",
   categories: ["motion"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

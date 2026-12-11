@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "二维膨胀便当格",
   titleEn: "Dynamic Bento Grid",
   categories: ["layout"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

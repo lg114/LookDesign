@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "长按连续点赞",
   titleEn: "Hold Like",
   categories: ["motion"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

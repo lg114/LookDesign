@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "流式回复排版",
   titleEn: "Streaming Reply",
   categories: ["typography"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

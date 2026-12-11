@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "折叠问答卡片",
   titleEn: "Disclosure Accordion",
   categories: ["component"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

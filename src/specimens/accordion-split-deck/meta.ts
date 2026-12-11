@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "横向弹性分栏",
   titleEn: "Accordion Split Deck",
   categories: ["layout"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

@@ -4,20 +4,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export function useSpotlightPlayer({
   suspended,
-  videoSpecimenIds,
+  autoPlayIds,
   scrollContainerRef,
 }: {
   suspended: boolean;
-  videoSpecimenIds: string[];
+  autoPlayIds: string[];
   scrollContainerRef?: React.RefObject<HTMLElement | null>;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [idleId, setIdleId] = useState<string | null>(null);
   const [isTouch, setIsTouch] = useState(false);
 
-  const videoSet = useMemo(() => new Set(videoSpecimenIds), [videoSpecimenIds]);
-  const videoSetRef = useRef(videoSet);
-  videoSetRef.current = videoSet;
+  const autoPlaySet = useMemo(() => new Set(autoPlayIds), [autoPlayIds]);
+  const autoPlaySetRef = useRef(autoPlaySet);
+  autoPlaySetRef.current = autoPlaySet;
 
   const cards = useRef(new Map<string, HTMLElement>());
   const visible = useRef(new Set<string>());
@@ -36,7 +36,7 @@ export function useSpotlightPlayer({
   }, []);
 
   const pickNext = useCallback((exclude?: string | null) => {
-    const cands = [...visible.current].filter((id) => videoSetRef.current.has(id));
+    const cands = [...visible.current].filter((id) => autoPlaySetRef.current.has(id));
     if (!cands.length) return null;
     const pool = cands.length > 1 && exclude ? cands.filter((id) => id !== exclude) : cands;
     return pool[Math.floor(Math.random() * pool.length)];
@@ -48,7 +48,7 @@ export function useSpotlightPlayer({
     let best: string | null = null;
     let bestDist = Infinity;
     visible.current.forEach((id) => {
-      if (!videoSetRef.current.has(id)) return;
+      if (!autoPlaySetRef.current.has(id)) return;
       const r = cards.current.get(id)?.getBoundingClientRect();
       if (!r || r.bottom < 0 || r.top > vh) return;
       const d = Math.abs((r.top + r.bottom) / 2 - mid);
@@ -65,7 +65,7 @@ export function useSpotlightPlayer({
     setIdleId((p) =>
       isTouch
         ? pickCenter()
-        : p && visible.current.has(p) && videoSetRef.current.has(p)
+        : p && visible.current.has(p) && autoPlaySetRef.current.has(p)
           ? p
           : pickNext(null)
     );
@@ -100,19 +100,19 @@ export function useSpotlightPlayer({
   }, [scrollContainerRef, syncIdle]);
 
   useEffect(() => {
-    if (hoveredId && !videoSet.has(hoveredId)) setHoveredId(null);
-    setIdleId((p) => (p && videoSet.has(p) ? p : suspended ? null : isTouch ? pickCenter() : pickNext(null)));
-  }, [videoSet, hoveredId, suspended, isTouch, pickCenter, pickNext]);
+    if (hoveredId && !autoPlaySet.has(hoveredId)) setHoveredId(null);
+    setIdleId((p) => (p && autoPlaySet.has(p) ? p : suspended ? null : isTouch ? pickCenter() : pickNext(null)));
+  }, [autoPlaySet, hoveredId, suspended, isTouch, pickCenter, pickNext]);
 
   useEffect(() => {
-    if (suspended || isTouch || videoSpecimenIds.length <= 1) return;
+    if (suspended || isTouch || autoPlayIds.length <= 1) return;
     const t = window.setInterval(() => {
       if (document.hidden || performance.now() < graceUntil.current) return;
       const next = pickNext(idleRef.current);
       if (next && next !== idleRef.current) setIdleId(next);
     }, 6500);
     return () => window.clearInterval(t);
-  }, [suspended, isTouch, videoSpecimenIds.length, pickNext]);
+  }, [suspended, isTouch, autoPlayIds.length, pickNext]);
 
   useEffect(() => {
     if (suspended || !isTouch) return;

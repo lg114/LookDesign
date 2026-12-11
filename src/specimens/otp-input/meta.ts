@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "验证码输入",
   titleEn: "OTP Verification",
   categories: ["component"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

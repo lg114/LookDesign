@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "字符解码重排",
   titleEn: "Text Scramble Decode",
   categories: ["typography"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

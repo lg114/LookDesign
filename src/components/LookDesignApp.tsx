@@ -158,14 +158,14 @@ export function LookDesignApp() {
     () => (category === "all" ? SPECIMENS : SPECIMENS.filter((s) => s.categories.includes(category))),
     [category]
   );
-  const videoSpecimenIds = useMemo(
-    () => filteredSpecimens.filter((s) => s.hasVideo).map((s) => s.id),
+  const autoPlayIds = useMemo(
+    () => filteredSpecimens.filter((s) => s.autoPlay).map((s) => s.id),
     [filteredSpecimens]
   );
 
   const spotlight = useSpotlightPlayer({
     suspended: reducedMotion,
-    videoSpecimenIds,
+    autoPlayIds,
     scrollContainerRef: feedScrollRef,
   });
 
@@ -325,7 +325,7 @@ export function LookDesignApp() {
               <SpecimenBench
                 specimens={filteredSpecimens}
                 locale={LOCALE}
-                activeVideoId={spotlight.activeId}
+                activeAutoPlayId={spotlight.activeId}
                 scrollContainerRef={feedScrollRef}
                 isLiked={likes.isLiked}
                 onToggleLike={likes.toggleLike}

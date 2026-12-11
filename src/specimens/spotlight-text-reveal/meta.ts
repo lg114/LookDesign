@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "聚光灯遮罩文字",
   titleEn: "Spotlight Text Reveal",
   categories: ["typography"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

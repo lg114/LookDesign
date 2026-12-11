@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "提交变形胶囊",
   titleEn: "Morphing Action Pill",
   categories: ["motion"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

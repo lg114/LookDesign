@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "可变字重波浪",
   titleEn: "Variable Weight Wave",
   categories: ["typography"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

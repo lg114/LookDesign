@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "指令输入框",
   titleEn: "Prompt Box",
   categories: ["component"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

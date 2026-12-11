@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "弹性数字步进器",
   titleEn: "Tactile Number Stepper",
   categories: ["component"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

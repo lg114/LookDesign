@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "滚词动效",
   titleEn: "Word Roll",
   categories: ["typography"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };

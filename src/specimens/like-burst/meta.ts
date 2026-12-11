@@ -7,6 +7,6 @@ export const meta: Specimen = {
   titleZh: "心形脉冲点赞",
   titleEn: "Like Burst",
   categories: ["motion"],
-  hasVideo: true,
+  autoPlay: true,
   hasDocs: true,
 };
