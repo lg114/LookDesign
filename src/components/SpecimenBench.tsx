@@ -88,7 +88,7 @@ const SpecimenCard = memo(function SpecimenCard({
       e.stopPropagation();
       if (loadingWhich) return;
 
-      const cached = getCachedSpecimenDocs(specimen.visualId);
+      const cached = getCachedSpecimenDocs(specimen.slug);
       let text = which === "prompt" ? cached?.prompt : cached?.code;
 
       if (!text && specimen.hasDocs) {

@@ -1,9 +1,10 @@
 export {
   SPECIMENS,
+  SPECIMEN_REGISTRY,
   getCachedSpecimenDocs,
+  isRegisteredSlug,
   loadSpecimenDocs,
-  type Specimen,
-  type SpecimenComponentProps,
-  type SpecimenDocs,
   type SpecimenVisualId,
-} from "@/specimens";
+} from "@/specimens/registry";
+
+export type { Specimen, SpecimenComponentProps, SpecimenDocs } from "@/specimens/types";
