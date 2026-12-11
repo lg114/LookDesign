@@ -171,7 +171,6 @@ export function StreamingReply({
         type="button"
         data-testid="streaming-reply"
         data-phase={phase}
-        aria-busy={isStreaming}
         aria-label="Replay streaming reply"
         disabled={!interactive}
         onClick={handleTrigger}
@@ -193,8 +192,10 @@ export function StreamingReply({
             hasWords ? "w-[234px] px-[14px]" : "w-[40px] px-[12px]"
           }`}
         >
+          {/* aria-busy keeps assistive tech from narrating every partial word of the stream */}
           <p
             aria-live="polite"
+            aria-busy={isStreaming}
             className={`m-0 text-[12.5px] leading-[1.54] font-normal tracking-[-0.01em] text-[#EAEAEA] ${
               hasWords ? "w-[206px]" : "flex h-[19px] items-center justify-center"
             }`}

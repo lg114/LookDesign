@@ -147,7 +147,6 @@ export function LiquidPullRefresh({
     p.phaseTs = performance.now();
     refreshReadyRef.current = false;
     setPhaseLabel("refreshing");
-    wakeRef.current();
 
     Promise.resolve(onRefreshRef.current?.()).finally(() => {
       refreshReadyRef.current = true;
@@ -364,6 +363,7 @@ export function LiquidPullRefresh({
     if (p.phase === "refreshing" || p.phase === "done" || p.dragging || p.guidedPull) return;
     if (isReducedMotion()) {
       enterRefreshing();
+      wakeRef.current();
       return;
     }
     p.phase = "pulling";
@@ -390,8 +390,10 @@ export function LiquidPullRefresh({
       return;
     }
 
-    if (p.phase === "detached") enterRefreshing();
-    else if (p.phase === "pulling") {
+    if (p.phase === "detached") {
+      enterRefreshing();
+      wakeRef.current();
+    } else if (p.phase === "pulling") {
       p.phase = "idle";
       setPhaseLabel("idle");
       wakeRef.current();

@@ -143,7 +143,6 @@ export function LiquidPullRefresh({
     p.phase = "refreshing";
     p.phaseTs = performance.now();
     setPhaseLabel("refreshing");
-    wakeRef.current();
   }, []);
 
   const paintVisuals = useCallback((now: number) => {
@@ -434,6 +433,7 @@ export function LiquidPullRefresh({
 
     if (p.phase === "detached") {
       enterRefreshing();
+      wakeRef.current();
     } else if (p.phase === "pulling") {
       setPhase("idle");
       wakeRef.current();

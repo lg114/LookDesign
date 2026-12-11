@@ -63,10 +63,16 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
   const [engaged, setEngaged] = useState(false);
   const [isHoldingVisual, setIsHoldingVisual] = useState(false);
   const [floats, setFloats] = useState<FloatingPlus[]>([]);
+  // The accessible name and the live announcement lag behind the visual count: they update once
+  // per hold instead of narrating every increment.
+  const [announcedCount, setAnnouncedCount] = useState(INITIAL_COUNT);
+  const [liveMessage, setLiveMessage] = useState("");
 
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
   const nextIdRef = useRef(1);
+  const countRef = useRef(INITIAL_COUNT);
+  const holdByUserRef = useRef(false);
   const floatsRef = useRef<FloatingPlus[]>([]);
   floatsRef.current = floats;
 
@@ -91,7 +97,8 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
   const fireClap = useCallback(() => {
     const id = nextIdRef.current++;
     setEngaged(true);
-    setCount((prev) => prev + 1);
+    countRef.current += 1;
+    setCount(countRef.current);
     if (reducedRef.current) return;
 
     Object.assign(phys.current, {
@@ -106,12 +113,25 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
     wakePhysRef.current();
   }, []);
 
+  const resetCount = useCallback(() => {
+    countRef.current = INITIAL_COUNT;
+    setCount(INITIAL_COUNT);
+    setAnnouncedCount(INITIAL_COUNT);
+  }, []);
+
   const stopHolding = useCallback(() => {
     if (!holdingRef.current) return;
     holdingRef.current = false;
     setIsHoldingVisual(false);
     clearHoldTimer();
     wakePhysRef.current();
+
+    // Announce the outcome of a user's hold once, after release
+    if (holdByUserRef.current) {
+      holdByUserRef.current = false;
+      setAnnouncedCount(countRef.current);
+      setLiveMessage(`${countRef.current} likes`);
+    }
   }, [clearHoldTimer]);
 
   const startHolding = useCallback(() => {
@@ -268,7 +288,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
         autoDemoHoldingRef.current = false;
         clearHoldTimer();
         setIsHoldingVisual(false);
-        setCount(INITIAL_COUNT);
+        resetCount();
         setEngaged(false);
         setFloats([]);
       }
@@ -294,7 +314,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
         if (autoDemoHoldingRef.current) { autoDemoHoldingRef.current = false; stopHolding(); }
       }, 1750));
       timers.push(window.setTimeout(() => {
-        if (!document.hidden) { setCount(INITIAL_COUNT); setEngaged(false); }
+        if (!document.hidden) { resetCount(); setEngaged(false); }
         runCycle();
       }, 3300));
     };
@@ -309,7 +329,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
         setIsHoldingVisual(false);
       }
     };
-  }, [runAutoDemo, userTookControl, clearHoldTimer, startHolding, stopHolding]);
+  }, [runAutoDemo, userTookControl, clearHoldTimer, resetCount, startHolding, stopHolding]);
 
   const releaseHold = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!interactive) return;
