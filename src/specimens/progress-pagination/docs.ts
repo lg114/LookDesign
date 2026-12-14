@@ -10,14 +10,14 @@ export const docs: SpecimenDocs = {
 1. Visual & Spatial Tokens (pure borderless card + bare dots)
 - Wrapper: flex flex-col items-center gap-[14px], zero borders or drop shadows.
 - Carousel viewport: relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#1C1C1C] with touchAction: "pan-y" so vertical page scrolling stays natural while horizontal drags glide smoothly.
-- Slide track: flex h-full w-full will-change-transform translated strictly via translate3d(-pos px, 0, 0). Each slide is relative h-full w-full shrink-0 overflow-hidden with eager-decoded full-bleed object-cover image, subtle bottom scrim linear-gradient(to top, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.12) 45%, transparent 100%), and bottom-left label (bottom-[13px] left-[15px] text-[15px] font-semibold tracking-[-0.02em] text-white).
+- Slide track: flex h-full w-full will-change-transform translated strictly via translate3d(-pos px, 0, 0). Each slide is relative h-full w-full shrink-0 overflow-hidden with full-bleed object-cover image (decoding="async", loading="eager" only on the initial slide and immediate neighbors |i - initialIndex| <= 1, and loading="lazy" on distant slides), subtle bottom scrim linear-gradient(to top, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.12) 45%, transparent 100%), and bottom-left label (bottom-[13px] left-[15px] text-[15px] font-semibold tracking-[-0.02em] text-white).
 - Bare pagination dots row (directly below card, zero outer capsule): inline-flex items-center gap-[3px], each dot inside an accessible 22px-tall button; visual dot is h-[7px] rounded-full smoothly interpolating width 7px ↔ 22px and color #686868 ↔ #FAFAFA.
 
 2. Velocity-Inheriting 2nd-Order GPU Spring & Same-Frame Dot Morph
 - Drive track position pos via a single demand-driven requestAnimationFrame loop (dt clamped <= 0.032s) with stiffness = 250 and damping = 2 * sqrt(250) * 0.92 (~29.1, silky iOS deceleration with zero overshoot wobble).
 - During mouse/touch drag, track pointer 1:1 strictly clamped within [0, maxPos] (no overscroll past the first or last slide) with EMA velocity smoothing (0.55 prev + 0.45 inst; zeroed when pinned at a boundary). On release, inject releaseVel directly into the spring velocity and project landing slide via pos + releaseVel * 0.14 (with light flick threshold 220px/s) for a zero-hitch handoff.
-- Paint both track translate3d and smoothstep-eased dot widths/luminance (t = lin * lin * (3 - 2 * lin)) inside the exact same frame; keep initial JSX inline styles static after mount so React re-renders never overwrite live rAF values.
-- Support horizontal trackpad wheel with 110ms spring-snap settle, ResizeObserver alignment, and instant snap under prefers-reduced-motion: reduce.
+- Paint both track translate3d and smoothstep-eased dot widths/luminance (t = lin * lin * (3 - 2 * lin)) inside the exact same frame; omit JSX inline style={{ transform }} on the track and style={{ width, backgroundColor }} on dot pills, initializing both imperatively in useLayoutEffect before first paint so React re-renders or StrictMode remounts never overwrite live rAF values.
+- Support horizontal trackpad wheel with 110ms spring-snap settle, ResizeObserver alignment, StrictMode-safe ref syncing in useEffect (immediately snapping to the target slide when prefers-reduced-motion: reduce activates), and clean drag/wheel-timer teardown to the target slide if interactivity turns off mid-gesture.
 
 3. Accessibility & Keyboard Navigation
 - Carousel viewport exposes role="region" aria-roledescription="carousel" tabIndex={0} with ArrowLeft/ArrowRight/Home/End navigation.
@@ -77,15 +77,13 @@ export function PaginationCarousel({
   const [activeIndex, setActiveIndex] = useState(initialIdx);
   const [isDragging, setIsDragging] = useState(false);
 
-  const initialIdxRef = useRef(initialIdx);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const dotPillRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const dotBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndexRef = useRef(initialIdx);
-  activeIndexRef.current = activeIndex;
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  const reducedRef = useRef(false);
   const wheelTimerRef = useRef<number | null>(null);
   const wakeRef = useRef<() => void>(() => {});
 
@@ -101,10 +99,6 @@ export function PaginationCarousel({
     lastTs: 0,
     emaVx: 0,
   });
-
-  const isReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const paintFrame = useCallback(
     (pos: number, slideW: number) => {
@@ -139,7 +133,7 @@ export function PaginationCarousel({
         onChangeRef.current?.(clamped);
       }
 
-      if (instant || isReducedMotion()) {
+      if (instant || reducedRef.current) {
         p.pos = clamped * p.slideW;
         p.vel = 0;
         paintFrame(p.pos, p.slideW);
@@ -156,8 +150,11 @@ export function PaginationCarousel({
 
     const syncWidth = () => {
       const w = vp.clientWidth;
-      if (w <= 0) return;
       const p = phys.current;
+      if (w <= 0) {
+        paintFrame(p.pos, p.slideW);
+        return;
+      }
       const ratio = p.slideW > 0 ? p.pos / p.slideW : p.targetIndex;
       p.slideW = w;
       p.pos = p.dragging ? ratio * w : p.targetIndex * w;
@@ -169,6 +166,36 @@ export function PaginationCarousel({
     const ro = new ResizeObserver(syncWidth);
     ro.observe(vp);
     return () => ro.disconnect();
+  }, [paintFrame]);
+
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      reducedRef.current = mq.matches;
+      if (mq.matches) {
+        if (wheelTimerRef.current !== null) {
+          window.clearTimeout(wheelTimerRef.current);
+          wheelTimerRef.current = null;
+        }
+        const p = phys.current;
+        if (!p.dragging) {
+          p.pos = p.targetIndex * p.slideW;
+          p.vel = 0;
+          paintFrame(p.pos, p.slideW);
+        }
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, [paintFrame]);
 
   useEffect(() => {
@@ -188,7 +215,7 @@ export function PaginationCarousel({
       }
 
       const targetPos = p.targetIndex * p.slideW;
-      if (isReducedMotion()) {
+      if (reducedRef.current) {
         p.pos = targetPos;
         p.vel = 0;
         paintFrame(p.pos, p.slideW);
@@ -224,9 +251,12 @@ export function PaginationCarousel({
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
-      if (wheelTimerRef.current) window.clearTimeout(wheelTimerRef.current);
+      if (wheelTimerRef.current !== null) {
+        window.clearTimeout(wheelTimerRef.current);
+        wheelTimerRef.current = null;
+      }
     };
-  }, [paintFrame]);
+  }, [paintFrame, safeSlides.length]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -250,8 +280,12 @@ export function PaginationCarousel({
         onChangeRef.current?.(nearest);
       }
 
-      if (wheelTimerRef.current) window.clearTimeout(wheelTimerRef.current);
+      if (wheelTimerRef.current !== null) {
+        window.clearTimeout(wheelTimerRef.current);
+        wheelTimerRef.current = null;
+      }
       wheelTimerRef.current = window.setTimeout(() => {
+        wheelTimerRef.current = null;
         goToSlide(clamp(Math.round(phys.current.pos / phys.current.slideW), 0, safeSlides.length - 1));
       }, 110);
     };
@@ -291,7 +325,10 @@ export function PaginationCarousel({
         onPointerDown={(e) => {
           if (e.pointerType === "mouse" && e.button !== 0) return;
           try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-          if (wheelTimerRef.current) window.clearTimeout(wheelTimerRef.current);
+          if (wheelTimerRef.current !== null) {
+            window.clearTimeout(wheelTimerRef.current);
+            wheelTimerRef.current = null;
+          }
           const p = phys.current;
           p.dragging = true;
           p.startX = e.clientX;
@@ -340,7 +377,6 @@ export function PaginationCarousel({
         <div
           ref={trackRef}
           className="flex h-full w-full will-change-transform"
-          style={{ transform: \`translate3d(-\${initialIdxRef.current * 100}%, 0, 0)\` }}
         >
           {safeSlides.map((slide, i) => (
             <div
@@ -359,7 +395,7 @@ export function PaginationCarousel({
                   alt={slide.label}
                   draggable={false}
                   decoding="async"
-                  loading="eager"
+                  loading={Math.abs(i - initialIdx) <= 1 ? "eager" : "lazy"}
                   className="pointer-events-none h-full w-full object-cover select-none"
                 />
               ) : null}
@@ -381,7 +417,6 @@ export function PaginationCarousel({
       <div role="tablist" aria-label="Slide pagination" className="inline-flex items-center gap-[3px]">
         {safeSlides.map((slide, i) => {
           const isSelected = i === activeIndex;
-          const isInit = i === initialIdxRef.current;
           return (
             <button
               key={slide.id}
@@ -416,10 +451,6 @@ export function PaginationCarousel({
                 }}
                 aria-hidden="true"
                 className="block h-[7px] rounded-full will-change-[width]"
-                style={{
-                  width: \`\${isInit ? DOT_ACTIVE_W : DOT_IDLE_W}px\`,
-                  backgroundColor: isInit ? "#FAFAFA" : "#686868",
-                }}
               />
             </button>
           );

@@ -45,10 +45,9 @@ export function ProgressPagination({
   const dotBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const activeIndexRef = useRef(INITIAL_INDEX);
-  activeIndexRef.current = activeIndex;
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
   const wheelTimerRef = useRef<number | null>(null);
+  const dragPointerIdRef = useRef<number | null>(null);
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
@@ -104,15 +103,18 @@ export function ProgressPagination({
     [paintFrame]
   );
 
-  // Measure viewport before first paint & keep exact slide position across resizes
+  // Measure viewport & paint initial track/dot styles imperatively before first paint
   useLayoutEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
 
     const syncWidth = () => {
       const w = vp.clientWidth;
-      if (w <= 0) return;
       const p = phys.current;
+      if (w <= 0) {
+        paintFrame(p.pos, p.slideW);
+        return;
+      }
       const ratio = p.slideW > 0 ? p.pos / p.slideW : p.targetIndex;
       p.slideW = w;
       p.pos = p.dragging ? ratio * w : p.targetIndex * w;
@@ -125,6 +127,55 @@ export function ProgressPagination({
     ro.observe(vp);
     return () => ro.disconnect();
   }, [paintFrame]);
+
+  // Sync refs inside effects for React 19 StrictMode safety; snap immediately when reduced motion activates
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      if (wheelTimerRef.current !== null) {
+        window.clearTimeout(wheelTimerRef.current);
+        wheelTimerRef.current = null;
+      }
+      const p = phys.current;
+      if (!p.dragging) {
+        p.pos = p.targetIndex * p.slideW;
+        p.vel = 0;
+        paintFrame(p.pos, p.slideW);
+      }
+    }
+  }, [reducedMotion, paintFrame]);
+
+  // Clean up active drag or pending wheel settle whenever interactivity turns off
+  useEffect(() => {
+    if (interactive) return;
+
+    const hadWheelTimer = wheelTimerRef.current !== null;
+    if (wheelTimerRef.current !== null) {
+      window.clearTimeout(wheelTimerRef.current);
+      wheelTimerRef.current = null;
+    }
+
+    const p = phys.current;
+    const wasDragging = p.dragging;
+    if (wasDragging) {
+      p.dragging = false;
+      p.emaVx = 0;
+      if (dragPointerIdRef.current !== null && viewportRef.current) {
+        releasePointer(viewportRef.current, dragPointerIdRef.current);
+        dragPointerIdRef.current = null;
+      }
+      setIsDragging(false);
+    }
+
+    if (wasDragging || hadWheelTimer) {
+      p.vel = 0;
+      goToSlide(p.targetIndex);
+    }
+  }, [interactive, goToSlide]);
 
   // Unified demand-driven 120fps GPU spring loop
   useEffect(() => {
@@ -189,7 +240,10 @@ export function ProgressPagination({
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
-      if (wheelTimerRef.current) window.clearTimeout(wheelTimerRef.current);
+      if (wheelTimerRef.current !== null) {
+        window.clearTimeout(wheelTimerRef.current);
+        wheelTimerRef.current = null;
+      }
     };
   }, [paintFrame]);
 
@@ -220,8 +274,12 @@ export function ProgressPagination({
         setActiveIndex(nearest);
       }
 
-      if (wheelTimerRef.current) window.clearTimeout(wheelTimerRef.current);
+      if (wheelTimerRef.current !== null) {
+        window.clearTimeout(wheelTimerRef.current);
+        wheelTimerRef.current = null;
+      }
       wheelTimerRef.current = window.setTimeout(() => {
+        wheelTimerRef.current = null;
         goToSlide(clamp(Math.round(phys.current.pos / phys.current.slideW), 0, SLIDES.length - 1));
       }, 110);
     };
@@ -257,6 +315,7 @@ export function ProgressPagination({
     const p = phys.current;
     if (!p.dragging) return;
     p.dragging = false;
+    dragPointerIdRef.current = null;
     setIsDragging(false);
     releasePointer(e.currentTarget, e.pointerId);
 
@@ -291,7 +350,11 @@ export function ProgressPagination({
             e.stopPropagation();
             stopAutoDemo();
             capturePointer(e.currentTarget, e.pointerId);
-            if (wheelTimerRef.current) window.clearTimeout(wheelTimerRef.current);
+            dragPointerIdRef.current = e.pointerId;
+            if (wheelTimerRef.current !== null) {
+              window.clearTimeout(wheelTimerRef.current);
+              wheelTimerRef.current = null;
+            }
 
             const p = phys.current;
             p.dragging = true;
@@ -356,7 +419,6 @@ export function ProgressPagination({
           <div
             ref={trackRef}
             className="flex h-full w-full will-change-transform"
-            style={{ transform: `translate3d(-${INITIAL_INDEX * 100}%, 0, 0)` }}
           >
             {SLIDES.map((slide, i) => (
               <div
@@ -375,7 +437,7 @@ export function ProgressPagination({
                   alt={slide.label}
                   draggable={false}
                   decoding="async"
-                  loading="eager"
+                  loading={Math.abs(i - INITIAL_INDEX) <= 1 ? "eager" : "lazy"}
                   className="pointer-events-none h-full w-full object-cover select-none"
                 />
                 <div
@@ -403,7 +465,6 @@ export function ProgressPagination({
         >
           {SLIDES.map((slide, i) => {
             const isSelected = i === activeIndex;
-            const isInitial = i === INITIAL_INDEX;
             return (
               <button
                 key={slide.id}
@@ -449,10 +510,6 @@ export function ProgressPagination({
                   }}
                   aria-hidden="true"
                   className="block h-[7px] rounded-full will-change-[width]"
-                  style={{
-                    width: `${isInitial ? DOT_ACTIVE_W : DOT_IDLE_W}px`,
-                    backgroundColor: isInitial ? "#FAFAFA" : "#686868",
-                  }}
                 />
               </button>
             );

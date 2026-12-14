@@ -58,8 +58,8 @@
     },
     "progress-pagination": {
       "component": "ProgressPagination.tsx",
-      "componentHash": "03b48fce67dcb6157b9c8f9d6a36cc49b7351b1880a6bbae900872b1feaf2119",
-      "docsHash": "6927cf748395012b19e1a709fc8739278a1f58ded910e67f5bb84a59001d3655"
+      "componentHash": "995eea9813fe212e04b0549d999b63838d8db83f08a309eb1c39c9955390a645",
+      "docsHash": "70cdd30ed0c7d3cc4196a166961ab1629725a88261394c077ff623960dbdf0e5"
     },
     "prompt-box": {
       "component": "PromptBox.tsx",
