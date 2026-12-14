@@ -69,12 +69,10 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
   const [liveMessage, setLiveMessage] = useState("");
 
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
   const nextIdRef = useRef(1);
   const countRef = useRef(INITIAL_COUNT);
   const holdByUserRef = useRef(false);
   const floatsRef = useRef<FloatingPlus[]>([]);
-  floatsRef.current = floats;
 
   const holdTimerRef = useRef<number | null>(null);
   const holdingRef = useRef(false);
@@ -85,6 +83,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
   const floatElMapRef = useRef(new Map<number, HTMLSpanElement>());
 
   const wakePhysRef = useRef<() => void>(() => {});
+  const wakeFloatsRef = useRef<() => void>(() => {});
   const phys = useRef({ btnScale: 1, btnVel: 0, iconScale: 1, iconVel: 0, iconRot: 0, iconRotVel: 0 });
 
   const clearHoldTimer = useCallback(() => {
@@ -109,8 +108,11 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
       iconRot: id % 2 === 0 ? -12 : -16,
       iconRotVel: -58,
     });
-    setFloats((prev) => [...prev.slice(-11), createFloatingPlus(id)]);
+    const nextFloats = [...floatsRef.current.slice(-11), createFloatingPlus(id)];
+    floatsRef.current = nextFloats;
+    setFloats(nextFloats);
     wakePhysRef.current();
+    wakeFloatsRef.current();
   }, []);
 
   const resetCount = useCallback(() => {
@@ -166,6 +168,36 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
     holdByUserRef.current = true;
     startHolding();
   }, [clearHoldTimer, startHolding, stopAutoDemo]);
+
+  // Sync mirror refs in effects (StrictMode-safe; never mutate refs during render)
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      const p = phys.current;
+      p.btnScale = p.iconScale = 1;
+      p.btnVel = p.iconVel = p.iconRot = p.iconRotVel = 0;
+      if (buttonRef.current) buttonRef.current.style.transform = "scale(1)";
+      if (iconWrapRef.current) iconWrapRef.current.style.transform = "scale(1) rotate(0deg)";
+      if (floatsRef.current.length > 0) {
+        floatsRef.current = [];
+        setFloats([]);
+      }
+    }
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    floatsRef.current = floats;
+    if (floats.length > 0) wakeFloatsRef.current();
+  }, [floats]);
+
+  // Stop any active hold when interactivity turns off to avoid lingering repeat timers
+  useEffect(() => {
+    if (!interactive && (holdingRef.current || holdTimerRef.current !== null)) {
+      autoDemoHoldingRef.current = false;
+      stopHolding();
+      clearHoldTimer();
+    }
+  }, [interactive, stopHolding, clearHoldTimer]);
 
   // Prevent stuck hold timers if tab hides or window loses focus mid-hold
   useEffect(() => {
@@ -236,15 +268,25 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
     };
   }, []);
 
-  // Weightless S-curve floating +1 stream rAF loop
+  // Single persistent demand-driven rAF loop for weightless S-curve floating +1 stream
   useEffect(() => {
-    if (floats.length === 0) return;
     let rafId = 0;
 
     const tick = (now: number) => {
-      let hasExpired = false;
+      rafId = 0;
+      if (reducedRef.current) {
+        if (floatsRef.current.length > 0) {
+          floatsRef.current = [];
+          setFloats([]);
+        }
+        return;
+      }
 
-      for (const f of floatsRef.current) {
+      const current = floatsRef.current;
+      if (current.length === 0) return;
+
+      let hasExpired = false;
+      for (const f of current) {
         const elapsed = now - f.startTs;
         if (elapsed >= FLOAT_DURATION_MS) {
           hasExpired = true;
@@ -282,15 +324,31 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
 
       if (hasExpired) {
         const cutoff = now - FLOAT_DURATION_MS;
-        setFloats((prev) => prev.filter((f) => f.startTs > cutoff));
-        return;
+        const remaining = floatsRef.current.filter((f) => f.startTs > cutoff);
+        floatsRef.current = remaining;
+        setFloats(remaining);
       }
-      rafId = requestAnimationFrame(tick);
+
+      if (floatsRef.current.length > 0) {
+        rafId = requestAnimationFrame(tick);
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [floats]);
+    wakeFloatsRef.current = () => {
+      if (!rafId && floatsRef.current.length > 0) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    if (floatsRef.current.length > 0) {
+      wakeFloatsRef.current();
+    }
+
+    return () => {
+      wakeFloatsRef.current = () => {};
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   // Autonomous gallery showcase: press-and-hold fountain of +1s, pause, reset
   useEffect(() => {
@@ -303,6 +361,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
         setIsHoldingVisual(false);
         resetCount();
         setEngaged(false);
+        floatsRef.current = [];
         setFloats([]);
       }
       return;
@@ -425,7 +484,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
         data-testid="hold-like-count"
         aria-hidden="true"
         className={`mt-3.5 text-[12.5px] leading-none font-medium tracking-[-0.01em] tabular-nums transition-colors duration-200 ${
-          active ? "text-[#D4D4D4]" : "text-[#787878]"
+          active ? "text-[#D4D4D4]" : "text-[#8A8A8A]"
         }`}
       >
         {formatCompactCount(count)}

@@ -11,7 +11,7 @@ export const docs: SpecimenDocs = {
 - Main circle button: 56×56px rounded-full bg-[#222222] (desktop non-touch hover bg-[#2B2B2B]), touch-action: none, focus-visible 2px outline-white/40 outline-offset-4.
 - Thumbs-up icon (20×20px in viewBox="0 0 24 24"): strokeWidth 1.75; muted outline #A3A3A3 at rest, crisp solid #FAFAFA fill with #222222 cuff separator line once engaged or holding.
 - Floating "+1" glyphs: pure typography (font-semibold tracking-[-0.02em] tabular-nums) with subtle depth variation across 3 monochrome tints (#FAFAFA, #E4E4E4, #CCCCCC) and 13px–15px sizes; zero background pills or rings.
-- Minimal centered total counter below (mt-3.5, 12.5px font-medium tabular-nums, #787878 idle → #D4D4D4 engaged) with compact K formatting for >= 1,000.
+- Minimal centered total counter below (mt-3.5, 12.5px font-medium tabular-nums, #8A8A8A idle → #D4D4D4 engaged) with compact K formatting for >= 1,000.
 
 2. Instant Press, Accelerating Hold Stream & Anti-Collision S-Curve +1 Fountain
 - On pointerdown (with setPointerCapture) or non-repeating Space/Enter keydown: fire clap #1 immediately (+1) with zero pointerup delay.
@@ -19,7 +19,7 @@ export const docs: SpecimenDocs = {
 - Rhythmic 2nd-order button & icon springs (demand-driven rAF, dt <= 0.032s):
   - Button spring (stiffness 520, ratio 0.58): settles at 0.94 while held, 1.00 when released, pulsing on every clap.
   - Icon spring (stiffness 460, ratio 0.50): lively bounce + alternating playful wrist tilt (-12° / -16°) on each clap.
-- Anti-collision S-curve floating "+1" lifecycle (780ms, up to 12 concurrent glyphs):
+- Anti-collision S-curve floating "+1" lifecycle (780ms, up to 12 concurrent glyphs, driven by a single persistent demand-driven rAF loop that wakes on spawn and sleeps once empty without tearing down between claps):
   - Cycle through a deterministic alternating horizontal lane table ([-20, 18, -6, 24, -14, 10, -24, 15, 2, -11, 21]) so consecutive "+1"s never stack on top of one another.
   - Trajectory: decelerating vertical rise (-26px to -92..-113px via easeOutCubic) + smooth horizontal fan-out + subtle sinusoidal air sway + gentle lean tilt (-8°..+8°).
   - 3-phase optical curve: crisp pop-in (0..14%: scale 0.55 → 1.08, opacity 0 → 1, blur 2px → 0px), weightless float (14..58%: scale settles 1.08 → 1.0), and soft mid-air dissolve (58..100%: opacity 1 → 0, scale 1.0 → 0.88, blur 0 → 1.5px).
@@ -106,7 +106,6 @@ export function HoldLike({
   const [internalCount, setInternalCount] = useState(defaultCount);
   const count = controlledCount !== undefined ? controlledCount : internalCount;
   const countRef = useRef(count);
-  countRef.current = count;
 
   const [engaged, setEngaged] = useState(false);
   const [isHoldingVisual, setIsHoldingVisual] = useState(false);
@@ -116,7 +115,6 @@ export function HoldLike({
 
   const nextIdRef = useRef(1);
   const floatsRef = useRef<FloatingPlus[]>([]);
-  floatsRef.current = floats;
 
   const holdTimerRef = useRef<number | null>(null);
   const holdingRef = useRef(false);
@@ -126,6 +124,7 @@ export function HoldLike({
   const floatElMapRef = useRef(new Map<number, HTMLSpanElement>());
 
   const wakePhysRef = useRef<() => void>(() => {});
+  const wakeFloatsRef = useRef<() => void>(() => {});
   const phys = useRef({
     btnScale: 1,
     btnVel: 0,
@@ -155,6 +154,15 @@ export function HoldLike({
     setAnnouncedCount(countRef.current);
     setLiveMessage(\`\${countRef.current.toLocaleString("en-US")} likes\`);
   }, [clearHoldTimer]);
+
+  useEffect(() => {
+    countRef.current = count;
+  }, [count]);
+
+  useEffect(() => {
+    floatsRef.current = floats;
+    if (floats.length > 0) wakeFloatsRef.current();
+  }, [floats]);
 
   useEffect(() => {
     if (controlledCount !== undefined && !holdingRef.current) {
@@ -194,8 +202,11 @@ export function HoldLike({
     p.iconRot = id % 2 === 0 ? -12 : -16;
     p.iconRotVel = -58;
 
-    setFloats((prev) => [...prev.slice(-11), createFloatingPlus(id)]);
+    const nextFloats = [...floatsRef.current.slice(-11), createFloatingPlus(id)];
+    floatsRef.current = nextFloats;
+    setFloats(nextFloats);
     wakePhysRef.current();
+    wakeFloatsRef.current();
   }, [controlledCount, onClap]);
 
   useEffect(() => {
@@ -263,13 +274,22 @@ export function HoldLike({
   }, []);
 
   useEffect(() => {
-    if (floats.length === 0) return;
-
     let rafId = 0;
-    const tick = (now: number) => {
-      const current = floatsRef.current;
-      let hasExpired = false;
 
+    const tick = (now: number) => {
+      rafId = 0;
+      if (isReducedMotion()) {
+        if (floatsRef.current.length > 0) {
+          floatsRef.current = [];
+          setFloats([]);
+        }
+        return;
+      }
+
+      const current = floatsRef.current;
+      if (current.length === 0) return;
+
+      let hasExpired = false;
       for (const f of current) {
         const elapsed = now - f.startTs;
         if (elapsed >= FLOAT_DURATION_MS) {
@@ -310,16 +330,31 @@ export function HoldLike({
 
       if (hasExpired) {
         const cutoff = now - FLOAT_DURATION_MS;
-        setFloats((prev) => prev.filter((f) => f.startTs > cutoff));
-        return;
+        const remaining = floatsRef.current.filter((f) => f.startTs > cutoff);
+        floatsRef.current = remaining;
+        setFloats(remaining);
       }
 
-      rafId = requestAnimationFrame(tick);
+      if (floatsRef.current.length > 0) {
+        rafId = requestAnimationFrame(tick);
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [floats]);
+    wakeFloatsRef.current = () => {
+      if (!rafId && floatsRef.current.length > 0) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    if (floatsRef.current.length > 0) {
+      wakeFloatsRef.current();
+    }
+
+    return () => {
+      wakeFloatsRef.current = () => {};
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   const startHolding = () => {
     if (holdingRef.current) return;
@@ -412,7 +447,7 @@ export function HoldLike({
       <span
         aria-hidden="true"
         className={\`mt-3.5 text-[12.5px] leading-none font-medium tracking-[-0.01em] tabular-nums transition-colors duration-200 \${
-          engaged || isHoldingVisual ? "text-[#D4D4D4]" : "text-[#787878]"
+          engaged || isHoldingVisual ? "text-[#D4D4D4]" : "text-[#8A8A8A]"
         }\`}
       >
         {formatCompactCount(count)}

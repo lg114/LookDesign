@@ -28,8 +28,8 @@
     },
     "hold-like": {
       "component": "HoldLike.tsx",
-      "componentHash": "14494c67173ea304908582e5d3502f8d4fa97963afcda7afa27fd34c726daaab",
-      "docsHash": "48de2b83135fa15374992f09f368d73d62253f899decc01ea4e0d72051396433"
+      "componentHash": "1a661eb07da419d319c7d522d58bf6d1ad65d4dd42069ee9c1a5e7654cbf24ce",
+      "docsHash": "4bc7a971c4203d7e25bda7f20eb5b76d2312c1b3c1c00d2be0339ba0e30f5770"
     },
     "hold-to-confirm": {
       "component": "HoldToConfirm.tsx",
