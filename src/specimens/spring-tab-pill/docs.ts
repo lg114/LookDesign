@@ -8,25 +8,28 @@ export const docs: SpecimenDocs = {
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless low-contrast studio dark-gray palette (#0C0C0C track + #282828 pill + #FAFAFA luminous text) or bind to my existing theme tokens, (b) whether the tab items should be controlled (value + onChange) or uncontrolled (defaultValue), and (c) what tab labels and optional panel linkage (aria-controls / tabpanel) I need. Wait for my go-ahead.
 
 1. Visual & Material Tokens (strictly neutral R = G = B, flat borderless tonal surfaces, zero strokes/gradients/shadows)
-- Outer pill track: inline-flex rounded-full bg-[#0C0C0C] p-[4px] — completely borderless, separated from the surrounding surface purely by tonal depth.
-- Ghost hover capsule (Layer 1, behind buttons, pointer-events-none): rounded-full bg-white/[0.045]. Ignore touch pointers (e.pointerType === "touch"). On first entry into the track from outside, snap immediately to the hovered tab's (left, width) with transition: none and fade opacity 0 → 1 in place (160ms cubic-bezier(0.22, 1, 0.36, 1)) so it never flies in from x = 0; while moving across tabs inside the track, glide smoothly (220ms cubic-bezier(0.22, 1, 0.36, 1)), dipping to opacity 0 over the active tab; on track exit, fade to opacity 0 in place without resetting transform/width.
-- Interactive tab buttons (Layer 2, z-10): h-[38px] px-[15px] rounded-full text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap; muted base ink text-white/[0.52] (text-white/[0.78] on non-touch hover), tactile press scale-[0.97], focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40.
-- Opaque clipped active capsule + luminous ink (Layer 3, z-20, pointer-events-none, aria-hidden): exact duplicate tab row in #FAFAFA text on a borderless opaque #282828 fill (#303030 while active tab is pressed), clipped via clip-path: inset(pressY rightPx pressY leftPx round 999px). Because the #282828 fill is fully opaque, it completely masks the muted base text underneath—zero double-glyph subpixel fringe—while cleanly illuminating intermediate tab labels as the pill glides across them.
+- Outer pill track: inline-flex shrink-0 rounded-full bg-[#0C0C0C] p-[4px] — completely borderless, separated from the surrounding surface purely by tonal depth.
+- Track stacking context: relative isolate flex items-center inside the shell so every layer paints in deterministic z-order:
+  - Ghost hover capsule (Layer 1, z-0, behind buttons, pointer-events-none): rounded-full bg-white/[0.045]. Ignore touch pointers (e.pointerType === "touch"). On first entry into the track from outside, snap immediately to the hovered tab's (left, width) with transition: none and fade opacity 0 → 1 in place (160ms cubic-bezier(0.22, 1, 0.36, 1)) so it never flies in from x = 0; while moving across tabs inside the track, glide smoothly (220ms cubic-bezier(0.22, 1, 0.36, 1)), dipping to opacity 0 over the active tab; on track exit, fade to opacity 0 in place without resetting transform/width.
+  - Interactive tab buttons (Layer 2, no wrapper z-index or button transform so buttons never trap their focus ring behind Layer 3): h-[38px] px-[15px] (tightening smoothly down to 10px in narrow containers, with proportional scale fallback on ultra-narrow cards so tabs never clip) rounded-full text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap focus-visible:outline-none; muted base ink text-white/[0.52] (text-white/[0.78] on non-touch hover). Render the label in an inner relative z-10 span with tactile press scale-[0.97], and render a dedicated pointer-events-none absolute inset-0 z-30 rounded-full focus ring span styled via group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-white/45 so keyboard focus remains completely unobstructed above Layer 3 even during spring travel, stretch, or overshoot.
+  - Opaque clipped active capsule + luminous ink (Layer 3, z-20, pointer-events-none, aria-hidden): exact duplicate tab row in #FAFAFA text (matching inner label span scale-[0.97] on press) on a borderless opaque #282828 fill (#303030 while active tab is pressed), clipped via clip-path: inset(pressY rightPx pressY leftPx round 999px). Because the #282828 fill is fully opaque, it completely masks the muted base text underneath—zero double-glyph subpixel fringe—while cleanly illuminating intermediate tab labels as the pill glides across them.
 
-2. Click-Driven 2nd-Order Spring Physics, Velocity Stretch & Press Squeeze (No Dragging)
-- Measure every tab's offsetLeft, offsetWidth, and track.offsetWidth in useLayoutEffect before first paint, plus re-sync via ResizeObserver and document.fonts.ready. Render a static active fallback style (bg-[#282828] text-[#FAFAFA]) on SSR until measured so there is zero layout jump.
+2. Click-Driven 2nd-Order Spring Physics, Velocity Stretch, Press Squeeze & Cleanup (No Dragging)
+- Measure every tab's offsetLeft, offsetWidth, and track.offsetWidth in useLayoutEffect before first paint, plus re-sync via ResizeObserver and document.fonts.ready (also repositioning an engaged ghost capsule on resize). Render a static active fallback style (bg-[#282828] text-[#FAFAFA]) on SSR until measured so there is zero layout jump.
+- Keep all mirror refs (activeIndexRef, hoveredIndexRef, reducedRef) synchronized in useEffect (never mutating refs during render) for React 19 StrictMode safety.
 - Demand-driven requestAnimationFrame loop (clamped dt <= 0.032s) runs:
   - Position & width springs: stiffness = 460, damping = 2 * sqrt(460) * 0.80 (~34.3) for snappy launch and crisp micro-overshoot.
   - Velocity-driven dynamic stretch (text stays 1:1 undistorted): compute stretch = min(15, |xVel| * 0.0085), expanding the clip-path window 60% on the trailing edge and 40% on the leading edge, clamped strictly inside [0, trackWidth].
-  - Active press compression spring: stiffness = 520, damping = 2 * sqrt(520) * 0.86; holding pointerdown on the active tab smoothly insets the clipped capsule by 2px horizontally and 1.5px vertically and springs back on release.
+  - Active press compression spring: stiffness = 520, damping = 2 * sqrt(520) * 0.86; holding primary-button pointerdown on the active tab smoothly insets the clipped capsule by 2px horizontally and 1.5px vertically and springs back on release.
   - Coupled outer-track inertia: on tab switch, inject shellVel += sign(dx) * min(30, |dx| * 0.19) into an outer-shell spring (stiffness = 380, damping = 2 * sqrt(380) * 0.82).
+- Clear press state on button pointerleave/pointerup/pointercancel, container-level pointerup/pointercancel/pointerleave, and window pointerup/pointercancel/blur while pressed so cross-tab press-drag-release never leaves pressedIndex or compression stuck. When interactivity is toggled off, reset hover, press, compression target, and hide the ghost capsule.
 - Sleep the rAF loop once all springs settle; snap instantaneously with zero stretch/squeeze when prefers-reduced-motion: reduce is active.
 
 3. Accessibility & Keyboard Interaction
 - Standalone segmented control uses WAI-ARIA Radio Group semantics: role="radiogroup", role="radio", aria-checked, roving tabIndex (0 on selected, -1 on others), and ArrowLeft / ArrowRight / ArrowUp / ArrowDown (wrapping), Home, End keyboard navigation that moves focus and triggers the same spring transition. (If wired to dedicated content panels, switch to role="tablist" / role="tab" with aria-selected, id, aria-controls, and matching role="tabpanel" elements.)
 
 4. Check
-- Hovering a tab from outside fades the ghost pill in cleanly right behind that tab (never flying from x = 0), sliding across tabs glides smoothly, and leaving fades out in place; clicking distant tabs smoothly stretches the #282828 capsule mid-flight without distorting any glyphs, illuminates intermediate labels via clip-path, settles cleanly with zero text doubling, and snaps immediately under reduced motion.`,
+- Hovering a tab from outside fades the ghost pill in cleanly right behind that tab (never flying from x = 0), sliding across tabs glides smoothly, and leaving fades out in place; pressing a tab and dragging off or releasing outside never sticks press state; arrow-key navigation shows a crisp unobstructed focus ring above the sliding capsule; narrow containers keep all tabs unclipped with exact clip-path alignment; distant clicks stretch the #282828 capsule mid-flight without distorting glyphs and snap immediately under reduced motion.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -93,9 +96,7 @@ export function SpringTabPill<T extends string = string>({
     trackWidth: 0,
   });
   const activeIndexRef = useRef(activeIndex);
-  activeIndexRef.current = activeIndex;
   const hoveredIndexRef = useRef<number | null>(null);
-  hoveredIndexRef.current = hoveredIndex;
   const ghostEngagedRef = useRef(false);
 
   const wakeRef = useRef<() => void>(() => {});
@@ -142,6 +143,15 @@ export function SpringTabPill<T extends string = string>({
     },
     []
   );
+
+  // Sync mirror refs in effects (StrictMode-safe; never write refs during render)
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
+  useEffect(() => {
+    hoveredIndexRef.current = hoveredIndex;
+  }, [hoveredIndex]);
 
   const syncGhost = useCallback((index: number | null) => {
     const el = ghostElRef.current;
@@ -201,6 +211,15 @@ export function SpringTabPill<T extends string = string>({
         p.targetX = target.left;
         p.targetW = target.width;
         wakeRef.current();
+      }
+
+      if (ghostEngagedRef.current && hoveredIndexRef.current !== null && ghostElRef.current) {
+        const gm = tabs[hoveredIndexRef.current];
+        if (gm) {
+          ghostElRef.current.style.transition = "none";
+          ghostElRef.current.style.transform = \`translate3d(\${gm.left}px, 0, 0)\`;
+          ghostElRef.current.style.width = \`\${gm.width}px\`;
+        }
       }
     },
     [items, applyVisuals]
@@ -291,6 +310,7 @@ export function SpringTabPill<T extends string = string>({
 
   // Trigger spring whenever activeIndex changes (supports both controlled and uncontrolled usage)
   useEffect(() => {
+    activeIndexRef.current = activeIndex;
     if (ghostEngagedRef.current) syncGhost(hoveredIndexRef.current);
 
     const target = metricsRef.current.tabs[activeIndex];
@@ -314,10 +334,39 @@ export function SpringTabPill<T extends string = string>({
     wakeRef.current();
   }, [activeIndex, applyVisuals, syncGhost]);
 
-  const setPressTarget = useCallback((pressed: boolean) => {
-    phys.current.targetPress = pressed ? 1 : 0;
-    if (!isReducedMotion()) wakeRef.current();
-  }, []);
+  const setPressTarget = useCallback(
+    (pressed: boolean) => {
+      const nextTarget = pressed ? 1 : 0;
+      const p = phys.current;
+      if (p.targetPress === nextTarget && p.press === nextTarget && p.pressVel === 0) return;
+      p.targetPress = nextTarget;
+      if (isReducedMotion()) {
+        p.press = nextTarget;
+        p.pressVel = 0;
+        applyVisuals(p.x, p.w, p.xVel, p.shellX, 0);
+      } else {
+        wakeRef.current();
+      }
+    },
+    [applyVisuals]
+  );
+
+  const clearPress = useCallback(() => {
+    setPressedIndex(null);
+    setPressTarget(false);
+  }, [setPressTarget]);
+
+  useEffect(() => {
+    if (pressedIndex === null) return;
+    window.addEventListener("pointerup", clearPress);
+    window.addEventListener("pointercancel", clearPress);
+    window.addEventListener("blur", clearPress);
+    return () => {
+      window.removeEventListener("pointerup", clearPress);
+      window.removeEventListener("pointercancel", clearPress);
+      window.removeEventListener("blur", clearPress);
+    };
+  }, [pressedIndex, clearPress]);
 
   const selectIndex = useCallback(
     (nextIndex: number, focusTab = false) => {
@@ -338,25 +387,27 @@ export function SpringTabPill<T extends string = string>({
       ref={shellElRef}
       role="radiogroup"
       aria-label={ariaLabel}
+      onPointerUp={clearPress}
+      onPointerCancel={clearPress}
       onPointerLeave={(e) => {
+        clearPress();
         if (e.pointerType === "touch") return;
+        hoveredIndexRef.current = null;
         setHoveredIndex(null);
-        setPressedIndex(null);
-        setPressTarget(false);
         syncGhost(null);
       }}
-      className={\`relative inline-flex max-w-full items-center rounded-full bg-[#0C0C0C] p-[4px] select-none \${className}\`}
+      className={\`relative inline-flex max-w-full shrink-0 items-center rounded-full bg-[#0C0C0C] p-[4px] select-none \${className}\`}
     >
-      <div ref={trackElRef} className="relative flex items-center">
-        {/* In-Place Fade / Glide Ghost Hover Capsule */}
+      <div ref={trackElRef} className="relative isolate flex items-center">
+        {/* Layer 1: In-Place Fade / Glide Ghost Hover Capsule */}
         <div
           ref={ghostElRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-white/[0.045] opacity-0"
+          className="pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-white/[0.045] opacity-0"
         />
 
-        {/* Interactive Tab Buttons */}
-        <div className="relative z-10 flex items-center">
+        {/* Layer 2: Interactive Tab Buttons (focus ring elevates to z-30 above Layer 3) */}
+        <div className="flex items-center">
           {items.map((tab, index) => {
             const isSelected = index === activeIndex;
             const isHovered = index === hoveredIndex;
@@ -375,24 +426,22 @@ export function SpringTabPill<T extends string = string>({
                 tabIndex={isSelected ? 0 : -1}
                 onPointerEnter={(e) => {
                   if (e.pointerType === "touch") return;
+                  hoveredIndexRef.current = index;
                   setHoveredIndex(index);
                   syncGhost(index);
                 }}
-                onPointerDown={() => {
+                onPointerLeave={() => {
+                  if (pressedIndex === index) clearPress();
+                }}
+                onPointerDown={(e) => {
+                  if (e.pointerType === "mouse" && e.button !== 0) return;
                   setPressedIndex(index);
                   if (index === activeIndexRef.current) setPressTarget(true);
                 }}
-                onPointerUp={() => {
-                  setPressedIndex(null);
-                  setPressTarget(false);
-                }}
-                onPointerCancel={() => {
-                  setPressedIndex(null);
-                  setPressTarget(false);
-                }}
+                onPointerUp={clearPress}
+                onPointerCancel={clearPress}
                 onClick={() => {
-                  setPressedIndex(null);
-                  setPressTarget(false);
+                  clearPress();
                   selectIndex(index);
                 }}
                 onKeyDown={(e) => {
@@ -410,9 +459,7 @@ export function SpringTabPill<T extends string = string>({
                     selectIndex(items.length - 1, true);
                   }
                 }}
-                className={\`relative inline-flex h-[38px] cursor-pointer items-center justify-center rounded-full px-[15px] text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 \${
-                  isPressed ? "scale-[0.97]" : ""
-                } \${
+                className={\`group/tab relative inline-flex h-[38px] cursor-pointer items-center justify-center rounded-full px-[clamp(10px,3.5vw,15px)] text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none \${
                   !measured && isSelected
                     ? "bg-[#282828] text-[#FAFAFA]"
                     : isHovered
@@ -420,13 +467,23 @@ export function SpringTabPill<T extends string = string>({
                       : "text-white/[0.52]"
                 }\`}
               >
-                {tab.label}
+                <span
+                  className={\`relative z-10 inline-flex items-center justify-center transition-transform duration-150 \${
+                    isPressed ? "scale-[0.97]" : ""
+                  }\`}
+                >
+                  {tab.label}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-30 rounded-full group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-white/45"
+                />
               </button>
             );
           })}
         </div>
 
-        {/* Opaque Borderless Active Capsule + Luminous Ink (Velocity Stretch & Press Squeeze) */}
+        {/* Layer 3: Opaque Borderless Active Capsule + Luminous Ink (Velocity Stretch & Press Squeeze) */}
         <div
           ref={clipElRef}
           aria-hidden="true"
@@ -438,11 +495,15 @@ export function SpringTabPill<T extends string = string>({
           {items.map((tab, index) => (
             <span
               key={tab.id}
-              className={\`inline-flex h-[38px] items-center justify-center rounded-full px-[15px] text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap text-[#FAFAFA] transition-transform duration-150 \${
-                pressedIndex === index ? "scale-[0.97]" : ""
-              }\`}
+              className="inline-flex h-[38px] items-center justify-center rounded-full px-[clamp(10px,3.5vw,15px)] text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap text-[#FAFAFA]"
             >
-              {tab.label}
+              <span
+                className={\`inline-flex items-center justify-center transition-transform duration-150 \${
+                  pressedIndex === index ? "scale-[0.97]" : ""
+                }\`}
+              >
+                {tab.label}
+              </span>
             </span>
           ))}
         </div>

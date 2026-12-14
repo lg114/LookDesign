@@ -73,8 +73,8 @@
     },
     "spring-tab-pill": {
       "component": "SpringTabPill.tsx",
-      "componentHash": "c6e4558c40b9a0d012a1d2d35a182af2c38a0f03424e07fce79b23785cc64cd8",
-      "docsHash": "9bdb27f85275111150e865624ced1a72653ee47335242313ef5ada35e18056ee"
+      "componentHash": "833286190abe1f330c3f8ab2dee975c8ae14508a34d0f5f6f0d710d8b3e2e318",
+      "docsHash": "2970ec7b2e240f28526dd3b8419c04b6acc1395017e53e2b06f70a772c6d8d85"
     },
     "stacked-card-deck": {
       "component": "StackedCardDeck.tsx",
