@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { clamp, springDamp, stepDt } from "@/lib/motion";
@@ -23,7 +23,7 @@ const CHAR_DAMP = springDamp(CHAR_STIFFNESS, 0.78);
 const AUTO_CYCLE_MS = 3200;
 
 interface ClickRipple {
-  origin: number; // letter index (or -1.5 for left-to-right keyboard sweep)
+  origin: number; // letter index (or -0.5 for left-to-right keyboard sweep)
   startTs: number;
 }
 
@@ -57,16 +57,15 @@ export function VariableWeightWave({
   const ripplesRef = useRef<ClickRipple[]>([]);
   const wakeRef = useRef<() => void>(() => {});
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
   const runAutoDemoRef = useRef(runAutoDemo);
-  runAutoDemoRef.current = runAutoDemo;
-  const autoStartRef = useRef(performance.now());
+  const autoStartRef = useRef(0);
+  const hiddenAtRef = useRef<number | null>(null);
 
-  const syncStaticReduced = useCallback(() => {
+  const syncStaticReduced = useCallback((reduced = reducedRef.current) => {
     for (let i = 0; i < CHARS.length; i++) {
       const el = charRefs.current[i];
       if (!el) continue;
-      if (reducedRef.current) {
+      if (reduced) {
         el.style.fontVariationSettings = `"wght" ${REDUCED_WEIGHT}`;
         el.style.fontWeight = `${REDUCED_WEIGHT}`;
         el.style.color = "#FAFAFA";
@@ -77,6 +76,28 @@ export function VariableWeightWave({
     }
   }, []);
 
+  // Initialize character styles imperatively before first paint so parent re-renders never overwrite live rAF styles
+  useLayoutEffect(() => {
+    syncStaticReduced(reducedMotion);
+  }, [reducedMotion, syncStaticReduced]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and reset transient spring state when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      hoverFocusRef.current = null;
+      ripplesRef.current = [];
+      for (let i = 0; i < CHARS.length; i++) {
+        const sp = springsRef.current[i];
+        if (sp) {
+          sp.intensity = 0;
+          sp.vel = 0;
+        }
+      }
+      syncStaticReduced(true);
+    }
+  }, [reducedMotion, syncStaticReduced]);
+
   // Single unified demand-driven rAF simulation (handles hover wave, click ripples, and idle auto-sweep).
   // Gallery state is read through refs so the loop survives the user taking control mid-animation.
   useEffect(() => {
@@ -85,11 +106,18 @@ export function VariableWeightWave({
 
     const tick = (now: number) => {
       rafId = 0;
+
+      if (document.hidden) {
+        if (hiddenAtRef.current === null) hiddenAtRef.current = now;
+        lastTs = 0;
+        return;
+      }
+
       const dt = stepDt(now, lastTs);
       lastTs = now;
 
       if (reducedRef.current) {
-        syncStaticReduced();
+        syncStaticReduced(true);
         lastTs = 0;
         return;
       }
@@ -103,7 +131,9 @@ export function VariableWeightWave({
       let autoCenter: number | null = null;
       let autoAmp = 0;
       if (runAutoDemoRef.current && hoverFocusRef.current === null && ripplesRef.current.length === 0) {
-        const phase = ((now - autoStartRef.current) % AUTO_CYCLE_MS) / AUTO_CYCLE_MS;
+        if (autoStartRef.current === 0) autoStartRef.current = now;
+        const elapsed = Math.max(0, now - autoStartRef.current);
+        const phase = (elapsed % AUTO_CYCLE_MS) / AUTO_CYCLE_MS;
         if (phase < 0.72) {
           const u = phase / 0.72;
           autoCenter = -1.6 + (CHARS.length + 2.2) * u;
@@ -129,8 +159,9 @@ export function VariableWeightWave({
         }
 
         for (const r of ripples) {
-          const elapsedSec = (now - r.startTs) / 1000;
-          const progress = Math.min(1, (now - r.startTs) / RIPPLE_DURATION_MS);
+          const elapsedMs = Math.max(0, now - r.startTs);
+          const elapsedSec = elapsedMs / 1000;
+          const progress = Math.min(1, elapsedMs / RIPPLE_DURATION_MS);
           const radius = elapsedSec * RIPPLE_SPEED;
           const dFromFront = Math.abs(Math.abs(i - r.origin) - radius);
           const envelope = Math.pow(1 - progress, 0.75);
@@ -162,30 +193,69 @@ export function VariableWeightWave({
     };
 
     wakeRef.current = () => {
-      if (!rafId) {
-        lastTs = performance.now();
-        rafId = requestAnimationFrame(tick);
+      if (reducedRef.current || document.hidden || rafId) return;
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastTs = 0;
+        if (hiddenAtRef.current === null) {
+          hiddenAtRef.current = performance.now();
+        }
+      } else {
+        const now = performance.now();
+        if (hiddenAtRef.current !== null) {
+          if (autoStartRef.current > 0) {
+            autoStartRef.current += Math.max(0, now - hiddenAtRef.current);
+          }
+          hiddenAtRef.current = null;
+        }
+        if (!reducedRef.current) {
+          wakeRef.current();
+        }
       }
     };
 
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    if (document.hidden) {
+      if (hiddenAtRef.current === null) hiddenAtRef.current = performance.now();
+    } else {
+      hiddenAtRef.current = null;
+    }
+
     if (reducedMotion) {
-      syncStaticReduced();
+      syncStaticReduced(true);
     } else {
       wakeRef.current();
     }
 
     return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, [reducedMotion, syncStaticReduced]);
 
-  // Gallery hand-off: enter/leave auto-demo without tearing down the running simulation
+  // Gallery hand-off: mirror runAutoDemo into ref and enter/leave auto-demo without tearing down the simulation
   useEffect(() => {
+    runAutoDemoRef.current = runAutoDemo;
     if (reducedMotion) return;
     if (runAutoDemo) {
-      autoStartRef.current = performance.now();
-      wakeRef.current();
+      const now = performance.now();
+      autoStartRef.current = now;
+      if (document.hidden) {
+        hiddenAtRef.current = now;
+      } else {
+        hiddenAtRef.current = null;
+        wakeRef.current();
+      }
     } else if (!userTookControl) {
       hoverFocusRef.current = null;
       ripplesRef.current = [];
@@ -193,13 +263,55 @@ export function VariableWeightWave({
     }
   }, [runAutoDemo, userTookControl, reducedMotion]);
 
+  // Clear lingering hover focus whenever interactivity turns off so springs settle smoothly
+  useEffect(() => {
+    if (!interactive) {
+      hoverFocusRef.current = null;
+      wakeRef.current();
+    }
+  }, [interactive]);
+
+  // Piecewise linear interpolation over each glyph span's actual center for accurate proportional-font mapping
   const computeLetterPos = (clientX: number): number | null => {
-    const el = wordRef.current;
-    if (!el) return null;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return null;
-    const norm = clamp((clientX - rect.left) / rect.width, 0, 1);
-    return norm * (CHARS.length - 1);
+    const centers: { idx: number; cx: number }[] = [];
+    for (let i = 0; i < CHARS.length; i++) {
+      const el = charRefs.current[i];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) continue;
+      centers.push({ idx: i, cx: rect.left + rect.width / 2 });
+    }
+
+    if (centers.length === 0) {
+      const el = wordRef.current;
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return null;
+      const norm = clamp((clientX - rect.left) / rect.width, 0, 1);
+      return norm * (CHARS.length - 1);
+    }
+
+    if (centers.length === 1 || clientX <= centers[0].cx) {
+      return clamp(centers[0].idx, 0, CHARS.length - 1);
+    }
+
+    const last = centers[centers.length - 1];
+    if (clientX >= last.cx) {
+      return clamp(last.idx, 0, CHARS.length - 1);
+    }
+
+    for (let i = 0; i < centers.length - 1; i++) {
+      const a = centers[i];
+      const b = centers[i + 1];
+      if (clientX <= b.cx) {
+        const span = b.cx - a.cx;
+        if (span <= 0) return clamp(a.idx, 0, CHARS.length - 1);
+        const t = clamp((clientX - a.cx) / span, 0, 1);
+        return clamp(a.idx + (b.idx - a.idx) * t, 0, CHARS.length - 1);
+      }
+    }
+
+    return clamp(last.idx, 0, CHARS.length - 1);
   };
 
   const triggerRipple = (origin: number) => {
@@ -254,11 +366,6 @@ export function VariableWeightWave({
               }}
               data-testid={`wave-char-${idx}`}
               className="inline-block will-change-transform"
-              style={{
-                fontVariationSettings: `"wght" ${reducedMotion ? REDUCED_WEIGHT : MIN_WEIGHT}`,
-                fontWeight: reducedMotion ? REDUCED_WEIGHT : MIN_WEIGHT,
-                color: reducedMotion ? "#FAFAFA" : "#8C8C8C",
-              }}
             >
               {ch}
             </span>

@@ -103,8 +103,8 @@
     },
     "variable-weight-wave": {
       "component": "VariableWeightWave.tsx",
-      "componentHash": "95a286e9b8773c21fcd8b0b9b33382be21c77f391e6b42b02560ce5fd515555c",
-      "docsHash": "be507d9223bae5bda5a6b30dc71d40d55a454ab2797da105ef2fc4b424f0009b"
+      "componentHash": "f6b2dc9dfebfb2e30b43b65b768ee2f0eccde16bb8b3b797c7e8df891baaf509",
+      "docsHash": "9f8c6c030d02b92bb0820ffc87a471dc4c7d1d4dc8e791a3a62992bd5aeabdbd"
     },
     "view-mode-morph": {
       "component": "ViewModeMorph.tsx",
