@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloudRain, Headphones, Moon, type LucideIcon } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
@@ -8,7 +8,6 @@ import { clamp, springDamp, stepDt } from "@/lib/motion";
 
 interface SplitPanelItem {
   id: string;
-  index: string;
   label: string;
   description: string;
   Icon: LucideIcon;
@@ -17,21 +16,18 @@ interface SplitPanelItem {
 const PANELS: readonly SplitPanelItem[] = [
   {
     id: "design",
-    index: "01",
     label: "Focus",
     description: "Soft binaural flow",
     Icon: Headphones,
   },
   {
     id: "motion",
-    index: "02",
     label: "Rain",
     description: "Window drizzle",
     Icon: CloudRain,
   },
   {
     id: "layout",
-    index: "03",
     label: "Night",
     description: "Warm ambient drift",
     Icon: Moon,
@@ -41,6 +37,10 @@ const PANELS: readonly SplitPanelItem[] = [
 const ACTIVE_WEIGHT = 156;
 const IDLE_WEIGHT = 46;
 const HOVER_BOOST = 7;
+
+const TOTAL_WEIGHT = ACTIVE_WEIGHT + (PANELS.length - 1) * IDLE_WEIGHT;
+const TOTAL_GAP_PX = (PANELS.length - 1) * 8;
+const COPY_WIDTH = `min(124px, max(0px, calc((100cqi - ${TOTAL_GAP_PX}px) * ${ACTIVE_WEIGHT} / ${TOTAL_WEIGHT} - 32px)))`;
 
 const SPLIT_STIFFNESS = 380;
 const SPLIT_DAMP = springDamp(SPLIT_STIFFNESS, 0.78);
@@ -64,8 +64,6 @@ function makeInitialSprings(): PanelSpring[] {
   return getTargetWeights(0, null).map((w) => ({ val: w, vel: 0, target: w }));
 }
 
-const INITIAL_WEIGHTS: readonly number[] = getTargetWeights(0, null);
-
 export function AccordionSplitDeck({
   interactive = false,
   playing = false,
@@ -79,7 +77,6 @@ export function AccordionSplitDeck({
   const springsRef = useRef<PanelSpring[]>(makeInitialSprings());
   const wakeRef = useRef<() => void>(() => {});
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
 
   // Apply normalized flex-grow weights so outer 264px width stays 100% locked with zero edge wobble
   const applyPanelWidths = useCallback(() => {
@@ -92,6 +89,35 @@ export function AccordionSplitDeck({
       }
     }
   }, []);
+
+  const snapSpringsToTargets = useCallback(() => {
+    const springs = springsRef.current;
+    for (let i = 0; i < springs.length; i++) {
+      springs[i].val = springs[i].target;
+      springs[i].vel = 0;
+    }
+    applyPanelWidths();
+  }, [applyPanelWidths]);
+
+  // Initialize panel flex-grow imperatively before first paint so React never overwrites live rAF values
+  useLayoutEffect(() => {
+    applyPanelWidths();
+  }, [applyPanelWidths]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap widths immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      snapSpringsToTargets();
+    }
+  }, [reducedMotion, snapSpringsToTargets]);
+
+  // Reset hover state cleanly whenever interactivity turns off
+  useEffect(() => {
+    if (!interactive) {
+      setHoveredIndex(null);
+    }
+  }, [interactive]);
 
   // Demand-driven 2nd-order spring loop across all 3 panels
   useEffect(() => {
@@ -141,8 +167,6 @@ export function AccordionSplitDeck({
       }
     };
 
-    applyPanelWidths();
-
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -156,21 +180,17 @@ export function AccordionSplitDeck({
 
     for (let i = 0; i < springs.length; i++) {
       springs[i].target = targets[i];
-      if (reducedRef.current) {
-        springs[i].val = targets[i];
-        springs[i].vel = 0;
-      }
     }
 
-    if (reducedRef.current) {
-      applyPanelWidths();
+    if (reducedMotion) {
+      snapSpringsToTargets();
       return;
     }
 
     wakeRef.current();
-  }, [activeIndex, hoveredIndex, interactive, applyPanelWidths]);
+  }, [activeIndex, hoveredIndex, interactive, reducedMotion, snapSpringsToTargets]);
 
-  // Autonomous gallery showcase: 01 -> 02 -> 03 -> 01
+  // Autonomous gallery showcase: Focus -> Rain -> Night -> Focus
   useEffect(() => {
     if (!runAutoDemo) {
       if (!userTookControl) setActiveIndex(0);
@@ -209,6 +229,7 @@ export function AccordionSplitDeck({
           if (e.pointerType !== "touch") setHoveredIndex(null);
         }}
         className="flex h-[168px] w-[264px] max-w-full items-stretch gap-[8px]"
+        style={{ containerType: "inline-size" }}
       >
         {PANELS.map((panel, index) => {
           const isActive = index === activeIndex;
@@ -225,7 +246,7 @@ export function AccordionSplitDeck({
               role="radio"
               data-testid={`split-panel-${panel.id}`}
               aria-checked={isActive}
-              aria-label={`${panel.index} ${panel.label} — ${panel.description}`}
+              aria-label={`${panel.label} — ${panel.description}`}
               tabIndex={interactive ? (isActive ? 0 : -1) : -1}
               disabled={!interactive}
               onPointerEnter={(e) => {
@@ -261,43 +282,28 @@ export function AccordionSplitDeck({
                 interactive ? "cursor-pointer" : "pointer-events-none"
               }`}
               style={{
-                flexGrow: INITIAL_WEIGHTS[index],
                 flexShrink: 1,
                 flexBasis: "0%",
                 backgroundColor: isActive ? "#282828" : isHovered ? "#222222" : "#1C1C1C",
               }}
             >
-              {/* Index sits at exact 16px inset so it centers optically inside the 46px strip & never shifts on expand */}
+              {/* 14px micro icon sits at exact 16px inset so it centers optically inside the 46px strip (16 + 14 + 16) & stays anchored on expand */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-4 left-4 text-[11.5px] leading-none font-medium tabular-nums transition-colors duration-200"
+                className="pointer-events-none absolute top-4 left-4 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none"
                 style={{
-                  color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#8E8E8E",
+                  color: isActive ? "#E5E5E5" : isHovered ? "#A8A8A8" : "#8E8E8E",
                 }}
               >
-                {panel.index}
+                <Icon className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />
               </span>
 
-              {/* Top-right micro icon fades in cleanly once expanded */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-[15px] right-4 text-[#888888] motion-reduce:!transition-none"
-                style={{
-                  opacity: isActive ? 1 : 0,
-                  transform: isActive ? "scale(1)" : "scale(0.8)",
-                  transition: isActive
-                    ? "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 95ms, transform 240ms cubic-bezier(0.22, 1, 0.36, 1) 80ms"
-                    : "opacity 90ms ease-out 0ms, transform 120ms ease-out 0ms",
-                }}
-              >
-                <Icon className="h-[13.5px] w-[13.5px]" strokeWidth={1.8} aria-hidden="true" />
-              </span>
-
-              {/* Fixed inner width (124px) prevents text reflow while panel width narrows */}
+              {/* Deck-relative width stays constant during expand/collapse (zero reflow) while adapting cleanly for <264px containers */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-4 left-4 w-[124px] motion-reduce:!transition-none"
+                className="pointer-events-none absolute bottom-4 left-4 motion-reduce:!transition-none"
                 style={{
+                  width: COPY_WIDTH,
                   opacity: isActive ? 1 : 0,
                   transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 6px, 0)",
                   transition: isActive

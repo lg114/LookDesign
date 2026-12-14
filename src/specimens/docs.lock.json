@@ -3,8 +3,8 @@
   "specimens": {
     "accordion-split-deck": {
       "component": "AccordionSplitDeck.tsx",
-      "componentHash": "8bc51dede0e7804885a9b5bdea97e878a08a78c911f76f6a083a666ba3dce0b8",
-      "docsHash": "3e2d920186a6daafb0c44417608c32686b91e82162c5edaf0ef39793d855a978"
+      "componentHash": "8fef330db56f1a9ddf169c1b5fe30c294675db38dd9d76de2e5936f10f987129",
+      "docsHash": "a419f2df3f2ddf41ae3f60453c1901ffe0becf9481978a5e8896fd7f5564932f"
     },
     "collapsible-sidebar": {
       "component": "CollapsibleSidebar.tsx",
