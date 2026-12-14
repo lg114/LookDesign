@@ -10,7 +10,7 @@ export const docs: SpecimenDocs = {
 1. Geometry, Palette & Tactile Monochrome States (strictly R = G = B, restrained top catchlight, zero loud bevels, zero red/blue flashes)
 - Recessed pill track: 208×52px rounded-full (p-[4px], bg-[#0C0C0C], select-none, boxShadow "inset 0 1px 0 rgba(255, 255, 255, 0.03), inset 0 1px 2px rgba(0, 0, 0, 0.55)"), focus-visible 2px outline-white/40 outline-offset-4.
 - ± buttons: 52×44px rounded-full with 17px stroke-1.65 Minus/Plus icons (lucide-react). Guard hover styles with @media(hover:hover) so touch taps never leave sticky halos. Monochrome opacity & boundary hierarchy: text-white/55 idle (cursor-pointer, hover text-white/90 bg-white/[0.04]), text-white active/pressed/dragging when not at limit (bg-white/[0.07], icon scale-[0.88]), text-white/[0.22] locked at min/max (cursor-default, aria-disabled="true", no hover halo), and text-white/80 with subtle damped recoil pill bg-white/[0.08] + inset 0 0 0 1px rgba(255, 255, 255, 0.14) + icon scale-[0.86] for 320ms when blocked at bounds.
-- Tactile capsule thumb: h-[44px] min-w-[70px] px-4 rounded-full, touch-action: none, transition-[background-color,box-shadow] 150ms. Uniform neutral fill #242424 idle → #2A2A2A on desktop non-touch hover → #2E2E2E while dragging/engaged, layered with a restrained top catchlight, subtle inner rim, and soft contact shadow (idle: inset 0 1px 0 rgba(255,255,255,0.09), inset 0 0 0 1px rgba(255,255,255,0.045), 0 1px 3px rgba(0,0,0,0.42); hover: 0.12 / 0.065; engaged: 0.16 / 0.09). Add symmetrical vertical micro grip notches (left-[8px] / right-[8px], 1.5×10px rounded-full, bg-white/[0.15] idle → bg-white/[0.26] hover → bg-white/[0.32] grabbed, brightening to bg-white/45 on the pulled side and softening to bg-white/[0.10] on the trailing side) to signal horizontal scrubbing. Grabbing on pointerdown springs targetScale to 0.96 and snaps back to 1.00 on release.
+- Tactile capsule thumb: h-[44px] min-w-[70px] px-4 rounded-full, touch-action: none, transition-[background-color,box-shadow] 150ms. Uniform neutral fill #242424 idle → #2A2A2A on desktop non-touch hover → #2E2E2E while dragging/engaged, layered with a restrained top catchlight, subtle inner rim, and soft contact shadow (idle: inset 0 1px 0 rgba(255,255,255,0.09), inset 0 0 0 1px rgba(255,255,255,0.045), 0 1px 3px rgba(0,0,0,0.42); hover: 0.12 / 0.065; engaged: 0.16 / 0.09). Grabbing on pointerdown springs targetScale to 0.96 and snaps back to 1.00 on release.
 
 2. Interaction, Timing & Physics (defaults: stiffness 300, resistance 1.0, rate 1.0)
 - Run a demand-driven rAF simulation (stops when settled; dt clamped <= 0.032s). Support:
@@ -31,7 +31,7 @@ export const docs: SpecimenDocs = {
 - Under prefers-reduced-motion: reduce, disable spring overshoot, grab squeeze, shake, and digit roll blur/keyframes while keeping instant numeric stepping, hold-to-repeat, Home/End, and drag stepping.
 
 5. Check
-- Visuals match the dark minimalist monochrome tactile aesthetic: recessed #0C0C0C track, elevated #242424→#2A2A2A(hover)→#2E2E2E(drag) thumb with subtle top catchlight and directional micro grip notches, crisp boundary recoil ring/brightening at 0 and 12, cursor-default at limits, zero red/blue flashes.
+- Visuals match the dark minimalist monochrome tactile aesthetic: recessed #0C0C0C track, elevated #242424→#2A2A2A(hover)→#2E2E2E(drag) thumb with subtle top catchlight, inner rim, and soft contact shadow, crisp boundary recoil ring/brightening at 0 and 12, cursor-default at limits, zero red/blue flashes.
 - Grabbing the thumb squeezes smoothly to 0.96 and springs back on release; dragging into 0 or 12 fires one clean recoil and doubles wall resistance without continuous jitter; holding ± survives slight pointer drift via pointer capture; focused wheel stepping blocks page scroll; Arrow/Home/End keys and double-clicking all step smoothly.`,
   code: `"use client";
 
@@ -525,14 +525,6 @@ export function TactileNumberStepper({
       ? "inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.065), 0 2px 5px rgba(0, 0, 0, 0.45)"
       : "inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.045), 0 1px 3px rgba(0, 0, 0, 0.42)";
 
-  const gripTone = (side: -1 | 1) => {
-    if (dragDir === side) return "bg-white/45";
-    if (dragDir === -side) return "bg-white/[0.10]";
-    if (isDragging) return "bg-white/[0.32]";
-    if (isThumbHovered) return "bg-white/[0.26]";
-    return "bg-white/[0.15]";
-  };
-
   return (
     <div
       ref={shellRef}
@@ -596,10 +588,6 @@ export function TactileNumberStepper({
           boxShadow: thumbShadow,
         }}
       >
-        <span
-          aria-hidden="true"
-          className={\`pointer-events-none absolute left-[8px] h-[10px] w-[1.5px] rounded-full transition-colors duration-150 \${gripTone(-1)}\`}
-        />
         <div
           className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{ width: \`\${digits.length * 14}px\` }}
@@ -614,10 +602,6 @@ export function TactileNumberStepper({
             />
           ))}
         </div>
-        <span
-          aria-hidden="true"
-          className={\`pointer-events-none absolute right-[8px] h-[10px] w-[1.5px] rounded-full transition-colors duration-150 \${gripTone(1)}\`}
-        />
       </div>
       {renderBtn(1)}
     </div>

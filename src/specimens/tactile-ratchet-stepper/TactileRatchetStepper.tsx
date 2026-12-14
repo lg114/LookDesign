@@ -649,14 +649,6 @@ export function TactileRatchetStepper({
       ? "inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.065), 0 2px 5px rgba(0, 0, 0, 0.45)"
       : "inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.045), 0 1px 3px rgba(0, 0, 0, 0.42)";
 
-  const gripTone = (side: -1 | 1) => {
-    if (dragDir === side) return "bg-white/45";
-    if (dragDir === -side) return "bg-white/[0.10]";
-    if (isDragging) return "bg-white/[0.32]";
-    if (interactive && isThumbHovered) return "bg-white/[0.26]";
-    return "bg-white/[0.15]";
-  };
-
   return (
     <div
       ref={containerElRef}
@@ -735,10 +727,6 @@ export function TactileRatchetStepper({
             boxShadow: thumbShadow,
           }}
         >
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute left-[7px] h-[10px] w-[1.5px] rounded-full transition-colors duration-150 ${gripTone(-1)}`}
-          />
           <div
             className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             style={{ width: `calc(${digits.length} * var(--pure-digit-w, 12px))` }}
@@ -752,10 +740,6 @@ export function TactileRatchetStepper({
               />
             ))}
           </div>
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute right-[7px] h-[10px] w-[1.5px] rounded-full transition-colors duration-150 ${gripTone(1)}`}
-          />
         </div>
         {renderSideBtn(1)}
       </div>

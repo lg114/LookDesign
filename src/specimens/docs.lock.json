@@ -88,8 +88,8 @@
     },
     "tactile-ratchet-stepper": {
       "component": "TactileRatchetStepper.tsx",
-      "componentHash": "cf9dc7335ae19da681a009f7db4b12368215953bb965adfd9ebe2e447042aa79",
-      "docsHash": "65ce1acfef753a350c64547db6c453d98e5d72d27e2f1d43bb24ebd2fa35cafb"
+      "componentHash": "9808b82c01ec075996c695b3396e56caf13787cd840a520fa96ead90ade4aa02",
+      "docsHash": "4146aace0508d32028f7b2c834cc5275acd4117456407b9b632c5dc265010012"
     },
     "text-scramble-decode": {
       "component": "TextScrambleDecode.tsx",
