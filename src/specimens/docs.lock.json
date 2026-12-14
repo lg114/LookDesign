@@ -78,8 +78,8 @@
     },
     "stacked-card-deck": {
       "component": "StackedCardDeck.tsx",
-      "componentHash": "41cdc87cb2e8ee6de71acd29c51015db1a63be73cb2eec9250e6458a58e23e8b",
-      "docsHash": "564295928dfd701dacc91be771e70df427e720f9b44ed32bed5bda5e50cbcd35"
+      "componentHash": "2bdfbc9ef4cef8eee269d676a4fa3e3b5b85684e906cbdce2f98303b4490fca8",
+      "docsHash": "90cd22059092b367cd5a140e7833e6dec2fade1e89a62633ae9894d1f1d66815"
     },
     "streaming-reply": {
       "component": "StreamingReply.tsx",
