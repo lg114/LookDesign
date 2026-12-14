@@ -3,8 +3,7 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-020",
   slug: "word-roll",
-  titleZh: "滚词动效",
-  titleEn: "Word Roll",
+  title: "Word Roll",
   categories: ["typography"],
   autoPlay: true,
   hasDocs: true,

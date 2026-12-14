@@ -23,6 +23,7 @@ export const docs: SpecimenDocs = {
   - Cycle through a deterministic alternating horizontal lane table ([-20, 18, -6, 24, -14, 10, -24, 15, 2, -11, 21]) so consecutive "+1"s never stack on top of one another.
   - Trajectory: decelerating vertical rise (-26px to -92..-113px via easeOutCubic) + smooth horizontal fan-out + subtle sinusoidal air sway + gentle lean tilt (-8°..+8°).
   - 3-phase optical curve: crisp pop-in (0..14%: scale 0.55 → 1.08, opacity 0 → 1, blur 2px → 0px), weightless float (14..58%: scale settles 1.08 → 1.0), and soft mid-air dissolve (58..100%: opacity 1 → 0, scale 1.0 → 0.88, blur 0 → 1.5px).
+- Accessibility: keep the button's aria-label synced to the committed post-release count (announcedCount), hide the fast-ticking visible counter with aria-hidden="true", and announce the final count once on release via a separate sr-only <span role="status" aria-live="polite" aria-atomic="true">.
 - Under prefers-reduced-motion: reduce, disable springs and floating glyphs while keeping instant +1 and continuous hold increments active.
 
 3. Check
@@ -110,6 +111,8 @@ export function HoldLike({
   const [engaged, setEngaged] = useState(false);
   const [isHoldingVisual, setIsHoldingVisual] = useState(false);
   const [floats, setFloats] = useState<FloatingPlus[]>([]);
+  const [announcedCount, setAnnouncedCount] = useState(count);
+  const [liveMessage, setLiveMessage] = useState("");
 
   const nextIdRef = useRef(1);
   const floatsRef = useRef<FloatingPlus[]>([]);
@@ -143,7 +146,35 @@ export function HoldLike({
     }
   }, []);
 
-  useEffect(() => () => clearHoldTimer(), [clearHoldTimer]);
+  const stopHolding = useCallback(() => {
+    if (!holdingRef.current) return;
+    holdingRef.current = false;
+    setIsHoldingVisual(false);
+    clearHoldTimer();
+    wakePhysRef.current();
+    setAnnouncedCount(countRef.current);
+    setLiveMessage(\`\${countRef.current.toLocaleString("en-US")} likes\`);
+  }, [clearHoldTimer]);
+
+  useEffect(() => {
+    if (controlledCount !== undefined && !holdingRef.current) {
+      setAnnouncedCount(controlledCount);
+    }
+  }, [controlledCount]);
+
+  useEffect(() => {
+    const abort = () => stopHolding();
+    const onVis = () => {
+      if (document.hidden) stopHolding();
+    };
+    window.addEventListener("blur", abort);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("blur", abort);
+      document.removeEventListener("visibilitychange", onVis);
+      clearHoldTimer();
+    };
+  }, [clearHoldTimer, stopHolding]);
 
   const fireClap = useCallback(() => {
     const id = nextIdRef.current++;
@@ -311,14 +342,6 @@ export function HoldLike({
     holdTimerRef.current = window.setTimeout(repeat, HOLD_INITIAL_DELAY_MS);
   };
 
-  const stopHolding = () => {
-    if (!holdingRef.current) return;
-    holdingRef.current = false;
-    setIsHoldingVisual(false);
-    clearHoldTimer();
-    wakePhysRef.current();
-  };
-
   return (
     <div className={\`inline-flex flex-col items-center select-none \${className}\`}>
       <div className="relative flex items-center justify-center">
@@ -343,7 +366,7 @@ export function HoldLike({
         <button
           ref={buttonRef}
           type="button"
-          aria-label={\`Hold to continuously like, \${count.toLocaleString("en-US")} likes\`}
+          aria-label={\`Hold to continuously like, \${announcedCount.toLocaleString("en-US")} likes\`}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -387,12 +410,16 @@ export function HoldLike({
       </div>
 
       <span
-        aria-live="polite"
+        aria-hidden="true"
         className={\`mt-3.5 text-[12.5px] leading-none font-medium tracking-[-0.01em] tabular-nums transition-colors duration-200 \${
           engaged || isHoldingVisual ? "text-[#D4D4D4]" : "text-[#787878]"
         }\`}
       >
         {formatCompactCount(count)}
+      </span>
+
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveMessage}
       </span>
     </div>
   );

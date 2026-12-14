@@ -3,8 +3,7 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-011",
   slug: "spotlight-text-reveal",
-  titleZh: "聚光灯遮罩文字",
-  titleEn: "Spotlight Text Reveal",
+  title: "Spotlight Text Reveal",
   categories: ["typography"],
   autoPlay: true,
   hasDocs: true,

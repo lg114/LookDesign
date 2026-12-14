@@ -3,7 +3,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Code2, Terminal } from "lucide-react";
 import { getCachedSpecimenDocs, loadSpecimenDocs, type Specimen } from "@/data/specimens";
-import { MESSAGES, type Locale } from "@/lib/i18n";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { CardLikeButton } from "@/components/CardLikeButton";
 
@@ -33,7 +32,6 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 
 const SpecimenCard = memo(function SpecimenCard({
   specimen,
-  locale,
   isPlaying,
   shouldMount,
   liked,
@@ -45,7 +43,6 @@ const SpecimenCard = memo(function SpecimenCard({
   onCardLeave,
 }: {
   specimen: Specimen;
-  locale: Locale;
   isPlaying: boolean;
   shouldMount: boolean;
   liked: boolean;
@@ -56,7 +53,6 @@ const SpecimenCard = memo(function SpecimenCard({
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
 }) {
-  const t = MESSAGES[locale];
   const articleRef = useRef<HTMLElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
@@ -106,14 +102,12 @@ const SpecimenCard = memo(function SpecimenCard({
       if (!copied || !mountedRef.current) return;
 
       setCopiedWhich(which);
-      onCopiedNotice(which === "prompt" ? t.copiedPrompt : t.copiedCode);
+      onCopiedNotice(which === "prompt" ? "Copied Prompt" : "Copied Code");
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => setCopiedWhich(null), 1800);
     },
-    [loadingWhich, specimen, onCopiedNotice, t.copiedPrompt, t.copiedCode]
+    [loadingWhich, specimen, onCopiedNotice]
   );
-
-  const title = locale === "zh-CN" ? specimen.titleZh : specimen.titleEn;
 
   return (
     <article
@@ -130,7 +124,7 @@ const SpecimenCard = memo(function SpecimenCard({
       >
         <div className="specimen-stage h-full w-full">
           {shouldMount ? (
-            <SpecimenPreview specimen={specimen} locale={locale} playing={isPlaying} interactive />
+            <SpecimenPreview specimen={specimen} playing={isPlaying} interactive />
           ) : (
             <div aria-hidden="true" className="h-full w-full" />
           )}
@@ -140,11 +134,11 @@ const SpecimenCard = memo(function SpecimenCard({
       <div className="flex flex-col px-3 pt-2 pb-2.5">
         <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
           <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink">
-            {title}
+            {specimen.title}
           </h2>
           <CardLikeButton
             liked={liked}
-            ariaLabel={t.likeSpecimen(title)}
+            ariaLabel={`Like ${specimen.title}`}
             onToggle={() => onToggleLike(specimen.id)}
           />
         </div>
@@ -156,8 +150,8 @@ const SpecimenCard = memo(function SpecimenCard({
               const isLoading = loadingWhich === which;
               const label =
                 which === "prompt"
-                  ? isCopied ? t.copiedPrompt : t.copyPrompt
-                  : isCopied ? t.copiedCode : t.copyCode;
+                  ? isCopied ? "Copied Prompt" : "Copy Prompt"
+                  : isCopied ? "Copied Code" : "Copy Code";
 
               return (
                 <button
@@ -200,14 +194,12 @@ const SpecimenCard = memo(function SpecimenCard({
 
 export function SpecimenBench({
   specimens,
-  locale,
   activeAutoPlayId,
   scrollContainerRef,
   isLiked,
   ...callbacks
 }: {
   specimens: Specimen[];
-  locale: Locale;
   activeAutoPlayId: string | null;
   scrollContainerRef?: React.RefObject<HTMLElement | null>;
   isLiked: (id: string) => boolean;
@@ -300,7 +292,6 @@ export function SpecimenBench({
           <SpecimenCard
             key={s.id}
             specimen={s}
-            locale={locale}
             isPlaying={activeAutoPlayId === s.id}
             shouldMount={mountedIds.has(s.id)}
             liked={isLiked(s.id)}

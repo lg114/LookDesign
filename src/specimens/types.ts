@@ -1,4 +1,6 @@
-import type { FilterCategory, Locale } from "@/lib/i18n";
+export type FilterCategory = "motion" | "component" | "layout" | "typography";
+
+export type ViewCategory = FilterCategory | "all";
 
 /** Lazy-loaded copyable Prompt and standalone component code */
 export interface SpecimenDocs {
@@ -11,8 +13,7 @@ export interface Specimen {
   id: string;
   /** Registry key: also the folder name and the `/s/<slug>`-style identifier. */
   slug: string;
-  titleZh: string;
-  titleEn: string;
+  title: string;
   categories: FilterCategory[];
   /** Opts this specimen into the single-focus auto-demo scheduler. */
   autoPlay: boolean;
@@ -22,5 +23,4 @@ export interface Specimen {
 export interface SpecimenComponentProps {
   interactive?: boolean;
   playing?: boolean;
-  locale?: Locale;
 }

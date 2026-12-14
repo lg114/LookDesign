@@ -3,8 +3,7 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-019",
   slug: "otp-input",
-  titleZh: "验证码输入",
-  titleEn: "OTP Verification",
+  title: "OTP Verification",
   categories: ["component"],
   autoPlay: true,
   hasDocs: true,

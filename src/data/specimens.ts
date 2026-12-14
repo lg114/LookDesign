@@ -7,4 +7,10 @@ export {
   type SpecimenVisualId,
 } from "@/specimens/registry";
 
-export type { Specimen, SpecimenComponentProps, SpecimenDocs } from "@/specimens/types";
+export type {
+  FilterCategory,
+  Specimen,
+  SpecimenComponentProps,
+  SpecimenDocs,
+  ViewCategory,
+} from "@/specimens/types";

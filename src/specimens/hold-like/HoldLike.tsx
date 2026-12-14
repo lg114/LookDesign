@@ -117,6 +117,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
     countRef.current = INITIAL_COUNT;
     setCount(INITIAL_COUNT);
     setAnnouncedCount(INITIAL_COUNT);
+    setLiveMessage("");
   }, []);
 
   const stopHolding = useCallback(() => {
@@ -130,7 +131,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
     if (holdByUserRef.current) {
       holdByUserRef.current = false;
       setAnnouncedCount(countRef.current);
-      setLiveMessage(`${countRef.current} likes`);
+      setLiveMessage(`${countRef.current.toLocaleString("en-US")} likes`);
     }
   }, [clearHoldTimer]);
 
@@ -154,6 +155,17 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
     };
     holdTimerRef.current = window.setTimeout(repeat, HOLD_INITIAL_DELAY_MS);
   }, [clearHoldTimer, fireClap]);
+
+  const startUserHold = useCallback(() => {
+    if (autoDemoHoldingRef.current) {
+      autoDemoHoldingRef.current = false;
+      holdingRef.current = false;
+      clearHoldTimer();
+    }
+    stopAutoDemo();
+    holdByUserRef.current = true;
+    startHolding();
+  }, [clearHoldTimer, startHolding, stopAutoDemo]);
 
   // Prevent stuck hold timers if tab hides or window loses focus mid-hold
   useEffect(() => {
@@ -286,6 +298,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
       if (!userTookControl) {
         holdingRef.current = false;
         autoDemoHoldingRef.current = false;
+        holdByUserRef.current = false;
         clearHoldTimer();
         setIsHoldingVisual(false);
         resetCount();
@@ -308,7 +321,11 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
         return;
       }
       timers.push(window.setTimeout(() => {
-        if (!document.hidden) { autoDemoHoldingRef.current = true; startHolding(); }
+        if (!document.hidden) {
+          autoDemoHoldingRef.current = true;
+          holdByUserRef.current = false;
+          startHolding();
+        }
       }, 480));
       timers.push(window.setTimeout(() => {
         if (autoDemoHoldingRef.current) { autoDemoHoldingRef.current = false; stopHolding(); }
@@ -364,14 +381,12 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
           type="button"
           data-testid="hold-like-button"
           disabled={!interactive}
-          aria-label={`Hold to continuously like, ${count.toLocaleString("en-US")} likes`}
+          aria-label={`Hold to continuously like, ${announcedCount.toLocaleString("en-US")} likes`}
           onPointerDown={(e) => {
             if (!interactive || e.button !== 0) return;
             e.stopPropagation();
             capturePointer(e.currentTarget, e.pointerId);
-            autoDemoHoldingRef.current = false;
-            stopAutoDemo();
-            startHolding();
+            startUserHold();
           }}
           onPointerUp={releaseHold}
           onPointerCancel={releaseHold}
@@ -380,9 +395,7 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
             if (!interactive || e.repeat) return;
             if (e.key === " " || e.key === "Enter") {
               e.preventDefault();
-              autoDemoHoldingRef.current = false;
-              stopAutoDemo();
-              startHolding();
+              startUserHold();
             }
           }}
           onKeyUp={(e) => {
@@ -410,12 +423,16 @@ export function HoldLike({ interactive = false, playing = false }: SpecimenCompo
 
       <span
         data-testid="hold-like-count"
-        aria-live="polite"
+        aria-hidden="true"
         className={`mt-3.5 text-[12.5px] leading-none font-medium tracking-[-0.01em] tabular-nums transition-colors duration-200 ${
           active ? "text-[#D4D4D4]" : "text-[#787878]"
         }`}
       >
         {formatCompactCount(count)}
+      </span>
+
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveMessage}
       </span>
     </div>
   );

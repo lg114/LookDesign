@@ -3,8 +3,7 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-001",
   slug: "tactile-ratchet-stepper",
-  titleZh: "弹性数字步进器",
-  titleEn: "Tactile Number Stepper",
+  title: "Tactile Number Stepper",
   categories: ["component"],
   autoPlay: true,
   hasDocs: true,

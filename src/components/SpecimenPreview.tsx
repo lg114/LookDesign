@@ -9,7 +9,6 @@ import {
   type SpecimenComponentProps,
   type SpecimenVisualId,
 } from "@/data/specimens";
-import type { Locale } from "@/lib/i18n";
 
 function SpecimenStageFallback() {
   return <div aria-hidden="true" className="h-full w-full" />;
@@ -32,16 +31,14 @@ const SPECIMEN_COMPONENTS = Object.fromEntries(
 
 export function SpecimenPreview({
   specimen,
-  locale = "en-US",
   playing,
   interactive = true,
 }: {
   specimen: Specimen;
-  locale?: Locale;
   playing: boolean;
   interactive?: boolean;
 }) {
   if (!isRegisteredSlug(specimen.slug)) return null;
   const Component = SPECIMEN_COMPONENTS[specimen.slug];
-  return <Component locale={locale} playing={playing} interactive={interactive} />;
+  return <Component playing={playing} interactive={interactive} />;
 }

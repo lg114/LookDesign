@@ -3,35 +3,22 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import { SPECIMENS } from "@/data/specimens";
+import { SPECIMENS, type ViewCategory } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
-import {
-  MESSAGES,
-  type Locale,
-  type ViewCategory,
-} from "@/lib/i18n";
 import { SpecimenBench } from "@/components/SpecimenBench";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 
-const LOCALE: Locale = "en-US";
 const DEFAULT_CATEGORY: ViewCategory = "all";
 
-type FilterMsgKey =
-  | "filterAll"
-  | "filterMotion"
-  | "filterComponent"
-  | "filterLayout"
-  | "filterTypography";
-
-const FILTER_ITEMS: readonly { id: ViewCategory; msgKey: FilterMsgKey }[] = [
-  { id: "all", msgKey: "filterAll" },
-  { id: "motion", msgKey: "filterMotion" },
-  { id: "component", msgKey: "filterComponent" },
-  { id: "layout", msgKey: "filterLayout" },
-  { id: "typography", msgKey: "filterTypography" },
+const FILTER_ITEMS: readonly { id: ViewCategory; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "motion", label: "Motion" },
+  { id: "component", label: "Component" },
+  { id: "layout", label: "Layout" },
+  { id: "typography", label: "Typography" },
 ];
 
 const supportsPopover = () =>
@@ -60,7 +47,6 @@ export function LookDesignApp() {
   const navMenuId = useId();
   const likes = useLikes();
   const reducedMotion = usePrefersReducedMotion();
-  const t = MESSAGES[LOCALE];
 
   // Dynamically measure whether the single nav tree fits inline or switches to a native popover
   useEffect(() => {
@@ -199,7 +185,7 @@ export function LookDesignApp() {
         href="#specimen-bench-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[80] focus:rounded-nav focus:bg-card-hover focus:px-3 focus:py-1.5 focus:text-[0.8125rem] focus:font-medium focus:text-ink"
       >
-        {t.skipToContent}
+        Skip to main content
       </a>
 
       <header ref={headerRef} className={`site-header relative z-20 shrink-0 bg-canvas ${isWideNav ? "is-wide" : ""}`}>
@@ -216,7 +202,7 @@ export function LookDesignApp() {
             <LookDesignLogo interactive blinkTrigger={blinkTrigger} />
           </button>
 
-          <nav ref={navRef} aria-label={t.categoryFilterLabel}>
+          <nav ref={navRef} aria-label="Category filter">
             <button
               type="button"
               popoverTarget={navMenuId}
@@ -229,7 +215,7 @@ export function LookDesignApp() {
               className="nav-menu-trigger inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-nav bg-control pl-3 pr-2.5 text-[0.84375rem] font-medium text-ink transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-control-hover enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
             >
               <span>
-                {t[activeTabItem.msgKey]}
+                {activeTabItem.label}
                 <sup className="ml-[2.5px] -top-[0.38em] text-[0.625rem] leading-none font-normal tabular-nums text-ink-secondary">
                   {categoryCounts[activeTabItem.id]}
                 </sup>
@@ -247,7 +233,7 @@ export function LookDesignApp() {
               data-open={popoverOpen ? "true" : "false"}
               className="top-nav-menu"
             >
-              {FILTER_ITEMS.map(({ id, msgKey }) => {
+              {FILTER_ITEMS.map(({ id, label }) => {
                 const active = category === id;
                 const count = categoryCounts[id];
                 return (
@@ -264,7 +250,7 @@ export function LookDesignApp() {
                       }`}
                     >
                       <span className="inline-flex items-baseline">
-                        <span>{t[msgKey]}</span>
+                        <span>{label}</span>
                         <sup
                           className={`ml-[2.5px] -top-[0.38em] text-[0.625rem] leading-none font-normal tabular-nums transition-colors duration-150 ${
                             active
@@ -289,7 +275,7 @@ export function LookDesignApp() {
           ref={feedScrollRef}
           tabIndex={0}
           role="region"
-          aria-label={t.benchLabel}
+          aria-label="Interactive UI demos"
           className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
         >
           <main
@@ -297,15 +283,17 @@ export function LookDesignApp() {
             tabIndex={-1}
             className="bench-rail pt-3 pb-20 focus:outline-none md:pt-4 md:pb-24"
           >
-            <h1 className="sr-only">{t.pageHeading}</h1>
+            <h1 className="sr-only">LookDesign Interactive UI Demos</h1>
             <p role="status" aria-live="polite" className="sr-only">
-              {t.specimenCount(filteredSpecimens.length)}
+              {`${filteredSpecimens.length} ${filteredSpecimens.length === 1 ? "demo" : "demos"}`}
             </p>
 
             {filteredSpecimens.length === 0 ? (
               <div className="flex min-h-[56vh] flex-col items-center justify-center text-center select-none">
                 <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-ink-secondary">
-                  {SPECIMENS.length === 0 ? t.emptyArchiveTitle : t.emptyCategoryTitle(t[activeTabItem.msgKey])}
+                  {SPECIMENS.length === 0
+                    ? "Nothing here yet"
+                    : `Nothing in ${activeTabItem.label} yet`}
                 </p>
                 {SPECIMENS.length > 0 && category !== DEFAULT_CATEGORY ? (
                   <button
@@ -318,14 +306,13 @@ export function LookDesignApp() {
                       strokeWidth={1.85}
                       aria-hidden="true"
                     />
-                    <span>{t.backToDefault}</span>
+                    <span>Back to All</span>
                   </button>
                 ) : null}
               </div>
             ) : (
               <SpecimenBench
                 specimens={filteredSpecimens}
-                locale={LOCALE}
                 activeAutoPlayId={spotlight.activeId}
                 scrollContainerRef={feedScrollRef}
                 isLiked={likes.isLiked}

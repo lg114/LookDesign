@@ -1,15 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Noto_Sans_SC } from "next/font/google";
-import "@fontsource-variable/google-sans-flex";
+import { IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-
-const notoSansSC = Noto_Sans_SC({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-  variable: "--font-noto-sans-sc",
-  display: "swap",
-  preload: false,
-});
 
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -40,7 +31,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${notoSansSC.variable} ${ibmPlexMono.variable}`}
+      className={ibmPlexMono.variable}
       suppressHydrationWarning
     >
       <body>{children}</body>

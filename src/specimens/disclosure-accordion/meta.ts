@@ -3,8 +3,7 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-009",
   slug: "disclosure-accordion",
-  titleZh: "折叠问答卡片",
-  titleEn: "Disclosure Accordion",
+  title: "Disclosure Accordion",
   categories: ["component"],
   autoPlay: true,
   hasDocs: true,
