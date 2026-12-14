@@ -556,7 +556,7 @@ export function TactileRatchetStepper({
             : "text-white/55";
 
     const surface = isBlocked
-      ? "bg-white/[0.08] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]"
+      ? "bg-white/[0.08]"
       : !interactive || atLimit
         ? ""
         : pressedSide === side
@@ -622,7 +622,7 @@ export function TactileRatchetStepper({
           releaseSide();
         }}
         onBlur={() => releaseSide()}
-        className={`stepper-pure-btn relative z-10 inline-flex items-center justify-center rounded-full transition-[color,background-color,box-shadow] duration-150 ${
+        className={`stepper-pure-btn relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
           interactive ? (atLimit ? "cursor-default" : "cursor-pointer") : "pointer-events-none"
         } ${surface} ${color}`}
       >
@@ -643,11 +643,6 @@ export function TactileRatchetStepper({
     : interactive && isThumbHovered
       ? "#2A2A2A"
       : "#242424";
-  const thumbShadow = thumbEngaged
-    ? "inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 3px 8px rgba(0, 0, 0, 0.52)"
-    : interactive && isThumbHovered
-      ? "inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.065), 0 2px 5px rgba(0, 0, 0, 0.45)"
-      : "inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.045), 0 1px 3px rgba(0, 0, 0, 0.42)";
 
   return (
     <div
@@ -672,9 +667,6 @@ export function TactileRatchetStepper({
         onClick={(e) => interactive && e.stopPropagation()}
         onPointerDown={(e) => interactive && e.stopPropagation()}
         className="stepper-pure-shell relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
-        style={{
-          boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.03), inset 0 1px 2px rgba(0, 0, 0, 0.55)",
-        }}
       >
         {renderSideBtn(-1)}
         <div
@@ -718,13 +710,12 @@ export function TactileRatchetStepper({
             takeControl();
             jumpToValue(valueRef.current === INITIAL_VAL ? MIN_VAL : INITIAL_VAL);
           }}
-          className={`stepper-pure-thumb relative z-20 flex items-center justify-center rounded-full transition-[background-color,box-shadow] duration-150 ${
+          className={`stepper-pure-thumb relative z-20 flex items-center justify-center rounded-full transition-colors duration-150 ${
             interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""
           }`}
           style={{
             touchAction: "none",
             backgroundColor: thumbBg,
-            boxShadow: thumbShadow,
           }}
         >
           <div

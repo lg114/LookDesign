@@ -88,8 +88,8 @@
     },
     "tactile-ratchet-stepper": {
       "component": "TactileRatchetStepper.tsx",
-      "componentHash": "9808b82c01ec075996c695b3396e56caf13787cd840a520fa96ead90ade4aa02",
-      "docsHash": "4146aace0508d32028f7b2c834cc5275acd4117456407b9b632c5dc265010012"
+      "componentHash": "47f5fd966dfe24d3ca344e9f80d04aa8dd0974183eac69d2e2068578fdd6455b",
+      "docsHash": "02b18783c366e73308dc15a4d97f401aea3561311e68f4904e85925702677e1d"
     },
     "text-scramble-decode": {
       "component": "TextScrambleDecode.tsx",
@@ -98,8 +98,8 @@
     },
     "theme-eclipse-toggle": {
       "component": "ThemeEclipseToggle.tsx",
-      "componentHash": "2b71383dff1242acc18997d5d95c1d8fe198b275c1e4335de38f58da483b78fc",
-      "docsHash": "60f15dc4388f4276969d332bb97a4d1bd9aa3f2d73098bf1f0b1f1f93322f7e0"
+      "componentHash": "aec349ebd1d9582b475bb2120ee20f40f3e0d658e1ad0dbe5be6077bd6af9766",
+      "docsHash": "abf3a830c574a637c7280af24e643400c45d28aa5ceebe9497e70fe43f5f57f9"
     },
     "variable-weight-wave": {
       "component": "VariableWeightWave.tsx",

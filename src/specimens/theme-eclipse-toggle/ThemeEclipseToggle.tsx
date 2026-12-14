@@ -252,7 +252,7 @@ export function ThemeEclipseToggle({
         </svg>
       ) : null}
 
-      {/* Restrained Monochrome Eclipse Disc Toggle Button */}
+      {/* Flat Borderless Monochrome Eclipse Toggle Button */}
       <button
         type="button"
         data-testid="theme-eclipse-toggle"
@@ -282,15 +282,15 @@ export function ThemeEclipseToggle({
           setIsPressed(false);
           toggle();
         }}
-        className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,box-shadow,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           isLight
-            ? "bg-[#FFFFFF] text-[#111111] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.08),0_4px_12px_rgba(0,0,0,0.06)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
-            : "bg-[#222222] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),inset_0_0_0_1px_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.45),0_6px_16px_rgba(0,0,0,0.32)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+            ? "bg-[#FFFFFF] text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
+            : "bg-[#222222] text-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
         } ${
           interactive
             ? isLight
-              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#F5F5F5] [@media(hover:hover)]:hover:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.85),0_2px_4px_rgba(0,0,0,0.09),0_6px_14px_rgba(0,0,0,0.07)] active:scale-[0.91] active:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_1px_1px_rgba(0,0,0,0.08)]"
-              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] [@media(hover:hover)]:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),inset_0_0_0_1px_rgba(255,255,255,0.09),0_2px_4px_rgba(0,0,0,0.5),0_8px_18px_rgba(0,0,0,0.36)] active:scale-[0.91] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_0_0_1px_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.45)]"
+              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#F5F5F5] active:scale-[0.91]"
+              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] active:scale-[0.91]"
             : "pointer-events-none"
         }`}
       >

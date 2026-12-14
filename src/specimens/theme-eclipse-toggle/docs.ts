@@ -1,16 +1,16 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone restrained monochrome Theme Eclipse Toggle button pairing a continuous geometric SVG sun-to-moon eclipse morph (with hover anticipation and micro-staggered radial rays) and an edge-start, rapid-click-interruptible concentric radial reveal between pure dark and pure light themes. Every SVG coordinate, neutral color token, micro-shadow, and timing curve below matches the live demo verbatim — zero extra CSS keyframes required; adapt colors only if I explicitly ask to match a different theme.
+  prompt: `Build a standalone minimalist flat borderless monochrome Theme Eclipse Toggle button pairing a continuous geometric SVG sun-to-moon eclipse morph (with hover anticipation and micro-staggered radial rays) and an edge-start, rapid-click-interruptible concentric radial reveal between pure dark and pure light themes. Every SVG coordinate, neutral color token, and timing curve below matches the live demo verbatim — zero extra CSS keyframes required; adapt colors only if I explicitly ask to match a different theme.
 
 0. Start from what exists
 - Inspect my project's stack (framework, CSS setup, existing dark/light theme provider or CSS class toggle, theme tokens, and reduced-motion preferences) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether clicking should drive my app's whole-page theme via View Transitions API (with fallback) or stay scoped to a container, (b) whether to keep the exact pure-neutral monochrome styling (#141414 canvas / #222222 button dark ↔ #EAEAEA canvas / #FFFFFF button light) or bind to my existing theme tokens, and (c) button size (default 56×56px showcase or compact 36–40px header button). Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether clicking should drive my app's whole-page theme via View Transitions API (with fallback) or stay scoped to a container, (b) whether to keep the exact borderless pure-neutral monochrome styling (#141414 canvas / #222222 button dark ↔ #EAEAEA canvas / #FFFFFF button light) or bind to my existing theme tokens, and (c) button size (default 56×56px showcase or compact 36–40px header button). Wait for my go-ahead.
 
-1. Visual & Material Tokens (strictly neutral R = G = B, tactile monochrome disc with restrained inner highlight & grounded micro-shadow, zero decorative chrome)
-- Dark surface: #141414 canvas, #222222 disc button with subtle top highlight + hairline inner rim + grounded contact shadow (inset 0 1px 0 rgba(255,255,255,0.09), inset 0 0 0 1px rgba(255,255,255,0.07), 0 1px 2px rgba(0,0,0,0.45), 0 6px 16px rgba(0,0,0,0.32)), hover #2B2B2B with slightly lifted shadow on hover-capable devices, active seated shadow, #FAFAFA icon, focus-visible 2px outline-white/40 outline-offset-4.
-- Light surface: #EAEAEA canvas, #FFFFFF disc button with hairline inner rim + top specular edge + grounded micro-shadow (inset 0 0 0 1px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9), 0 1px 2px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.06)), hover #F5F5F5 with slightly lifted shadow on hover-capable devices, active seated shadow, #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
-- Button geometry: 56×56px rounded-full (active:scale-[0.91], transition-[background-color,color,box-shadow,transform] 260ms cubic-bezier(0.22, 1, 0.36, 1)). Place the focusable button on z-10 above any clipped backdrop layer so its focus-visible outline is never clipped.
+1. Visual & Material Tokens (strictly neutral R = G = B, flat borderless tonal surfaces, zero strokes/shadows/3D bevels)
+- Dark surface: #141414 canvas, borderless raised #222222 button (hover #2B2B2B on hover-capable devices), #FAFAFA icon, focus-visible 2px outline-white/40 outline-offset-4.
+- Light surface: #EAEAEA canvas, borderless #FFFFFF button (hover #F5F5F5 on hover-capable devices), #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
+- Button geometry: 56×56px rounded-full (active:scale-[0.91], transition-[background-color,color,transform] 260ms cubic-bezier(0.22, 1, 0.36, 1)). Place the focusable button on z-10 above any clipped backdrop layer so its focus-visible outline is never clipped.
 
 2. Continuous Geometric Eclipse SVG Morph + Hover Anticipation (single 24×24 SVG, unique useId() mask)
 - Non-touch desktop hover anticipation (ignore e.pointerType === "touch"):
@@ -31,7 +31,7 @@ export const docs: SpecimenDocs = {
 - Under prefers-reduced-motion: reduce, disable SVG transitions (motion-reduce:!transition-none) and swap baseLight instantaneously.
 
 4. Check
-- Clicking immediately launches the ripple from the button edge on frame 1, rapid multi-clicking produces smooth concentric rings with zero mid-flight shrink, frame drop, or outer-surface flash, desktop hovering gives crisp moon/sun anticipation and restrained disc lift, 8 rays bloom radially with subtle clockwise stagger, and reduced motion swaps instantaneously.`,
+- Clicking immediately launches the ripple from the button edge on frame 1, rapid multi-clicking produces smooth concentric rings with zero mid-flight shrink, frame drop, or outer-surface flash, desktop hovering gives crisp moon/sun anticipation, 8 rays bloom radially with subtle clockwise stagger, and reduced motion swaps instantaneously.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -167,10 +167,10 @@ export function ThemeEclipseToggle({
         setIsPressed(false);
         handleToggle(e);
       }}
-      className={\`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full select-none transition-[background-color,color,box-shadow,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.91] motion-reduce:transition-none \${
+      className={\`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full select-none transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.91] motion-reduce:transition-none \${
         isLight
-          ? "bg-[#FFFFFF] text-[#111111] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.08),0_4px_12px_rgba(0,0,0,0.06)] [@media(hover:hover)]:hover:bg-[#F5F5F5] [@media(hover:hover)]:hover:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.85),0_2px_4px_rgba(0,0,0,0.09),0_6px_14px_rgba(0,0,0,0.07)] active:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_1px_1px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
-          : "bg-[#222222] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),inset_0_0_0_1px_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.45),0_6px_16px_rgba(0,0,0,0.32)] [@media(hover:hover)]:hover:bg-[#2B2B2B] [@media(hover:hover)]:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),inset_0_0_0_1px_rgba(255,255,255,0.09),0_2px_4px_rgba(0,0,0,0.5),0_8px_18px_rgba(0,0,0,0.36)] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_0_0_1px_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+          ? "bg-[#FFFFFF] text-[#111111] [@media(hover:hover)]:hover:bg-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
+          : "bg-[#222222] text-[#FAFAFA] [@media(hover:hover)]:hover:bg-[#2B2B2B] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
       } \${className}\`}
     >
       <svg
