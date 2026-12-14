@@ -93,8 +93,8 @@
     },
     "text-scramble-decode": {
       "component": "TextScrambleDecode.tsx",
-      "componentHash": "4d0bf1ba6444645546005470997bdf8cac95615d07dc4f3f92cdba03f4251715",
-      "docsHash": "e9f9c43e6ab47a529f8c3ab8ad857bfb1aa673d7679141d651d324328dd3583f"
+      "componentHash": "6d56041716633b7467aa7c06a800588670b37e775ee7147369dfbfb1e713a6ac",
+      "docsHash": "48c623d071c248da16656b1be7dc6a76411e067e1579d6c37b864c4aceac35e6"
     },
     "theme-eclipse-toggle": {
       "component": "ThemeEclipseToggle.tsx",

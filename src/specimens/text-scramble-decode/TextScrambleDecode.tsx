@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 const WORDS = ["DESIGN", "MOTION", "DETAIL"] as const;
 const SLOT_COUNT = WORDS[0].length;
 const GLYPH_POOL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+-_";
+
+const SETTLED_COLOR = "#FAFAFA";
+const SCRAMBLE_COLOR = "#7D7D7D";
 
 const LEAD_IN_MS = 160;
 const LOCK_STAGGER_MS = 58;
@@ -28,20 +31,20 @@ export function TextScrambleDecode({
   const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
 
   const [wordIndex, setWordIndex] = useState(0);
+  const [liveWord, setLiveWord] = useState("");
   const activeWord = WORDS[wordIndex];
 
   const charRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const rafRef = useRef(0);
   const isAnimatingRef = useRef(false);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
 
   const paintSettled = useCallback((word: string) => {
     for (let i = 0; i < SLOT_COUNT; i++) {
       const el = charRefs.current[i];
       if (!el) continue;
       el.textContent = word[i] ?? "";
-      el.style.color = "#FAFAFA";
+      el.style.color = SETTLED_COLOR;
       el.style.transform = "translate3d(0px, 0px, 0) scale(1)";
     }
   }, []);
@@ -91,7 +94,7 @@ export function TextScrambleDecode({
               lastSwap[i] = now;
               el.textContent = pickGlyph(targetChar);
             }
-            el.style.color = "#666666";
+            el.style.color = SCRAMBLE_COLOR;
             el.style.transform = "translate3d(0px, 1px, 0) scale(0.985)";
           }
         }
@@ -110,13 +113,26 @@ export function TextScrambleDecode({
     [paintSettled]
   );
 
+  // Initialize settled glyph styles imperatively before first paint so React re-renders never overwrite live rAF color/text
+  useLayoutEffect(() => {
+    if (!isAnimatingRef.current) {
+      paintSettled(WORDS[0]);
+    }
+  }, [paintSettled]);
+
   useEffect(() => {
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+      isAnimatingRef.current = false;
     };
   }, []);
 
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap immediately when enabled
   useEffect(() => {
+    reducedRef.current = reducedMotion;
     if (reducedMotion) {
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
@@ -126,6 +142,10 @@ export function TextScrambleDecode({
       paintSettled(activeWord);
     }
   }, [reducedMotion, activeWord, paintSettled]);
+
+  useEffect(() => {
+    if (!interactive) setLiveWord("");
+  }, [interactive]);
 
   // Autonomous gallery cycle: smoothly decode across words before user interacts
   useEffect(() => {
@@ -138,6 +158,7 @@ export function TextScrambleDecode({
         }
         isAnimatingRef.current = false;
         setWordIndex(0);
+        setLiveWord("");
         paintSettled(WORDS[0]);
       }
       return;
@@ -169,8 +190,10 @@ export function TextScrambleDecode({
     if (!interactive) return;
     stopAutoDemo();
     const nextIdx = (wordIndex + 1) % WORDS.length;
+    const nextWord = WORDS[nextIdx];
     setWordIndex(nextIdx);
-    runDecode(WORDS[nextIdx]);
+    setLiveWord(nextWord);
+    runDecode(nextWord);
   };
 
   return (
@@ -183,8 +206,8 @@ export function TextScrambleDecode({
         aria-label={`${activeWord} — click to decode next word`}
         onPointerEnter={(e) => {
           if (!interactive || e.pointerType === "touch") return;
+          stopAutoDemo();
           if (!isAnimatingRef.current) {
-            stopAutoDemo();
             runDecode(activeWord);
           }
         }}
@@ -192,7 +215,7 @@ export function TextScrambleDecode({
           e.stopPropagation();
           handleAdvance();
         }}
-        className={`inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[clamp(28px,9.2cqi,40px)] leading-none font-medium tracking-[0.06em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+        className={`inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[clamp(28px,9.2cqi,40px)] leading-none font-medium tracking-[0.06em] text-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
           interactive ? "cursor-pointer" : "pointer-events-none"
         }`}
         style={{ fontFamily: "var(--font-mono)" }}
@@ -206,16 +229,17 @@ export function TextScrambleDecode({
               }}
               data-testid={`scramble-char-${idx}`}
               className="inline-block text-center will-change-transform"
-              style={{
-                width: "1ch",
-                color: "#FAFAFA",
-              }}
+              style={{ width: "1ch" }}
             >
               {WORDS[0][idx]}
             </span>
           ))}
         </span>
       </button>
+
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveWord}
+      </span>
     </div>
   );
 }
