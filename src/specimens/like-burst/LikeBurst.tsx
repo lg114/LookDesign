@@ -51,19 +51,37 @@ function RollingChar({
   delayMs: number;
   reducedMotion: boolean;
 }) {
-  const prevRef = useRef({ char, previous: null as string | null, dir, v: 0 });
-  if (prevRef.current.char !== char) {
-    prevRef.current = { char, previous: prevRef.current.char, dir, v: prevRef.current.v + 1 };
+  const [slot, setSlot] = useState<{
+    char: string;
+    previous: string | null;
+    dir: 1 | -1;
+    version: number;
+  }>({ char, previous: null, dir, version: 0 });
+
+  if (slot.char !== char) {
+    setSlot({
+      char,
+      previous: reducedMotion ? null : slot.char,
+      dir,
+      version: reducedMotion ? slot.version : slot.version + 1,
+    });
+  } else if (reducedMotion && slot.previous !== null) {
+    setSlot({
+      char: slot.char,
+      previous: null,
+      dir: slot.dir,
+      version: slot.version,
+    });
   }
-  const s = prevRef.current;
+
   const inRef = useRef<HTMLSpanElement | null>(null);
   const outRef = useRef<HTMLSpanElement | null>(null);
 
   useLayoutEffect(() => {
-    if (s.v === 0 || reducedMotion) return;
+    if (slot.version === 0 || slot.previous === null || reducedMotion) return;
     const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
-    const inStart = s.dir === 1 ? "72%" : "-72%";
-    const outEnd = s.dir === 1 ? "-72%" : "72%";
+    const inStart = slot.dir === 1 ? "72%" : "-72%";
+    const outEnd = slot.dir === 1 ? "-72%" : "72%";
 
     const inAnim = inRef.current?.animate(
       [
@@ -83,7 +101,7 @@ function RollingChar({
       inAnim?.cancel();
       outAnim?.cancel();
     };
-  }, [s.v, s.dir, delayMs, reducedMotion]);
+  }, [slot.version, slot.previous, slot.dir, delayMs, reducedMotion]);
 
   return (
     <span
@@ -94,13 +112,22 @@ function RollingChar({
         WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
       }}
     >
-      {s.previous !== null && !reducedMotion ? (
-        <span key={`o-${s.v}`} ref={outRef} aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none">
-          {s.previous}
+      {slot.previous !== null && !reducedMotion ? (
+        <span
+          key={`o-${slot.version}`}
+          ref={outRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none"
+        >
+          {slot.previous}
         </span>
       ) : null}
-      <span key={`i-${s.v}`} ref={inRef} className="flex h-full w-full items-center justify-center leading-none">
-        {s.char}
+      <span
+        key={`i-${slot.version}`}
+        ref={inRef}
+        className="flex h-full w-full items-center justify-center leading-none"
+      >
+        {slot.char}
       </span>
     </span>
   );
@@ -117,16 +144,11 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
   const [isPressed, setIsPressed] = useState(false);
 
   const likedRef = useRef(false);
-  likedRef.current = liked;
-  const countRef = useRef(INITIAL_COUNT);
-  countRef.current = count;
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
   const nextBurstIdRef = useRef(1);
 
   const heartWrapRef = useRef<HTMLSpanElement | null>(null);
   const fillWrapRef = useRef<HTMLSpanElement | null>(null);
-  const counterWrapRef = useRef<HTMLSpanElement | null>(null);
   const wakeHeartRef = useRef<() => void>(() => {});
   const phys = useRef({
     scale: 1,
@@ -145,6 +167,54 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
       fillWrapRef.current.style.clipPath = `circle(${Math.max(0, fillPct).toFixed(2)}% at 50% 48%)`;
     }
   }, []);
+
+  // Initialize transform & clip-path imperatively before first paint so re-renders never overwrite fill state
+  useLayoutEffect(() => {
+    const p = phys.current;
+    applyHeart(p.scale, p.fillPct);
+  }, [applyHeart]);
+
+  // Sync mirror refs in effects (StrictMode-safe; never mutate refs during render)
+  useEffect(() => {
+    likedRef.current = liked;
+  }, [liked]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      const p = phys.current;
+      p.scale = 1;
+      p.vel = 0;
+      p.fillPct = p.fillFrom = p.fillTo = likedRef.current ? 75 : 0;
+      applyHeart(1, p.fillPct);
+      setBursts([]);
+    }
+  }, [reducedMotion, applyHeart]);
+
+  const clearPress = useCallback(() => {
+    setIsPressed(false);
+  }, []);
+
+  // Reset hover and press cleanly whenever interactivity turns off
+  useEffect(() => {
+    if (!interactive) {
+      setIsHovered(false);
+      setIsPressed(false);
+    }
+  }, [interactive]);
+
+  // Guarantee press state resets if pointer is released or cancelled outside the button (e.g. touch drag-off)
+  useEffect(() => {
+    if (!isPressed) return;
+    window.addEventListener("pointerup", clearPress);
+    window.addEventListener("pointercancel", clearPress);
+    window.addEventListener("blur", clearPress);
+    return () => {
+      window.removeEventListener("pointerup", clearPress);
+      window.removeEventListener("pointercancel", clearPress);
+      window.removeEventListener("blur", clearPress);
+    };
+  }, [isPressed, clearPress]);
 
   useEffect(() => {
     let rafId = 0;
@@ -197,13 +267,10 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
   const setLikedState = useCallback(
     (next: boolean) => {
       if (next === likedRef.current) return;
-      const prevFmt = formatCompactCount(countRef.current, true);
       const nextCount = next ? INITIAL_COUNT + 1 : INITIAL_COUNT;
-      const nextFmt = formatCompactCount(nextCount, true);
       const dir: 1 | -1 = next ? 1 : -1;
 
       likedRef.current = next;
-      countRef.current = nextCount;
       setLiked(next);
       setRollDir(dir);
       setCount(nextCount);
@@ -218,17 +285,6 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
         applyHeart(1, p.fillPct);
         setBursts([]);
         return;
-      }
-
-      if (prevFmt === nextFmt && nextFmt.length > 0) {
-        counterWrapRef.current?.animate(
-          [
-            { transform: "translateY(0px)" },
-            { transform: `translateY(${dir > 0 ? -2.2 : 2.2}px)`, offset: 0.35 },
-            { transform: "translateY(0px)" },
-          ],
-          { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-        );
       }
 
       p.fillFrom = p.fillPct;
@@ -282,6 +338,7 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
   }, []);
 
   const hoverActive = interactive && isHovered;
+  const pressActive = interactive && isPressed;
   const formattedCount = formatCompactCount(count, true);
   const chars = formattedCount ? formattedCount.split("") : [];
   const countWidth = chars.reduce((sum, ch) => sum + charSlotWidth(ch), 0);
@@ -297,10 +354,18 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
         aria-label={`${liked ? "Unlike" : "Like"}, ${exactCountLabel}`}
         title={exactCountLabel}
         onPointerEnter={(e) => { if (interactive && e.pointerType !== "touch") setIsHovered(true); }}
-        onPointerLeave={(e) => { if (e.pointerType !== "touch") { setIsHovered(false); setIsPressed(false); } }}
-        onPointerDown={(e) => { if (interactive) { e.stopPropagation(); setIsPressed(true); } }}
-        onPointerUp={() => setIsPressed(false)}
-        onPointerCancel={() => setIsPressed(false)}
+        onPointerLeave={(e) => {
+          setIsPressed(false);
+          if (e.pointerType !== "touch") setIsHovered(false);
+        }}
+        onPointerDown={(e) => {
+          if (!interactive || (e.pointerType === "mouse" && e.button !== 0)) return;
+          e.stopPropagation();
+          setIsPressed(true);
+        }}
+        onPointerUp={clearPress}
+        onPointerCancel={clearPress}
+        onBlur={clearPress}
         onClick={(e) => {
           if (!interactive) return;
           e.stopPropagation();
@@ -321,7 +386,7 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
               liked ? "text-[#FB5B7E]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
             }`}
             style={{
-              transform: isPressed
+              transform: pressActive
                 ? "scale(0.9)"
                 : hoverActive
                   ? liked ? "scale(1.07)" : "scale(1.07) rotate(-4deg)"
@@ -337,8 +402,7 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
               />
               <span
                 ref={fillWrapRef}
-                className="pointer-events-none absolute inset-0 inline-flex items-center justify-center"
-                style={{ clipPath: "circle(0% at 50% 48%)" }}
+                className="pointer-events-none absolute inset-0 inline-flex items-center justify-center [clip-path:circle(0%_at_50%_48%)]"
               >
                 <Heart className="h-full w-full text-[#FB5B7E]" fill="currentColor" strokeWidth={1.5} />
               </span>
@@ -347,7 +411,6 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
         </span>
 
         <span
-          ref={counterWrapRef}
           data-testid="like-burst-count"
           aria-hidden="true"
           className={`inline-flex items-center justify-center overflow-hidden text-[14.5px] font-medium leading-none tracking-[-0.015em] tabular-nums transition-[width,margin,opacity,color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${

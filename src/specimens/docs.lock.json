@@ -38,8 +38,8 @@
     },
     "like-burst": {
       "component": "LikeBurst.tsx",
-      "componentHash": "5d89b268e954f93fa8b69f71bca1a76b2d3dda5f0a8dbd61ccd769469928de8b",
-      "docsHash": "2ad00bb67887e3c71762e7eab098e7a5ff629658b64d1ee3aa93982f0d9ea0c3"
+      "componentHash": "9e1069f3f6b4c95b41672d5a5e7ccc1c73b6a4e391e94d2c770111f993a5a11a",
+      "docsHash": "38338cfb7d6203e316d1ac9a2c436242d7f54b0957a4b03eecf1916672996f7d"
     },
     "liquid-pull-refresh": {
       "component": "LiquidPullRefresh.tsx",

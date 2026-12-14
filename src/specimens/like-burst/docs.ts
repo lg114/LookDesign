@@ -16,8 +16,8 @@ export const docs: SpecimenDocs = {
 2. Heart Spring Pop, Core-Outward Fill & Delicate 6-Fold Starburst
 - Anchor a 116×116 pointer-events-none SVG overlay strictly to the center of the 22×22 heart wrapper (never the whole pill) so the ring and sparks radiate cleanly around the heart without overlapping the count text.
 - Heart physics (demand-driven rAF):
-  - On Like: underdamped spring (stiffness = 500, dampingRatio = 0.50, initial scale = 0.74, vel = +14.2) while expanding the <clipPath> circle radius at (12, 11.6) from 0 → 14.5 over 200ms (easeOutExpo) and fading the base outline opacity cleanly to 0 so the filled heart cleft stays razor-sharp.
-  - On Unlike: restrained dip (scale = 0.88, vel = +2.0, dampingRatio = 0.82) while shrinking clip radius 14.5 → 0 over 150ms with zero burst particles.
+  - On Like: underdamped spring (stiffness = 500, dampingRatio = 0.50, initial scale = 0.74, vel = +14.2) while expanding CSS clip-path: circle(0% → 75% at 50% 48%) on the filled Heart overlay over 200ms (easeOutExpo) — initialized in useLayoutEffect and driven imperatively via rAF (never via a JSX inline style={{ clipPath }} prop so React re-renders cannot overwrite the fill state) — and fading the base outline opacity cleanly to 0 so the filled heart cleft stays razor-sharp.
+  - On Unlike: restrained dip (scale = 0.88, vel = +2.0, dampingRatio = 0.82) while shrinking clip-path from 75% → 0% over 150ms (easeOutCubic) with zero burst particles.
 - Overlapping 6-fold starburst (up to 4 concurrent bursts, subtle per-click rotationOffset = ((id * 37) % 36) - 18):
   - Featherlight shockwave ring (0..340ms): r 9 → 26 (easeOutCubic), strokeWidth tapering 2.2px → 0px (1 - easeOutQuad).
   - 6 chasing spark lines (0..480ms, strokeWidth 1.4/1.15 → 0.3px, r 13 → 34/30): leading tip eases via easeOutExpo while tail chases via easeOutCubic after an 18% offset so streaks elongate cleanly then pinch to 0.
@@ -30,12 +30,13 @@ export const docs: SpecimenDocs = {
   - 1,000..99,999: truncate downward to tenths (Math.floor(n / 100) / 10) omitting ".0" ("1K", "1.2K", "12.4K")—never rounds up prematurely (1,299 stays "1.2K", 1,300 flips to "1.3K").
   - 100,000..999,999: Math.floor(n / 1000) + "K" ("124K", "999K")
   - >= 1,000,000: same downward truncation with "M" ("1M", "1.2M", "120M").
-- Rolling character slots: animate changed characters vertically via Web Animations API (translateY ±72%, 220ms cubic-bezier(0.22, 1, 0.36, 1), 20ms right-to-left stagger, fill backwards/forwards) with optical per-character widths (digit 8.8px, "." 4.5px, "K" 9.6px, "M" 12.5px) so pill width eases smoothly across transitions like 999 → 1K.
+- Rolling character slots: track character transitions with state (no render-phase ref mutations, safe under React 19 StrictMode) and animate changed characters vertically via Web Animations API (translateY ±72%, 220ms cubic-bezier(0.22, 1, 0.36, 1), 20ms right-to-left stagger, fill backwards/forwards) with optical per-character widths (digit 8.8px, "." 4.5px, "K" 9.6px, "M" 12.5px) so pill width eases smoothly across transitions like 999 → 1K.
 - Unchanged-threshold micro-nudge: when clicking +1/-1 keeps the same abbreviated string (e.g. 1,248 → 1,249 both "1.2K"), gently nudge the counter wrapper translateY(±2.2px → 0) over 240ms to confirm the click visually; always expose the exact comma-formatted count in aria-label and title.
+- Pointer & touch press hygiene: clear pressed state on pointerleave (including touch drag-off), pointerup, pointercancel, blur, and window-level pointerup/pointercancel/blur fallback while pressed so touch or outside releases never leave the heart stuck depressed.
 - Under prefers-reduced-motion: reduce, disable burst, spring overshoot, rolling blur, and micro-nudge while updating liked state and count immediately.
 
 4. Check
-- Pill remains crisp neutral #222222 in both states; clicking 999 → 1K fires the delicate 6-fold burst centered on the heart while rolling 999 into 1K and smoothly narrowing the pill; clicking 1,248 → 1,249 triggers the micro-nudge on "1.2K" with exact count in aria-label/title; count 0 collapses cleanly into a 46×46 circle.`,
+- Pill remains crisp neutral #222222 in both states with zero borders or shadows; clicking 999 → 1K fires the delicate 6-fold burst centered on the heart while rolling 999 into 1K and smoothly narrowing the pill; pressing and dragging off (mouse or touch) never sticks pressed state; re-rendering mid-fill or while liked never resets clip-path; clicking 1,248 → 1,249 triggers the micro-nudge on "1.2K" with exact count in aria-label/title; count 0 collapses cleanly into a 46×46 circle.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -111,20 +112,26 @@ function RollingChar({
   dir: 1 | -1;
   delayMs: number;
 }) {
-  const prevRef = useRef({ char, previous: null as string | null, dir, v: 0 });
-  if (prevRef.current.char !== char) {
-    prevRef.current = { char, previous: prevRef.current.char, dir, v: prevRef.current.v + 1 };
+  const [slot, setSlot] = useState<{
+    char: string;
+    previous: string | null;
+    dir: 1 | -1;
+    version: number;
+  }>({ char, previous: null, dir, version: 0 });
+
+  if (slot.char !== char) {
+    setSlot({ char, previous: slot.char, dir, version: slot.version + 1 });
   }
-  const s = prevRef.current;
+
   const inRef = useRef<HTMLSpanElement | null>(null);
   const outRef = useRef<HTMLSpanElement | null>(null);
 
   useLayoutEffect(() => {
-    if (s.v === 0) return;
+    if (slot.version === 0 || slot.previous === null) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
-    const inStart = s.dir === 1 ? "72%" : "-72%";
-    const outEnd = s.dir === 1 ? "-72%" : "72%";
+    const inStart = slot.dir === 1 ? "72%" : "-72%";
+    const outEnd = slot.dir === 1 ? "-72%" : "72%";
 
     const inAnim = inRef.current?.animate(
       [
@@ -144,7 +151,7 @@ function RollingChar({
       inAnim?.cancel();
       outAnim?.cancel();
     };
-  }, [s.v, s.dir, delayMs]);
+  }, [slot.version, slot.previous, slot.dir, delayMs]);
 
   return (
     <span
@@ -155,22 +162,22 @@ function RollingChar({
         WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
       }}
     >
-      {s.previous !== null ? (
+      {slot.previous !== null ? (
         <span
-          key={\`o-\${s.v}\`}
+          key={\`o-\${slot.version}\`}
           ref={outRef}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none motion-reduce:hidden"
         >
-          {s.previous}
+          {slot.previous}
         </span>
       ) : null}
       <span
-        key={\`i-\${s.v}\`}
+        key={\`i-\${slot.version}\`}
         ref={inRef}
         className="flex h-full w-full items-center justify-center leading-none"
       >
-        {s.char}
+        {slot.char}
       </span>
     </span>
   );
@@ -195,19 +202,26 @@ export function LikeBurst({
 }: LikeBurstProps) {
   const [internalLiked, setInternalLiked] = useState(defaultLiked);
   const [internalCount, setInternalCount] = useState(defaultCount);
-  const [rollDir, setRollDir] = useState<1 | -1>(1);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
   const [isHovered, setIsHovered] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
 
   const liked = controlledLiked !== undefined ? controlledLiked : internalLiked;
   const count = controlledCount !== undefined ? controlledCount : internalCount;
-  const initialFillPctRef = useRef(liked ? 75 : 0);
+  const initialFillPct = liked ? 75 : 0;
+
+  const [rollState, setRollState] = useState<{ count: number; dir: 1 | -1 }>({
+    count,
+    dir: 1,
+  });
+  if (rollState.count !== count) {
+    setRollState({ count, dir: count >= rollState.count ? 1 : -1 });
+  }
+  const rollDir = rollState.dir;
 
   const prevStateRef = useRef({ liked, count });
   const nextBurstIdRef = useRef(1);
   const burstsRef = useRef<BurstInstance[]>([]);
-  burstsRef.current = bursts;
 
   const heartWrapRef = useRef<HTMLSpanElement | null>(null);
   const fillWrapRef = useRef<HTMLSpanElement | null>(null);
@@ -219,9 +233,9 @@ export function LikeBurst({
     scale: 1,
     vel: 0,
     damp: HEART_DAMP_LIKE,
-    fillPct: initialFillPctRef.current,
-    fillFrom: initialFillPctRef.current,
-    fillTo: initialFillPctRef.current,
+    fillPct: initialFillPct,
+    fillFrom: initialFillPct,
+    fillTo: initialFillPct,
     fillStartTs: 0,
     fillDur: FILL_LIKE_MS,
   });
@@ -238,6 +252,31 @@ export function LikeBurst({
       fillWrapRef.current.style.clipPath = \`circle(\${Math.max(0, fillPct).toFixed(2)}% at 50% 48%)\`;
     }
   }, []);
+
+  useLayoutEffect(() => {
+    const p = heartPhys.current;
+    applyHeartVisuals(p.scale, p.fillPct);
+  }, [applyHeartVisuals]);
+
+  useEffect(() => {
+    burstsRef.current = bursts;
+  }, [bursts]);
+
+  const clearPress = useCallback(() => {
+    setIsPressed(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isPressed) return;
+    window.addEventListener("pointerup", clearPress);
+    window.addEventListener("pointercancel", clearPress);
+    window.addEventListener("blur", clearPress);
+    return () => {
+      window.removeEventListener("pointerup", clearPress);
+      window.removeEventListener("pointercancel", clearPress);
+      window.removeEventListener("blur", clearPress);
+    };
+  }, [isPressed, clearPress]);
 
   useEffect(() => {
     let rafId = 0;
@@ -303,7 +342,6 @@ export function LikeBurst({
     const dir: 1 | -1 = count >= prev.count ? 1 : -1;
     const likedChanged = prev.liked !== liked;
     prevStateRef.current = { liked, count };
-    setRollDir(dir);
 
     const p = heartPhys.current;
     const now = performance.now();
@@ -516,14 +554,16 @@ export function LikeBurst({
         if (e.pointerType !== "touch") setIsHovered(true);
       }}
       onPointerLeave={(e) => {
-        if (e.pointerType !== "touch") {
-          setIsHovered(false);
-          setIsPressed(false);
-        }
+        setIsPressed(false);
+        if (e.pointerType !== "touch") setIsHovered(false);
       }}
-      onPointerDown={() => setIsPressed(true)}
-      onPointerUp={() => setIsPressed(false)}
-      onPointerCancel={() => setIsPressed(false)}
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        setIsPressed(true);
+      }}
+      onPointerUp={clearPress}
+      onPointerCancel={clearPress}
+      onBlur={clearPress}
       onClick={() => {
         setIsPressed(false);
         handleToggle();
@@ -614,8 +654,9 @@ export function LikeBurst({
             />
             <span
               ref={fillWrapRef}
-              className="pointer-events-none absolute inset-0 inline-flex items-center justify-center"
-              style={{ clipPath: \`circle(\${initialFillPctRef.current}% at 50% 48%)\` }}
+              className={\`pointer-events-none absolute inset-0 inline-flex items-center justify-center \${
+                liked ? "[clip-path:circle(75%_at_50%_48%)]" : "[clip-path:circle(0%_at_50%_48%)]"
+              }\`}
             >
               <Heart className="h-full w-full text-[#FB5B7E]" fill="currentColor" strokeWidth={1.5} />
             </span>
