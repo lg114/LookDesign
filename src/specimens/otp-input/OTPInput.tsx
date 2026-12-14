@@ -219,6 +219,17 @@ export function OTPInput({
     };
   }, [runAutoDemo, userTookControl, clearAllTimers, playPreviewClip]);
 
+  const yieldDemoForInput = useCallback(() => {
+    stopAutoDemo();
+    clearAllTimers();
+    if (previewValue !== null) {
+      shakePhys.current = { x: 0, vx: 0 };
+      if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+      setPreviewValue(null);
+      setStatus("idle");
+    }
+  }, [stopAutoDemo, clearAllTimers, previewValue]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!interactive) return;
     stopAutoDemo();
@@ -344,16 +355,11 @@ export function OTPInput({
             onClick={(e) => {
               if (!interactive) return;
               e.stopPropagation();
-              stopAutoDemo();
-              if (userValue === "" && previewValue === null && status === "idle") {
-                const code = previewCycleRef.current % 2 === 0 ? DEMO_ERROR_CODE : VALID_CODE;
-                previewCycleRef.current += 1;
-                playPreviewClip(code, 140);
-              }
+              yieldDemoForInput();
             }}
             onFocus={(e) => {
               if (!interactive) return;
-              stopAutoDemo();
+              yieldDemoForInput();
               setFocused(true);
               // currentTarget is nulled once the handler returns, so hold on to the element itself
               const input = e.currentTarget;

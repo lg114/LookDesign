@@ -596,7 +596,7 @@ export function ViewModeMorph({
           </div>
 
           <div
-            role="tablist"
+            role="group"
             aria-label="View layout"
             data-testid="view-mode-switcher"
             className="relative flex items-center rounded-[9px] bg-[#191919] p-[3px]"
@@ -619,11 +619,11 @@ export function ViewModeMorph({
                     modeBtnRefs.current[idx] = el;
                   }}
                   type="button"
-                  role="tab"
                   data-testid={`view-mode-${m.id}`}
                   aria-label={`${m.label} view`}
-                  aria-selected={isActive}
-                  tabIndex={interactive ? (isActive ? 0 : -1) : -1}
+                  aria-pressed={isActive}
+                  disabled={!interactive}
+                  tabIndex={interactive ? 0 : -1}
                   onClick={(e) => {
                     if (!interactive) return;
                     e.stopPropagation();
@@ -646,7 +646,7 @@ export function ViewModeMorph({
                   className={`relative z-10 flex h-[22px] w-[26px] items-center justify-center rounded-[6px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
                     interactive ? "cursor-pointer" : "pointer-events-none"
                   }`}
-                  style={{ color: isActive ? "#F2F2F2" : "#6E6E6E" }}
+                  style={{ color: isActive ? "#F2F2F2" : "#888888" }}
                 >
                   <Icon className="h-[12px] w-[12px]" strokeWidth={1.9} aria-hidden="true" />
                 </button>
@@ -767,7 +767,7 @@ export function ViewModeMorph({
                   >
                     {item.title}
                   </span>
-                  <span className="mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] text-[#7A7A7A]">
+                  <span className="mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] text-[#9A9A9A]">
                     {item.subtitle}
                   </span>
                 </div>
@@ -779,7 +779,7 @@ export function ViewModeMorph({
                   }}
                   aria-hidden="true"
                   className="pointer-events-none absolute top-0 right-0 text-[10.5px] leading-none font-medium tracking-[-0.01em] tabular-nums transition-colors duration-200"
-                  style={{ color: isFocused ? "#B5B5B5" : "#727272" }}
+                  style={{ color: isFocused ? "#B5B5B5" : "#949494" }}
                 >
                   {item.metric}
                 </span>
@@ -794,11 +794,11 @@ export function ViewModeMorph({
                 >
                   <div className="h-px w-full bg-white/[0.06]" />
                   <div className="flex items-center justify-between text-[10px] leading-none">
-                    <span className="text-[#727272]">{item.specLabel}</span>
+                    <span className="text-[#9A9A9A]">{item.specLabel}</span>
                     <span className="font-medium text-[#C8C8C8]">{item.specValue}</span>
                   </div>
                   <div className="flex items-center justify-between text-[10px] leading-none">
-                    <span className="text-[#727272]">{item.specSubLabel}</span>
+                    <span className="text-[#9A9A9A]">{item.specSubLabel}</span>
                     <span className="font-medium tabular-nums text-[#C8C8C8]">
                       {item.specSubValue}
                     </span>

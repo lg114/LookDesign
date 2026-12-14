@@ -180,7 +180,7 @@ export function DynamicBentoGrid({
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
       <div
         ref={gridRef}
-        role="tablist"
+        role="radiogroup"
         aria-label="Dynamic bento grid"
         data-testid="dynamic-bento-grid"
         data-active-index={activeIndex}
@@ -205,10 +205,11 @@ export function DynamicBentoGrid({
                 cellBtnRefs.current[idx] = el;
               }}
               type="button"
-              role="tab"
+              role="radio"
               data-testid={`bento-cell-${cell.id}`}
-              aria-selected={isActive}
+              aria-checked={isActive}
               aria-label={`${cell.index} ${cell.label} ${cell.metric}`}
+              disabled={!interactive}
               tabIndex={interactive ? (isActive ? 0 : -1) : -1}
               onPointerEnter={(e) => {
                 if (interactive && e.pointerType !== "touch") setHoveredIndex(idx);
@@ -242,7 +243,7 @@ export function DynamicBentoGrid({
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-3.5 left-3.5 text-[11px] leading-none font-medium tabular-nums transition-colors duration-200"
-                style={{ color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#666666" }}
+                style={{ color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#8E8E8E" }}
               >
                 {cell.index}
               </span>
@@ -250,7 +251,7 @@ export function DynamicBentoGrid({
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-3.5 right-3.5 transition-colors duration-200"
-                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#787878" : "#4E4E4E" }}
+                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#8E8E8E" : "#7A7A7A" }}
               >
                 <Icon className="h-[13px] w-[13px]" strokeWidth={1.8} aria-hidden="true" />
               </span>
@@ -270,7 +271,7 @@ export function DynamicBentoGrid({
                 <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums">
                   {cell.metric}
                 </div>
-                <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#8E8E8E]">
+                <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#949494]">
                   {cell.label}
                 </div>
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { capturePointer, clamp, releasePointer, springDamp, stepDt } from "@/lib/motion";
@@ -22,7 +22,7 @@ const SLIDES: readonly SlideItem[] = [
 const INITIAL_INDEX = 1; // Opens on "Paris" (2nd dot active)
 const DOT_IDLE_W = 7;
 const DOT_ACTIVE_W = 22;
-const DOT_IDLE_LUM = 72;    // #484848
+const DOT_IDLE_LUM = 104;   // #686868
 const DOT_ACTIVE_LUM = 250; // #FAFAFA
 
 // Silky iOS-style spring: crisp takeoff, zero overshoot wobble, velvety settle
@@ -34,6 +34,7 @@ export function ProgressPagination({
   playing = false,
 }: SpecimenComponentProps) {
   const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  const baseId = useId();
 
   const [activeIndex, setActiveIndex] = useState(INITIAL_INDEX);
   const [isDragging, setIsDragging] = useState(false);
@@ -357,9 +358,14 @@ export function ProgressPagination({
             className="flex h-full w-full will-change-transform"
             style={{ transform: `translate3d(-${INITIAL_INDEX * 100}%, 0, 0)` }}
           >
-            {SLIDES.map((slide) => (
+            {SLIDES.map((slide, i) => (
               <div
                 key={slide.id}
+                id={`${baseId}-panel-${slide.id}`}
+                role="tabpanel"
+                aria-roledescription="slide"
+                aria-labelledby={`${baseId}-tab-${slide.id}`}
+                aria-hidden={i !== activeIndex ? true : undefined}
                 data-testid={`carousel-slide-${slide.id}`}
                 className="relative h-full w-full shrink-0 overflow-hidden"
               >
@@ -405,9 +411,11 @@ export function ProgressPagination({
                   dotBtnRefs.current[i] = el;
                 }}
                 type="button"
+                id={`${baseId}-tab-${slide.id}`}
                 role="tab"
                 data-testid={`pagination-dot-${i}`}
                 aria-selected={isSelected}
+                aria-controls={`${baseId}-panel-${slide.id}`}
                 aria-label={`Go to ${slide.label} (slide ${i + 1} of ${SLIDES.length})`}
                 tabIndex={interactive ? (isSelected ? 0 : -1) : -1}
                 disabled={!interactive}
@@ -443,7 +451,7 @@ export function ProgressPagination({
                   className="block h-[7px] rounded-full will-change-[width]"
                   style={{
                     width: `${isInitial ? DOT_ACTIVE_W : DOT_IDLE_W}px`,
-                    backgroundColor: isInitial ? "#FAFAFA" : "#484848",
+                    backgroundColor: isInitial ? "#FAFAFA" : "#686868",
                   }}
                 />
               </button>

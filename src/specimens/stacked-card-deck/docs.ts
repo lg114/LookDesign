@@ -15,7 +15,7 @@ export const docs: SpecimenDocs = {
   - Collapsed desktop hover breath (non-touch only): gently fans Y offsets to -11px / +4px / +18px as subtle click anticipation.
   - Expanded: all 3 cards equalize to #242424 (desktop hover #2B2B2B), Y offset -63px / 0px / +63px (crisp 9px gap between 54px cards), scale 1.00.
 - Clean occluded content fade: fade the entire interior content wrapper opacity to 0 for tucked non-front cards (expanded || rank === 0 ? 1 : 0 over 180ms) so multi-line titles, subtitles, or icons never peek beneath the front card's bottom edge.
-- Optional structured slots inside each card: optional 28×28 rounded-[8px] bg-white/[0.06] leading icon badge, single-line title (12.5px font-medium text-[#FAFAFA]), optional truncated 1-line subtitle (11px text-[#888888]), and optional right-aligned meta/index (10.5px tabular-nums text-[#707070]).
+- Optional structured slots inside each card: optional 28×28 rounded-[8px] bg-white/[0.06] leading icon badge, single-line title (12.5px font-medium text-[#FAFAFA]), optional truncated 1-line subtitle (11px text-[#A0A0A0]), and optional right-aligned meta/index (10.5px tabular-nums text-[#9E9E9E]).
 
 2. Staggered Per-Card 2nd-Order Spring Engine & Zero-Flash Front Promotion
 - Track each card's (y, yVel, scale, scaleVel) in a single demand-driven requestAnimationFrame loop (dt clamped <= 0.032s). Keep React's inline style.transform constant after initial SSR render so re-renders never overwrite live rAF transforms.
@@ -304,13 +304,13 @@ export function StackedCardDeck({
                     {card.label}
                   </span>
                   {card.meta ? (
-                    <span className="shrink-0 text-[10.5px] leading-none text-[#707070] tabular-nums">
+                    <span className="shrink-0 text-[10.5px] leading-none text-[#9E9E9E] tabular-nums">
                       {card.meta}
                     </span>
                   ) : null}
                 </div>
                 {card.subtitle ? (
-                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#888888]">
+                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#A0A0A0]">
                     {card.subtitle}
                   </p>
                 ) : null}

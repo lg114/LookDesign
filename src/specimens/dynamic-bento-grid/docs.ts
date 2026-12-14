@@ -10,7 +10,7 @@ export const docs: SpecimenDocs = {
 1. Visual & Spatial Tokens (pure borderless tonal hierarchy, zero strokes/shadows)
 - Outer grid: grid h-[196px] w-[252px] max-w-full gap-[8px], zero 1px borders or shadows.
 - Cells: relative min-h-0 min-w-0 overflow-hidden rounded-[14px], #282828 active, #222222 desktop non-touch hover, #1C1C1C idle.
-- Corner header: index ("01"–"04") at top-3.5 left-3.5 (11px font-medium tabular-nums, #A3A3A3 active / #9A9A9A hover / #666666 idle) paired with optional 13px micro icon at top-3.5 right-3.5 (#9A9A9A active / #4E4E4E idle).
+- Corner header: index ("01"–"04") at top-3.5 left-3.5 (11px font-medium tabular-nums, #A3A3A3 active / #9A9A9A hover / #8E8E8E idle) paired with optional 13px micro icon at top-3.5 right-3.5 (#9A9A9A active / #8E8E8E hover / #7A7A7A idle).
 - Expanded primary slot & anti-reflow guard: wrap primary metric/label content in a fixed-width container (e.g. w-[130px] at bottom-3.5 left-3.5) fading in after opening (210ms delay 75ms) and exiting fast (95ms, 0ms delay) before the quadrant compresses.
 
 2. Synchronized 2D Fractional Track Spring Engine (Zero Outer Wobble)
@@ -19,7 +19,7 @@ export const docs: SpecimenDocs = {
 - Snap instantaneously under prefers-reduced-motion: reduce.
 
 3. Accessibility & 2D Keyboard Navigation
-- WAI-ARIA Tabs pattern with 2D arrow support (ArrowLeft/ArrowRight toggle column, ArrowUp/ArrowDown toggle row, Home/End jump to first/last).
+- WAI-ARIA Radio Group pattern (role="radiogroup" + role="radio" with aria-checked and roving tabIndex) with 2D arrow support (ArrowLeft/ArrowRight toggle column, ArrowUp/ArrowDown toggle row, Home/End jump to first/last).
 
 4. Check
 - Clicking any quadrant smoothly springs both dividing seams at once without jittering the outer box; desktop hover subtly breathes the hovered quadrant; expanded metric/label content fades cleanly without line-wrap reflow or clipping.`,
@@ -186,7 +186,7 @@ export function DynamicBentoGrid({
   return (
     <div
       ref={gridRef}
-      role="tablist"
+      role="radiogroup"
       aria-label={ariaLabel}
       onPointerLeave={(e) => {
         if (e.pointerType !== "touch") setHoveredIndex(null);
@@ -210,8 +210,8 @@ export function DynamicBentoGrid({
               cellBtnRefs.current[idx] = el;
             }}
             type="button"
-            role="tab"
-            aria-selected={isActive}
+            role="radio"
+            aria-checked={isActive}
             aria-label={cell.metric ? \`\${cell.index} \${cell.label} \${cell.metric}\` : \`\${cell.index} \${cell.label}\`}
             tabIndex={isActive ? 0 : -1}
             onPointerEnter={(e) => {
@@ -237,7 +237,7 @@ export function DynamicBentoGrid({
             <span
               aria-hidden="true"
               className="pointer-events-none absolute top-3.5 left-3.5 text-[11px] leading-none font-medium tabular-nums transition-colors duration-200"
-              style={{ color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#666666" }}
+              style={{ color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#8E8E8E" }}
             >
               {cell.index}
             </span>
@@ -246,7 +246,7 @@ export function DynamicBentoGrid({
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-3.5 right-3.5 transition-colors duration-200"
-                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#787878" : "#4E4E4E" }}
+                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#8E8E8E" : "#7A7A7A" }}
               >
                 {cell.icon}
               </span>
@@ -268,7 +268,7 @@ export function DynamicBentoGrid({
                   <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums">
                     {cell.metric}
                   </div>
-                  <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#8E8E8E]">
+                  <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#949494]">
                     {cell.label}
                   </div>
                 </>

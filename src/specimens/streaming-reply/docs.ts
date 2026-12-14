@@ -22,7 +22,7 @@ export const docs: SpecimenDocs = {
   - On stream completion, transition width, margin, opacity, and scale down to \`0\` cleanly over \`200ms\` so the finished paragraph never shifts or wraps onto a trailing empty line.
 
 2. Accessibility & Reduced Motion
-- Set \`aria-live="polite"\` and \`aria-busy={isStreaming}\` on the streaming text container.
+- Set \`aria-live="polite"\` and \`aria-busy={isStreaming}\` on the streaming text container, and keep any Replay/Regenerate control as a separate sibling \`<button type="button">\` rather than wrapping the conversation inside a button.
 - Under \`prefers-reduced-motion: reduce\`, disable word dissolve, cursor pulse, and exit transitions, revealing simulated text immediately without delay.
 
 3. Check

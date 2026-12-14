@@ -18,7 +18,7 @@ export const docs: SpecimenDocs = {
 2. 2nd-Order Spring Physics, Pointer Flick & Accessibility
 - Drive pos inside a demand-driven rAF loop (stiffness 250, dampingRatio 0.78, dt clamped <= 32ms; stops cleanly when settled).
 - Support thresholded pointer drag (> 5px before capture so normal clicks never get swallowed): map horizontal pointer delta to index units with 0.28x edge rubber-banding beyond ends, track filtered velocity, and project flick snap target round(pos + vel * 0.14). Clicking a flanking card focuses it directly; clicking the centered card advances sequentially.
-- Use role="tablist" + role="tab" cards with roving tabIndex (only active card tabbable) and ArrowLeft / ArrowRight / Home / End keyboard support. Under prefers-reduced-motion: reduce, jump pos directly without oscillation.
+- Use role="radiogroup" + role="radio" cards with aria-checked, roving tabIndex (only active card tabbable), and ArrowLeft / ArrowRight / ArrowUp / ArrowDown / Home / End keyboard support. Under prefers-reduced-motion: reduce, jump pos directly without oscillation.
 
 3. Check
 - Clicking or dragging any flanking card smoothly glides it forward in Z-index and luminance to center scale 1.0 while adjacent cards step down to 0.82 behind it with zero overlap jank or edge clipping.`,
@@ -269,7 +269,7 @@ export function DepthFocusRail({
 
   return (
     <div
-      role="tablist"
+      role="radiogroup"
       aria-label="Depth focus rail"
       onPointerDown={(e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -335,8 +335,8 @@ export function DepthFocusRail({
               cardRefs.current[idx] = el;
             }}
             type="button"
-            role="tab"
-            aria-selected={isActive}
+            role="radio"
+            aria-checked={isActive}
             tabIndex={isActive ? 0 : -1}
             onClick={() => {
               if (didDragRef.current) return;
@@ -345,8 +345,8 @@ export function DepthFocusRail({
             }}
             onKeyDown={(e) => {
               let next: number | null = null;
-              if (e.key === "ArrowRight") next = Math.min(maxIndex, activeIndexRef.current + 1);
-              else if (e.key === "ArrowLeft") next = Math.max(0, activeIndexRef.current - 1);
+              if (e.key === "ArrowRight" || e.key === "ArrowDown") next = Math.min(maxIndex, activeIndexRef.current + 1);
+              else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = Math.max(0, activeIndexRef.current - 1);
               else if (e.key === "Home") next = 0;
               else if (e.key === "End") next = maxIndex;
               if (next !== null) {
@@ -375,7 +375,7 @@ export function DepthFocusRail({
               {item.meta ? (
                 <span
                   className="text-[10.5px] leading-none font-medium tabular-nums transition-colors duration-200"
-                  style={{ color: isActive ? "#A0A0A0" : "#666666" }}
+                  style={{ color: isActive ? "#A0A0A0" : "#909090" }}
                 >
                   {item.meta}
                 </span>
@@ -392,7 +392,7 @@ export function DepthFocusRail({
               {item.subtitle ? (
                 <span
                   className="truncate text-[11px] leading-[1.25] transition-colors duration-200"
-                  style={{ color: isActive ? "#8F8F8F" : "#666666" }}
+                  style={{ color: isActive ? "#9A9A9A" : "#909090" }}
                 >
                   {item.subtitle}
                 </span>

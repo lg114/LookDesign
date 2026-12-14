@@ -14,7 +14,7 @@ export const docs: SpecimenDocs = {
   - Active panel: #282828 (weight 156)
   - Inactive panel idle: #1C1C1C (weight 46)
   - Inactive panel desktop non-touch hover: #222222 with a subtle +7px anticipation breath (weight 53 while active yields to 149).
-- Zero-shift optical index anchor: place each panel's index ("01", "02", "03") at absolute top-4 left-4 (16px inset, 11.5px font-medium tabular-nums, #A3A3A3 active / #9A9A9A hover / #666666 idle). Because (46px - 14px) / 2 = 16px, the index sits optically centered inside the collapsed strip and stays completely stationary when the panel expands.
+- Zero-shift optical index anchor: place each panel's index ("01", "02", "03") at absolute top-4 left-4 (16px inset, 11.5px font-medium tabular-nums, #A3A3A3 active / #9A9A9A hover / #8E8E8E idle). Because (46px - 14px) / 2 = 16px, the index sits optically centered inside the collapsed strip and stays completely stationary when the panel expands.
 - Choreographed content reveal & anti-reflow guard: wrap expanded content inside a fixed-width container matching the active width minus insets (e.g. w-[124px] at bottom-4 left-4) plus optional top-4 right-4 micro icon so text never wraps or shifts while collapsing:
   - Entering active: opacity 0 → 1 (220ms delay 85ms) & translateY 6px → 0 (280ms delay 65ms, cubic-bezier(0.22, 1, 0.36, 1)).
   - Exiting inactive: fast fade-out (100ms opacity, 140ms transform, 0ms delay) so content disappears cleanly before the strip narrows.
@@ -25,7 +25,7 @@ export const docs: SpecimenDocs = {
 - Keep React's initial inline flexGrow constant after mount so re-renders never overwrite live rAF values; sleep the rAF loop when settled and snap instantaneously under prefers-reduced-motion: reduce.
 
 3. Accessibility & Keyboard Navigation
-- WAI-ARIA Tabs pattern: role="tablist" container, role="tab" panels with aria-selected, roving tabIndex (0 on active, -1 on inactive), and ArrowLeft / ArrowRight (wrapping), Home, End keyboard navigation.
+- WAI-ARIA Radio Group pattern (since expanded details live inline inside each panel rather than in separate tabpanel containers): role="radiogroup" container, role="radio" buttons with aria-checked, roving tabIndex (0 on active, -1 on inactive), and ArrowLeft / ArrowRight / ArrowUp / ArrowDown (wrapping), Home, End keyboard navigation.
 
 4. Check
 - Clicking any collapsed strip smoothly springs it open while the others compress cleanly without wobbling the outer edges; desktop hovering an inactive strip gently breathes it +7px wider; index numbers never jump horizontally; expanded copy fades out cleanly without reflow before narrowing; Arrow/Home/End keys work seamlessly.`,
@@ -196,7 +196,7 @@ export function AccordionSplitDeck<T extends string = string>({
 
   return (
     <div
-      role="tablist"
+      role="radiogroup"
       aria-label={ariaLabel}
       onPointerLeave={(e) => {
         if (e.pointerType !== "touch") setHoveredIndex(null);
@@ -214,19 +214,19 @@ export function AccordionSplitDeck<T extends string = string>({
               panelRefs.current[index] = el;
             }}
             type="button"
-            role="tab"
-            aria-selected={isActive}
-            aria-label={\`\${panel.index} \${panel.label}\`}
+            role="radio"
+            aria-checked={isActive}
+            aria-label={panel.description ? \`\${panel.index} \${panel.label} — \${panel.description}\` : \`\${panel.index} \${panel.label}\`}
             tabIndex={isActive ? 0 : -1}
             onPointerEnter={(e) => {
               if (e.pointerType !== "touch") setHoveredIndex(index);
             }}
             onClick={() => selectIndex(index)}
             onKeyDown={(e) => {
-              if (e.key === "ArrowRight") {
+              if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                 e.preventDefault();
                 selectIndex((activeIndex + 1) % items.length, true);
-              } else if (e.key === "ArrowLeft") {
+              } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
                 e.preventDefault();
                 selectIndex((activeIndex - 1 + items.length) % items.length, true);
               } else if (e.key === "Home") {
@@ -249,7 +249,7 @@ export function AccordionSplitDeck<T extends string = string>({
               aria-hidden="true"
               className="pointer-events-none absolute top-4 left-4 text-[11.5px] leading-none font-medium tabular-nums transition-colors duration-200"
               style={{
-                color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#666666",
+                color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#8E8E8E",
               }}
             >
               {panel.index}
@@ -286,7 +286,7 @@ export function AccordionSplitDeck<T extends string = string>({
                 {panel.label}
               </div>
               {panel.description ? (
-                <p className="mt-[6px] truncate text-[11px] leading-none text-[#8A8A8A]">
+                <p className="mt-[6px] truncate text-[11px] leading-none text-[#969696]">
                   {panel.description}
                 </p>
               ) : null}

@@ -17,7 +17,7 @@ export const docs: SpecimenDocs = {
 2. Cascaded 2nd-Order Spring Engine & Shared-Element Choreography
 - Drive outer card bounds with per-slot cascaded stiffness [370, 342, 318, 296] (dampingRatio 0.81) so cards peel out and settle organically, while inner shared elements track at stiffness 400 (dampingRatio 0.84) inside one demand-driven rAF loop (dt clamped <= 32ms; stops completely when settled).
 - Clicking any card sets focus; in Focus mode, clicking a right-column compact card swaps it into the left hero slot via live shared-element morphing.
-- Use WAI-ARIA tablist/tab on the segmented mode switcher and listbox/option with roving tabIndex + arrow keys on cards. Snap immediately under prefers-reduced-motion: reduce.
+- Use role="group" + native <button type="button" aria-pressed={isActive}> on the segmented mode switcher (since it rearranges the same collection rather than switching tabpanels), and listbox/option with roving tabIndex + arrow keys on cards. Snap immediately under prefers-reduced-motion: reduce.
 
 3. Check
 - Switching between List, Grid, and Focus continuously glides every card and its internal icon, title, and metric along smooth spring trajectories with zero text stretching, border clipping, or layout jitter.`,
@@ -529,7 +529,7 @@ export function ViewModeMorph({
         </div>
 
         <div
-          role="tablist"
+          role="group"
           aria-label="View layout"
           className="relative flex items-center rounded-[9px] bg-[#191919] p-[3px]"
           style={{ boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.03)" }}
@@ -547,10 +547,8 @@ export function ViewModeMorph({
                 key={m.id}
                 ref={(el) => { modeBtnRefs.current[idx] = el; }}
                 type="button"
-                role="tab"
                 aria-label={\`\${m.label} view\`}
-                aria-selected={isActive}
-                tabIndex={isActive ? 0 : -1}
+                aria-pressed={isActive}
                 onClick={() => setMode(m.id)}
                 onKeyDown={(e) => {
                   let nextIdx: number | null = null;
@@ -564,7 +562,7 @@ export function ViewModeMorph({
                   }
                 }}
                 className="relative z-10 flex h-[22px] w-[26px] cursor-pointer items-center justify-center rounded-[6px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
-                style={{ color: isActive ? "#F2F2F2" : "#6E6E6E" }}
+                style={{ color: isActive ? "#F2F2F2" : "#888888" }}
               >
                 {m.icon}
               </button>
@@ -649,7 +647,7 @@ export function ViewModeMorph({
                 >
                   {item.title}
                 </span>
-                <span className="mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] text-[#7A7A7A]">
+                <span className="mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] text-[#9A9A9A]">
                   {item.subtitle}
                 </span>
               </div>
@@ -658,7 +656,7 @@ export function ViewModeMorph({
                 ref={(el) => { metricRefs.current[idx] = el; }}
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 right-0 text-[10.5px] leading-none font-medium tracking-[-0.01em] tabular-nums transition-colors duration-200"
-                style={{ color: isFocused ? "#B5B5B5" : "#727272" }}
+                style={{ color: isFocused ? "#B5B5B5" : "#949494" }}
               >
                 {item.metric}
               </span>
@@ -672,13 +670,13 @@ export function ViewModeMorph({
                   <div className="h-px w-full bg-white/[0.06]" />
                   {item.specLabel && (
                     <div className="flex items-center justify-between text-[10px] leading-none">
-                      <span className="text-[#727272]">{item.specLabel}</span>
+                      <span className="text-[#9A9A9A]">{item.specLabel}</span>
                       <span className="font-medium text-[#C8C8C8]">{item.specValue}</span>
                     </div>
                   )}
                   {item.specSubLabel && (
                     <div className="flex items-center justify-between text-[10px] leading-none">
-                      <span className="text-[#727272]">{item.specSubLabel}</span>
+                      <span className="text-[#9A9A9A]">{item.specSubLabel}</span>
                       <span className="font-medium tabular-nums text-[#C8C8C8]">{item.specSubValue}</span>
                     </div>
                   )}

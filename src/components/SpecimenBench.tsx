@@ -170,13 +170,13 @@ const SpecimenCard = memo(function SpecimenCard({
                     <Check className="h-3 w-3 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                   ) : which === "prompt" ? (
                     <Terminal
-                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#6E6E6E] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
+                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#888888] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
                       strokeWidth={1.85}
                       aria-hidden="true"
                     />
                   ) : (
                     <Code2
-                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#6E6E6E] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
+                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#888888] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
                       strokeWidth={1.85}
                       aria-hidden="true"
                     />

@@ -8,7 +8,7 @@ export const docs: SpecimenDocs = {
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact tonal dark surfaces (#1D1D1D / #242424 / #2B2B2B, #4ADE80 success, #F87171 error) or bind to my theme tokens, and (b) digit count (default 4) and verification handler (onVerify async callback or demo auto-play). Wait for my go-ahead.
 
 1. Architecture & Accessibility (single-input rule, never 4 split DOM inputs)
-- Render one full-overlay transparent <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\\d{4}"> over 4 aria-hidden visual slot boxes so native SMS autofill, paste, backspace, and screen reader narration work seamlessly.
+- Render one full-overlay transparent <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\\d{4}"> over 4 aria-hidden visual slot boxes so native SMS autofill, paste, backspace, and screen reader narration work seamlessly. Clicking or focusing an empty input enters manual typing directly without triggering a demo preview clip.
 - Sync aria-invalid="true" strictly during active error feedback and announce status changes via a single fixed-height aria-live="polite" region below the slots.
 
 2. Visual Tokens & Dual-State Animations

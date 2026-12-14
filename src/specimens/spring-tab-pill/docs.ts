@@ -10,7 +10,7 @@ export const docs: SpecimenDocs = {
 1. Visual & Material Tokens (strictly neutral R = G = B, flat borderless tonal surfaces, zero strokes/gradients/shadows)
 - Outer pill track: inline-flex rounded-full bg-[#0C0C0C] p-[4px] — completely borderless, separated from the surrounding surface purely by tonal depth.
 - Ghost hover capsule (Layer 1, behind buttons, pointer-events-none): rounded-full bg-white/[0.045]. Ignore touch pointers (e.pointerType === "touch"). On first entry into the track from outside, snap immediately to the hovered tab's (left, width) with transition: none and fade opacity 0 → 1 in place (160ms cubic-bezier(0.22, 1, 0.36, 1)) so it never flies in from x = 0; while moving across tabs inside the track, glide smoothly (220ms cubic-bezier(0.22, 1, 0.36, 1)), dipping to opacity 0 over the active tab; on track exit, fade to opacity 0 in place without resetting transform/width.
-- Interactive tab buttons (Layer 2, z-10): h-[38px] px-[15px] rounded-full text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap; muted base ink text-white/[0.42] (text-white/[0.78] on non-touch hover), tactile press scale-[0.97], focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40.
+- Interactive tab buttons (Layer 2, z-10): h-[38px] px-[15px] rounded-full text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap; muted base ink text-white/[0.52] (text-white/[0.78] on non-touch hover), tactile press scale-[0.97], focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40.
 - Opaque clipped active capsule + luminous ink (Layer 3, z-20, pointer-events-none, aria-hidden): exact duplicate tab row in #FAFAFA text on a borderless opaque #282828 fill (#303030 while active tab is pressed), clipped via clip-path: inset(pressY rightPx pressY leftPx round 999px). Because the #282828 fill is fully opaque, it completely masks the muted base text underneath—zero double-glyph subpixel fringe—while cleanly illuminating intermediate tab labels as the pill glides across them.
 
 2. Click-Driven 2nd-Order Spring Physics, Velocity Stretch & Press Squeeze (No Dragging)
@@ -23,7 +23,7 @@ export const docs: SpecimenDocs = {
 - Sleep the rAF loop once all springs settle; snap instantaneously with zero stretch/squeeze when prefers-reduced-motion: reduce is active.
 
 3. Accessibility & Keyboard Interaction
-- Standard WAI-ARIA Tabs pattern: role="tablist", role="tab", aria-selected, roving tabIndex (0 on selected, -1 on others), and ArrowLeft / ArrowRight (wrapping), Home, End keyboard navigation that moves focus and triggers the same spring transition.
+- Standalone segmented control uses WAI-ARIA Radio Group semantics: role="radiogroup", role="radio", aria-checked, roving tabIndex (0 on selected, -1 on others), and ArrowLeft / ArrowRight / ArrowUp / ArrowDown (wrapping), Home, End keyboard navigation that moves focus and triggers the same spring transition. (If wired to dedicated content panels, switch to role="tablist" / role="tab" with aria-selected, id, aria-controls, and matching role="tabpanel" elements.)
 
 4. Check
 - Hovering a tab from outside fades the ghost pill in cleanly right behind that tab (never flying from x = 0), sliding across tabs glides smoothly, and leaving fades out in place; clicking distant tabs smoothly stretches the #282828 capsule mid-flight without distorting any glyphs, illuminates intermediate labels via clip-path, settles cleanly with zero text doubling, and snaps immediately under reduced motion.`,
@@ -336,7 +336,7 @@ export function SpringTabPill<T extends string = string>({
   return (
     <div
       ref={shellElRef}
-      role="tablist"
+      role="radiogroup"
       aria-label={ariaLabel}
       onPointerLeave={(e) => {
         if (e.pointerType === "touch") return;
@@ -368,10 +368,10 @@ export function SpringTabPill<T extends string = string>({
                 ref={(el) => {
                   tabRefs.current[index] = el;
                 }}
-                id={\`\${groupId}-tab-\${tab.id}\`}
+                id={\`\${groupId}-option-\${tab.id}\`}
                 type="button"
-                role="tab"
-                aria-selected={isSelected}
+                role="radio"
+                aria-checked={isSelected}
                 tabIndex={isSelected ? 0 : -1}
                 onPointerEnter={(e) => {
                   if (e.pointerType === "touch") return;
@@ -396,10 +396,10 @@ export function SpringTabPill<T extends string = string>({
                   selectIndex(index);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "ArrowRight") {
+                  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                     e.preventDefault();
                     selectIndex((activeIndex + 1) % items.length, true);
-                  } else if (e.key === "ArrowLeft") {
+                  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
                     e.preventDefault();
                     selectIndex((activeIndex - 1 + items.length) % items.length, true);
                   } else if (e.key === "Home") {
@@ -417,7 +417,7 @@ export function SpringTabPill<T extends string = string>({
                     ? "bg-[#282828] text-[#FAFAFA]"
                     : isHovered
                       ? "text-white/[0.78]"
-                      : "text-white/[0.42]"
+                      : "text-white/[0.52]"
                 }\`}
               >
                 {tab.label}

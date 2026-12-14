@@ -330,7 +330,7 @@ export function SpringTabPill({
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
       <div
         ref={shellElRef}
-        role="tablist"
+        role="radiogroup"
         aria-label="Spring tab pill"
         onPointerLeave={(e) => {
           if (e.pointerType === "touch") return;
@@ -362,11 +362,11 @@ export function SpringTabPill({
                   ref={(el) => {
                     tabRefs.current[index] = el;
                   }}
-                  id={`${groupId}-tab-${tab.id}`}
+                  id={`${groupId}-option-${tab.id}`}
                   type="button"
-                  role="tab"
+                  role="radio"
                   data-testid={`spring-tab-${tab.id}`}
-                  aria-selected={isSelected}
+                  aria-checked={isSelected}
                   tabIndex={interactive ? (isSelected ? 0 : -1) : -1}
                   disabled={!interactive}
                   onPointerEnter={(e) => {
@@ -398,11 +398,11 @@ export function SpringTabPill({
                   }}
                   onKeyDown={(e) => {
                     if (!interactive) return;
-                    if (e.key === "ArrowRight") {
+                    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                       e.preventDefault();
                       stopAutoDemo();
                       selectTab((activeIndex + 1) % TABS.length, true);
-                    } else if (e.key === "ArrowLeft") {
+                    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
                       e.preventDefault();
                       stopAutoDemo();
                       selectTab((activeIndex - 1 + TABS.length) % TABS.length, true);
@@ -423,7 +423,7 @@ export function SpringTabPill({
                       ? "bg-[#282828] text-[#FAFAFA]"
                       : isHovered
                         ? "text-white/[0.78]"
-                        : "text-white/[0.42]"
+                        : "text-white/[0.52]"
                   }`}
                 >
                   {tab.label}

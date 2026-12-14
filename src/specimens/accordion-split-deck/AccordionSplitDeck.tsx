@@ -202,7 +202,7 @@ export function AccordionSplitDeck({
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
       <div
-        role="tablist"
+        role="radiogroup"
         aria-label="Accordion split deck"
         data-testid="accordion-split-deck"
         onPointerLeave={(e) => {
@@ -222,10 +222,10 @@ export function AccordionSplitDeck({
                 panelRefs.current[index] = el;
               }}
               type="button"
-              role="tab"
+              role="radio"
               data-testid={`split-panel-${panel.id}`}
-              aria-selected={isActive}
-              aria-label={`${panel.index} ${panel.label}`}
+              aria-checked={isActive}
+              aria-label={`${panel.index} ${panel.label} — ${panel.description}`}
               tabIndex={interactive ? (isActive ? 0 : -1) : -1}
               disabled={!interactive}
               onPointerEnter={(e) => {
@@ -239,11 +239,11 @@ export function AccordionSplitDeck({
               }}
               onKeyDown={(e) => {
                 if (!interactive) return;
-                if (e.key === "ArrowRight") {
+                if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                   e.preventDefault();
                   stopAutoDemo();
                   selectPanel((activeIndex + 1) % PANELS.length, true);
-                } else if (e.key === "ArrowLeft") {
+                } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
                   e.preventDefault();
                   stopAutoDemo();
                   selectPanel((activeIndex - 1 + PANELS.length) % PANELS.length, true);
@@ -272,7 +272,7 @@ export function AccordionSplitDeck({
                 aria-hidden="true"
                 className="pointer-events-none absolute top-4 left-4 text-[11.5px] leading-none font-medium tabular-nums transition-colors duration-200"
                 style={{
-                  color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#666666",
+                  color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#8E8E8E",
                 }}
               >
                 {panel.index}
@@ -308,7 +308,7 @@ export function AccordionSplitDeck({
                 <div className="truncate text-[15px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA]">
                   {panel.label}
                 </div>
-                <p className="mt-[6px] truncate text-[11px] leading-none text-[#8A8A8A]">
+                <p className="mt-[6px] truncate text-[11px] leading-none text-[#969696]">
                   {panel.description}
                 </p>
               </div>

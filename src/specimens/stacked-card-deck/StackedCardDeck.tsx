@@ -352,11 +352,11 @@ export function StackedCardDeck({
                     <span className="truncate text-[12.5px] leading-[1.2] font-medium tracking-[-0.015em] text-[#FAFAFA]">
                       {card.label}
                     </span>
-                    <span className="shrink-0 text-[10.5px] leading-none text-[#707070] tabular-nums">
+                    <span className="shrink-0 text-[10.5px] leading-none text-[#9E9E9E] tabular-nums">
                       {card.meta}
                     </span>
                   </div>
-                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#888888]">
+                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#A0A0A0]">
                     {card.subtitle}
                   </p>
                 </div>

@@ -244,7 +244,7 @@ export function DepthFocusRail({
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden select-none">
       <div
         ref={railRef}
-        role="tablist"
+        role="radiogroup"
         aria-label="Curated travel focus rail"
         data-testid="depth-focus-rail"
         data-active-index={activeIndex}
@@ -315,8 +315,8 @@ export function DepthFocusRail({
                 cardRefs.current[idx] = el;
               }}
               type="button"
-              role="tab"
-              aria-selected={isActive}
+              role="radio"
+              aria-checked={isActive}
               aria-label={`${item.title} — ${item.subtitle}, ${item.meta}`}
               data-testid={`depth-rail-card-${item.id}`}
               disabled={!interactive}
@@ -332,9 +332,11 @@ export function DepthFocusRail({
               onKeyDown={(e) => {
                 if (!interactive) return;
                 let next: number | null = null;
-                if (e.key === "ArrowRight") next = Math.min(ITEMS.length - 1, activeIndexRef.current + 1);
-                else if (e.key === "ArrowLeft") next = Math.max(0, activeIndexRef.current - 1);
-                else if (e.key === "Home") next = 0;
+                if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                  next = Math.min(ITEMS.length - 1, activeIndexRef.current + 1);
+                } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                  next = Math.max(0, activeIndexRef.current - 1);
+                } else if (e.key === "Home") next = 0;
                 else if (e.key === "End") next = ITEMS.length - 1;
                 if (next !== null) {
                   e.preventDefault();
@@ -363,7 +365,7 @@ export function DepthFocusRail({
                 </span>
                 <span
                   className="text-[10.5px] leading-none font-medium tabular-nums transition-colors duration-200"
-                  style={{ color: isActive ? "#A0A0A0" : "#666666" }}
+                  style={{ color: isActive ? "#A0A0A0" : "#909090" }}
                 >
                   {item.meta}
                 </span>
@@ -378,7 +380,7 @@ export function DepthFocusRail({
                 </span>
                 <span
                   className="truncate text-[11px] leading-[1.25] transition-colors duration-200"
-                  style={{ color: isActive ? "#8F8F8F" : "#666666" }}
+                  style={{ color: isActive ? "#9A9A9A" : "#909090" }}
                 >
                   {item.subtitle}
                 </span>
