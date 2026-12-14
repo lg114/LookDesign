@@ -19,26 +19,27 @@ export const docs: SpecimenDocs = {
     - Closed idle: #2C2C2C circle + #A3A3A3 "+" icon.
     - Closed hover: #383838 circle + #FAFAFA "+" icon + subtle scale(1.04); active press squeezes to scale(0.9).
     - Open: high-contrast #FAFAFA circle + #141414 "×" icon.
-    - Single orthogonal "+" SVG (10×10, strokeWidth 1.6, round caps) rotates 0deg → 45deg with cubic-bezier(0.34, 1.45, 0.64, 1) over 280ms rather than swapping icons.
+    - Single orthogonal "+" icon (13×13, strokeWidth 2.2) rotates 0deg → 45deg with cubic-bezier(0.34, 1.45, 0.64, 1) over 280ms rather than swapping icons.
 - Body copy: 12px leading-[1.52] text-[#9A9A9A] with right inset (pr-[44px]) aligned clear of the circular badge:
   - Opening: opacity 0 → 1 (220ms delay 45ms) & translateY -4px → 0 (260ms delay 35ms, cubic-bezier(0.22, 1, 0.36, 1)).
   - Closing: fast exit (110ms opacity, 130ms transform, 0ms delay) so text clears cleanly before the panel closes.
 
-2. Interruptible 2nd-Order Spring Height Engine
+2. Interruptible 2nd-Order Spring Height Engine (React 19 StrictMode-Safe)
 - Drive each panel wrapper's height via a single demand-driven requestAnimationFrame loop (dt clamped <= 0.032s) with stiffness = 380 and damping = 2 * sqrt(380) * 0.88 (~34.3).
 - Measure real intrinsic height dynamically from the inner content wrapper's offsetHeight; release height to "auto" once settled open (for responsive reflow) and snap to "0px" once settled closed.
-- Keep React's initial inline height constant after mount so re-renders never overwrite live rAF heights; snap instantaneously under prefers-reduced-motion: reduce.
+- Omit height from the panel's JSX inline style and initialize panelEl.style.height ("auto" or "0px") plus spring state imperatively in useLayoutEffect (paired with static initial h-auto/h-0 utility classes) so React re-renders never conflict with live rAF heights.
+- Track the last synced open state in a ref (never a fragile hasMountedRef boolean) so React 19 StrictMode double-mounts never trigger spurious spring runs; sync prefers-reduced-motion inside useEffect (never mutating refs during render) and snap immediately to target heights whenever reduced motion turns on.
 
-3. Accessibility & Semantics
-- Use native <button type="button" aria-expanded aria-controls> triggers (do not hijack ArrowUp/ArrowDown/Home/End keys so keyboard users can still scroll naturally).
-- Set inert and aria-hidden on collapsed panels so hidden links/content stay out of tab order and assistive tech while keeping DOM height measurable.
-- Do not wrap small accordions in unnecessary landmark/region roles.
+3. Accessibility, WAI-ARIA Keyboard Navigation & Pointer Safety
+- Follow the WAI-ARIA Accordion pattern: native <button type="button" aria-expanded aria-controls> triggers with a trigger ref array supporting ArrowDown / ArrowUp (wrapping across headers), Home, and End to move focus between triggers without changing expanded state, while Space and Enter toggle expansion.
+- Mark each panel container with role="region" and aria-labelledby={triggerId}, plus inert and aria-hidden on collapsed panels so hidden links/content stay out of tab order and assistive tech while keeping DOM height measurable.
+- Clear pressed state on pointerleave (including touch), blur, and window-level pointerup / pointercancel / blur listeners while pressed so touch drag-off never leaves press scale stuck.
 
 4. Check
-- Clicking any card smoothly springs its height open while rotating "+" 45° into the white "×" circle; rapid clicks mid-animation reverse cleanly with preserved velocity and zero 1-frame snap; collapsed panels are inert to Tab focus; prefers-reduced-motion snaps cleanly with zero animation.`,
+- Clicking any card smoothly springs its height open while rotating "+" 45° into the white "×" circle; rapid clicks mid-animation reverse cleanly with preserved velocity and zero 1-frame snap; ArrowUp/ArrowDown/Home/End move focus across triggers without toggling panels; panels expose role="region" and collapsed panels stay inert to Tab focus; dragging a touch press off a trigger clears pressed scale; React StrictMode double-mount stays quiet; prefers-reduced-motion snaps cleanly with zero animation.`,
   code: `"use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 export interface AccordionItem {
@@ -64,6 +65,10 @@ interface HeightSpring {
   isAuto: boolean;
 }
 
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
 export function DisclosureAccordion({
   items,
   defaultOpenIds,
@@ -71,43 +76,117 @@ export function DisclosureAccordion({
   className = "",
 }: DisclosureAccordionProps) {
   const baseId = useId();
-  const initialSetRef = useRef<Set<string>>(
-    new Set(
-      defaultOpenIds
-        ? exclusive
-          ? defaultOpenIds.slice(0, 1)
-          : defaultOpenIds
-        : items[0]
-          ? [items[0].id]
-          : []
-    )
+  const [initialOpenSet] = useState<Set<string>>(
+    () =>
+      new Set(
+        defaultOpenIds
+          ? exclusive
+            ? defaultOpenIds.slice(0, 1)
+            : defaultOpenIds
+          : items[0]
+            ? [items[0].id]
+            : []
+      )
   );
 
-  const [openIds, setOpenIds] = useState<string[]>(() => Array.from(initialSetRef.current));
+  const [openIds, setOpenIds] = useState<string[]>(() => Array.from(initialOpenSet));
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pressedId, setPressedId] = useState<string | null>(null);
 
+  const triggerRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const contentRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const springsRef = useRef<Record<string, HeightSpring>>(
-    Object.fromEntries(
-      items.map((item) => [
-        item.id,
-        { val: 0, vel: 0, target: 0, isAuto: initialSetRef.current.has(item.id) },
-      ])
-    )
-  );
+  const springsRef = useRef<Record<string, HeightSpring>>({});
   const wakeRef = useRef<() => void>(() => {});
+  const reducedRef = useRef(false);
+  const lastOpenIdsRef = useRef<readonly string[]>(openIds);
 
-  const isReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const snapPanels = useCallback(
+    (activeIds: readonly string[]) => {
+      const openSet = new Set(activeIds);
+      const springs = springsRef.current;
+
+      for (const item of items) {
+        const panelEl = panelRefs.current[item.id];
+        const contentEl = contentRefs.current[item.id];
+        const shouldOpen = openSet.has(item.id);
+        const measured = contentEl ? contentEl.offsetHeight : 0;
+
+        springs[item.id] = {
+          val: shouldOpen ? measured : 0,
+          vel: 0,
+          target: shouldOpen ? measured : 0,
+          isAuto: shouldOpen,
+        };
+
+        if (panelEl) {
+          panelEl.style.height = shouldOpen ? "auto" : "0px";
+        }
+      }
+    },
+    [items]
+  );
+
+  // Initialize panel heights imperatively before first paint so React re-renders never clobber live rAF heights
+  useLayoutEffect(() => {
+    const openSet = new Set(lastOpenIdsRef.current);
+    const springs = springsRef.current;
+
+    for (const item of items) {
+      const panelEl = panelRefs.current[item.id];
+      if (!panelEl) continue;
+      if (springs[item.id] && panelEl.style.height !== "") continue;
+
+      const contentEl = contentRefs.current[item.id];
+      const shouldOpen = openSet.has(item.id);
+      const measured = contentEl ? contentEl.offsetHeight : 0;
+
+      springs[item.id] = {
+        val: shouldOpen ? measured : 0,
+        vel: 0,
+        target: shouldOpen ? measured : 0,
+        isAuto: shouldOpen,
+      };
+      panelEl.style.height = shouldOpen ? "auto" : "0px";
+    }
+  }, [items]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap immediately when enabled
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      reducedRef.current = mq.matches;
+      if (mq.matches) {
+        snapPanels(lastOpenIdsRef.current);
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [snapPanels]);
+
+  const clearPress = useCallback(() => {
+    setPressedId(null);
+  }, []);
+
+  // Guarantee press state resets if pointer is released or cancelled outside the trigger (e.g. touch drag-off)
+  useEffect(() => {
+    if (pressedId === null) return;
+    window.addEventListener("pointerup", clearPress);
+    window.addEventListener("pointercancel", clearPress);
+    window.addEventListener("blur", clearPress);
+    return () => {
+      window.removeEventListener("pointerup", clearPress);
+      window.removeEventListener("pointercancel", clearPress);
+      window.removeEventListener("blur", clearPress);
+    };
+  }, [pressedId, clearPress]);
 
   const syncTargets = useCallback(
     (nextOpenIds: readonly string[]) => {
       const openSet = new Set(nextOpenIds);
       const springs = springsRef.current;
-      const reduced = isReducedMotion();
+      const reduced = reducedRef.current;
 
       for (const item of items) {
         let sp = springs[item.id];
@@ -155,7 +234,7 @@ export function DisclosureAccordion({
       const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
       const springs = springsRef.current;
-      const reduced = isReducedMotion();
+      const reduced = reducedRef.current;
       let anyMoving = false;
 
       for (const item of items) {
@@ -216,12 +295,10 @@ export function DisclosureAccordion({
     };
   }, [items]);
 
-  const hasMountedRef = useRef(false);
+  // Trigger spring transition only when openIds actually changes (StrictMode double-mount safe)
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
+    if (sameIds(lastOpenIdsRef.current, openIds)) return;
+    lastOpenIdsRef.current = openIds;
     syncTargets(openIds);
   }, [openIds, syncTargets]);
 
@@ -233,9 +310,30 @@ export function DisclosureAccordion({
     });
   };
 
+  // WAI-ARIA Accordion keyboard navigation: move focus across headers without toggling open state
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const count = items.length;
+    if (count === 0) return;
+    let nextIndex: number | null = null;
+
+    if (e.key === "ArrowDown") {
+      nextIndex = (index + 1) % count;
+    } else if (e.key === "ArrowUp") {
+      nextIndex = (index - 1 + count) % count;
+    } else if (e.key === "Home") {
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      nextIndex = count - 1;
+    }
+
+    if (nextIndex === null) return;
+    e.preventDefault();
+    triggerRefs.current[nextIndex]?.focus();
+  };
+
   return (
     <div className={\`flex w-full max-w-[360px] flex-col gap-[8px] select-none \${className}\`}>
-      {items.map((item) => {
+      {items.map((item, index) => {
         const isOpen = openIds.includes(item.id);
         const isHovered = hoveredId === item.id;
         const isPressed = pressedId === item.id;
@@ -253,6 +351,9 @@ export function DisclosureAccordion({
           >
             <button
               id={triggerId}
+              ref={(el) => {
+                triggerRefs.current[index] = el;
+              }}
               type="button"
               aria-expanded={isOpen}
               aria-controls={panelId}
@@ -260,14 +361,19 @@ export function DisclosureAccordion({
                 if (e.pointerType !== "touch") setHoveredId(item.id);
               }}
               onPointerLeave={(e) => {
+                setPressedId((cur) => (cur === item.id ? null : cur));
                 if (e.pointerType !== "touch") {
                   setHoveredId((cur) => (cur === item.id ? null : cur));
-                  setPressedId((cur) => (cur === item.id ? null : cur));
                 }
               }}
-              onPointerDown={() => setPressedId(item.id)}
-              onPointerUp={() => setPressedId(null)}
-              onPointerCancel={() => setPressedId(null)}
+              onPointerDown={(e) => {
+                if (e.pointerType === "mouse" && e.button !== 0) return;
+                setPressedId(item.id);
+              }}
+              onPointerUp={clearPress}
+              onPointerCancel={clearPress}
+              onBlur={clearPress}
+              onKeyDown={(e) => handleTriggerKeyDown(e, index)}
               onClick={() => handleToggle(item.id)}
               className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] px-[15px] py-[12px] text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/40"
             >
@@ -302,17 +408,15 @@ export function DisclosureAccordion({
 
             <div
               id={panelId}
+              role="region"
               ref={(el) => {
                 panelRefs.current[item.id] = el;
               }}
               aria-labelledby={triggerId}
               aria-hidden={!isOpen}
               inert={!isOpen}
-              className="overflow-hidden"
-              style={{
-                height: initialSetRef.current.has(item.id) ? "auto" : "0px",
-                contain: "layout",
-              }}
+              className={\`overflow-hidden \${initialOpenSet.has(item.id) ? "h-auto" : "h-0"}\`}
+              style={{ contain: "layout" }}
             >
               <div
                 ref={(el) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
@@ -31,11 +31,6 @@ const ACCORDION_ITEMS: readonly AccordionEntry[] = [
 ] as const;
 
 const DEFAULT_OPEN_ID = ACCORDION_ITEMS[0].id;
-
-// Static initial heights keep React's inline style diff from clobbering live rAF values
-const INITIAL_PANEL_HEIGHT: Record<string, string> = Object.fromEntries(
-  ACCORDION_ITEMS.map((item) => [item.id, item.id === DEFAULT_OPEN_ID ? "auto" : "0px"])
-);
 
 const SPRING_STIFFNESS = 380;
 const SPRING_DAMP = springDamp(SPRING_STIFFNESS, 0.88);
@@ -72,12 +67,71 @@ export function DisclosureAccordion({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pressedId, setPressedId] = useState<string | null>(null);
 
+  const triggerRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const contentRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const springsRef = useRef<Record<string, HeightSpring>>(makeInitialSprings());
   const wakeRef = useRef<() => void>(() => {});
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
+  const lastOpenIdRef = useRef<string | null>(DEFAULT_OPEN_ID);
+
+  const snapPanelsToOpenId = useCallback((activeId: string | null) => {
+    const springs = springsRef.current;
+
+    for (const item of ACCORDION_ITEMS) {
+      const sp = springs[item.id];
+      const panelEl = panelRefs.current[item.id];
+      const contentEl = contentRefs.current[item.id];
+      if (!sp || !panelEl) continue;
+
+      const shouldOpen = item.id === activeId;
+      const measured = contentEl ? contentEl.offsetHeight : 0;
+
+      sp.val = shouldOpen ? measured : 0;
+      sp.vel = 0;
+      sp.target = shouldOpen ? measured : 0;
+      sp.isAuto = shouldOpen;
+      panelEl.style.height = shouldOpen ? "auto" : "0px";
+    }
+  }, []);
+
+  // Initialize panel heights imperatively before first paint so React never overwrites live rAF heights
+  useLayoutEffect(() => {
+    snapPanelsToOpenId(lastOpenIdRef.current);
+  }, [snapPanelsToOpenId]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap panels immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      snapPanelsToOpenId(lastOpenIdRef.current);
+    }
+  }, [reducedMotion, snapPanelsToOpenId]);
+
+  const clearPress = useCallback(() => {
+    setPressedId(null);
+  }, []);
+
+  // Reset hover and press cleanly whenever interactivity turns off
+  useEffect(() => {
+    if (!interactive) {
+      setHoveredId(null);
+      setPressedId(null);
+    }
+  }, [interactive]);
+
+  // Guarantee press state resets if pointer is released or cancelled outside the trigger (e.g. touch drag-off)
+  useEffect(() => {
+    if (pressedId === null) return;
+    window.addEventListener("pointerup", clearPress);
+    window.addEventListener("pointercancel", clearPress);
+    window.addEventListener("blur", clearPress);
+    return () => {
+      window.removeEventListener("pointerup", clearPress);
+      window.removeEventListener("pointercancel", clearPress);
+      window.removeEventListener("blur", clearPress);
+    };
+  }, [pressedId, clearPress]);
 
   const syncOpenTargets = useCallback((activeId: string | null) => {
     const springs = springsRef.current;
@@ -184,12 +238,10 @@ export function DisclosureAccordion({
     };
   }, []);
 
-  const hasMountedRef = useRef(false);
+  // Trigger spring transition only when openId actually changes (StrictMode double-mount safe)
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
+    if (lastOpenIdRef.current === openId) return;
+    lastOpenIdRef.current = openId;
     syncOpenTargets(openId);
   }, [openId, syncOpenTargets]);
 
@@ -229,13 +281,35 @@ export function DisclosureAccordion({
     setOpenId((prev) => (prev === itemId ? null : itemId));
   };
 
+  // WAI-ARIA Accordion keyboard navigation: move focus across headers without toggling open state
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (!interactive) return;
+    const count = ACCORDION_ITEMS.length;
+    let nextIndex: number | null = null;
+
+    if (e.key === "ArrowDown") {
+      nextIndex = (index + 1) % count;
+    } else if (e.key === "ArrowUp") {
+      nextIndex = (index - 1 + count) % count;
+    } else if (e.key === "Home") {
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      nextIndex = count - 1;
+    }
+
+    if (nextIndex === null) return;
+    e.preventDefault();
+    stopAutoDemo();
+    triggerRefs.current[nextIndex]?.focus();
+  };
+
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
       <div
         data-testid="disclosure-accordion"
         className="flex w-[276px] max-w-full flex-col gap-[8px]"
       >
-        {ACCORDION_ITEMS.map((item) => {
+        {ACCORDION_ITEMS.map((item, index) => {
           const isOpen = openId === item.id;
           const isHovered = interactive && hoveredId === item.id;
           const isPressed = interactive && pressedId === item.id;
@@ -270,6 +344,9 @@ export function DisclosureAccordion({
             >
               <button
                 id={triggerId}
+                ref={(el) => {
+                  triggerRefs.current[index] = el;
+                }}
                 type="button"
                 data-testid={`accordion-trigger-${item.id}`}
                 disabled={!interactive}
@@ -280,16 +357,19 @@ export function DisclosureAccordion({
                   if (interactive && e.pointerType !== "touch") setHoveredId(item.id);
                 }}
                 onPointerLeave={(e) => {
+                  setPressedId((cur) => (cur === item.id ? null : cur));
                   if (e.pointerType !== "touch") {
                     setHoveredId((cur) => (cur === item.id ? null : cur));
-                    setPressedId((cur) => (cur === item.id ? null : cur));
                   }
                 }}
-                onPointerDown={() => {
-                  if (interactive) setPressedId(item.id);
+                onPointerDown={(e) => {
+                  if (!interactive || (e.pointerType === "mouse" && e.button !== 0)) return;
+                  setPressedId(item.id);
                 }}
-                onPointerUp={() => setPressedId(null)}
-                onPointerCancel={() => setPressedId(null)}
+                onPointerUp={clearPress}
+                onPointerCancel={clearPress}
+                onBlur={clearPress}
+                onKeyDown={(e) => handleTriggerKeyDown(e, index)}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleToggle(item.id);
@@ -329,17 +409,15 @@ export function DisclosureAccordion({
 
               <div
                 id={panelId}
+                role="region"
                 ref={(el) => {
                   panelRefs.current[item.id] = el;
                 }}
                 aria-labelledby={triggerId}
                 aria-hidden={!isOpen}
                 inert={!isOpen}
-                className="overflow-hidden"
-                style={{
-                  height: INITIAL_PANEL_HEIGHT[item.id],
-                  contain: "layout",
-                }}
+                className={`overflow-hidden ${item.id === DEFAULT_OPEN_ID ? "h-auto" : "h-0"}`}
+                style={{ contain: "layout" }}
               >
                 <div
                   ref={(el) => {

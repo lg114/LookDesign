@@ -18,8 +18,8 @@
     },
     "disclosure-accordion": {
       "component": "DisclosureAccordion.tsx",
-      "componentHash": "e9aaac03a1468c81ae64af706897c572bf61187d68d02fe5fd480eda920009c5",
-      "docsHash": "3da283640a9fb1aef17e8bea78f574b4f7b132c04af3b857ba98da75e211897d"
+      "componentHash": "24d3e89377e28e48c229c32470591f125e38a2ad0ba5c1cd86cb7851b607ef4c",
+      "docsHash": "27531c485695af16731b19c56f36c098bcdd3feb761f3ac04163198865ab262f"
     },
     "dynamic-bento-grid": {
       "component": "DynamicBentoGrid.tsx",
