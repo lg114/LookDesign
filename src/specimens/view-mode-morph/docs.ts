@@ -1,19 +1,19 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a borderless dark View Mode Morph layout component where 4 items smoothly transform across three spatial formations — List (4 horizontal rows), Grid (2×2 tiles), and Focus (1 large left hero card + 3 compact stacked right cards) — driving both outer card bounds (x, y, width, height, radius) and inner shared elements (icon badge, title/subtitle block, and hero-only detail rows) via synchronized 2nd-order rAF springs with zero numeric clutter, zero text distortion, and zero parent reflow. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+  prompt: `Build a flat borderless dark View Mode Morph layout component where 4 items smoothly transform across three spatial formations — List (4 horizontal rows), Grid (2×2 tiles), and Focus (1 large left hero card + 3 compact stacked right cards) — driving both outer card bounds (x, y, width, height, radius) and inner shared elements (icon badge, title/subtitle block, and hero-only detail rows) via synchronized 2nd-order rAF springs with zero numeric clutter, zero text distortion, and zero parent reflow. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, card/collection data, icon library, and reduced-motion utilities) and summarize briefly what you found.
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the 3 built-in formations (List, 2×2 Grid, and 1+3 Focus) or limit to List ↔ Grid, and (b) whether view mode and focused item should be controlled (mode/onModeChange) or managed internally. Wait for my go-ahead.
 
 1. Three Spatial Formations inside a Fixed Stage (260×162px) with Narrow-Container Scaling
-- Top header bar (h-[28px] mb-[8px]): left live mode · focused-item indicator (e.g. List · Tokens, Grid · Motion, Focus · Layout — no numeric count), right segmented switcher (bg-[#191919], p-[3px], rounded-[9px]) with 3 icon buttons (w-[26px] h-[22px], lightweight title tooltips "List view" / "Grid view" / "Focus view") and a spring-animated active pill thumb (bg-[#2B2B2B], rounded-[6px], stiffness 430, dampingRatio 0.82).
+- Top header bar (h-[28px] mb-[8px]): left live mode · focused-item indicator (e.g. List · Tokens, Grid · Motion, Focus · Layout — no numeric count), right flat borderless segmented switcher (bg-[#1A1A1A], p-[3px], rounded-[9px], no borders or shadows) with 3 icon buttons (w-[26px] h-[22px], lightweight title tooltips "List view" / "Grid view" / "Focus view") and a spring-animated flat active pill thumb (bg-[#2D2D2D], rounded-[6px], stiffness 430, dampingRatio 0.82).
 - Fixed-bounds stage (relative h-[162px] w-[260px]) with 4 absolute-positioned card buttons so cards never trigger parent reflow or stretch text/radii during aspect-ratio changes, wrapped in a ResizeObserver proportional scaling fallback (scale clamped 0.6..1 only when container width < 260px, staying crisp 1:1 at normal card widths):
   - List (4×1): x=0, y=slot*42, w=260, h=36, r=11; icon 22×22 at (8, 7), text at (39, 5).
   - Grid (2×2): x=(slot%2)*134, y=floor(slot/2)*85, w=126, h=77, r=13; icon 24×24 at (11, 10), text at (11, 41).
   - Focus (1+3): promoted hero (slot 0) takes x=0, y=0, w=132, h=162, r=14 with icon 28×28 at (12, 12), text at (12, 52), and detail spec footer fading in; slots 1..3 stack at x=140, y=(slot-1)*56, w=120, h=50, r=11 with icon 22×22 at (9, 14), text at (38, 12).
-- Clear focus hierarchy in dark monochrome: unselected cards sit recessed at #1A1A1A (subtle inset hairline rgba(255,255,255,0.025)), while the focused card lifts to #262626 (#292929 in Focus hero) with a crisp 1px inner hairline + top catchlight, brighter icon badge (#343434/#383838), and elevated title/subtitle contrast (WCAG AA >= 4.5:1 text, >= 3:1 icons).
+- Pure flat borderless tonal surfaces (strictly R = G = B, zero borders, zero inset highlights, zero inner rings, zero box-shadows): unselected cards sit recessed at #1A1A1A (#212121 on hover) with #232323/#2B2B2B icon badges, while the focused card lifts purely via tonal surface steps to #282828 (#2D2D2D on hover) and #2B2B2B (#303030 on hover) in Focus hero, paired with brighter icon badges (#373737/#3B3B3B) and elevated title/subtitle contrast (WCAG AA >= 4.5:1 text, >= 3:1 icons).
 
 2. Cascaded 2nd-Order Spring Engine & Shared-Element Choreography
 - Drive outer card bounds (x, y, w, h) with per-slot cascaded stiffness [370, 342, 318, 296] (dampingRatio 0.81) so cards peel out and settle organically, while radius and inner shared elements (ix, iy, isize, tx, ty, heroOp) track at stiffness 400 (dampingRatio 0.84) inside one demand-driven rAF loop (dt clamped <= 32ms; stops completely when settled).
@@ -514,14 +514,12 @@ export function ViewModeMorph({
             <div
               role="group"
               aria-label="View layout"
-              className="relative flex shrink-0 items-center rounded-[9px] bg-[#191919] p-[3px]"
-              style={{ boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.03)" }}
+              className="relative flex shrink-0 items-center rounded-[9px] bg-[#1A1A1A] p-[3px]"
             >
               <div
                 ref={pillRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[3px] left-[3px] h-[22px] w-[26px] rounded-[6px] bg-[#2B2B2B]"
-                style={{ boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)" }}
+                className="pointer-events-none absolute top-[3px] left-[3px] h-[22px] w-[26px] rounded-[6px] bg-[#2D2D2D]"
               />
               {MODES.map((m, idx) => {
                 const isActive = activeMode === m.id;
@@ -572,17 +570,10 @@ export function ViewModeMorph({
               const isHovered = hoveredIndex === idx;
               const isHero = activeMode === "focus" && isFocused;
               const bg = isHero
-                ? isHovered ? "#2C2C2C" : "#292929"
+                ? isHovered ? "#303030" : "#2B2B2B"
                 : isFocused
-                  ? isHovered ? "#2A2A2A" : "#262626"
-                  : isHovered ? "#202020" : "#1A1A1A";
-              const boxShadow = isHero
-                ? "inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 0 0 1px rgba(255, 255, 255, 0.12)"
-                : isFocused
-                  ? "inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.11)"
-                  : isHovered
-                    ? "inset 0 1px 0 rgba(255, 255, 255, 0.055), inset 0 0 0 1px rgba(255, 255, 255, 0.05)"
-                    : "inset 0 1px 0 rgba(255, 255, 255, 0.03), inset 0 0 0 1px rgba(255, 255, 255, 0.025)";
+                  ? isHovered ? "#2D2D2D" : "#282828"
+                  : isHovered ? "#212121" : "#1A1A1A";
 
               return (
                 <button
@@ -609,11 +600,10 @@ export function ViewModeMorph({
                       cardBtnRefs.current[next]?.focus();
                     }
                   }}
-                  className="absolute top-0 left-0 cursor-pointer overflow-hidden text-left transition-[background-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40"
+                  className="absolute top-0 left-0 cursor-pointer overflow-hidden text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40"
                   style={{
                     zIndex: isFocused ? 20 : 10 - idx,
                     backgroundColor: bg,
-                    boxShadow,
                   }}
                 >
                   <div
@@ -621,8 +611,8 @@ export function ViewModeMorph({
                     aria-hidden="true"
                     className="pointer-events-none absolute top-0 left-0 flex items-center justify-center transition-colors duration-200"
                     style={{
-                      backgroundColor: isHero ? "#383838" : isFocused ? "#343434" : isHovered ? "#282828" : "#222222",
-                      color: isHero ? "#FAFAFA" : isFocused ? "#F5F5F5" : isHovered ? "#BDBDBD" : "#9E9E9E",
+                      backgroundColor: isHero ? "#3B3B3B" : isFocused ? "#373737" : isHovered ? "#2B2B2B" : "#232323",
+                      color: isHero ? "#FAFAFA" : isFocused ? "#F5F5F5" : isHovered ? "#C2C2C2" : "#9E9E9E",
                     }}
                   >
                     {item.icon}
@@ -641,7 +631,7 @@ export function ViewModeMorph({
                     </span>
                     <span
                       className="mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] transition-colors duration-200"
-                      style={{ color: isFocused ? "#B0B0B0" : "#929292" }}
+                      style={{ color: isFocused ? "#B4B4B4" : "#949494" }}
                     >
                       {item.subtitle}
                     </span>
@@ -656,14 +646,14 @@ export function ViewModeMorph({
                       <div className="h-px w-full bg-white/[0.08]" />
                       {item.specLabel && (
                         <div className="flex items-center justify-between text-[10px] leading-none">
-                          <span className="text-[#A3A3A3]">{item.specLabel}</span>
-                          <span className="font-medium text-[#E0E0E0]">{item.specValue}</span>
+                          <span className="text-[#A8A8A8]">{item.specLabel}</span>
+                          <span className="font-medium text-[#E5E5E5]">{item.specValue}</span>
                         </div>
                       )}
                       {item.specSubLabel && (
                         <div className="flex items-center justify-between text-[10px] leading-none">
-                          <span className="text-[#A3A3A3]">{item.specSubLabel}</span>
-                          <span className="font-medium tabular-nums text-[#E0E0E0]">{item.specSubValue}</span>
+                          <span className="text-[#A8A8A8]">{item.specSubLabel}</span>
+                          <span className="font-medium tabular-nums text-[#E5E5E5]">{item.specSubValue}</span>
                         </div>
                       )}
                     </div>

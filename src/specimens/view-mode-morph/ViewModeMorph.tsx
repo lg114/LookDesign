@@ -544,14 +544,12 @@ export function ViewModeMorph({
               role="group"
               aria-label="View layout"
               data-testid="view-mode-switcher"
-              className="relative flex shrink-0 items-center rounded-[9px] bg-[#191919] p-[3px]"
-              style={{ boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.03)" }}
+              className="relative flex shrink-0 items-center rounded-[9px] bg-[#1A1A1A] p-[3px]"
             >
               <div
                 ref={pillRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[3px] left-[3px] h-[22px] w-[26px] rounded-[6px] bg-[#2B2B2B]"
-                style={{ boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)" }}
+                className="pointer-events-none absolute top-[3px] left-[3px] h-[22px] w-[26px] rounded-[6px] bg-[#2D2D2D]"
               />
 
               {MODES.map((m, idx) => {
@@ -623,23 +621,15 @@ export function ViewModeMorph({
 
               const bg = isHero
                 ? isHovered
-                  ? "#2C2C2C"
-                  : "#292929"
+                  ? "#303030"
+                  : "#2B2B2B"
                 : isFocused
                   ? isHovered
-                    ? "#2A2A2A"
-                    : "#262626"
+                    ? "#2D2D2D"
+                    : "#282828"
                   : isHovered
-                    ? "#202020"
+                    ? "#212121"
                     : "#1A1A1A";
-
-              const boxShadow = isHero
-                ? "inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 0 0 1px rgba(255, 255, 255, 0.12)"
-                : isFocused
-                  ? "inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.11)"
-                  : isHovered
-                    ? "inset 0 1px 0 rgba(255, 255, 255, 0.055), inset 0 0 0 1px rgba(255, 255, 255, 0.05)"
-                    : "inset 0 1px 0 rgba(255, 255, 255, 0.03), inset 0 0 0 1px rgba(255, 255, 255, 0.025)";
 
               return (
                 <button
@@ -681,13 +671,12 @@ export function ViewModeMorph({
                       cardBtnRefs.current[next]?.focus();
                     }
                   }}
-                  className={`absolute top-0 left-0 overflow-hidden text-left transition-[background-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+                  className={`absolute top-0 left-0 overflow-hidden text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
                     interactive ? "cursor-pointer" : "pointer-events-none"
                   }`}
                   style={{
                     zIndex: isFocused ? 20 : 10 - idx,
                     backgroundColor: bg,
-                    boxShadow,
                   }}
                 >
                   {/* Shared Icon Badge */}
@@ -699,18 +688,18 @@ export function ViewModeMorph({
                     className="pointer-events-none absolute top-0 left-0 flex items-center justify-center transition-colors duration-200"
                     style={{
                       backgroundColor: isHero
-                        ? "#383838"
+                        ? "#3B3B3B"
                         : isFocused
-                          ? "#343434"
+                          ? "#373737"
                           : isHovered
-                            ? "#282828"
-                            : "#222222",
+                            ? "#2B2B2B"
+                            : "#232323",
                       color: isHero
                         ? "#FAFAFA"
                         : isFocused
                           ? "#F5F5F5"
                           : isHovered
-                            ? "#BDBDBD"
+                            ? "#C2C2C2"
                             : "#9E9E9E",
                     }}
                   >
@@ -733,7 +722,7 @@ export function ViewModeMorph({
                     </span>
                     <span
                       className="mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] transition-colors duration-200"
-                      style={{ color: isFocused ? "#B0B0B0" : "#929292" }}
+                      style={{ color: isFocused ? "#B4B4B4" : "#949494" }}
                     >
                       {item.subtitle}
                     </span>
@@ -749,12 +738,12 @@ export function ViewModeMorph({
                   >
                     <div className="h-px w-full bg-white/[0.08]" />
                     <div className="flex items-center justify-between text-[10px] leading-none">
-                      <span className="text-[#A3A3A3]">{item.specLabel}</span>
-                      <span className="font-medium text-[#E0E0E0]">{item.specValue}</span>
+                      <span className="text-[#A8A8A8]">{item.specLabel}</span>
+                      <span className="font-medium text-[#E5E5E5]">{item.specValue}</span>
                     </div>
                     <div className="flex items-center justify-between text-[10px] leading-none">
-                      <span className="text-[#A3A3A3]">{item.specSubLabel}</span>
-                      <span className="font-medium tabular-nums text-[#E0E0E0]">
+                      <span className="text-[#A8A8A8]">{item.specSubLabel}</span>
+                      <span className="font-medium tabular-nums text-[#E5E5E5]">
                         {item.specSubValue}
                       </span>
                     </div>

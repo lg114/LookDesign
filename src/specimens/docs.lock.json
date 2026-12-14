@@ -108,8 +108,8 @@
     },
     "view-mode-morph": {
       "component": "ViewModeMorph.tsx",
-      "componentHash": "874043fb3f1887698737c8bca49f44eb8715eca5e15b6289e7c95240635101e5",
-      "docsHash": "97c25d21c5fc7cce469c7ae070018ab378d4469e9cc7a9ee1f1d4d270553dbd6"
+      "componentHash": "e9ae8b5417e924dcb0d9139cf18d0ad17089345e9f909133b84b42aeb75a35b0",
+      "docsHash": "5be20679dd1fd9b5090865e7564a62ded17005c6ebde19c0957aad243884eb87"
     },
     "word-roll": {
       "component": "WordRoll.tsx",
