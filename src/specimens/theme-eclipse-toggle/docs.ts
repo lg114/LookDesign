@@ -1,16 +1,16 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone flat borderless monochrome Theme Eclipse Toggle button pairing a continuous geometric SVG sun-to-moon eclipse morph (with hover anticipation and micro-staggered radial rays) and an edge-start, rapid-click-interruptible concentric radial reveal between pure dark and pure light themes. Every SVG coordinate, neutral color token, and timing curve below matches the live demo verbatim — zero extra CSS keyframes required; adapt colors only if I explicitly ask to match a different theme.
+  prompt: `Build a standalone restrained monochrome Theme Eclipse Toggle button pairing a continuous geometric SVG sun-to-moon eclipse morph (with hover anticipation and micro-staggered radial rays) and an edge-start, rapid-click-interruptible concentric radial reveal between pure dark and pure light themes. Every SVG coordinate, neutral color token, micro-shadow, and timing curve below matches the live demo verbatim — zero extra CSS keyframes required; adapt colors only if I explicitly ask to match a different theme.
 
 0. Start from what exists
 - Inspect my project's stack (framework, CSS setup, existing dark/light theme provider or CSS class toggle, theme tokens, and reduced-motion preferences) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether clicking should drive my app's whole-page theme via View Transitions API (with fallback) or stay scoped to a container, (b) whether to keep the exact borderless pure-neutral monochrome styling (#141414 canvas / #222222 button dark ↔ #EAEAEA canvas / #FFFFFF button light) or bind to my existing theme tokens, and (c) button size (default 56×56px showcase or compact 36–40px header button). Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether clicking should drive my app's whole-page theme via View Transitions API (with fallback) or stay scoped to a container, (b) whether to keep the exact pure-neutral monochrome styling (#141414 canvas / #222222 button dark ↔ #EAEAEA canvas / #FFFFFF button light) or bind to my existing theme tokens, and (c) button size (default 56×56px showcase or compact 36–40px header button). Wait for my go-ahead.
 
-1. Visual & Material Tokens (strictly neutral R = G = B, flat borderless tonal surfaces, zero strokes/3D bevels)
-- Dark surface: #141414 canvas, borderless raised #222222 button (hover #2B2B2B on hover-capable devices), #FAFAFA icon, focus-visible 2px outline-white/40 outline-offset-4.
-- Light surface: #EAEAEA canvas, borderless #FFFFFF button (hover #F5F5F5 on hover-capable devices), #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
-- Button geometry: 56×56px rounded-full (active:scale-[0.91], transition-[background-color,color,transform] 260ms cubic-bezier(0.22, 1, 0.36, 1)). Place the focusable button on z-10 above any clipped backdrop layer so its focus-visible outline is never clipped.
+1. Visual & Material Tokens (strictly neutral R = G = B, tactile monochrome disc with restrained inner highlight & grounded micro-shadow, zero decorative chrome)
+- Dark surface: #141414 canvas, #222222 disc button with subtle top highlight + hairline inner rim + grounded contact shadow (inset 0 1px 0 rgba(255,255,255,0.09), inset 0 0 0 1px rgba(255,255,255,0.07), 0 1px 2px rgba(0,0,0,0.45), 0 6px 16px rgba(0,0,0,0.32)), hover #2B2B2B with slightly lifted shadow on hover-capable devices, active seated shadow, #FAFAFA icon, focus-visible 2px outline-white/40 outline-offset-4.
+- Light surface: #EAEAEA canvas, #FFFFFF disc button with hairline inner rim + top specular edge + grounded micro-shadow (inset 0 0 0 1px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9), 0 1px 2px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.06)), hover #F5F5F5 with slightly lifted shadow on hover-capable devices, active seated shadow, #111111 icon, focus-visible 2px outline-black/40 outline-offset-4.
+- Button geometry: 56×56px rounded-full (active:scale-[0.91], transition-[background-color,color,box-shadow,transform] 260ms cubic-bezier(0.22, 1, 0.36, 1)). Place the focusable button on z-10 above any clipped backdrop layer so its focus-visible outline is never clipped.
 
 2. Continuous Geometric Eclipse SVG Morph + Hover Anticipation (single 24×24 SVG, unique useId() mask)
 - Non-touch desktop hover anticipation (ignore e.pointerType === "touch"):
@@ -23,14 +23,15 @@ export const docs: SpecimenDocs = {
 
 3. Edge-Start Interruptible Concentric Reveal & Reduced Motion
 - Scoped container mode (zero external CSS keyframes): render ONE single #EAEAEA <rect> masked by ONE single SVG <mask> (viewBox="0 0 100 100", preserveAspectRatio="xMidYMid slice"):
-  - Mask base <rect> is fill={baseLight ? "white" : "black"}.
-  - Append each click's wave { id, toLight, startTs } (keeping up to 4 concurrent waves) and animate each <circle cx="50" cy="50" fill={wave.toLight ? "white" : "black"}> via a demand-driven rAF loop from r = 6.2 (right at the 56px button edge — zero hidden dead-zone delay!) to r = 76 using easeOutExpo over 520ms.
-  - Because rapid clicks simply stack concentric white/black circles inside the same mask, interrupting mid-flight NEVER flashes unreached outer corners, and unmounting the SVG when settled dark guarantees zero white corner bleed.
+  - Keep baseLight and active waves in one atomic state ({ baseLight, waves }); mask base <rect> uses fill={baseLight ? "white" : "black"}.
+  - Append each click's wave { id, toLight, startTs } up to 4 concurrent waves; if the queue exceeds 4, evict the oldest wave(s) and atomically advance baseLight to the evicted wave's toLight so the outer surface never jumps or flashes.
+  - Omit the JSX r attribute on <circle cx="50" cy="50" fill={wave.toLight ? "white" : "black"}> and initialize r via ref only when !el.hasAttribute("r") so React re-renders during rapid clicks never reset in-flight wave radii back to 6.2.
+  - Drive all active circles with ONE single demand-driven rAF loop (kept alive across rapid wave appends without tearing down/recreating the loop, synced via useEffect with zero render-phase ref writes) from r = 6.2 (right at the 56px button edge — zero hidden dead-zone delay) to r = 76 using easeOutExpo over 520ms. Unmounting the SVG when settled dark guarantees zero white corner bleed.
 - Full-page theme mode: wrap the theme class update in document.startViewTransition when available and animate ::view-transition-new(root) from circle(28px at x y) (button radius) to circle(maxRadius at x y).
 - Under prefers-reduced-motion: reduce, disable SVG transitions (motion-reduce:!transition-none) and swap baseLight instantaneously.
 
 4. Check
-- Clicking immediately launches the ripple from the button edge on frame 1, rapid multi-clicking produces smooth concentric rings with zero white flashes or dark-corner bleed, desktop hovering gives crisp moon/sun anticipation, 8 rays bloom radially with subtle clockwise stagger, and reduced motion swaps instantaneously.`,
+- Clicking immediately launches the ripple from the button edge on frame 1, rapid multi-clicking produces smooth concentric rings with zero mid-flight shrink, frame drop, or outer-surface flash, desktop hovering gives crisp moon/sun anticipation and restrained disc lift, 8 rays bloom radially with subtle clockwise stagger, and reduced motion swaps instantaneously.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -40,6 +41,7 @@ const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 const WAVE_START_R = 6.2;
 const WAVE_END_R = 76;
 const WAVE_DURATION_MS = 520;
+const MAX_CONCURRENT_WAVES = 4;
 
 interface RadialWave {
   id: number;
@@ -47,8 +49,18 @@ interface RadialWave {
   startTs: number;
 }
 
+interface SurfaceState {
+  baseLight: boolean;
+  waves: RadialWave[];
+}
+
 function easeOutExpo(t: number): number {
   return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+}
+
+function computeWaveRadius(startTs: number, now: number): number {
+  const t = Math.max(0, Math.min(1, (now - startTs) / WAVE_DURATION_MS));
+  return WAVE_START_R + (WAVE_END_R - WAVE_START_R) * easeOutExpo(t);
 }
 
 export interface ThemeEclipseToggleProps {
@@ -155,10 +167,10 @@ export function ThemeEclipseToggle({
         setIsPressed(false);
         handleToggle(e);
       }}
-      className={\`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full select-none transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.91] motion-reduce:transition-none \${
+      className={\`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full select-none transition-[background-color,color,box-shadow,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.91] motion-reduce:transition-none \${
         isLight
-          ? "bg-[#FFFFFF] text-[#111111] [@media(hover:hover)]:hover:bg-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
-          : "bg-[#222222] text-[#FAFAFA] [@media(hover:hover)]:hover:bg-[#2B2B2B] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+          ? "bg-[#FFFFFF] text-[#111111] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.08),0_4px_12px_rgba(0,0,0,0.06)] [@media(hover:hover)]:hover:bg-[#F5F5F5] [@media(hover:hover)]:hover:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.85),0_2px_4px_rgba(0,0,0,0.09),0_6px_14px_rgba(0,0,0,0.07)] active:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_1px_1px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
+          : "bg-[#222222] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),inset_0_0_0_1px_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.45),0_6px_16px_rgba(0,0,0,0.32)] [@media(hover:hover)]:hover:bg-[#2B2B2B] [@media(hover:hover)]:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),inset_0_0_0_1px_rgba(255,255,255,0.09),0_2px_4px_rgba(0,0,0,0.5),0_8px_18px_rgba(0,0,0,0.36)] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_0_0_1px_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
       } \${className}\`}
     >
       <svg
@@ -233,19 +245,23 @@ export function ThemeEclipseToggle({
 /** Optional scoped-stage demo matching the LookDesign card (edge-start, rapid-click-interruptible concentric waves) */
 export function ThemeEclipseStageDemo() {
   const [isLight, setIsLight] = useState(false);
-  const [baseLight, setBaseLight] = useState(false);
-  const [waves, setWaves] = useState<RadialWave[]>([]);
+  const [surface, setSurface] = useState<SurfaceState>({ baseLight: false, waves: [] });
   const revealMaskId = useId();
   const nextIdRef = useRef(1);
   const wavesRef = useRef<RadialWave[]>([]);
-  wavesRef.current = waves;
+  const rafIdRef = useRef(0);
   const circleRefs = useRef(new Map<number, SVGCircleElement>());
 
-  useEffect(() => {
-    if (waves.length === 0) return;
-    let rafId = 0;
+  const runWaveLoop = useCallback(() => {
+    if (rafIdRef.current !== 0) return;
+
     const tick = (now: number) => {
       const current = wavesRef.current;
+      if (current.length === 0) {
+        rafIdRef.current = 0;
+        return;
+      }
+
       let latestDone: RadialWave | null = null;
       for (const wave of current) {
         const t = Math.max(0, Math.min(1, (now - wave.startTs) / WAVE_DURATION_MS));
@@ -253,18 +269,50 @@ export function ThemeEclipseStageDemo() {
         circleRefs.current.get(wave.id)?.setAttribute("r", r.toFixed(2));
         if (t >= 1) latestDone = wave;
       }
+
       if (latestDone) {
         const doneId = latestDone.id;
-        setBaseLight(latestDone.toLight);
-        setWaves((prev) => prev.filter((w) => w.id > doneId));
-        return;
+        const doneLight = latestDone.toLight;
+        const remaining = current.filter((w) => w.id > doneId);
+        wavesRef.current = remaining;
+        setSurface((prev) => {
+          const hasOlder = prev.waves.some((w) => w.id <= doneId);
+          return hasOlder
+            ? { baseLight: doneLight, waves: prev.waves.filter((w) => w.id > doneId) }
+            : prev;
+        });
+        if (remaining.length === 0) {
+          rafIdRef.current = 0;
+          return;
+        }
       }
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [waves]);
 
+      rafIdRef.current = requestAnimationFrame(tick);
+    };
+
+    rafIdRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    wavesRef.current = surface.waves;
+    if (surface.waves.length > 0) {
+      runWaveLoop();
+    } else if (rafIdRef.current !== 0) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = 0;
+    }
+  }, [surface.waves, runWaveLoop]);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== 0) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+    };
+  }, []);
+
+  const { baseLight, waves } = surface;
   const showLightLayer = baseLight || waves.length > 0;
 
   return (
@@ -285,12 +333,17 @@ export function ThemeEclipseStageDemo() {
                     <circle
                       key={wave.id}
                       ref={(el) => {
-                        if (el) circleRefs.current.set(wave.id, el);
-                        else circleRefs.current.delete(wave.id);
+                        if (el) {
+                          if (!el.hasAttribute("r")) {
+                            el.setAttribute("r", computeWaveRadius(wave.startTs, performance.now()).toFixed(2));
+                          }
+                          circleRefs.current.set(wave.id, el);
+                        } else {
+                          circleRefs.current.delete(wave.id);
+                        }
                       }}
                       cx="50"
                       cy="50"
-                      r={WAVE_START_R}
                       fill={wave.toLight ? "white" : "black"}
                     />
                   ))}
@@ -308,11 +361,29 @@ export function ThemeEclipseStageDemo() {
         onChange={(next) => {
           setIsLight(next);
           if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            setBaseLight(next);
-            setWaves([]);
+            setSurface({ baseLight: next, waves: [] });
             return;
           }
-          setWaves((prev) => [...prev.slice(-3), { id: nextIdRef.current++, toLight: next, startTs: performance.now() }]);
+          const wave: RadialWave = {
+            id: nextIdRef.current++,
+            toLight: next,
+            startTs: performance.now(),
+          };
+          setSurface((prev) => {
+            const nextWaves = [...prev.waves, wave];
+            if (nextWaves.length > MAX_CONCURRENT_WAVES) {
+              const dropCount = nextWaves.length - MAX_CONCURRENT_WAVES;
+              const evicted = nextWaves[dropCount - 1];
+              return {
+                baseLight: evicted.toLight,
+                waves: nextWaves.slice(dropCount),
+              };
+            }
+            return {
+              baseLight: prev.baseLight,
+              waves: nextWaves,
+            };
+          });
         }}
       />
     </div>

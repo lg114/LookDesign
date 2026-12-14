@@ -10,11 +10,22 @@ const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 const WAVE_START_R = 6.2; // Starts right at the 56px button edge — zero hidden dead-zone delay
 const WAVE_END_R = 76;    // Clears 70.71 corner diagonal of 100×100 viewBox cleanly
 const WAVE_DURATION_MS = 520;
+const MAX_CONCURRENT_WAVES = 4;
 
 interface RadialWave {
   id: number;
   toLight: boolean;
   startTs: number;
+}
+
+interface SurfaceState {
+  baseLight: boolean;
+  waves: RadialWave[];
+}
+
+function computeWaveRadius(startTs: number, now: number): number {
+  const t = clamp((now - startTs) / WAVE_DURATION_MS, 0, 1);
+  return WAVE_START_R + (WAVE_END_R - WAVE_START_R) * easeOutExpo(t);
 }
 
 export function ThemeEclipseToggle({
@@ -26,19 +37,38 @@ export function ThemeEclipseToggle({
   const revealMaskId = useId();
 
   const [isLight, setIsLight] = useState(false);
-  const [baseLight, setBaseLight] = useState(false);
-  const [waves, setWaves] = useState<RadialWave[]>([]);
+  const [surface, setSurface] = useState<SurfaceState>({ baseLight: false, waves: [] });
   const [isHovered, setIsHovered] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
 
   const isLightRef = useRef(false);
-  isLightRef.current = isLight;
-  const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
+  const reducedRef = useRef(false);
   const nextWaveIdRef = useRef(1);
   const wavesRef = useRef<RadialWave[]>([]);
-  wavesRef.current = waves;
+  const rafIdRef = useRef(0);
   const circleRefs = useRef(new Map<number, SVGCircleElement>());
+
+  useEffect(() => {
+    isLightRef.current = isLight;
+  }, [isLight]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      setSurface((prev) =>
+        prev.waves.length === 0
+          ? prev
+          : { baseLight: isLightRef.current, waves: [] }
+      );
+    }
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    if (!interactive) {
+      setIsHovered(false);
+      setIsPressed(false);
+    }
+  }, [interactive]);
 
   const launchTransition = useCallback((nextLight: boolean) => {
     if (nextLight === isLightRef.current) return;
@@ -46,8 +76,7 @@ export function ThemeEclipseToggle({
     setIsLight(nextLight);
 
     if (reducedRef.current) {
-      setBaseLight(nextLight);
-      setWaves([]);
+      setSurface({ baseLight: nextLight, waves: [] });
       return;
     }
 
@@ -56,20 +85,38 @@ export function ThemeEclipseToggle({
       toLight: nextLight,
       startTs: performance.now(),
     };
-    setWaves((prev) => [...prev.slice(-3), wave]);
+    setSurface((prev) => {
+      const nextWaves = [...prev.waves, wave];
+      if (nextWaves.length > MAX_CONCURRENT_WAVES) {
+        const dropCount = nextWaves.length - MAX_CONCURRENT_WAVES;
+        const evicted = nextWaves[dropCount - 1];
+        return {
+          baseLight: evicted.toLight,
+          waves: nextWaves.slice(dropCount),
+        };
+      }
+      return {
+        baseLight: prev.baseLight,
+        waves: nextWaves,
+      };
+    });
   }, []);
 
   const toggle = useCallback(() => {
     launchTransition(!isLightRef.current);
   }, [launchTransition]);
 
-  // Demand-driven rAF concentric wave loop (100% interruptible on rapid clicks, zero corner bleed)
-  useEffect(() => {
-    if (waves.length === 0) return;
+  // Single demand-driven rAF concentric wave loop (never torn down when appending rapid-click waves)
+  const runWaveLoop = useCallback(() => {
+    if (rafIdRef.current !== 0) return;
 
-    let rafId = 0;
     const tick = (now: number) => {
       const current = wavesRef.current;
+      if (current.length === 0) {
+        rafIdRef.current = 0;
+        return;
+      }
+
       let latestDone: RadialWave | null = null;
 
       for (const wave of current) {
@@ -83,17 +130,44 @@ export function ThemeEclipseToggle({
       if (latestDone) {
         const doneId = latestDone.id;
         const doneLight = latestDone.toLight;
-        setBaseLight(doneLight);
-        setWaves((prev) => prev.filter((w) => w.id > doneId));
-        return;
+        const remaining = current.filter((w) => w.id > doneId);
+        wavesRef.current = remaining;
+        setSurface((prev) => {
+          const hasOlder = prev.waves.some((w) => w.id <= doneId);
+          return hasOlder
+            ? { baseLight: doneLight, waves: prev.waves.filter((w) => w.id > doneId) }
+            : prev;
+        });
+        if (remaining.length === 0) {
+          rafIdRef.current = 0;
+          return;
+        }
       }
 
-      rafId = requestAnimationFrame(tick);
+      rafIdRef.current = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [waves]);
+    rafIdRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    wavesRef.current = surface.waves;
+    if (surface.waves.length > 0) {
+      runWaveLoop();
+    } else if (rafIdRef.current !== 0) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = 0;
+    }
+  }, [surface.waves, runWaveLoop]);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== 0) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+    };
+  }, []);
 
   // Autonomous showcase loop when idle
   useEffect(() => {
@@ -116,8 +190,10 @@ export function ThemeEclipseToggle({
     };
   }, [runAutoDemo, userTookControl, launchTransition, toggle]);
 
+  const { baseLight, waves } = surface;
   const showLightLayer = baseLight || waves.length > 0;
   const hoverActive = interactive && isHovered;
+  const pressActive = interactive && isPressed;
 
   const svgRotate = isLight
     ? hoverActive ? 15 : 0
@@ -130,8 +206,8 @@ export function ThemeEclipseToggle({
       : "translate3d(0px, 0px, 0)";
 
   const discScale = isLight
-    ? isPressed ? 0.54 : hoverActive ? 0.61 : 0.58
-    : isPressed ? 0.94 : 1;
+    ? pressActive ? 0.54 : hoverActive ? 0.61 : 0.58
+    : pressActive ? 0.94 : 1;
 
   return (
     <div className="relative isolate flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] select-none">
@@ -152,12 +228,17 @@ export function ThemeEclipseToggle({
                     <circle
                       key={wave.id}
                       ref={(el) => {
-                        if (el) circleRefs.current.set(wave.id, el);
-                        else circleRefs.current.delete(wave.id);
+                        if (el) {
+                          if (!el.hasAttribute("r")) {
+                            el.setAttribute("r", computeWaveRadius(wave.startTs, performance.now()).toFixed(2));
+                          }
+                          circleRefs.current.set(wave.id, el);
+                        } else {
+                          circleRefs.current.delete(wave.id);
+                        }
                       }}
                       cx="50"
                       cy="50"
-                      r={WAVE_START_R}
                       fill={wave.toLight ? "white" : "black"}
                     />
                   ))}
@@ -171,7 +252,7 @@ export function ThemeEclipseToggle({
         </svg>
       ) : null}
 
-      {/* Flat Borderless Monochrome Eclipse Toggle Button */}
+      {/* Restrained Monochrome Eclipse Disc Toggle Button */}
       <button
         type="button"
         data-testid="theme-eclipse-toggle"
@@ -201,15 +282,15 @@ export function ThemeEclipseToggle({
           setIsPressed(false);
           toggle();
         }}
-        className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,box-shadow,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           isLight
-            ? "bg-[#FFFFFF] text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
-            : "bg-[#222222] text-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+            ? "bg-[#FFFFFF] text-[#111111] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.08),0_4px_12px_rgba(0,0,0,0.06)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
+            : "bg-[#222222] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),inset_0_0_0_1px_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.45),0_6px_16px_rgba(0,0,0,0.32)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
         } ${
           interactive
             ? isLight
-              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#F5F5F5] active:scale-[0.91]"
-              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] active:scale-[0.91]"
+              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#F5F5F5] [@media(hover:hover)]:hover:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.85),0_2px_4px_rgba(0,0,0,0.09),0_6px_14px_rgba(0,0,0,0.07)] active:scale-[0.91] active:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_1px_1px_rgba(0,0,0,0.08)]"
+              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] [@media(hover:hover)]:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),inset_0_0_0_1px_rgba(255,255,255,0.09),0_2px_4px_rgba(0,0,0,0.5),0_8px_18px_rgba(0,0,0,0.36)] active:scale-[0.91] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_0_0_1px_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.45)]"
             : "pointer-events-none"
         }`}
       >

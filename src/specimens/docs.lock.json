@@ -98,8 +98,8 @@
     },
     "theme-eclipse-toggle": {
       "component": "ThemeEclipseToggle.tsx",
-      "componentHash": "8987379e58bf1eaac99f5ec87517140169d3f936a83cccf752dd44429b5a745c",
-      "docsHash": "32119a5e0bcf498466f2cf5c16a379bf07ca11f88e6aa3bcb60c66f0e3d03047"
+      "componentHash": "2b71383dff1242acc18997d5d95c1d8fe198b275c1e4335de38f58da483b78fc",
+      "docsHash": "60f15dc4388f4276969d332bb97a4d1bd9aa3f2d73098bf1f0b1f1f93322f7e0"
     },
     "variable-weight-wave": {
       "component": "VariableWeightWave.tsx",
