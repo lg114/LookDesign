@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { springDamp, stepDt } from "@/lib/motion";
 
-const LINES = ["Sculpted", "in light."] as const;
+const LINES = ["Hello", "world."] as const;
+
+const DEFAULT_WIDTH = 184;
+const DEFAULT_HEIGHT = 96;
 
 const REST_NORM_X = 0.28;
 const REST_NORM_Y = 0.34;
@@ -40,11 +43,15 @@ export function SpotlightTextReveal({
   const lockupRef = useRef<HTMLButtonElement | null>(null);
   const overlayRef = useRef<HTMLSpanElement | null>(null);
 
+  const sizeRef = useRef<{ w: number; h: number }>({
+    w: DEFAULT_WIDTH,
+    h: DEFAULT_HEIGHT,
+  });
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const sweepStartRef = useRef<number | null>(null);
   const spotRef = useRef<SpotState>({
-    x: 52,
-    y: 34,
+    x: DEFAULT_WIDTH * REST_NORM_X,
+    y: DEFAULT_HEIGHT * REST_NORM_Y,
     r: REST_RADIUS,
     vx: 0,
     vy: 0,
@@ -53,16 +60,24 @@ export function SpotlightTextReveal({
   });
 
   const wakeRef = useRef<() => void>(() => {});
-  const autoStartRef = useRef(performance.now());
+  const autoStartRef = useRef(0);
+  const hiddenAtRef = useRef<number | null>(null);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
   const runAutoDemoRef = useRef(runAutoDemo);
-  runAutoDemoRef.current = runAutoDemo;
+  const prevInteractiveRef = useRef(interactive);
 
-  const paintMask = useCallback((x: number, y: number, r: number) => {
+  const readLockupSize = useCallback((entry?: ResizeObserverEntry) => {
+    const borderBox = entry?.borderBoxSize?.[0];
+    const el = lockupRef.current;
+    const w = (borderBox ? borderBox.inlineSize : el?.offsetWidth) || DEFAULT_WIDTH;
+    const h = (borderBox ? borderBox.blockSize : el?.offsetHeight) || DEFAULT_HEIGHT;
+    return { w, h };
+  }, []);
+
+  const paintMask = useCallback((x: number, y: number, r: number, reduced = reducedRef.current) => {
     const overlay = overlayRef.current;
     if (!overlay) return;
-    if (reducedRef.current) {
+    if (reduced) {
       overlay.style.maskImage = "none";
       overlay.style.webkitMaskImage = "none";
       overlay.style.opacity = "0.94";
@@ -75,14 +90,70 @@ export function SpotlightTextReveal({
     overlay.style.opacity = "1";
   }, []);
 
-  const getLockupSize = useCallback(() => {
+  // Initialize cached dimensions and paint mask imperatively before first paint so parent
+  // re-renders never flash the live rAF spotlight back to its resting coordinates.
+  useLayoutEffect(() => {
+    const { w, h } = readLockupSize();
+    sizeRef.current = { w, h };
+
+    const sp = spotRef.current;
+    if (!sp.initialized) {
+      sp.x = w * REST_NORM_X;
+      sp.y = h * REST_NORM_Y;
+      sp.r = REST_RADIUS;
+      sp.vx = sp.vy = sp.vr = 0;
+      sp.initialized = true;
+    }
+
+    if (reducedMotion) {
+      paintMask(0, 0, REST_RADIUS, true);
+    } else {
+      paintMask(sp.x, sp.y, sp.r, false);
+    }
+  }, [reducedMotion, readLockupSize, paintMask]);
+
+  // Cache lockup dimensions via ResizeObserver so the rAF loop never reads layout properties per frame
+  useEffect(() => {
     const el = lockupRef.current;
-    if (!el) return { w: 184, h: 96 };
-    return {
-      w: el.offsetWidth || 184,
-      h: el.offsetHeight || 96,
+    if (!el) return;
+
+    const syncSize = (entry?: ResizeObserverEntry) => {
+      const next = readLockupSize(entry);
+      const prev = sizeRef.current;
+      if (Math.abs(next.w - prev.w) > 0.5 || Math.abs(next.h - prev.h) > 0.5) {
+        sizeRef.current = next;
+        if (!reducedRef.current) {
+          wakeRef.current();
+        }
+      }
     };
-  }, []);
+
+    syncSize();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      syncSize(entries[0]);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [readLockupSize]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and reset transient state when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      pointerPosRef.current = null;
+      sweepStartRef.current = null;
+      const sp = spotRef.current;
+      const { w, h } = sizeRef.current;
+      sp.x = w * REST_NORM_X;
+      sp.y = h * REST_NORM_Y;
+      sp.r = REST_RADIUS;
+      sp.vx = sp.vy = sp.vr = 0;
+      sp.initialized = true;
+      paintMask(0, 0, REST_RADIUS, true);
+    }
+  }, [reducedMotion, paintMask]);
 
   // Single unified demand-driven rAF simulation for pointer inertia, tap sweep, and idle auto-beam.
   // Gallery state is read through refs so the loop survives the user taking control mid-animation.
@@ -93,7 +164,7 @@ export function SpotlightTextReveal({
     const ensureInit = () => {
       const sp = spotRef.current;
       if (!sp.initialized) {
-        const { w, h } = getLockupSize();
+        const { w, h } = sizeRef.current;
         sp.x = w * REST_NORM_X;
         sp.y = h * REST_NORM_Y;
         sp.r = REST_RADIUS;
@@ -104,18 +175,25 @@ export function SpotlightTextReveal({
 
     const tick = (now: number) => {
       rafId = 0;
+
+      if (document.hidden) {
+        if (hiddenAtRef.current === null) hiddenAtRef.current = now;
+        lastTs = 0;
+        return;
+      }
+
       const dt = stepDt(now, lastTs);
       lastTs = now;
 
       if (reducedRef.current) {
-        paintMask(0, 0, REST_RADIUS);
+        paintMask(0, 0, REST_RADIUS, true);
         lastTs = 0;
         return;
       }
 
       ensureInit();
       const sp = spotRef.current;
-      const { w, h } = getLockupSize();
+      const { w, h } = sizeRef.current;
 
       let targetX = w * REST_NORM_X;
       let targetY = h * REST_NORM_Y;
@@ -124,7 +202,7 @@ export function SpotlightTextReveal({
 
       const sweepStart = sweepStartRef.current;
       if (sweepStart !== null) {
-        const u = Math.min(1, (now - sweepStart) / SWEEP_DURATION_MS);
+        const u = Math.min(1, Math.max(0, now - sweepStart) / SWEEP_DURATION_MS);
         if (u >= 1) {
           sweepStartRef.current = null;
         } else {
@@ -140,7 +218,9 @@ export function SpotlightTextReveal({
         targetY = pointerPosRef.current.y;
         targetR = HOVER_RADIUS;
       } else if (runAutoDemoRef.current) {
-        const theta = ((now - autoStartRef.current) / AUTO_CYCLE_MS) * Math.PI * 2;
+        if (autoStartRef.current === 0) autoStartRef.current = now;
+        const elapsed = Math.max(0, now - autoStartRef.current);
+        const theta = (elapsed / AUTO_CYCLE_MS) * Math.PI * 2;
         targetX = w * (0.5 + 0.38 * Math.sin(theta));
         targetY = h * (0.5 + 0.26 * Math.sin(theta * 2) * 0.85);
         targetR = 98 + 8 * Math.cos(theta);
@@ -173,7 +253,7 @@ export function SpotlightTextReveal({
         keepRunning = true;
       }
 
-      paintMask(sp.x, sp.y, sp.r);
+      paintMask(sp.x, sp.y, sp.r, false);
 
       if (keepRunning) {
         rafId = requestAnimationFrame(tick);
@@ -183,34 +263,92 @@ export function SpotlightTextReveal({
     };
 
     wakeRef.current = () => {
-      if (!rafId) {
-        lastTs = performance.now();
-        rafId = requestAnimationFrame(tick);
+      if (reducedRef.current || document.hidden || rafId) return;
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastTs = 0;
+        if (hiddenAtRef.current === null) {
+          hiddenAtRef.current = performance.now();
+        }
+      } else {
+        const now = performance.now();
+        if (hiddenAtRef.current !== null) {
+          const hiddenDuration = Math.max(0, now - hiddenAtRef.current);
+          if (autoStartRef.current > 0) {
+            autoStartRef.current += hiddenDuration;
+          }
+          if (sweepStartRef.current !== null) {
+            sweepStartRef.current += hiddenDuration;
+          }
+          hiddenAtRef.current = null;
+        }
+        if (!reducedRef.current) {
+          wakeRef.current();
+        }
       }
     };
 
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    if (document.hidden) {
+      if (hiddenAtRef.current === null) hiddenAtRef.current = performance.now();
+    } else {
+      hiddenAtRef.current = null;
+    }
+
     ensureInit();
-    if (reducedMotion) paintMask(0, 0, REST_RADIUS);
-    else wakeRef.current();
+    if (reducedMotion) {
+      paintMask(0, 0, REST_RADIUS, true);
+    } else {
+      wakeRef.current();
+    }
 
     return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion, getLockupSize, paintMask]);
+  }, [reducedMotion, paintMask]);
 
-  // Gallery hand-off: enter/leave auto-demo without tearing down the running simulation
+  // Gallery hand-off: mirror runAutoDemo into ref and enter/leave auto-demo without tearing down the simulation
   useEffect(() => {
+    runAutoDemoRef.current = runAutoDemo;
     if (reducedMotion) return;
     if (runAutoDemo) {
-      autoStartRef.current = performance.now();
-      wakeRef.current();
+      const now = performance.now();
+      autoStartRef.current = now;
+      if (document.hidden) {
+        hiddenAtRef.current = now;
+      } else {
+        hiddenAtRef.current = null;
+        wakeRef.current();
+      }
     } else if (!userTookControl) {
       pointerPosRef.current = null;
       sweepStartRef.current = null;
       wakeRef.current();
     }
   }, [runAutoDemo, userTookControl, reducedMotion]);
+
+  // Reset active pointer/sweep targets when interactivity turns off so the beam springs smoothly back to rest
+  useEffect(() => {
+    if (prevInteractiveRef.current && !interactive) {
+      pointerPosRef.current = null;
+      sweepStartRef.current = null;
+      if (!reducedRef.current) {
+        wakeRef.current();
+      }
+    }
+    prevInteractiveRef.current = interactive;
+  }, [interactive]);
 
   const updatePointerFromEvent = (clientX: number, clientY: number) => {
     const lockup = lockupRef.current;
@@ -276,12 +414,6 @@ export function SpotlightTextReveal({
           style={{
             maskRepeat: "no-repeat",
             WebkitMaskRepeat: "no-repeat",
-            maskImage: reducedMotion
-              ? "none"
-              : `radial-gradient(circle ${REST_RADIUS}px at 28% 34%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 34%, rgba(0, 0, 0, 0.32) 66%, rgba(0, 0, 0, 0) 100%)`,
-            WebkitMaskImage: reducedMotion
-              ? "none"
-              : `radial-gradient(circle ${REST_RADIUS}px at 28% 34%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 34%, rgba(0, 0, 0, 0.32) 66%, rgba(0, 0, 0, 0) 100%)`,
           }}
         >
           {LINES.map((line) => (

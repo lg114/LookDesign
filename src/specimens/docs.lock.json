@@ -68,8 +68,8 @@
     },
     "spotlight-text-reveal": {
       "component": "SpotlightTextReveal.tsx",
-      "componentHash": "36db63b4dcf26d35fdbd96899fa28092cfed3467ef4bb6d8a30673c8bd2212ec",
-      "docsHash": "eed5bef1a0a93fbeab9df31b43aa646527cb2b22495936862c862cd99d7b62bd"
+      "componentHash": "5b0b331b6173e13cff84c81bd3bb1b1a038ec3f155b36b1a55d38eca3b81f891",
+      "docsHash": "f7e69c951f2383bdaa4afafe76a3e7d82f92f82ffadb1afc8f2c6466e30b22fd"
     },
     "spring-tab-pill": {
       "component": "SpringTabPill.tsx",
