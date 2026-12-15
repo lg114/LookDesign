@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Flame, Footprints, HeartPulse, Moon, type LucideIcon } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
@@ -8,7 +8,6 @@ import { clamp, springDamp, stepDt } from "@/lib/motion";
 
 interface BentoCell {
   id: string;
-  index: string;
   label: string;
   metric: string;
   Icon: LucideIcon;
@@ -17,14 +16,18 @@ interface BentoCell {
 }
 
 const CELLS: readonly BentoCell[] = [
-  { id: "grid", index: "01", label: "Daily Steps", metric: "8,420", Icon: Footprints, row: 0, col: 0 },
-  { id: "scale", index: "02", label: "Deep Sleep", metric: "7h 42m", Icon: Moon, row: 0, col: 1 },
-  { id: "flow", index: "03", label: "Resting Rate", metric: "62 bpm", Icon: HeartPulse, row: 1, col: 0 },
-  { id: "depth", index: "04", label: "Active Burn", metric: "420 kcal", Icon: Flame, row: 1, col: 1 },
+  { id: "grid", label: "Daily Steps", metric: "8,420", Icon: Footprints, row: 0, col: 0 },
+  { id: "scale", label: "Deep Sleep", metric: "7h 42m", Icon: Moon, row: 0, col: 1 },
+  { id: "flow", label: "Resting Rate", metric: "62 bpm", Icon: HeartPulse, row: 1, col: 0 },
+  { id: "depth", label: "Active Burn", metric: "420 kcal", Icon: Flame, row: 1, col: 1 },
 ] as const;
 
 const ACTIVE_RATIO = 0.65;
 const HOVER_NUDGE = 0.045;
+const GRID_GAP_PX = 8;
+const CELL_INSET_X_PX = 28; // left-3.5 (14px) + right-3.5 (14px)
+const CONTENT_WIDTH = `min(130px, max(0px, calc((100cqi - ${GRID_GAP_PX}px) * ${ACTIVE_RATIO} - ${CELL_INSET_X_PX}px)))`;
+
 const BENTO_K = 360;
 const BENTO_DAMP = springDamp(BENTO_K, 0.78);
 
@@ -55,7 +58,6 @@ export function DynamicBentoGrid({
   const gridRef = useRef<HTMLDivElement | null>(null);
   const cellBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
@@ -75,6 +77,35 @@ export function DynamicBentoGrid({
     el.style.gridTemplateColumns = `${c1.toFixed(4)}fr ${(1 - c1).toFixed(4)}fr`;
     el.style.gridTemplateRows = `${r1.toFixed(4)}fr ${(1 - r1).toFixed(4)}fr`;
   }, []);
+
+  const snapTracksToTargets = useCallback(() => {
+    const p = phys.current;
+    p.col1 = p.targetCol1;
+    p.row1 = p.targetRow1;
+    p.colVel = 0;
+    p.rowVel = 0;
+    applyTracks();
+  }, [applyTracks]);
+
+  // Initialize grid track fractions imperatively before first paint so React never overwrites live rAF values
+  useLayoutEffect(() => {
+    applyTracks();
+  }, [applyTracks]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap tracks immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      snapTracksToTargets();
+    }
+  }, [reducedMotion, snapTracksToTargets]);
+
+  // Reset hover state cleanly whenever interactivity turns off
+  useEffect(() => {
+    if (!interactive) {
+      setHoveredIndex(null);
+    }
+  }, [interactive]);
 
   // Synchronized 2D spring tracks (outer 252×196 box stays 100% locked with zero edge wobble)
   useEffect(() => {
@@ -119,7 +150,6 @@ export function DynamicBentoGrid({
       }
     };
 
-    applyTracks();
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -132,17 +162,14 @@ export function DynamicBentoGrid({
     p.targetCol1 = col1;
     p.targetRow1 = row1;
 
-    if (reducedRef.current) {
-      p.col1 = col1;
-      p.row1 = row1;
-      p.colVel = p.rowVel = 0;
-      applyTracks();
+    if (reducedMotion) {
+      snapTracksToTargets();
       return;
     }
     wakeRef.current();
-  }, [activeIndex, hoveredIndex, interactive, applyTracks]);
+  }, [activeIndex, hoveredIndex, interactive, reducedMotion, snapTracksToTargets]);
 
-  // Autonomous gallery choreography: clockwise sweep 01 -> 02 -> 04 -> 03 -> 01
+  // Autonomous gallery choreography: clockwise sweep Daily Steps -> Deep Sleep -> Active Burn -> Resting Rate -> Daily Steps
   useEffect(() => {
     if (!runAutoDemo) {
       if (!userTookControl) setActiveIndex(0);
@@ -187,15 +214,12 @@ export function DynamicBentoGrid({
         onPointerLeave={(e) => {
           if (e.pointerType !== "touch") setHoveredIndex(null);
         }}
-        className="grid h-[196px] w-[252px] max-w-full gap-[8px]"
-        style={{
-          gridTemplateColumns: `${ACTIVE_RATIO}fr ${1 - ACTIVE_RATIO}fr`,
-          gridTemplateRows: `${ACTIVE_RATIO}fr ${1 - ACTIVE_RATIO}fr`,
-        }}
+        className="grid h-[196px] w-[252px] max-w-full grid-cols-[0.65fr_0.35fr] grid-rows-[0.65fr_0.35fr] gap-[8px]"
+        style={{ containerType: "inline-size" }}
       >
         {CELLS.map((cell, idx) => {
           const isActive = idx === activeIndex;
-          const isHovered = hoveredIndex === idx && !isActive;
+          const isHovered = interactive && hoveredIndex === idx && !isActive;
           const Icon = cell.Icon;
 
           return (
@@ -208,7 +232,7 @@ export function DynamicBentoGrid({
               role="radio"
               data-testid={`bento-cell-${cell.id}`}
               aria-checked={isActive}
-              aria-label={`${cell.index} ${cell.label} ${cell.metric}`}
+              aria-label={`${cell.label}, ${cell.metric}`}
               disabled={!interactive}
               tabIndex={interactive ? (isActive ? 0 : -1) : -1}
               onPointerEnter={(e) => {
@@ -242,25 +266,18 @@ export function DynamicBentoGrid({
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 left-3.5 text-[11px] leading-none font-medium tabular-nums transition-colors duration-200"
-                style={{ color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#8E8E8E" }}
+                className="pointer-events-none absolute top-3.5 left-3.5 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none"
+                style={{ color: isActive ? "#E5E5E5" : isHovered ? "#A3A3A3" : "#8E8E8E" }}
               >
-                {cell.index}
+                <Icon className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />
               </span>
 
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 right-3.5 transition-colors duration-200"
-                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#8E8E8E" : "#7A7A7A" }}
-              >
-                <Icon className="h-[13px] w-[13px]" strokeWidth={1.8} aria-hidden="true" />
-              </span>
-
-              {/* Fixed inner width (130px) prevents text wrap jitter while grid cell compresses */}
+              {/* Grid-relative width stays constant while cell springs (zero reflow) and adapts cleanly under 252px so truncate ellipses appear instead of hard clipping */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-3.5 left-3.5 w-[130px] motion-reduce:!transition-none"
+                className="pointer-events-none absolute bottom-3.5 left-3.5 motion-reduce:!transition-none"
                 style={{
+                  width: CONTENT_WIDTH,
                   opacity: isActive ? 1 : 0,
                   transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 5px, 0)",
                   transition: isActive

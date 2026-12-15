@@ -23,8 +23,8 @@
     },
     "dynamic-bento-grid": {
       "component": "DynamicBentoGrid.tsx",
-      "componentHash": "b98ee939e371d6182d906220e102d562216c2847cc967cfafc3f21e2e168c194",
-      "docsHash": "15427d20384d8cef7d8b0197d4f706e9f9543968b855f8a616418abb88e88009"
+      "componentHash": "cbade721e7f265d3a799c3854703342f486003b8be2bfa4e952df910a231db7a",
+      "docsHash": "79727d381e10614a1c694c5fe4a79b72708f1a191a98f0a99d0f7721c63fb6a3"
     },
     "hold-like": {
       "component": "HoldLike.tsx",

@@ -1,35 +1,36 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a standalone borderless 2×2 Dynamic Bento Grid layout component where clicking any cell simultaneously springs both its row height and column width to 65% of the fixed container via synchronized 2nd-order fractional grid-track springs (zero outer-dimension wobble), keeping compact indices & optional micro icons visible in compressed corners while choreographing optional metric/title content inside a fixed-width wrapper so copy never reflows during compression. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+  prompt: `Build a standalone borderless 2×2 Dynamic Bento Grid layout component where clicking any cell simultaneously springs both its row height and column width to 65% of the fixed container via synchronized 2nd-order fractional grid-track springs (zero outer-dimension wobble), keeping a clean 14px top-left micro icon always visible in compressed quadrants (no redundant numeric indices) while choreographing metric/label content inside a grid-adaptive container-query wrapper so copy never reflows during compression and cleanly truncates on narrow containers. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, existing grid/bento layouts, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#282828 active / #222222 hover / #1C1C1C idle) or bind to my existing theme tokens, (b) the 4 cell titles, optional metric/icon slots, and container dimensions, and (c) whether selection should be controlled (value + onChange) or uncontrolled (defaultValue). Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#282828 active / #222222 hover / #1C1C1C idle) or bind to my existing theme tokens, (b) the 4 cell titles, metric values, icon slots, and container dimensions, and (c) whether selection should be controlled (value + onChange) or uncontrolled (defaultIndex). Wait for my go-ahead.
 
-1. Visual & Spatial Tokens (pure borderless tonal hierarchy, zero strokes/shadows)
-- Outer grid: grid h-[196px] w-[252px] max-w-full gap-[8px], zero 1px borders or shadows.
+1. Visual & Spatial Tokens (pure borderless tonal hierarchy, zero strokes/highlights/shadows)
+- Outer grid: grid h-[196px] w-[252px] max-w-full grid-cols-2 grid-rows-2 gap-[8px] with container-type: inline-size; zero 1px borders, inset highlights, or shadows.
 - Cells: relative min-h-0 min-w-0 overflow-hidden rounded-[14px], #282828 active, #222222 desktop non-touch hover, #1C1C1C idle.
-- Corner header: index ("01"–"04") at top-3.5 left-3.5 (11px font-medium tabular-nums, #A3A3A3 active / #9A9A9A hover / #8E8E8E idle) paired with optional 13px micro icon at top-3.5 right-3.5 (#9A9A9A active / #8E8E8E hover / #7A7A7A idle).
-- Expanded primary slot & anti-reflow guard: wrap primary metric/label content in a fixed-width container (e.g. w-[130px] at bottom-3.5 left-3.5) fading in after opening (210ms delay 75ms) and exiting fast (95ms, 0ms delay) before the quadrant compresses.
+- Top-left icon anchor (no numeric index labels): place each cell's 14px micro icon at absolute top-3.5 left-3.5 inside a flex h-[14px] w-[14px] items-center justify-center wrapper so collapsed quadrants stay clean and immediately recognizable without numbers, and the icon stays stationary when expanding. Keep accessible contrast across all states: #8E8E8E idle, #A3A3A3 hover, brightening to #E5E5E5 when active.
+- Expanded primary slot & grid-adaptive anti-reflow guard: position metric/label content at bottom-3.5 left-3.5 with width derived from the grid's inline container size — min(130px, max(0px, calc((100cqi - 8px) * 0.65 - 28px))) (or without the 130px cap for custom wider grids). Because 100cqi tracks the outer grid rather than the animating cell, the slot width stays 100% constant during spring compression (zero line-wrap jitter) while shrinking proportionally below 252px so truncate ellipses appear cleanly instead of hard clipping. Fade in after opening (210ms opacity delay 75ms, 260ms transform delay 55ms) and exit fast (95ms opacity, 125ms transform, 0ms delay) before the quadrant compresses.
 
-2. Synchronized 2D Fractional Track Spring Engine (Zero Outer Wobble)
+2. Synchronized 2D Fractional Track Spring Engine (Zero Outer Wobble & React 19 StrictMode Safe)
 - Drive two normalized scalar springs col1 and row1 (stiffness = 360, damping = 2 * sqrt(360) * 0.78) in a single demand-driven rAF loop and apply gridTemplateColumns = "<col1>fr <1-col1>fr" and gridTemplateRows = "<row1>fr <1-row1>fr" directly on the container ref.
+- Initialize tracks imperatively in useLayoutEffect before first paint (never set gridTemplateColumns/gridTemplateRows in JSX inline style) so re-renders or StrictMode remounts never fight live rAF values.
 - Active cell targets 0.65fr along both axes; hovering an inactive cell applies a subtle 0.045fr anticipation nudge along any differing axis.
-- Snap instantaneously under prefers-reduced-motion: reduce.
+- Sync the reduced-motion ref inside useEffect (never mutate refs during render) and snap instantaneously to target track ratios whenever prefers-reduced-motion: reduce is active or toggled on.
 
 3. Accessibility & 2D Keyboard Navigation
-- WAI-ARIA Radio Group pattern (role="radiogroup" + role="radio" with aria-checked and roving tabIndex) with 2D arrow support (ArrowLeft/ArrowRight toggle column, ArrowUp/ArrowDown toggle row, Home/End jump to first/last).
+- WAI-ARIA Radio Group pattern (role="radiogroup" + role="radio" with aria-checked, descriptive aria-label like "Daily Steps, 8,420", and roving tabIndex) with 2D arrow support (ArrowLeft/ArrowRight toggle column, ArrowUp/ArrowDown toggle row, Home/End jump to first/last).
 
 4. Check
-- Clicking any quadrant smoothly springs both dividing seams at once without jittering the outer box; desktop hover subtly breathes the hovered quadrant; expanded metric/label content fades cleanly without line-wrap reflow or clipping.`,
+- Clicking any quadrant smoothly springs both dividing seams at once without jittering the outer box; desktop hover subtly breathes the hovered quadrant; top-left icons stay legible in collapsed quadrants and brighten when active; expanded metric/label content fades cleanly without line-wrap reflow during collapse and truncates with ellipses on containers narrower than 252px.`,
   code: `"use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Flame, Footprints, HeartPulse, Moon } from "lucide-react";
 
 export interface BentoCellItem {
   id: string;
-  index: string;
   label: string;
   metric?: string;
   icon?: React.ReactNode;
@@ -45,14 +46,38 @@ export interface DynamicBentoGridProps {
 }
 
 const DEFAULT_ITEMS: readonly [BentoCellItem, BentoCellItem, BentoCellItem, BentoCellItem] = [
-  { id: "steps", index: "01", label: "Daily Steps", metric: "8,420" },
-  { id: "sleep", index: "02", label: "Deep Sleep", metric: "7h 42m" },
-  { id: "pulse", index: "03", label: "Resting Rate", metric: "62 bpm" },
-  { id: "burn", index: "04", label: "Active Burn", metric: "420 kcal" },
+  {
+    id: "steps",
+    label: "Daily Steps",
+    metric: "8,420",
+    icon: <Footprints className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
+  {
+    id: "sleep",
+    label: "Deep Sleep",
+    metric: "7h 42m",
+    icon: <Moon className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
+  {
+    id: "pulse",
+    label: "Resting Rate",
+    metric: "62 bpm",
+    icon: <HeartPulse className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
+  {
+    id: "burn",
+    label: "Active Burn",
+    metric: "420 kcal",
+    icon: <Flame className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
 ];
 
 const ACTIVE_RATIO = 0.65;
 const HOVER_NUDGE = 0.045;
+const GRID_GAP_PX = 8;
+const CELL_INSET_X_PX = 28;
+const CONTENT_WIDTH = \`max(0px, calc((100cqi - \${GRID_GAP_PX}px) * \${ACTIVE_RATIO} - \${CELL_INSET_X_PX}px))\`;
+
 const BENTO_K = 360;
 const BENTO_DAMP = 2 * Math.sqrt(BENTO_K) * 0.78;
 
@@ -82,13 +107,14 @@ export function DynamicBentoGrid({
 }: DynamicBentoGridProps) {
   const initialIdx = clamp(defaultIndex, 0, 3);
   const initialTargets = getTargets(initialIdx, null);
-  const initialTargetsRef = useRef(initialTargets);
 
   const [activeIndex, setActiveIndex] = useState(initialIdx);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const cellBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const reducedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
   const phys = useRef({
     col1: initialTargets.col1,
@@ -99,10 +125,6 @@ export function DynamicBentoGrid({
     targetRow1: initialTargets.row1,
   });
 
-  const isReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   const applyTracks = useCallback(() => {
     const el = gridRef.current;
     if (!el) return;
@@ -111,6 +133,34 @@ export function DynamicBentoGrid({
     el.style.gridTemplateColumns = \`\${c1.toFixed(4)}fr \${(1 - c1).toFixed(4)}fr\`;
     el.style.gridTemplateRows = \`\${r1.toFixed(4)}fr \${(1 - r1).toFixed(4)}fr\`;
   }, []);
+
+  const snapTracksToTargets = useCallback(() => {
+    const p = phys.current;
+    p.col1 = p.targetCol1;
+    p.row1 = p.targetRow1;
+    p.colVel = 0;
+    p.rowVel = 0;
+    applyTracks();
+  }, [applyTracks]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useLayoutEffect(() => {
+    applyTracks();
+  }, [applyTracks]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      snapTracksToTargets();
+    }
+  }, [reducedMotion, snapTracksToTargets]);
 
   useEffect(() => {
     let rafId = 0;
@@ -122,7 +172,7 @@ export function DynamicBentoGrid({
       lastTs = now;
       const p = phys.current;
 
-      if (isReducedMotion()) {
+      if (reducedRef.current) {
         p.col1 = p.targetCol1;
         p.row1 = p.targetRow1;
         p.colVel = p.rowVel = 0;
@@ -153,7 +203,6 @@ export function DynamicBentoGrid({
       }
     };
 
-    applyTracks();
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -166,15 +215,12 @@ export function DynamicBentoGrid({
     p.targetCol1 = col1;
     p.targetRow1 = row1;
 
-    if (isReducedMotion()) {
-      p.col1 = col1;
-      p.row1 = row1;
-      p.colVel = p.rowVel = 0;
-      applyTracks();
+    if (reducedMotion) {
+      snapTracksToTargets();
       return;
     }
     wakeRef.current();
-  }, [activeIndex, hoveredIndex, applyTracks]);
+  }, [activeIndex, hoveredIndex, reducedMotion, snapTracksToTargets]);
 
   const selectCell = (idx: number, focus = false) => {
     const clamped = clamp(idx, 0, 3);
@@ -191,11 +237,8 @@ export function DynamicBentoGrid({
       onPointerLeave={(e) => {
         if (e.pointerType !== "touch") setHoveredIndex(null);
       }}
-      className={\`grid h-[196px] w-[252px] max-w-full gap-[8px] select-none \${className}\`}
-      style={{
-        gridTemplateColumns: \`\${initialTargetsRef.current.col1}fr \${1 - initialTargetsRef.current.col1}fr\`,
-        gridTemplateRows: \`\${initialTargetsRef.current.row1}fr \${1 - initialTargetsRef.current.row1}fr\`,
-      }}
+      className={\`grid h-[196px] w-[252px] max-w-full grid-cols-2 grid-rows-2 gap-[8px] select-none \${className}\`}
+      style={{ containerType: "inline-size" }}
     >
       {items.map((cell, idx) => {
         const isActive = idx === activeIndex;
@@ -212,7 +255,7 @@ export function DynamicBentoGrid({
             type="button"
             role="radio"
             aria-checked={isActive}
-            aria-label={cell.metric ? \`\${cell.index} \${cell.label} \${cell.metric}\` : \`\${cell.index} \${cell.label}\`}
+            aria-label={cell.metric ? \`\${cell.label}, \${cell.metric}\` : cell.label}
             tabIndex={isActive ? 0 : -1}
             onPointerEnter={(e) => {
               if (e.pointerType !== "touch") setHoveredIndex(idx);
@@ -234,19 +277,11 @@ export function DynamicBentoGrid({
               backgroundColor: isActive ? "#282828" : isHovered ? "#222222" : "#1C1C1C",
             }}
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-3.5 left-3.5 text-[11px] leading-none font-medium tabular-nums transition-colors duration-200"
-              style={{ color: isActive ? "#A3A3A3" : isHovered ? "#9A9A9A" : "#8E8E8E" }}
-            >
-              {cell.index}
-            </span>
-
             {cell.icon ? (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 right-3.5 transition-colors duration-200"
-                style={{ color: isActive ? "#9A9A9A" : isHovered ? "#8E8E8E" : "#7A7A7A" }}
+                className="pointer-events-none absolute top-3.5 left-3.5 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none"
+                style={{ color: isActive ? "#E5E5E5" : isHovered ? "#A3A3A3" : "#8E8E8E" }}
               >
                 {cell.icon}
               </span>
@@ -254,8 +289,9 @@ export function DynamicBentoGrid({
 
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-3.5 left-3.5 w-[130px] motion-reduce:!transition-none"
+              className="pointer-events-none absolute bottom-3.5 left-3.5 motion-reduce:!transition-none"
               style={{
+                width: CONTENT_WIDTH,
                 opacity: isActive ? 1 : 0,
                 transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 5px, 0)",
                 transition: isActive
