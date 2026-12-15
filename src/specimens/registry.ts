@@ -27,6 +27,7 @@ import { meta as viewModeMorphMeta } from "@/specimens/view-mode-morph/meta";
 import { meta as inkHighlightSweepMeta } from "@/specimens/ink-highlight-sweep/meta";
 import { meta as directionalLetterRollMeta } from "@/specimens/directional-letter-roll/meta";
 import { meta as sharedBoundsGridZoomMeta } from "@/specimens/shared-bounds-grid-zoom/meta";
+import { meta as elasticPillSwitchMeta } from "@/specimens/elastic-pill-switch/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -214,6 +215,12 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.SharedBoundsGridZoom
       ),
     docs: () => import("@/specimens/shared-bounds-grid-zoom/docs"),
+  },
+  "elastic-pill-switch": {
+    meta: elasticPillSwitchMeta,
+    component: () =>
+      import("@/specimens/elastic-pill-switch/ElasticPillSwitch").then((m) => m.ElasticPillSwitch),
+    docs: () => import("@/specimens/elastic-pill-switch/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 

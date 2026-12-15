@@ -31,6 +31,11 @@
       "componentHash": "cbade721e7f265d3a799c3854703342f486003b8be2bfa4e952df910a231db7a",
       "docsHash": "79727d381e10614a1c694c5fe4a79b72708f1a191a98f0a99d0f7721c63fb6a3"
     },
+    "elastic-pill-switch": {
+      "component": "ElasticPillSwitch.tsx",
+      "componentHash": "120ac6fdef94423b74ed7be59f1a4f98b9b6a04eb6f6fc1fa0571270f6dbf565",
+      "docsHash": "c357b20ad701489a97451345565eeb0db4ec26ba2821ec7679fab052bd5bca3d"
+    },
     "hold-like": {
       "component": "HoldLike.tsx",
       "componentHash": "1a661eb07da419d319c7d522d58bf6d1ad65d4dd42069ee9c1a5e7654cbf24ce",
