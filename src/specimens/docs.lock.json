@@ -31,6 +31,11 @@
       "componentHash": "24d3e89377e28e48c229c32470591f125e38a2ad0ba5c1cd86cb7851b607ef4c",
       "docsHash": "27531c485695af16731b19c56f36c098bcdd3feb761f3ac04163198865ab262f"
     },
+    "drag-scrub-date-range": {
+      "component": "DragScrubDateRange.tsx",
+      "componentHash": "ae75a31067634a4dde4d253dd0bc7a965a97ccbf8f8bba9e5c056804c0ead758",
+      "docsHash": "e281e34f7cac43b61230c21c964b8b4b8573d0492251aa55e4d99a5c1d993b57"
+    },
     "dynamic-bento-grid": {
       "component": "DynamicBentoGrid.tsx",
       "componentHash": "cbade721e7f265d3a799c3854703342f486003b8be2bfa4e952df910a231db7a",
