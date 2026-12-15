@@ -63,8 +63,8 @@
     },
     "prompt-box": {
       "component": "PromptBox.tsx",
-      "componentHash": "fddca31fd6b3797703528312c125a071d14716885476b42b315e54c69fc3ee89",
-      "docsHash": "dfa829a7ff9a51ef949ca42cbbc3a1db1148e18e1c0ea1bbe770634bca817b27"
+      "componentHash": "d26d8bdc627dd73a09599206692c5198700fc02ed5f5e8700434c6746fb7ce4e",
+      "docsHash": "5f417c876d4a5cb0d10990b22c499f1eeb05c52864c282b1e09c52c2aa14729a"
     },
     "spotlight-text-reveal": {
       "component": "SpotlightTextReveal.tsx",

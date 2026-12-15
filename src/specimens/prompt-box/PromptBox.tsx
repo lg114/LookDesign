@@ -32,6 +32,8 @@ export function PromptBox({
   const [value, setValue] = useState("");
   const [launchedPrompt, setLaunchedPrompt] = useState("");
   const [phase, setPhase] = useState<SubmitPhase>("idle");
+  const [liveStatus, setLiveStatus] = useState("");
+  const prevInteractiveRef = useRef(interactive);
 
   const clearTimers = useCallback(() => {
     if (launchTimerRef.current !== null) {
@@ -46,16 +48,29 @@ export function PromptBox({
 
   useEffect(() => clearTimers, [clearTimers]);
 
+  // Clear pending timers and manual live announcements when interactivity turns off
+  useEffect(() => {
+    const wasInteractive = prevInteractiveRef.current;
+    prevInteractiveRef.current = interactive;
+    if (wasInteractive && !interactive) {
+      clearTimers();
+      setLaunchedPrompt("");
+      setPhase("idle");
+      setLiveStatus("");
+    }
+  }, [interactive, clearTimers]);
+
   const hasContent = value.trim().length > 0;
   const isLaunching = phase === "launching";
   const isThinking = phase === "thinking";
   const isBusy = phase !== "idle";
 
   const stopThinking = useCallback(
-    (focusInput = false) => {
+    (focusInput = false, announce = false) => {
       clearTimers();
       setPhase("idle");
       setLaunchedPrompt("");
+      setLiveStatus(announce ? "Stopped" : "");
       if (focusInput) {
         requestAnimationFrame(() => textareaRef.current?.focus());
       }
@@ -64,11 +79,13 @@ export function PromptBox({
   );
 
   const beginSubmission = useCallback(
-    (promptText: string, onDone?: () => void) => {
+    (promptText: string, options?: { announce?: boolean; onDone?: () => void }) => {
+      const announce = options?.announce ?? false;
       clearTimers();
       setLaunchedPrompt(promptText);
       setValue("");
       setPhase("launching");
+      if (announce) setLiveStatus("Thinking…");
 
       launchTimerRef.current = window.setTimeout(() => {
         launchTimerRef.current = null;
@@ -79,7 +96,8 @@ export function PromptBox({
       sendTimerRef.current = window.setTimeout(() => {
         sendTimerRef.current = null;
         setPhase("idle");
-        onDone?.();
+        if (announce) setLiveStatus("");
+        options?.onDone?.();
       }, LAUNCH_MS + THINKING_MS);
     },
     [clearTimers]
@@ -92,7 +110,7 @@ export function PromptBox({
       stopAutoDemo();
 
       if (isBusy) {
-        stopThinking(true);
+        stopThinking(true, true);
         return;
       }
       if (!hasContent) {
@@ -102,7 +120,7 @@ export function PromptBox({
 
       const submitted = value.trim();
       textareaRef.current?.blur();
-      beginSubmission(submitted);
+      beginSubmission(submitted, { announce: true });
     },
     [interactive, isBusy, hasContent, value, stopAutoDemo, stopThinking, beginSubmission]
   );
@@ -144,8 +162,10 @@ export function PromptBox({
           setValue(DEMO_PROMPT);
           runStep(1, 1450);
         } else {
-          beginSubmission(DEMO_PROMPT, () => {
-            if (active) runStep(0, 1050);
+          beginSubmission(DEMO_PROMPT, {
+            onDone: () => {
+              if (active) runStep(0, 1050);
+            },
           });
         }
       }, delayMs);
@@ -159,10 +179,10 @@ export function PromptBox({
   }, [runAutoDemo, userTookControl, clearTimers, beginSubmission]);
 
   const shellToneClass = isBusy
-    ? "bg-[#242424] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)]"
+    ? "bg-[#242424]"
     : hasContent
-      ? "bg-[#232323] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)] focus-within:bg-[#272727] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.095)]"
-      : "bg-[#1E1E1E] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus-within:bg-[#272727] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.095)]";
+      ? "bg-[#232323] focus-within:bg-[#272727]"
+      : "bg-[#1E1E1E] focus-within:bg-[#272727]";
 
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
@@ -171,7 +191,7 @@ export function PromptBox({
         onSubmit={handleSubmit}
         data-testid="prompt-box-form"
         data-phase={phase}
-        className={`relative flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px] transition-[background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${shellToneClass}`}
+        className={`relative flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${shellToneClass}`}
       >
         <div
           aria-hidden="true"
@@ -205,16 +225,11 @@ export function PromptBox({
             aria-hidden={isBusy || undefined}
             data-testid="prompt-textarea"
             placeholder="Ask anything…"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (isBusy) {
-                stopAutoDemo();
-                stopThinking(true);
-              }
-            }}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               stopAutoDemo();
               if (isBusy) stopThinking();
+              else if (liveStatus) setLiveStatus("");
               setValue(e.target.value);
             }}
             onKeyDown={handleKeyDown}
@@ -236,13 +251,12 @@ export function PromptBox({
 
           <div
             data-testid="prompt-thinking-indicator"
-            aria-live="polite"
             aria-hidden={!isThinking}
             onClick={(e) => {
               if (!interactive || !isThinking) return;
               e.stopPropagation();
               stopAutoDemo();
-              stopThinking(true);
+              stopThinking(true, true);
             }}
             className={`absolute inset-0 flex items-center gap-[9px] transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
               isThinking
@@ -274,16 +288,16 @@ export function PromptBox({
           aria-label={isBusy ? "Stop thinking" : "Send prompt"}
           disabled={!interactive}
           onClick={(e) => e.stopPropagation()}
-          className={`group/btn relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+          className={`group/btn relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
             interactive ? "cursor-pointer active:scale-[0.9]" : "pointer-events-none"
           } ${
             isLaunching
               ? "scale-[0.88] bg-[#363636] text-[#FAFAFA]"
               : isThinking
-                ? "scale-100 bg-[#2E2E2E] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] [@media(hover:hover)]:hover:bg-[#3A3A3A]"
+                ? "scale-100 bg-[#2E2E2E] text-[#FAFAFA] [@media(hover:hover)]:hover:bg-[#3A3A3A]"
                 : hasContent
                   ? "scale-100 bg-[#FAFAFA] text-[#141414] [@media(hover:hover)]:hover:scale-[1.04]"
-                  : "scale-[0.96] bg-[#292929] text-[#757575] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                  : "scale-[0.96] bg-[#292929] text-[#757575]"
           }`}
         >
           <svg
@@ -336,6 +350,10 @@ export function PromptBox({
             }}
           />
         </button>
+
+        <span role="status" aria-live="polite" className="sr-only">
+          {liveStatus}
+        </span>
       </form>
     </div>
   );

@@ -1,18 +1,18 @@
 import type { SpecimenDocs } from "@/specimens/types";
 
 export const docs: SpecimenDocs = {
-  prompt: `Build a borderless, pure-tonal dark Prompt Box capsule component with subtle top-lit catchlight, tonal focus lift, auto-growing textarea (CSS field-sizing: content), IME-safe Enter-to-submit, "Launch into Send" text exit transition, and a monochrome Thinking state (4-bar harmonic equalizer + anodized capsule surface sheen + metallic shimmer + variable-speed orbital Stop button). All UI icons use lucide-react (ArrowUp, Square). Zero external CSS required; every token below matches the live demo verbatim.
+  prompt: `Build a borderless, pure-tonal flat dark Prompt Box capsule component with tonal focus lift, auto-growing textarea (CSS field-sizing: content), IME-safe Enter-to-submit, "Launch into Send" text exit transition, and a monochrome Thinking state (4-bar harmonic equalizer + anodized capsule surface sheen + metallic shimmer + variable-speed orbital Stop button). All UI icons use lucide-react (ArrowUp, Square). Zero external CSS required; every token below matches the live demo verbatim.
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, submit handler / streaming abort hook, theme tokens) and summarize briefly what you found.
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the borderless pure-tonal capsule tokens (#1E1E1E resting, #232323 ready, #272727 focus-within, #242424 thinking) or bind to my theme tokens, and (b) whether to connect onSubmit/onStop to an existing chat API. Wait for my go-ahead.
 
-1. Borderless Pure-Tonal Hierarchy & Top Catchlight (zero outer halos or 4-sided strokes)
-- Capsule shell (<form>): flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px].
-  - Resting empty: bg-[#1E1E1E] with a whisper-subtle top catchlight (inset 0 1px 0 rgba(255,255,255,0.06)).
-  - Ready (has text): bg-[#232323] with inset 0 1px 0 rgba(255,255,255,0.075).
-  - Focus-within: cleanly lifts one tonal step to bg-[#272727] (inset 0 1px 0 rgba(255,255,255,0.095)) with zero outer halo or border; the submit button retains focus-visible:outline-white/75 for keyboard navigation.
-  - Launching / Thinking: bg-[#242424] (inset 0 1px 0 rgba(255,255,255,0.075)).
+1. Borderless Pure-Tonal Hierarchy (zero borders, strokes, or inset shadows)
+- Capsule shell (<form>): flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px], flat surfaces differentiated purely by luminance:
+  - Resting empty: bg-[#1E1E1E].
+  - Ready (has text): bg-[#232323].
+  - Focus-within: cleanly lifts one tonal step to bg-[#272727] with zero outer halo or border; the submit button retains focus-visible:outline-white/75 for keyboard navigation.
+  - Launching / Thinking: bg-[#242424].
 - Auto-growing <textarea>: w-full height-auto resize-none bg-transparent py-[5px] text-[13px] leading-[1.45] text-[#FAFAFA] placeholder:text-[#7D7D7D] min-h-[30px] max-h-[96px] [field-sizing:content]. Explicit w-full guarantees zero horizontal shift while vertical height adapts to multi-line content.
 - Launch into Send (190ms transition on submit):
   - Keep a single-line ghost copy of the submitted prompt translating up-right toward the send button (translate3d(18px, -6px, 0) scale(0.95), 2px soft blur-fade) as the textarea fades out and the action circle briefly recoils (scale-[0.88]).
@@ -27,10 +27,11 @@ export const docs: SpecimenDocs = {
 2. IME-Safe Keyboard & Accessibility
 - Associate <textarea> with a visually hidden <label htmlFor={useId()}> and keep an explicit <button type="submit"> with focus-visible:outline-white/75.
 - Guard Enter without Shift using e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 before formRef.current?.requestSubmit().
+- Announce manual submit/stop state via a dedicated always-mounted sr-only role="status" aria-live="polite" node (never on an aria-hidden visual indicator).
 - Under prefers-reduced-motion: reduce, disable launch blur/motion, surface sheen sweep, equalizer pulse, shimmer sweep, and orbital rotation cleanly.
 
 3. Check
-- Resting pill shows whisper-subtle top bevel without any side borders; clicking to focus cleanly lifts surface lightness with zero outer halo; typing lights up the white Send button; submitting sweeps text toward the firing ArrowUp, triggers equalizer bars + capsule sheen + orbital Stop button; clicking Stop cancels cleanly and focuses the input.`,
+- Resting pill renders cleanly flat with zero inset highlights or side borders; clicking to focus lifts surface luminance with zero outer halo; typing lights up the white Send button; submitting sweeps text toward the firing ArrowUp, triggers equalizer bars + capsule sheen + orbital Stop button; clicking Stop cancels cleanly and focuses the input.`,
   code: `"use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -148,16 +149,16 @@ export function PromptBox({
   }, []);
 
   const shellToneClass = isBusy
-    ? "bg-[#242424] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)]"
+    ? "bg-[#242424]"
     : hasContent
-      ? "bg-[#232323] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)] focus-within:bg-[#272727] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.095)]"
-      : "bg-[#1E1E1E] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus-within:bg-[#272727] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.095)]";
+      ? "bg-[#232323] focus-within:bg-[#272727]"
+      : "bg-[#1E1E1E] focus-within:bg-[#272727]";
 
   return (
     <form
       ref={formRef}
       onSubmit={handleSubmit}
-      className={\`relative flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px] transition-[background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none \${shellToneClass} \${className}\`}
+      className={\`relative flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none \${shellToneClass} \${className}\`}
     >
       <style>{\`
         @keyframes ld-prompt-launch {
@@ -260,7 +261,6 @@ export function PromptBox({
         ) : null}
 
         <div
-          aria-live="polite"
           aria-hidden={!isThinking}
           onClick={() => {
             if (isThinking) stopThinking(true);
@@ -287,14 +287,14 @@ export function PromptBox({
       <button
         type="submit"
         aria-label={isBusy ? "Stop thinking" : "Send prompt"}
-        className={\`group/btn relative z-10 inline-flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none \${
+        className={\`group/btn relative z-10 inline-flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none \${
           isLaunching
             ? "scale-[0.88] bg-[#363636] text-[#FAFAFA]"
             : isThinking
-              ? "scale-100 bg-[#2E2E2E] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-[#3A3A3A]"
+              ? "scale-100 bg-[#2E2E2E] text-[#FAFAFA] hover:bg-[#3A3A3A]"
               : hasContent
                 ? "scale-100 bg-[#FAFAFA] text-[#141414] hover:scale-[1.04]"
-                : "scale-[0.96] bg-[#292929] text-[#757575] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                : "scale-[0.96] bg-[#292929] text-[#757575]"
         }\`}
       >
         <svg
@@ -338,6 +338,10 @@ export function PromptBox({
           }}
         />
       </button>
+
+      <span role="status" aria-live="polite" className="sr-only">
+        {isThinking ? "Thinking…" : ""}
+      </span>
     </form>
   );
 }`,
