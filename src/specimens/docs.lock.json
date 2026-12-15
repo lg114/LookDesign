@@ -11,6 +11,11 @@
       "componentHash": "658692fc5da76b4d80afda53a1e280861a5eaa7ead037dee7f3282dfc315399f",
       "docsHash": "5e2dad0439bd08bf6ee8bfd5abe75be295e9fe7aa7a405ff805b981d06144395"
     },
+    "cookie-consent-pill": {
+      "component": "CookieConsentPill.tsx",
+      "componentHash": "d9ef1408977c538734e2caed7fdd645ffef40ba2ffbab01ac71c5da478dbfd6e",
+      "docsHash": "6970c0f337bf3ac58699595b2631aa6010af821066c5c5b7b27199578e03322e"
+    },
     "depth-focus-rail": {
       "component": "DepthFocusRail.tsx",
       "componentHash": "d9f951ef26023cde0fdd522a80f7a2dc8c8a496788889400fbdcbf5395588841",

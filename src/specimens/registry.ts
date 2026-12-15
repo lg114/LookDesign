@@ -29,6 +29,7 @@ import { meta as directionalLetterRollMeta } from "@/specimens/directional-lette
 import { meta as sharedBoundsGridZoomMeta } from "@/specimens/shared-bounds-grid-zoom/meta";
 import { meta as elasticPillSwitchMeta } from "@/specimens/elastic-pill-switch/meta";
 import { meta as tearOffTicketMeta } from "@/specimens/tear-off-ticket/meta";
+import { meta as cookieConsentPillMeta } from "@/specimens/cookie-consent-pill/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -228,6 +229,12 @@ export const SPECIMEN_REGISTRY = {
     component: () =>
       import("@/specimens/tear-off-ticket/TearOffTicket").then((m) => m.TearOffTicket),
     docs: () => import("@/specimens/tear-off-ticket/docs"),
+  },
+  "cookie-consent-pill": {
+    meta: cookieConsentPillMeta,
+    component: () =>
+      import("@/specimens/cookie-consent-pill/CookieConsentPill").then((m) => m.CookieConsentPill),
+    docs: () => import("@/specimens/cookie-consent-pill/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
