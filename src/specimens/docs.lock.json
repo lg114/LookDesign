@@ -43,8 +43,8 @@
     },
     "liquid-pull-refresh": {
       "component": "LiquidPullRefresh.tsx",
-      "componentHash": "db2db491f78530ff8c56c2083d3490a6dcdbe2d89584e8553e7dbc460fb638e3",
-      "docsHash": "15f41348bf74f964a5836876e848dc5f963d6d337ea71a7626343de5c7e41294"
+      "componentHash": "561495c93e25876ca6066a6b4277aa6f0e3ccf9ac7d7d1cac5bee884c225f3a3",
+      "docsHash": "bf4d96b5a223e896ef3d5173415a74c347ffc2ebb27cb3a9623baf8655627b33"
     },
     "morphing-action-pill": {
       "component": "MorphingActionPill.tsx",

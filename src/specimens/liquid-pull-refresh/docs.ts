@@ -8,24 +8,27 @@ export const docs: SpecimenDocs = {
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact monochrome darkroom palette (#222222 viewport container, #FAFAFA liquid droplet, #141414 inner spinner/checkmark, #2B2B2B feed rows) or bind to my existing theme tokens, (b) whether to bind refresh completion to an async onRefresh() Promise (recommended for real feeds) or a fixed demo duration, and (c) the pull snap threshold (default 66px). Wait for my go-ahead.
 
 1. Visual & Geometric Tokens (analytical Bézier teardrop, zero blur filters)
-- Viewport container: rounded-[20px] bg-[#222222] overflow-hidden with touchAction: "none" during active pull.
+- Viewport container: rounded-[20px] bg-[#222222] overflow-hidden with touchAction: "none" during active pull, pure flat borderless surfaces (#222222 / #2B2B2B / #FAFAFA) with zero borders, inner highlights, or decorative shadows.
 - Top liquid SVG (viewBox="0 0 240 96", preserveAspectRatio="xMidYMin meet"):
   - Attached teardrop path: 5-segment closed cubic Bézier + bottom elliptical arc (A rx ry) with C¹ tangency at ceiling (horizontal), thinning waist (vertical, neckHalfW = max(1.5, 12.5 * (1 - t)^1.38)), and droplet equator (vertical) — razor-sharp at any DPI without feGaussianBlur.
   - Recoiling ceiling stub: smooth meniscus bump at y = 0 that snaps back via an underdamped spring (stiffness = 540, zeta = 0.44) the instant the neck detaches.
   - Detached droplet: pure white circle (r = 13.5, #FAFAFA) with jelly squash/stretch (stiffness = 440, zeta = 0.54), hosting a centered #141414 spinner arc (r = 6.2, strokeWidth = 1.95) that transitions into a one-stroke checkmark ("M -4.2 0.2 L -1.2 3.2 L 4.5 -2.8") drawn via stroke-dashoffset over 210ms cubic ease-out.
+  - Omit dynamic JSX attributes that paintVisuals mutates imperatively (d, opacity, strokeDasharray, strokeDashoffset) and initialize all SVG and feed transform attributes once in useLayoutEffect before first paint so React re-renders or StrictMode remounts never flash or overwrite live rAF state.
+- Feed rows: keep stable React keys (key={idx}) on skeleton/feed rows so transition-[width] duration-300 ease-out animates smoothly across refreshes without remounting DOM nodes.
 
-2. 4-Phase Physics State Machine (Single Demand-Driven rAF Loop)
+2. 4-Phase Physics State Machine, Accessibility & React 19 Safety (Single Demand-Driven rAF Loop)
 - Pulling: progressive rubber resistance resisted = (rawDy * 108) / (rawDy + 92); inner dark arc grows 14% → 76% circumference and rotates 1:1 with pull progress.
 - Detached (resisted >= 66px): neck snaps immediately while dragging, ceiling stub recoils, droplet pops into a floating circle.
 - Refreshing: releasing settles the feed cleanly to 58px while the droplet hovers at y = 29px spinning at 430deg/s with breathing arc length.
 - Done → Idle: checkmark draws in with a celebratory scale pop (dropScaleVel = 4.2), holds 460ms, then droplet shrinks away while feed springs back to 0px (stiffness = 300, zeta = 0.78).
-- Quick tap/click (< 6px drag) or keyboard Enter/Space triggers a full guided pull-detach-refresh cycle; prefers-reduced-motion skips liquid deformation and snaps cleanly between states.
+- Quick tap/click (< 6px drag) or keyboard Enter/Space triggers a full guided pull-detach-refresh cycle; sync mutable refs (onRefresh, prefers-reduced-motion) inside useEffect for React 19 StrictMode safety, snapping visuals immediately when prefers-reduced-motion: reduce activates; exit any active drag safely and spring back if interactivity turns off mid-pull.
+- Include a dedicated polite screen-reader live region (<span role="status" aria-live="polite" aria-atomic="true" className="sr-only">) that announces refresh progress and completion only for user-initiated refreshes (pull, click/tap, or keyboard), never during passive auto-demos.
 
 3. Check
-- Pulling down stretches a crisp white liquid teardrop whose neck visibly thins and snaps past 66px; releasing below 66px retracts cleanly without triggering refresh; releasing past 66px spins, draws the checkmark, and springs back smoothly.`,
+- Pulling down stretches a crisp white liquid teardrop whose neck visibly thins and snaps past 66px; releasing below 66px retracts cleanly without triggering refresh; releasing past 66px spins, draws the checkmark, smoothly transitions refreshed row widths in place, announces status to screen readers, and springs back smoothly.`,
   code: `"use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface LiquidPullRefreshProps {
   /** Async or sync callback triggered once refresh begins */
@@ -87,6 +90,7 @@ export function LiquidPullRefresh({
   className = "",
 }: LiquidPullRefreshProps) {
   const [phaseLabel, setPhaseLabel] = useState<Phase>("idle");
+  const [liveMessage, setLiveMessage] = useState("");
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const attachedPathRef = useRef<SVGPathElement | null>(null);
@@ -97,7 +101,7 @@ export function LiquidPullRefresh({
   const checkPathRef = useRef<SVGPathElement | null>(null);
 
   const onRefreshRef = useRef(onRefresh);
-  onRefreshRef.current = onRefresh;
+  const reducedRef = useRef(false);
   const refreshReadyRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
 
@@ -122,10 +126,6 @@ export function LiquidPullRefresh({
     phaseTs: 0,
   });
 
-  const isReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   const triggerDetach = useCallback(() => {
     const p = phys.current;
     p.phase = "detached";
@@ -147,11 +147,21 @@ export function LiquidPullRefresh({
     p.phaseTs = performance.now();
     refreshReadyRef.current = false;
     setPhaseLabel("refreshing");
+    setLiveMessage("Refreshing feed");
 
     Promise.resolve(onRefreshRef.current?.()).finally(() => {
       refreshReadyRef.current = true;
       wakeRef.current();
     });
+  }, []);
+
+  const completeRefresh = useCallback((now: number, popScale: boolean) => {
+    const p = phys.current;
+    p.phase = "done";
+    p.phaseTs = now;
+    if (popScale) p.dropScaleVel = 4.2;
+    setPhaseLabel("done");
+    setLiveMessage("Feed refreshed");
   }, []);
 
   const paintVisuals = useCallback((now: number) => {
@@ -202,6 +212,10 @@ export function LiquidPullRefresh({
     const visibleScale = Math.max(0, p.dropScale);
     if (visibleScale < 0.015) {
       detachedEl.setAttribute("opacity", "0");
+      arcEl.setAttribute("stroke-dasharray", \`12 \${ARC_CIRCUMFERENCE.toFixed(2)}\`);
+      arcEl.setAttribute("opacity", "0");
+      checkEl.setAttribute("opacity", "0");
+      checkEl.setAttribute("stroke-dashoffset", \`\${CHECK_LENGTH}\`);
       return;
     }
 
@@ -211,7 +225,7 @@ export function LiquidPullRefresh({
     detachedEl.setAttribute("transform", \`translate(\${CX} \${p.dropY.toFixed(2)}) scale(\${sx.toFixed(4)} \${sy.toFixed(4)})\`);
 
     if (p.phase === "done") {
-      const checkT = clamp((now - p.phaseTs) / 210, 0, 1);
+      const checkT = reducedRef.current ? 1 : clamp((now - p.phaseTs) / 210, 0, 1);
       arcEl.setAttribute("opacity", Math.max(0, 1 - checkT * 2.2).toFixed(3));
       checkEl.setAttribute("opacity", "1");
       checkEl.setAttribute("stroke-dashoffset", (CHECK_LENGTH * (1 - easeOutCubic(checkT))).toFixed(2));
@@ -225,6 +239,42 @@ export function LiquidPullRefresh({
     }
   }, []);
 
+  useLayoutEffect(() => {
+    paintVisuals(performance.now());
+  }, [paintVisuals]);
+
+  useEffect(() => {
+    onRefreshRef.current = onRefresh;
+  }, [onRefresh]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      reducedRef.current = mq.matches;
+      if (mq.matches) {
+        const p = phys.current;
+        if (p.guidedPull) {
+          p.guidedPull = false;
+          if (p.phase === "pulling" || p.phase === "detached") {
+            enterRefreshing();
+            wakeRef.current();
+          }
+        }
+        if (!p.dragging) {
+          p.feedY = p.phase === "refreshing" ? REFRESH_HOLD_Y : 0;
+          p.dropY = p.phase === "refreshing" || p.phase === "done" ? DROP_REST_Y : -18;
+          p.dropScale = p.phase === "refreshing" || p.phase === "done" ? 1 : 0;
+          p.dropSquash = p.recoilY = 0;
+          p.feedVel = p.dropYVel = p.dropScaleVel = p.dropSquashVel = p.recoilVel = 0;
+          paintVisuals(performance.now());
+        }
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [enterRefreshing, paintVisuals]);
+
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -235,15 +285,13 @@ export function LiquidPullRefresh({
       lastTs = now;
       const p = phys.current;
 
-      if (isReducedMotion()) {
+      if (reducedRef.current) {
         p.feedY = p.phase === "refreshing" ? REFRESH_HOLD_Y : 0;
         p.dropY = p.phase === "refreshing" || p.phase === "done" ? DROP_REST_Y : -18;
         p.dropScale = p.phase === "refreshing" || p.phase === "done" ? 1 : 0;
         p.dropSquash = p.recoilY = 0;
         if (p.phase === "refreshing" && refreshReadyRef.current && now - p.phaseTs >= Math.min(550, minRefreshMs)) {
-          p.phase = "done";
-          p.phaseTs = now;
-          setPhaseLabel("done");
+          completeRefresh(now, false);
         } else if (p.phase === "done" && now - p.phaseTs >= 360) {
           p.phase = "idle";
           p.phaseTs = now;
@@ -273,10 +321,7 @@ export function LiquidPullRefresh({
         p.spinAngle = (p.spinAngle + dt * 430) % 360;
         anyMoving = true;
         if (refreshReadyRef.current && now - p.phaseTs >= minRefreshMs) {
-          p.phase = "done";
-          p.phaseTs = now;
-          p.dropScaleVel = 4.2;
-          setPhaseLabel("done");
+          completeRefresh(now, true);
         }
       } else if (p.phase === "done") {
         anyMoving = true;
@@ -351,17 +396,16 @@ export function LiquidPullRefresh({
       }
     };
 
-    paintVisuals(performance.now());
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [enterRefreshing, minRefreshMs, paintVisuals, triggerDetach]);
+  }, [completeRefresh, enterRefreshing, minRefreshMs, paintVisuals, triggerDetach]);
 
   const launchGuidedPull = () => {
     const p = phys.current;
     if (p.phase === "refreshing" || p.phase === "done" || p.dragging || p.guidedPull) return;
-    if (isReducedMotion()) {
+    if (reducedRef.current) {
       enterRefreshing();
       wakeRef.current();
       return;
@@ -453,9 +497,9 @@ export function LiquidPullRefresh({
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 z-10 w-full overflow-visible"
       >
-        <path ref={attachedPathRef} d="" fill="#FAFAFA" opacity="0" />
-        <path ref={stubPathRef} d="" fill="#FAFAFA" />
-        <g ref={detachedGroupRef} opacity="0">
+        <path ref={attachedPathRef} fill="#FAFAFA" />
+        <path ref={stubPathRef} fill="#FAFAFA" />
+        <g ref={detachedGroupRef}>
           <circle ref={dropCircleRef} cx="0" cy="0" r={DROP_R} fill="#FAFAFA" />
           <circle
             ref={spinnerArcRef}
@@ -466,7 +510,6 @@ export function LiquidPullRefresh({
             stroke="#141414"
             strokeWidth="1.95"
             strokeLinecap="round"
-            strokeDasharray={\`12 \${ARC_CIRCUMFERENCE.toFixed(2)}\`}
           />
           <path
             ref={checkPathRef}
@@ -477,8 +520,6 @@ export function LiquidPullRefresh({
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray={CHECK_LENGTH}
-            strokeDashoffset={CHECK_LENGTH}
-            opacity="0"
           />
         </g>
       </svg>
@@ -497,14 +538,18 @@ export function LiquidPullRefresh({
               <div key={idx} className="flex items-center gap-[10px] rounded-[12px] bg-[#2B2B2B] px-[12px] py-[11px]">
                 <span className="h-[22px] w-[22px] shrink-0 rounded-full bg-[#383838]" />
                 <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
-                  <span className="block h-[6px] rounded-full bg-[#474747]" style={{ width: \`\${row.w1}%\` }} />
-                  <span className="block h-[5px] rounded-full bg-[#363636]" style={{ width: \`\${row.w2}%\` }} />
+                  <span className="block h-[6px] rounded-full bg-[#474747] transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: \`\${row.w1}%\` }} />
+                  <span className="block h-[5px] rounded-full bg-[#363636] transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: \`\${row.w2}%\` }} />
                 </div>
               </div>
             ))}
           </>
         )}
       </div>
+
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveMessage}
+      </span>
     </div>
   );
 }`,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import {
@@ -81,9 +81,10 @@ export function LiquidPullRefresh({
   const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
 
   const [presetIdx, setPresetIdx] = useState(0);
-  const [refreshPulse, setRefreshPulse] = useState(0);
   const [phaseLabel, setPhaseLabel] = useState<Phase>("idle");
+  const [liveMessage, setLiveMessage] = useState("");
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const attachedPathRef = useRef<SVGPathElement | null>(null);
   const stubPathRef = useRef<SVGPathElement | null>(null);
@@ -93,7 +94,8 @@ export function LiquidPullRefresh({
   const checkPathRef = useRef<SVGPathElement | null>(null);
 
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
+  const dragPointerIdRef = useRef<number | null>(null);
+  const announceManualRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
@@ -143,6 +145,22 @@ export function LiquidPullRefresh({
     p.phase = "refreshing";
     p.phaseTs = performance.now();
     setPhaseLabel("refreshing");
+    if (announceManualRef.current) {
+      setLiveMessage("Refreshing feed");
+    }
+  }, []);
+
+  const completeRefresh = useCallback((now: number, popScale: boolean) => {
+    const p = phys.current;
+    p.phase = "done";
+    p.phaseTs = now;
+    if (popScale) p.dropScaleVel = 4.2; // Celebratory pop on checkmark reveal
+    setPhaseLabel("done");
+    setPresetIdx((n) => (n + 1) % FEED_PRESETS.length);
+    if (announceManualRef.current) {
+      setLiveMessage("Feed refreshed");
+      announceManualRef.current = false;
+    }
   }, []);
 
   const paintVisuals = useCallback((now: number) => {
@@ -195,6 +213,10 @@ export function LiquidPullRefresh({
     const visibleScale = Math.max(0, p.dropScale);
     if (visibleScale < 0.015) {
       detachedEl.setAttribute("opacity", "0");
+      arcEl.setAttribute("stroke-dasharray", `12 ${ARC_CIRCUMFERENCE.toFixed(2)}`);
+      arcEl.setAttribute("opacity", "0");
+      checkEl.setAttribute("opacity", "0");
+      checkEl.setAttribute("stroke-dashoffset", `${CHECK_LENGTH}`);
       return;
     }
 
@@ -208,7 +230,7 @@ export function LiquidPullRefresh({
 
     if (p.phase === "done") {
       const doneElapsed = now - p.phaseTs;
-      const checkT = clamp(doneElapsed / 210, 0, 1);
+      const checkT = reducedRef.current ? 1 : clamp(doneElapsed / 210, 0, 1);
       arcEl.setAttribute("opacity", Math.max(0, 1 - checkT * 2.2).toFixed(3));
       checkEl.setAttribute("opacity", "1");
       checkEl.setAttribute("stroke-dashoffset", (CHECK_LENGTH * (1 - easeOutCubic(checkT))).toFixed(2));
@@ -222,6 +244,58 @@ export function LiquidPullRefresh({
       checkEl.setAttribute("stroke-dashoffset", `${CHECK_LENGTH}`);
     }
   }, []);
+
+  // Initialize imperative SVG and feed transform attributes before first paint so re-renders never overwrite rAF state
+  useLayoutEffect(() => {
+    paintVisuals(performance.now());
+  }, [paintVisuals]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap visuals immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      const p = phys.current;
+      if (p.guidedPull) {
+        p.guidedPull = false;
+        if (p.phase === "pulling" || p.phase === "detached") {
+          enterRefreshing();
+          wakeRef.current();
+        }
+      }
+      if (!p.dragging) {
+        p.feedY = p.phase === "refreshing" ? REFRESH_HOLD_Y : 0;
+        p.dropY = p.phase === "refreshing" || p.phase === "done" ? DROP_REST_Y : -18;
+        p.dropScale = p.phase === "refreshing" || p.phase === "done" ? 1 : 0;
+        p.dropSquash = p.recoilY = 0;
+        p.feedVel = p.dropYVel = p.dropScaleVel = p.dropSquashVel = p.recoilVel = 0;
+        paintVisuals(performance.now());
+      }
+    }
+  }, [reducedMotion, enterRefreshing, paintVisuals]);
+
+  // Safely exit any active drag when interactivity turns off so the feed springs back instead of stalling mid-pull
+  useEffect(() => {
+    if (interactive) return;
+
+    setLiveMessage("");
+    announceManualRef.current = false;
+
+    const p = phys.current;
+    if (p.dragging) {
+      p.dragging = false;
+      if (dragPointerIdRef.current !== null && containerRef.current) {
+        releasePointer(containerRef.current, dragPointerIdRef.current);
+      }
+      dragPointerIdRef.current = null;
+
+      if (p.phase === "pulling" || p.phase === "detached") {
+        p.phase = "idle";
+        p.phaseTs = performance.now();
+        setPhaseLabel("idle");
+      }
+      wakeRef.current();
+    }
+  }, [interactive]);
 
   // Unified demand-driven 2nd-order spring + liquid phase machine
   useEffect(() => {
@@ -241,11 +315,7 @@ export function LiquidPullRefresh({
         p.dropSquash = p.recoilY = 0;
         p.feedVel = p.dropYVel = p.dropScaleVel = p.dropSquashVel = p.recoilVel = 0;
         if (p.phase === "refreshing" && now - p.phaseTs >= 550) {
-          p.phase = "done";
-          p.phaseTs = now;
-          setPhaseLabel("done");
-          setPresetIdx((n) => (n + 1) % FEED_PRESETS.length);
-          setRefreshPulse((n) => n + 1);
+          completeRefresh(now, false);
         } else if (p.phase === "done" && now - p.phaseTs >= 360) {
           p.phase = "idle";
           p.phaseTs = now;
@@ -279,12 +349,7 @@ export function LiquidPullRefresh({
         p.spinAngle = (p.spinAngle + dt * 430) % 360;
         anyMoving = true;
         if (now - p.phaseTs >= REFRESH_MS) {
-          p.phase = "done";
-          p.phaseTs = now;
-          p.dropScaleVel = 4.2; // Celebratory pop on checkmark reveal
-          setPhaseLabel("done");
-          setPresetIdx((n) => (n + 1) % FEED_PRESETS.length);
-          setRefreshPulse((n) => n + 1);
+          completeRefresh(now, true);
         }
       } else if (p.phase === "done") {
         anyMoving = true;
@@ -365,18 +430,18 @@ export function LiquidPullRefresh({
       }
     };
 
-    paintVisuals(performance.now());
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [enterRefreshing, paintVisuals, triggerDetach]);
+  }, [completeRefresh, enterRefreshing, paintVisuals, triggerDetach]);
 
-  const launchGuidedPull = useCallback(() => {
+  const launchGuidedPull = useCallback((manual = false) => {
     const p = phys.current;
     if (p.phase === "refreshing" || p.phase === "done" || p.dragging || p.guidedPull) return;
+    announceManualRef.current = manual;
     if (reducedRef.current) {
-      setPhase("refreshing");
+      enterRefreshing();
       wakeRef.current();
       return;
     }
@@ -389,7 +454,7 @@ export function LiquidPullRefresh({
     p.dropScale = 0;
     setPhaseLabel("pulling");
     wakeRef.current();
-  }, [setPhase]);
+  }, [enterRefreshing]);
 
   // Autonomous gallery choreography: full pull -> detach -> spin -> checkmark -> spring back
   useEffect(() => {
@@ -400,6 +465,7 @@ export function LiquidPullRefresh({
         p.dragging = false;
         p.phase = "idle";
         p.feedY = p.feedVel = p.dropScale = p.recoilY = 0;
+        announceManualRef.current = false;
         setPhaseLabel("idle");
         paintVisuals(performance.now());
       }
@@ -409,7 +475,7 @@ export function LiquidPullRefresh({
     let timerId: number | null = null;
     const schedule = (delayMs: number) => {
       timerId = window.setTimeout(() => {
-        if (!document.hidden) launchGuidedPull();
+        if (!document.hidden) launchGuidedPull(false);
         schedule(3900);
       }, delayMs);
     };
@@ -423,15 +489,17 @@ export function LiquidPullRefresh({
     const p = phys.current;
     if (!p.dragging) return;
     p.dragging = false;
+    dragPointerIdRef.current = null;
     releasePointer(e.currentTarget, e.pointerId);
 
     // Quick click/tap (< 6px drag) triggers a full guided pull-to-refresh preview
     if (p.movedPx < 6) {
-      launchGuidedPull();
+      launchGuidedPull(true);
       return;
     }
 
     if (p.phase === "detached") {
+      announceManualRef.current = true;
       enterRefreshing();
       wakeRef.current();
     } else if (p.phase === "pulling") {
@@ -445,6 +513,7 @@ export function LiquidPullRefresh({
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
       <div
+        ref={containerRef}
         role="button"
         tabIndex={interactive ? 0 : -1}
         data-testid="liquid-pull-refresh"
@@ -459,6 +528,7 @@ export function LiquidPullRefresh({
           if (p.phase === "refreshing" || p.phase === "done") return;
 
           capturePointer(e.currentTarget, e.pointerId);
+          dragPointerIdRef.current = e.pointerId;
           p.guidedPull = false;
           p.dragging = true;
           p.startY = e.clientY;
@@ -493,7 +563,7 @@ export function LiquidPullRefresh({
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             stopAutoDemo();
-            launchGuidedPull();
+            launchGuidedPull(true);
           }
         }}
         className={`relative h-[clamp(192px,58cqi,236px)] w-[clamp(216px,64cqi,256px)] max-w-full overflow-hidden rounded-[20px] bg-[#222222] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
@@ -509,11 +579,11 @@ export function LiquidPullRefresh({
           className="pointer-events-none absolute top-0 left-0 z-10 w-full overflow-visible"
         >
           {/* Attached meniscus teardrop path */}
-          <path ref={attachedPathRef} d="" fill="#FAFAFA" opacity="0" />
+          <path ref={attachedPathRef} fill="#FAFAFA" />
           {/* Recoiling top rim liquid stub after snap */}
-          <path ref={stubPathRef} d="" fill="#FAFAFA" />
+          <path ref={stubPathRef} fill="#FAFAFA" />
           {/* Detached floating droplet + inner spinner arc / checkmark */}
-          <g ref={detachedGroupRef} opacity="0">
+          <g ref={detachedGroupRef}>
             <circle ref={dropCircleRef} cx="0" cy="0" r={DROP_R} fill="#FAFAFA" />
             <circle
               ref={spinnerArcRef}
@@ -524,7 +594,6 @@ export function LiquidPullRefresh({
               stroke="#141414"
               strokeWidth="1.95"
               strokeLinecap="round"
-              strokeDasharray={`12 ${ARC_CIRCUMFERENCE.toFixed(2)}`}
             />
             <path
               ref={checkPathRef}
@@ -535,8 +604,6 @@ export function LiquidPullRefresh({
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray={CHECK_LENGTH}
-              strokeDashoffset={CHECK_LENGTH}
-              opacity="0"
             />
           </g>
         </svg>
@@ -548,17 +615,17 @@ export function LiquidPullRefresh({
         >
           {rows.map((row, idx) => (
             <div
-              key={`${refreshPulse}-${idx}`}
+              key={idx}
               className="flex items-center gap-[10px] rounded-[12px] bg-[#2B2B2B] px-[12px] py-[11px]"
             >
               <span className="h-[22px] w-[22px] shrink-0 rounded-full bg-[#383838]" />
               <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
                 <span
-                  className="block h-[6px] rounded-full bg-[#474747] transition-[width] duration-300 ease-out"
+                  className="block h-[6px] rounded-full bg-[#474747] transition-[width] duration-300 ease-out motion-reduce:transition-none"
                   style={{ width: `${row.w1}%` }}
                 />
                 <span
-                  className="block h-[5px] rounded-full bg-[#363636] transition-[width] duration-300 ease-out"
+                  className="block h-[5px] rounded-full bg-[#363636] transition-[width] duration-300 ease-out motion-reduce:transition-none"
                   style={{ width: `${row.w2}%` }}
                 />
               </div>
@@ -566,6 +633,10 @@ export function LiquidPullRefresh({
           ))}
         </div>
       </div>
+
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveMessage}
+      </span>
     </div>
   );
 }
