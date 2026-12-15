@@ -26,6 +26,7 @@ import { meta as depthFocusRailMeta } from "@/specimens/depth-focus-rail/meta";
 import { meta as viewModeMorphMeta } from "@/specimens/view-mode-morph/meta";
 import { meta as inkHighlightSweepMeta } from "@/specimens/ink-highlight-sweep/meta";
 import { meta as directionalLetterRollMeta } from "@/specimens/directional-letter-roll/meta";
+import { meta as sharedBoundsGridZoomMeta } from "@/specimens/shared-bounds-grid-zoom/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -205,6 +206,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.DirectionalLetterRoll
       ),
     docs: () => import("@/specimens/directional-letter-roll/docs"),
+  },
+  "shared-bounds-grid-zoom": {
+    meta: sharedBoundsGridZoomMeta,
+    component: () =>
+      import("@/specimens/shared-bounds-grid-zoom/SharedBoundsGridZoom").then(
+        (m) => m.SharedBoundsGridZoom
+      ),
+    docs: () => import("@/specimens/shared-bounds-grid-zoom/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
