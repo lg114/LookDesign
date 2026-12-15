@@ -13,7 +13,7 @@ export const docs: SpecimenDocs = {
   - Non-linear X offset: sign(d) * (94 * min(absD, 1) + 72 * max(0, absD - 1)) px (for 118×144 cards, ±94px tucks flanking cards neatly behind the brighter center card while keeping all 3 primary cards inside a ~296px frame).
   - Depth scale: clamp(1 - 0.18 * min(absD, 1) - 0.12 * max(0, absD - 1), 0.64, 1) -> center 1.0, immediate neighbors 0.82, outer 0.70.
   - Opacity falloff: 1 - 0.44 * min(1, absD) within ±1.05, fading smoothly to 0 past absD = 1.70 (pointerEvents disabled when faded).
-  - Pure-tonal Z-layering: dynamically set zIndex = 30 - round(absD * 10), interpolate surface lightness from #1E1E1E (flanking) up to #2A2A2A (center), and scale subtle top specular catchlight (rgba(255,255,255,0.035 -> 0.105)).
+  - Pure-tonal flat Z-layering (zero borders or inset highlights): dynamically set zIndex = 30 - round(absD * 10) and interpolate surface lightness from #1E1E1E (flanking) up to #2A2A2A (center). Initialize card transforms imperatively inside useLayoutEffect before first paint so stacked cards never flash overlapping at x = 0.
 
 2. 2nd-Order Spring Physics, Pointer Flick & Accessibility
 - Drive pos inside a demand-driven rAF loop (stiffness 250, dampingRatio 0.78, dt clamped <= 32ms; stops cleanly when settled).
@@ -24,7 +24,7 @@ export const docs: SpecimenDocs = {
 - Clicking or dragging any flanking card smoothly glides it forward in Z-index and luminance to center scale 1.0 while adjacent cards step down to 0.82 behind it with zero overlap jank or edge clipping.`,
   code: `"use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Coffee, Compass, Mountain, Sparkles, Sun } from "lucide-react";
 
 export interface DepthRailItem {
@@ -90,7 +90,6 @@ export function DepthFocusRail({
   const activeIndexRef = useRef(activeIndex);
   const prevIndexRef = useRef(activeIndex);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
 
   const wakeRef = useRef<() => void>(() => {});
   const didDragRef = useRef(false);
@@ -131,18 +130,29 @@ export function DepthFocusRail({
 
         const focusT = Math.max(0, 1 - Math.min(1, absD));
         const lum = Math.round(30 + 12 * focusT);
-        const catchlight = 0.035 + 0.07 * focusT;
 
         el.style.transform = \`translate3d(\${x.toFixed(2)}px, 0, 0) scale(\${scale.toFixed(4)})\`;
         el.style.opacity = visibility.toFixed(3);
         el.style.zIndex = String(30 - Math.round(absD * 10));
         el.style.backgroundColor = \`rgb(\${lum}, \${lum}, \${lum})\`;
-        el.style.boxShadow = \`inset 0 1px 0 rgba(255, 255, 255, \${catchlight.toFixed(3)})\`;
         el.style.pointerEvents = visibility > 0.12 ? "auto" : "none";
       }
     },
     [safeItems.length, primaryStep, outerStep]
   );
+
+  useLayoutEffect(() => {
+    paintRail(phys.current.pos);
+  }, [paintRail]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      phys.current.pos = activeIndexRef.current;
+      phys.current.vel = 0;
+      paintRail(activeIndexRef.current);
+    }
+  }, [reducedMotion, paintRail]);
 
   const selectIndex = useCallback(
     (nextIdx: number, focusCard = false) => {
@@ -232,7 +242,6 @@ export function DepthFocusRail({
       }
     };
 
-    paintRail(phys.current.pos);
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Coffee, Compass, Mountain, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
@@ -43,9 +43,7 @@ export function DepthFocusRail({
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndexRef = useRef(INITIAL_INDEX);
   const interactiveRef = useRef(interactive);
-  interactiveRef.current = interactive;
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
 
   const wakeRef = useRef<() => void>(() => {});
   const didDragRef = useRef(false);
@@ -94,16 +92,53 @@ export function DepthFocusRail({
 
       const focusT = Math.max(0, 1 - Math.min(1, absD));
       const lum = Math.round(30 + 12 * focusT); // #1E1E1E flanking -> #2A2A2A center
-      const catchlight = 0.035 + 0.07 * focusT;
 
       el.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
       el.style.opacity = visibility.toFixed(3);
       el.style.zIndex = String(30 - Math.round(absD * 10));
       el.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
-      el.style.boxShadow = `inset 0 1px 0 rgba(255, 255, 255, ${catchlight.toFixed(3)})`;
       el.style.pointerEvents = interactiveRef.current && visibility > 0.12 ? "auto" : "none";
     }
   }, []);
+
+  // Initialize card transforms, opacity, and layering before first paint so cards never flash stacked at x=0
+  useLayoutEffect(() => {
+    paintRail(phys.current.pos);
+  }, [paintRail]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle rail immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      phys.current.pos = activeIndexRef.current;
+      phys.current.vel = 0;
+      paintRail(activeIndexRef.current);
+    }
+  }, [reducedMotion, paintRail]);
+
+  // Sync interactivity ref, abort any in-flight drag when disabled, and refresh card pointerEvents
+  useEffect(() => {
+    interactiveRef.current = interactive;
+    if (!interactive) {
+      const d = dragRef.current;
+      if (d.tracking || d.dragging) {
+        if (d.dragging && railRef.current) {
+          releasePointer(railRef.current, d.pointerId);
+        }
+        d.tracking = false;
+        d.dragging = false;
+        d.pointerId = -1;
+        didDragRef.current = false;
+        if (reducedRef.current) {
+          phys.current.pos = activeIndexRef.current;
+          phys.current.vel = 0;
+        } else {
+          wakeRef.current();
+        }
+      }
+    }
+    paintRail(phys.current.pos);
+  }, [interactive, paintRail]);
 
   const selectIndex = useCallback(
     (nextIndex: number, focusBtn = false) => {
@@ -177,7 +212,6 @@ export function DepthFocusRail({
       }
     };
 
-    paintRail(phys.current.pos);
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);

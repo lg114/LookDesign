@@ -13,8 +13,8 @@
     },
     "depth-focus-rail": {
       "component": "DepthFocusRail.tsx",
-      "componentHash": "ab14febcc0f5d83528b55555ba83ad41b40453b6305b73866ca7a51c585da2ac",
-      "docsHash": "5c0f6e22da4ab5dde0f43d7097d1b1e271eeeba521a041a0eb95390a9664e1ad"
+      "componentHash": "d9f951ef26023cde0fdd522a80f7a2dc8c8a496788889400fbdcbf5395588841",
+      "docsHash": "9ff3b22bc36ed33afac3598fd632afbe3495805e8e7634bfde7fc13c8aacea62"
     },
     "disclosure-accordion": {
       "component": "DisclosureAccordion.tsx",
