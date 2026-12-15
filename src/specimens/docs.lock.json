@@ -111,6 +111,11 @@
       "componentHash": "47f5fd966dfe24d3ca344e9f80d04aa8dd0974183eac69d2e2068578fdd6455b",
       "docsHash": "02b18783c366e73308dc15a4d97f401aea3561311e68f4904e85925702677e1d"
     },
+    "tear-off-ticket": {
+      "component": "TearOffTicket.tsx",
+      "componentHash": "00cfc813369a871c9d2cf99d9220d66529c8208e9a18b6981ab5b54fb62ed467",
+      "docsHash": "6de158c1720bb6e3f894cab26dc3bb47e3be20f4b170a767cdb457f8239fdd13"
+    },
     "text-scramble-decode": {
       "component": "TextScrambleDecode.tsx",
       "componentHash": "6d56041716633b7467aa7c06a800588670b37e775ee7147369dfbfb1e713a6ac",

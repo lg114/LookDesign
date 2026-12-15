@@ -28,6 +28,7 @@ import { meta as inkHighlightSweepMeta } from "@/specimens/ink-highlight-sweep/m
 import { meta as directionalLetterRollMeta } from "@/specimens/directional-letter-roll/meta";
 import { meta as sharedBoundsGridZoomMeta } from "@/specimens/shared-bounds-grid-zoom/meta";
 import { meta as elasticPillSwitchMeta } from "@/specimens/elastic-pill-switch/meta";
+import { meta as tearOffTicketMeta } from "@/specimens/tear-off-ticket/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -221,6 +222,12 @@ export const SPECIMEN_REGISTRY = {
     component: () =>
       import("@/specimens/elastic-pill-switch/ElasticPillSwitch").then((m) => m.ElasticPillSwitch),
     docs: () => import("@/specimens/elastic-pill-switch/docs"),
+  },
+  "tear-off-ticket": {
+    meta: tearOffTicketMeta,
+    component: () =>
+      import("@/specimens/tear-off-ticket/TearOffTicket").then((m) => m.TearOffTicket),
+    docs: () => import("@/specimens/tear-off-ticket/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
