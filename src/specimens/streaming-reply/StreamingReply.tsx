@@ -1,36 +1,22 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { RotateCcw } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type StreamPhase = "streaming" | "done";
 
-interface Exchange {
-  question: string;
-  answer: string;
-}
-
-const EXCHANGES: readonly Exchange[] = [
-  {
-    question: "Why does motion feel alive?",
-    answer:
-      "Good motion carries real weight. Each word settles with quiet clarity, guiding the eye without rushing it.",
-  },
-  {
-    question: "How should dark UI layer depth?",
-    answer:
-      "Let tonal steps replace borders. Soft layers build hierarchy while bright ink marks what matters.",
-  },
+const PASSAGES: readonly string[] = [
+  "Good motion carries real weight. Each word settles with quiet clarity, guiding the eye without rushing it.",
+  "Let tonal steps replace borders. Soft layers build hierarchy while bright ink marks what matters.",
 ] as const;
 
-const ANSWER_TOKENS = EXCHANGES.map((item) => item.answer.split(" "));
+const PASSAGE_TOKENS = PASSAGES.map((text) => text.split(" "));
 
 function tokenDelayMs(word: string, index: number): number {
-  const base = 52 + ((index * 17) % 22);
-  if (/[.!?]$/.test(word)) return base + 140;
-  if (/[,;:]$/.test(word)) return base + 90;
+  const base = 96 + ((index * 23) % 34);
+  if (/[.!?]$/.test(word)) return base + 260;
+  if (/[,;:]$/.test(word)) return base + 150;
   return base;
 }
 
@@ -38,17 +24,21 @@ export function StreamingReply({
   interactive = false,
   playing = false,
 }: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
+    playing,
+    interactive
+  );
 
-  const [exchangeIndex, setExchangeIndex] = useState(0);
+  const [passageIndex, setPassageIndex] = useState(0);
   const [phase, setPhase] = useState<StreamPhase>("done");
-  const [visibleCount, setVisibleCount] = useState(ANSWER_TOKENS[0].length);
+  const [visibleCount, setVisibleCount] = useState(PASSAGE_TOKENS[0].length);
   const [runId, setRunId] = useState(0);
+  const [announceManual, setAnnounceManual] = useState(false);
 
   const timersRef = useRef<number[]>([]);
   const demoTimerRef = useRef<number | null>(null);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
+  const prevInteractiveRef = useRef(interactive);
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
@@ -69,11 +59,31 @@ export function StreamingReply({
     };
   }, [clearDemoTimer, clearTimers]);
 
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle active stream immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      clearTimers();
+      setPhase("done");
+      setVisibleCount(PASSAGE_TOKENS[passageIndex].length);
+    }
+  }, [reducedMotion, clearTimers, passageIndex]);
+
+  // Reset manual screen-reader announcements when interactivity turns off
+  useEffect(() => {
+    const wasInteractive = prevInteractiveRef.current;
+    prevInteractiveRef.current = interactive;
+    if (wasInteractive && !interactive) {
+      clearTimers();
+      setAnnounceManual(false);
+    }
+  }, [interactive, clearTimers]);
+
   const startStream = useCallback(
     (nextIndex: number, onComplete?: () => void) => {
       clearTimers();
-      const tokens = ANSWER_TOKENS[nextIndex];
-      setExchangeIndex(nextIndex);
+      const tokens = PASSAGE_TOKENS[nextIndex];
+      setPassageIndex(nextIndex);
 
       if (reducedRef.current) {
         setPhase("done");
@@ -96,7 +106,7 @@ export function StreamingReply({
             const settleTimer = window.setTimeout(() => {
               setPhase("done");
               onComplete?.();
-            }, 180);
+            }, 340);
             timersRef.current.push(settleTimer);
             return;
           }
@@ -105,21 +115,21 @@ export function StreamingReply({
         };
 
         step();
-      }, 150);
+      }, 260);
 
       timersRef.current.push(leadTimer);
     },
     [clearTimers]
   );
 
-  // Autonomous gallery choreography: stream opposing Q&A bubbles on loop
+  // Autonomous gallery choreography: stream editorial passages calmly on loop
   useEffect(() => {
     if (!runAutoDemo) {
       if (!userTookControl) {
         clearTimers();
-        setExchangeIndex(0);
+        setPassageIndex(0);
         setPhase("done");
-        setVisibleCount(ANSWER_TOKENS[0].length);
+        setVisibleCount(PASSAGE_TOKENS[0].length);
       }
       return;
     }
@@ -136,102 +146,81 @@ export function StreamingReply({
           launch(900);
           return;
         }
-        const current = nextIdx % EXCHANGES.length;
+        const current = nextIdx % PASSAGES.length;
         nextIdx += 1;
         startStream(current, () => {
-          if (!cancelled) launch(1900);
+          if (!cancelled) launch(2200);
         });
       }, delayMs);
     };
 
-    launch(500);
+    launch(480);
     return () => {
       cancelled = true;
       clearDemoTimer();
     };
   }, [runAutoDemo, userTookControl, startStream, clearTimers, clearDemoTimer]);
 
-  const handleTrigger = useCallback(
+  const handleReplay = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
       if (!interactive) return;
       e.stopPropagation();
       stopAutoDemo();
-      startStream((exchangeIndex + 1) % EXCHANGES.length);
+      setAnnounceManual(true);
+      startStream((passageIndex + 1) % PASSAGES.length);
     },
-    [interactive, stopAutoDemo, startStream, exchangeIndex]
+    [interactive, stopAutoDemo, startStream, passageIndex]
   );
 
-  const exchange = EXCHANGES[exchangeIndex];
-  const tokens = ANSWER_TOKENS[exchangeIndex];
+  const passage = PASSAGES[passageIndex];
+  const tokens = PASSAGE_TOKENS[passageIndex];
   const isStreaming = phase === "streaming";
   const hasWords = visibleCount > 0;
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4">
-      <div
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-5 select-none">
+      <button
+        type="button"
         data-testid="streaming-reply"
         data-phase={phase}
-        className="flex w-[260px] max-w-full flex-col gap-[8px]"
+        disabled={!interactive}
+        aria-label={`${passage} — click to replay streaming text`}
+        onClick={handleReplay}
+        className={`w-[252px] max-w-full rounded-[12px] px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+          interactive ? "cursor-pointer" : "pointer-events-none"
+        }`}
       >
-        <div className="flex min-h-[124px] flex-col justify-start gap-[10px]">
-          <p
-            key={`q-${runId}`}
-            className={`m-0 max-w-[224px] self-end rounded-[16px] rounded-br-[5px] bg-[#2C2C2C] px-[13px] py-[7px] text-[12.5px] leading-[1.45] font-medium tracking-[-0.01em] text-[#F5F5F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
-              runId > 0 ? "stream-question-anim" : ""
+        <span
+          aria-hidden="true"
+          className="block min-h-[76px] text-[15px] leading-[1.6] font-normal tracking-[-0.015em] text-[#EFEFEF]"
+        >
+          {tokens.slice(0, visibleCount).map((word, idx) => (
+            <React.Fragment key={`${runId}-${idx}`}>
+              <span className={runId > 0 ? "stream-word-anim" : undefined}>{word}</span>
+              {idx < visibleCount - 1 ? " " : ""}
+            </React.Fragment>
+          ))}
+          <span
+            aria-hidden="true"
+            className={`inline-block h-[6px] rounded-full bg-[#FAFAFA] align-middle transition-[width,margin,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              isStreaming
+                ? `stream-cursor-anim relative -top-[1px] w-[6px] opacity-90 scale-100 ${
+                    hasWords ? "ml-[6px]" : "ml-0"
+                  }`
+                : "pointer-events-none ml-0 w-0 opacity-0 scale-0 overflow-hidden"
             }`}
-          >
-            {exchange.question}
-          </p>
+          />
+        </span>
+      </button>
 
-          <div
-            className={`self-start overflow-hidden rounded-[16px] rounded-bl-[5px] bg-[#1E1E1E] py-[10px] shadow-[inset_0_1px_0_rgba(255,255,255,0.055)] transition-[width,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              hasWords ? "w-[234px] px-[14px]" : "w-[40px] px-[12px]"
-            }`}
-          >
-            {/* aria-busy keeps assistive tech from narrating every partial word of the stream */}
-            <p
-              aria-live="polite"
-              aria-busy={isStreaming}
-              className={`m-0 text-[12.5px] leading-[1.54] font-normal tracking-[-0.01em] text-[#EAEAEA] ${
-                hasWords ? "w-[206px]" : "flex h-[19px] items-center justify-center"
-              }`}
-            >
-              {tokens.slice(0, visibleCount).map((word, idx) => (
-                <React.Fragment key={`${runId}-${idx}`}>
-                  <span className={runId > 0 ? "stream-word-anim" : undefined}>{word}</span>
-                  {idx < visibleCount - 1 ? " " : ""}
-                </React.Fragment>
-              ))}
-              <span
-                aria-hidden="true"
-                className={`inline-block h-[5.5px] rounded-full bg-[#FAFAFA] align-middle transition-[width,margin,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                  isStreaming
-                    ? `stream-cursor-anim relative -top-[0.5px] w-[5.5px] opacity-90 scale-100 ${
-                        hasWords ? "ml-[5px]" : "ml-0"
-                      }`
-                    : "pointer-events-none ml-0 w-0 opacity-0 scale-0 overflow-hidden"
-                }`}
-              />
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-start select-none">
-          <button
-            type="button"
-            data-testid="streaming-reply-replay"
-            aria-label="Replay streaming reply"
-            disabled={!interactive}
-            onClick={handleTrigger}
-            className={`inline-flex h-[26px] items-center gap-[5px] rounded-full bg-[#1E1E1E] px-[10px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#A3A3A3] shadow-[inset_0_1px_0_rgba(255,255,255,0.055)] transition-[background-color,color,transform] duration-150 hover:bg-[#282828] hover:text-[#FAFAFA] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-              interactive ? "cursor-pointer" : "pointer-events-none opacity-60"
-            }`}
-          >
-            <RotateCcw className="h-[11px] w-[11px]" strokeWidth={2} aria-hidden="true" />
-            <span>Replay</span>
-          </button>
-        </div>
-      </div>
+      <span
+        role="status"
+        aria-live="polite"
+        aria-busy={announceManual ? isStreaming : undefined}
+        className="sr-only"
+      >
+        {announceManual && !isStreaming ? passage : ""}
+      </span>
     </div>
   );
 }
