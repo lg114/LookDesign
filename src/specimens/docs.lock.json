@@ -146,6 +146,11 @@
       "componentHash": "c5f645f4e20035fd917d6b96908f70468232449aec8ad68e42c756adedaaa057",
       "docsHash": "0ac7d50f19e8c18e3c79a264461713d5c2609c1b28635c22126105f8a3418a17"
     },
+    "voice-tape-dictation": {
+      "component": "VoiceTapeDictation.tsx",
+      "componentHash": "0f26d36385ae9ebf88b82e596c077b222c8ffdb37859332457c29a8baf617dca",
+      "docsHash": "077b5f9587782299cc33e5ca27a184e77d5aa2b7c180d354e85c7f4504dd8fbd"
+    },
     "word-roll": {
       "component": "WordRoll.tsx",
       "componentHash": "8e30489169a4b1d117bf00e39e624650ce9f6514c8014ed2459f19becdbb2b82",

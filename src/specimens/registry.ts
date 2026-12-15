@@ -31,6 +31,7 @@ import { meta as elasticPillSwitchMeta } from "@/specimens/elastic-pill-switch/m
 import { meta as tearOffTicketMeta } from "@/specimens/tear-off-ticket/meta";
 import { meta as cookieConsentPillMeta } from "@/specimens/cookie-consent-pill/meta";
 import { meta as dragScrubDateRangeMeta } from "@/specimens/drag-scrub-date-range/meta";
+import { meta as voiceTapeDictationMeta } from "@/specimens/voice-tape-dictation/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -244,6 +245,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.DragScrubDateRange
       ),
     docs: () => import("@/specimens/drag-scrub-date-range/docs"),
+  },
+  "voice-tape-dictation": {
+    meta: voiceTapeDictationMeta,
+    component: () =>
+      import("@/specimens/voice-tape-dictation/VoiceTapeDictation").then(
+        (m) => m.VoiceTapeDictation
+      ),
+    docs: () => import("@/specimens/voice-tape-dictation/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
