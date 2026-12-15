@@ -48,19 +48,36 @@ export function OTPInput({
   const [value, setValue] = useState("");
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
   const [focused, setFocused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rowRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const wakeShakeRef = useRef<() => void>(() => {});
   const onVerifyRef = useRef(onVerify);
-  onVerifyRef.current = onVerify;
+  const reducedRef = useRef(false);
 
   const shakePhys = useRef({ x: 0, vx: 0 });
 
-  const isReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    onVerifyRef.current = onVerify;
+  }, [onVerify]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      shakePhys.current = { x: 0, vx: 0 };
+      if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+    }
+  }, [reducedMotion]);
 
   const clearAllTimers = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
@@ -85,7 +102,7 @@ export function OTPInput({
       lastTs = now;
       const p = shakePhys.current;
 
-      if (isReducedMotion()) {
+      if (reducedRef.current) {
         p.x = 0; p.vx = 0; applyX(0); lastTs = 0;
         return;
       }
@@ -137,7 +154,7 @@ export function OTPInput({
         );
       } else {
         setStatus("error");
-        if (!isReducedMotion()) {
+        if (!reducedRef.current) {
           shakePhys.current.x = -8;
           shakePhys.current.vx = 370;
           wakeShakeRef.current();

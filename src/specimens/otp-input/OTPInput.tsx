@@ -28,6 +28,7 @@ export function OTPInput({
   const [previewValue, setPreviewValue] = useState<string | null>(null);
   const [status, setStatus] = useState<OtpStatus>("idle");
   const [focused, setFocused] = useState(false);
+  const [liveStatus, setLiveStatus] = useState("");
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -35,7 +36,7 @@ export function OTPInput({
   const previewCycleRef = useRef(0);
   const wakeShakeRef = useRef<() => void>(() => {});
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
+  const prevInteractiveRef = useRef(interactive);
 
   const shakePhys = useRef({ x: 0, vx: 0 });
 
@@ -45,6 +46,31 @@ export function OTPInput({
   }, []);
 
   useEffect(() => clearAllTimers, [clearAllTimers]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle active shake immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      shakePhys.current = { x: 0, vx: 0 };
+      if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+    }
+  }, [reducedMotion]);
+
+  // Clear focus, pending timers, and manual announcements whenever interactivity turns off
+  useEffect(() => {
+    const wasInteractive = prevInteractiveRef.current;
+    prevInteractiveRef.current = interactive;
+    if (!interactive) {
+      setFocused(false);
+      if (wasInteractive) {
+        clearAllTimers();
+        shakePhys.current = { x: 0, vx: 0 };
+        if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+        setStatus("idle");
+        setLiveStatus("");
+      }
+    }
+  }, [interactive, clearAllTimers]);
 
   // Demand-driven 2nd-order underdamped shake spring
   useEffect(() => {
@@ -111,16 +137,21 @@ export function OTPInput({
       };
       if (code === VALID_CODE) {
         setStatus("success");
+        if (!isPreview) setLiveStatus("Verified");
         timersRef.current.push(
           window.setTimeout(() => {
             if (isPreview) setPreviewValue(null);
-            else setUserValue("");
+            else {
+              setUserValue("");
+              setLiveStatus("");
+            }
             setStatus("idle");
             refocus();
           }, 1250)
         );
       } else {
         setStatus("error");
+        if (!isPreview) setLiveStatus("Incorrect code");
         if (!reducedRef.current) {
           shakePhys.current.x = -8;
           shakePhys.current.vx = 370;
@@ -129,7 +160,10 @@ export function OTPInput({
         timersRef.current.push(
           window.setTimeout(() => {
             if (isPreview) setPreviewValue(null);
-            else setUserValue("");
+            else {
+              setUserValue("");
+              setLiveStatus("");
+            }
             setStatus("idle");
             refocus();
           }, 580)
@@ -247,6 +281,7 @@ export function OTPInput({
 
     if (status === "error") {
       setStatus("idle");
+      setLiveStatus("");
       const nextVal = cleanedAll.slice(userValue.length).slice(0, CODE_LENGTH) || cleanedAll.slice(-1);
       setUserValue(nextVal);
       if (nextVal.length === CODE_LENGTH) {
@@ -265,8 +300,10 @@ export function OTPInput({
   };
 
   const displayValue = previewValue ?? userValue;
+  const isPreviewActive = previewValue !== null;
   const activeSlot =
-    previewValue === null && status === "idle" ? Math.min(displayValue.length, CODE_LENGTH - 1) : -1;
+    !isPreviewActive && status === "idle" ? Math.min(displayValue.length, CODE_LENGTH - 1) : -1;
+  const showHint = interactive && focused && !isPreviewActive && status === "idle";
 
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center gap-[12px] overflow-hidden px-4 select-none">
@@ -287,7 +324,7 @@ export function OTPInput({
         >
           {Array.from({ length: CODE_LENGTH }, (_, idx) => {
             const ch = displayValue[idx] ?? "";
-            const isSlotActive = focused && idx === activeSlot;
+            const isSlotActive = interactive && focused && idx === activeSlot;
             const isFilled = ch !== "";
 
             const bgColor =
@@ -350,8 +387,8 @@ export function OTPInput({
             value={userValue}
             disabled={!interactive}
             data-testid="otp-input"
-            aria-invalid={status === "error" ? "true" : "false"}
-            aria-describedby={status === "error" ? errorId : undefined}
+            aria-invalid={status === "error" && !isPreviewActive ? "true" : "false"}
+            aria-describedby={status === "error" && !isPreviewActive ? errorId : undefined}
             onClick={(e) => {
               if (!interactive) return;
               e.stopPropagation();
@@ -375,11 +412,9 @@ export function OTPInput({
         </div>
       </div>
 
-      {/* Fixed-height status line prevents vertical shift across idle / error / verified */}
+      {/* Fixed-height status line prevents vertical shift across idle / hint / error / verified */}
       <div
         id={errorId}
-        role="status"
-        aria-live="polite"
         data-testid="otp-status-line"
         className="flex h-[18px] items-center justify-center text-[11.5px] leading-none font-medium tracking-[-0.01em]"
       >
@@ -392,8 +427,16 @@ export function OTPInput({
           <span className="text-[#F87171] transition-opacity duration-150">
             Incorrect code
           </span>
+        ) : showHint ? (
+          <span className="text-[#808080] tabular-nums transition-opacity duration-150">
+            Try {VALID_CODE}
+          </span>
         ) : null}
       </div>
+
+      <span role="status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </span>
     </div>
   );
 }

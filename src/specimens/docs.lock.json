@@ -53,8 +53,8 @@
     },
     "otp-input": {
       "component": "OTPInput.tsx",
-      "componentHash": "530a29a48b2c686087f6a6c520519c8316919067d2b967e6421e6d274ec352f9",
-      "docsHash": "af6ac4188d876d3d74a7511ffd26c284c474550f07f3d8644ae7a4eabc3f274c"
+      "componentHash": "d274e1d9ef00c342e86166c65de363eb55f71a3a8edf4665ac957030c8c00c86",
+      "docsHash": "7b970fa0615e4505843c7826de802c579428888af3d393847d05d585801481dc"
     },
     "progress-pagination": {
       "component": "ProgressPagination.tsx",
