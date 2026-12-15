@@ -21,7 +21,7 @@ export const docs: SpecimenDocs = {
   - Exiting word: translate3d(0, 0, 0) -> translate3d(0, -88%, 0) scale(0.96), opacity 1 -> 0, blur 2px over 290ms cubic-bezier(0.32, 0, 0.2, 1), unmounted after 420ms.
 
 3. Interactive Control & Reduced Motion
-- Advance automatically on an optional interval (pausing when document.hidden) and advance immediately on click with a gentle active:scale-[0.985] tap press.
+- Advance automatically on an optional interval (pausing when document.hidden) and advance immediately on click with a gentle active:scale-[0.985] tap press; announce manual clicks via a dedicated sr-only role="status" aria-live="polite" node (without narrating automatic interval ticks).
 - Under prefers-reduced-motion: reduce, disable keyframe animations and width transitions and skip timed auto-rolling while allowing direct click switches in place.
 
 4. Check
@@ -58,6 +58,7 @@ export function WordRoll({
   const [rollKey, setRollKey] = useState(0);
   const [widths, setWidths] = useState<number[]>([]);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [livePhrase, setLivePhrase] = useState("");
 
   const rowRef = useRef<HTMLSpanElement | null>(null);
   const measureRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -164,12 +165,20 @@ export function WordRoll({
   const slotWidth = widths[activeIndex % safeWords.length];
 
   return (
-    <button
-      type="button"
-      onClick={() => rollToIndex(activeIndexRef.current + 1)}
-      aria-label={\`\${typeof prefix === "string" ? prefix + " " : ""}\${activeWord}\${typeof suffix === "string" ? suffix : ""}. Click to advance.\`}
-      className={\`group inline-flex cursor-pointer items-center justify-center rounded-[14px] px-3 py-2 text-[20px] leading-[1.35] tracking-[-0.02em] transition-transform duration-150 ease-out select-none active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 motion-reduce:transition-none \${className}\`}
-    >
+    <span className="inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => {
+          const nextIdx = (activeIndexRef.current + 1) % safeWords.length;
+          rollToIndex(nextIdx);
+          const nextWord = safeWords[nextIdx];
+          setLivePhrase(
+            \`\${typeof prefix === "string" ? prefix + " " : ""}\${nextWord}\${typeof suffix === "string" ? suffix : ""}\`
+          );
+        }}
+        aria-label={\`\${typeof prefix === "string" ? prefix + " " : ""}\${activeWord}\${typeof suffix === "string" ? suffix : ""}. Click to advance.\`}
+        className={\`group inline-flex cursor-pointer items-center justify-center rounded-[14px] px-3 py-2 text-[20px] leading-[1.35] tracking-[-0.02em] transition-transform duration-150 ease-out select-none active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 motion-reduce:transition-none \${className}\`}
+      >
       <style>{\`
         @keyframes ld-word-roll-move {
           from { transform: translate3d(0, 88%, 0) scale(0.96); }
@@ -261,6 +270,10 @@ export function WordRoll({
         ) : null}
       </span>
     </button>
+    <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      {livePhrase}
+    </span>
+    </span>
   );
 }`,
 };

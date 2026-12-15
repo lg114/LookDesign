@@ -113,8 +113,8 @@
     },
     "word-roll": {
       "component": "WordRoll.tsx",
-      "componentHash": "4088a83aff989928d4662123b6dd1350bfd48e573cc326b85bfc7126612e85a3",
-      "docsHash": "ae30c7b6fde7df5a3935337b0c6ef9e9d763a019a58b5729fc7e1ff72cbd021a"
+      "componentHash": "8e30489169a4b1d117bf00e39e624650ce9f6514c8014ed2459f19becdbb2b82",
+      "docsHash": "39f4ba9330e96cd6c0b56773e472dde5d7e02eca789f991ba74c07b40ab97b52"
     }
   }
 }

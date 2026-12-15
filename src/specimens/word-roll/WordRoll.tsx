@@ -18,13 +18,13 @@ export function WordRoll({
   const [exitingIndex, setExitingIndex] = useState<number | null>(null);
   const [rollKey, setRollKey] = useState(0);
   const [widths, setWidths] = useState<number[]>([]);
+  const [livePhrase, setLivePhrase] = useState("");
 
   const rowRef = useRef<HTMLSpanElement | null>(null);
   const measureRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const activeIndexRef = useRef(0);
   const exitTimerRef = useRef<number | null>(null);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
 
   const clearExitTimer = useCallback(() => {
     if (exitTimerRef.current !== null) {
@@ -34,6 +34,22 @@ export function WordRoll({
   }, []);
 
   useEffect(() => clearExitTimer, [clearExitTimer]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle any in-flight exit cleanly
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      clearExitTimer();
+      setExitingIndex(null);
+    }
+  }, [reducedMotion, clearExitTimer]);
+
+  // Reset manual live announcement when interactivity turns off
+  useEffect(() => {
+    if (!interactive) {
+      setLivePhrase("");
+    }
+  }, [interactive]);
 
   const measureWords = useCallback(() => {
     const next = WORDS.map((_, idx) => {
@@ -129,7 +145,9 @@ export function WordRoll({
       if (!interactive) return;
       e.stopPropagation();
       stopAutoDemo();
-      rollToIndex(activeIndexRef.current + 1);
+      const nextIndex = (activeIndexRef.current + 1) % WORDS.length;
+      rollToIndex(nextIndex);
+      setLivePhrase(`Built to feel ${WORDS[nextIndex]}.`);
     },
     [interactive, stopAutoDemo, rollToIndex]
   );
@@ -211,6 +229,10 @@ export function WordRoll({
           </span>
         </span>
       </button>
+
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {livePhrase}
+      </span>
     </div>
   );
 }
