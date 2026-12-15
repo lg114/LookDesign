@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Fingerprint } from "lucide-react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check, Trash2 } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { capturePointer, clamp, easeOutCubic, releasePointer, springDamp, stepDt } from "@/lib/motion";
@@ -22,14 +22,16 @@ export function HoldToConfirm({
   const [isHolding, setIsHolding] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [liveConfirmed, setLiveConfirmed] = useState(false);
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const fillLayerRef = useRef<HTMLSpanElement | null>(null);
   const haloRingRef = useRef<HTMLSpanElement | null>(null);
 
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
+  const prevInteractiveRef = useRef(interactive);
   const holdingRef = useRef(false);
+  const manualHoldRef = useRef(false);
   const confirmedRef = useRef(false);
   const keyHoldingRef = useRef(false);
   const settleTimerRef = useRef<number | null>(null);
@@ -57,7 +59,7 @@ export function HoldToConfirm({
 
     if (fillLayerRef.current) {
       const rightPct = clamp((1 - p.progress) * 100, 0, 100);
-      fillLayerRef.current.style.clipPath = `inset(0 ${rightPct.toFixed(2)}% 0 0 round 9999px)`;
+      fillLayerRef.current.style.clipPath = `inset(0 ${rightPct.toFixed(2)}% 0 0 round 11px)`;
     }
 
     if (buttonRef.current) {
@@ -71,9 +73,9 @@ export function HoldToConfirm({
     if (haloRingRef.current) {
       if (p.haloActive && p.haloProgress < 1) {
         const eased = easeOutCubic(p.haloProgress);
-        const sx = 1 + eased * 0.11;
-        const sy = 1 + eased * 0.36;
-        const opacity = (1 - eased) * 0.55;
+        const sx = 1 + eased * 0.09;
+        const sy = 1 + eased * 0.28;
+        const opacity = (1 - eased) * 0.5;
         haloRingRef.current.style.opacity = opacity.toFixed(3);
         haloRingRef.current.style.transform = `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
       } else {
@@ -91,6 +93,10 @@ export function HoldToConfirm({
       keyHoldingRef.current = false;
       setIsHolding(false);
       setIsConfirmed(true);
+      if (manualHoldRef.current) {
+        setLiveConfirmed(true);
+      }
+      manualHoldRef.current = false;
 
       const p = phys.current;
       p.progress = 1;
@@ -117,6 +123,7 @@ export function HoldToConfirm({
           settleTimerRef.current = null;
           confirmedRef.current = false;
           setIsConfirmed(false);
+          setLiveConfirmed(false);
           phys.current.retreatVel = 1.4;
           wakeRef.current();
         }, SETTLE_RESET_MS);
@@ -127,6 +134,7 @@ export function HoldToConfirm({
 
   const stopHold = useCallback(() => {
     keyHoldingRef.current = false;
+    manualHoldRef.current = false;
     if (!holdingRef.current) return;
     holdingRef.current = false;
     setIsHolding(false);
@@ -134,14 +142,54 @@ export function HoldToConfirm({
     wakeRef.current();
   }, []);
 
-  const startHold = useCallback(() => {
-    if (confirmedRef.current || holdingRef.current) return;
-    clearSettleTimer();
-    holdingRef.current = true;
-    setIsHolding(true);
-    phys.current.retreatVel = 0;
-    wakeRef.current();
-  }, [clearSettleTimer]);
+  const startHold = useCallback(
+    (manual = false) => {
+      if (confirmedRef.current || holdingRef.current) return;
+      clearSettleTimer();
+      holdingRef.current = true;
+      manualHoldRef.current = manual;
+      setIsHolding(true);
+      if (manual) setLiveConfirmed(false);
+      phys.current.retreatVel = 0;
+      wakeRef.current();
+    },
+    [clearSettleTimer]
+  );
+
+  // Initialize fill clip-path and button transform imperatively before first paint so React never overwrites live rAF styles
+  useLayoutEffect(() => {
+    paintVisuals(performance.now());
+  }, [paintVisuals]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle active springs cleanly when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      const p = phys.current;
+      p.btnScale = 1;
+      p.btnVel = 0;
+      p.haloActive = false;
+      p.haloProgress = 1;
+      if (!holdingRef.current && !confirmedRef.current) {
+        p.progress = 0;
+        p.retreatVel = 0;
+      }
+      paintVisuals(performance.now());
+    }
+  }, [reducedMotion, paintVisuals]);
+
+  // Reset hover, active hold, and manual live status whenever interactivity turns off
+  useEffect(() => {
+    const wasInteractive = prevInteractiveRef.current;
+    prevInteractiveRef.current = interactive;
+    if (!interactive) {
+      setIsHovered(false);
+      if (wasInteractive) {
+        stopHold();
+        setLiveConfirmed(false);
+      }
+    }
+  }, [interactive, stopHold]);
 
   // Demand-driven 2nd-order spring & charge sweep physics loop
   useEffect(() => {
@@ -227,7 +275,6 @@ export function HoldToConfirm({
       }
     };
 
-    paintVisuals(performance.now());
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -316,40 +363,38 @@ export function HoldToConfirm({
   const renderContent = (inverted: boolean) => (
     <span className="relative flex h-full w-full items-center justify-center whitespace-nowrap">
       <span
-        className="inline-flex items-center justify-center gap-[8px] transition-[opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        className="inline-flex items-center justify-center gap-[7px] transition-[opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           opacity: isConfirmed ? 0 : 1,
           transform: isConfirmed ? "translate3d(0, -4px, 0) scale(0.95)" : "translate3d(0, 0, 0) scale(1)",
         }}
       >
-        <Fingerprint
-          className={`h-[15px] w-[15px] shrink-0 transition-colors duration-150 ${
+        <Trash2
+          className={`h-[14px] w-[14px] shrink-0 transition-colors duration-150 ${
             inverted
-              ? "text-[#141414]"
-              : isHovered || isHolding
-                ? "text-[#FAFAFA]"
-                : "text-[#8E8E8E]"
+              ? "text-white"
+              : (interactive && isHovered) || isHolding
+                ? "text-[#F49097]"
+                : "text-[#DF737B]"
           }`}
           strokeWidth={1.85}
           aria-hidden="true"
         />
         <span className="text-[13px] leading-none font-medium tracking-[-0.015em]">
-          Hold to confirm
+          Hold to delete
         </span>
       </span>
 
       <span
-        className={`pointer-events-none absolute inset-0 flex items-center justify-center gap-[7px] transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-          inverted ? "text-[#141414]" : "text-[#FAFAFA]"
-        }`}
+        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[6px] text-white transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           opacity: isConfirmed ? 1 : 0,
           transform: isConfirmed ? "translate3d(0, 0, 0) scale(1)" : "translate3d(0, 4px, 0) scale(0.92)",
         }}
       >
-        <Check className="h-[15px] w-[15px] shrink-0" strokeWidth={2.4} aria-hidden="true" />
+        <Check className="h-[14px] w-[14px] shrink-0" strokeWidth={2.35} aria-hidden="true" />
         <span className="text-[13px] leading-none font-semibold tracking-[-0.015em]">
-          Confirmed
+          Deleted
         </span>
       </span>
     </span>
@@ -361,7 +406,7 @@ export function HoldToConfirm({
         <span
           ref={haloRingRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full border-[1.5px] border-[#FAFAFA] opacity-0 will-change-transform"
+          className="pointer-events-none absolute inset-0 rounded-[11px] border-[1.5px] border-[#E5484D] opacity-0 will-change-transform"
         />
 
         <button
@@ -371,7 +416,7 @@ export function HoldToConfirm({
           data-holding={isHolding ? "true" : "false"}
           data-confirmed={isConfirmed ? "true" : "false"}
           disabled={!interactive}
-          aria-label={isConfirmed ? "Confirmed" : "Hold to confirm"}
+          aria-label={isConfirmed ? "Deleted" : "Hold to delete"}
           onPointerEnter={(e) => {
             if (interactive && e.pointerType !== "touch") setIsHovered(true);
           }}
@@ -383,7 +428,7 @@ export function HoldToConfirm({
             e.stopPropagation();
             stopAutoDemo();
             capturePointer(e.currentTarget, e.pointerId);
-            startHold();
+            startHold(true);
           }}
           onPointerUp={releasePointerHold}
           onPointerCancel={releasePointerHold}
@@ -393,18 +438,18 @@ export function HoldToConfirm({
             e.preventDefault();
             stopAutoDemo();
             keyHoldingRef.current = true;
-            startHold();
+            startHold(true);
           }}
           onKeyUp={(e) => {
             if (!interactive || (e.key !== " " && e.key !== "Enter") || !keyHoldingRef.current) return;
             e.preventDefault();
             stopHold();
           }}
-          className={`relative inline-flex h-[46px] w-[172px] items-center justify-center overflow-hidden rounded-full text-[#D8D8D8] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+          className={`relative inline-flex h-[40px] w-[156px] items-center justify-center overflow-hidden rounded-[11px] text-[#E5E5E5] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
             interactive ? "cursor-pointer" : "pointer-events-none"
           }`}
           style={{
-            backgroundColor: interactive && isHovered && !isHolding && !isConfirmed ? "#2A2A2A" : "#222222",
+            backgroundColor: interactive && isHovered && !isHolding && !isConfirmed ? "#2B1F21" : "#222222",
             touchAction: "none",
           }}
         >
@@ -415,15 +460,14 @@ export function HoldToConfirm({
           <span
             ref={fillLayerRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-full bg-[#FAFAFA] text-[#141414]"
-            style={{ clipPath: "inset(0 100% 0 0 round 9999px)" }}
+            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[11px] bg-[#CF3040] text-white [clip-path:inset(0_100%_0_0_round_11px)]"
           >
             {renderContent(true)}
           </span>
         </button>
 
         <span role="status" aria-live="polite" className="sr-only">
-          {isConfirmed ? "Confirmed" : ""}
+          {liveConfirmed ? "Deleted" : ""}
         </span>
       </div>
     </div>

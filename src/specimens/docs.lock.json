@@ -33,8 +33,8 @@
     },
     "hold-to-confirm": {
       "component": "HoldToConfirm.tsx",
-      "componentHash": "43050ed2075760fd9108dd6adf9dafbedfdfd1c551bc4f06d9e819bc02bb38c4",
-      "docsHash": "80be6ed276178223ab2075fc73ead07141b48a5d038f7cba89838683a4f9c7ba"
+      "componentHash": "4ed3cac43416e281f06ae0a4751b53f3b3dc126473fb85cd25ce45c37fa66974",
+      "docsHash": "8030468053469bb197634243e4aae9213f407471cc32d3e807873f429ccf0dcd"
     },
     "like-burst": {
       "component": "LikeBurst.tsx",
