@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Compass,
   Layers,
@@ -283,7 +283,6 @@ export function ViewModeMorph({
   const modeRef = useRef<ViewMode>("list");
   const focusedRef = useRef(0);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
 
   const modeBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const cardBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -363,6 +362,31 @@ export function ViewModeMorph({
     }
   }, [paintCard]);
 
+  // Initialize card bounds and inner shared-element transforms before first paint so cards never flash stacked at (0, 0)
+  useLayoutEffect(() => {
+    paintAll();
+  }, [paintAll]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap springs immediately when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      pillPhys.current.pos = pillPhys.current.target;
+      pillPhys.current.vel = 0;
+      for (let i = 0; i < ITEMS.length; i++) {
+        snapSpring(cardSprings.current[i], targetsRef.current[i]);
+      }
+      paintAll();
+    }
+  }, [reducedMotion, paintAll]);
+
+  // Reset hover highlight whenever interactivity turns off
+  useEffect(() => {
+    if (!interactive) {
+      setHoveredIndex(null);
+    }
+  }, [interactive]);
+
   // Demand-driven 2nd-order rAF spring loop for cards, shared inner elements, and mode pill
   useEffect(() => {
     let rafId = 0;
@@ -417,7 +441,6 @@ export function ViewModeMorph({
       }
     };
 
-    paintAll();
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -615,7 +638,7 @@ export function ViewModeMorph({
           >
             {ITEMS.map((item, idx) => {
               const isFocused = idx === focusedIndex;
-              const isHovered = hoveredIndex === idx;
+              const isHovered = interactive && hoveredIndex === idx;
               const isHero = mode === "focus" && isFocused;
               const Icon = item.Icon;
 

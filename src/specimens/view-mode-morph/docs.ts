@@ -16,7 +16,7 @@ export const docs: SpecimenDocs = {
 - Pure flat borderless tonal surfaces (strictly R = G = B, zero borders, zero inset highlights, zero inner rings, zero box-shadows): unselected cards sit recessed at #1A1A1A (#212121 on hover) with #232323/#2B2B2B icon badges, while the focused card lifts purely via tonal surface steps to #282828 (#2D2D2D on hover) and #2B2B2B (#303030 on hover) in Focus hero, paired with brighter icon badges (#373737/#3B3B3B) and elevated title/subtitle contrast (WCAG AA >= 4.5:1 text, >= 3:1 icons).
 
 2. Cascaded 2nd-Order Spring Engine & Shared-Element Choreography
-- Drive outer card bounds (x, y, w, h) with per-slot cascaded stiffness [370, 342, 318, 296] (dampingRatio 0.81) so cards peel out and settle organically, while radius and inner shared elements (ix, iy, isize, tx, ty, heroOp) track at stiffness 400 (dampingRatio 0.84) inside one demand-driven rAF loop (dt clamped <= 32ms; stops completely when settled).
+- Drive outer card bounds (x, y, w, h) with per-slot cascaded stiffness [370, 342, 318, 296] (dampingRatio 0.81) so cards peel out and settle organically, while radius and inner shared elements (ix, iy, isize, tx, ty, heroOp) track at stiffness 400 (dampingRatio 0.84) inside one demand-driven rAF loop (dt clamped <= 32ms; stops completely when settled). Initialize card transforms inside useLayoutEffect before first paint so absolute cards never flash stacked at (0, 0).
 - Clicking any card sets focus and updates the header status immediately; in Focus mode, clicking a right-column compact card swaps it into the left hero slot via live shared-element morphing.
 - Use role="group" + native <button type="button" aria-pressed={isActive} title="..."> on the segmented mode switcher (since it rearranges the same collection rather than switching tabpanels), and listbox/option with roving tabIndex + arrow keys on cards. Snap immediately under prefers-reduced-motion: reduce.
 
@@ -24,7 +24,7 @@ export const docs: SpecimenDocs = {
 - Switching between List, Grid, and Focus continuously glides every card and its internal icon and title/subtitle along smooth spring trajectories with clear selection feedback, zero text stretching or clipping (even in narrow containers), and zero layout jitter.`,
   code: `"use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Compass, Layers, LayoutGrid, List, PanelLeft, SlidersHorizontal, Sparkles } from "lucide-react";
 
 export type ViewMorphMode = "list" | "grid" | "focus";
@@ -310,7 +310,6 @@ export function ViewModeMorph({
   const modeRef = useRef<ViewMorphMode>(activeMode);
   const focusedRef = useRef(focusedIndex);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
 
   const modeBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const cardBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -392,6 +391,22 @@ export function ViewModeMorph({
     }
   }, [paintCard, safeItems.length]);
 
+  useLayoutEffect(() => {
+    paintAll();
+  }, [paintAll]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      pillPhys.current.pos = pillPhys.current.target;
+      pillPhys.current.vel = 0;
+      for (let i = 0; i < safeItems.length; i++) {
+        snapSpring(cardSprings.current[i], targetsRef.current[i]);
+      }
+      paintAll();
+    }
+  }, [reducedMotion, paintAll, safeItems.length]);
+
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -441,7 +456,6 @@ export function ViewModeMorph({
       }
     };
 
-    paintAll();
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
