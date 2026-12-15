@@ -234,8 +234,10 @@ export const SPECIMEN_REGISTRY = {
 /** Registry key union — derived, never hand-maintained. */
 export type SpecimenVisualId = keyof typeof SPECIMEN_REGISTRY;
 
-/** Lightweight catalog shipped in the bench bundle, in registry order. */
-export const SPECIMENS: Specimen[] = Object.values(SPECIMEN_REGISTRY).map((entry) => entry.meta);
+/** Lightweight catalog shipped in the bench bundle, newest-first (reverse registry order). */
+export const SPECIMENS: Specimen[] = Object.values(SPECIMEN_REGISTRY)
+  .map((entry) => entry.meta)
+  .reverse();
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
 
