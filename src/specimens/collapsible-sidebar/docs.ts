@@ -21,16 +21,16 @@ export const docs: SpecimenDocs = {
 
 2. 2nd-Order Spring Width Engine
 - Drive sidebar width via a single demand-driven rAF loop (dt clamped <= 0.032s) with stiffness = 360 and damping = 2 * sqrt(360) * 0.82 (~31.1).
-- Keep JSX initial inline width static after mount so React re-renders never overwrite live rAF widths; snap cleanly under prefers-reduced-motion: reduce.
+- Initialize sidebar width imperatively via useLayoutEffect (paired with a default Tailwind width class and zero JSX inline width style) so React re-renders never overwrite live rAF widths; sync prefers-reduced-motion inside useEffect (StrictMode-safe) and snap width immediately when enabled.
 
 3. Accessibility
-- Semantic <aside>, <nav>, aria-expanded on the arrow toggle, aria-current="page" on the active navigation item, and aria-label on every button so icon-only collapsed mode stays fully accessible.
+- Semantic <aside>, <nav id={navId}>, aria-expanded + aria-controls={navId} + title on the arrow toggle, aria-current="page" on the active navigation item, and aria-label plus collapsed-only title tooltips (title={expanded ? undefined : label}) on every nav button so icon-only collapsed mode stays clear on hover and screen readers.
 
 4. Check
 - Clicking the top-right arrow button rotates < into > and springs the sidebar smoothly between 192px and 50px; the toggle button glides into the centered top slot when collapsed; nav icons never shift horizontally; the active pill glides smoothly between rows in both collapsed and expanded states.`,
   code: `"use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Calendar, ChevronLeft, Heart, Home, Inbox, Settings } from "lucide-react";
 
 export interface SidebarNavItem {
@@ -74,24 +74,48 @@ export function CollapsibleSidebar({
 }: CollapsibleSidebarProps) {
   const safeItems = items.length > 0 ? items : DEFAULT_ITEMS;
   const initWidth = defaultExpanded ? expandedWidth : collapsedWidth;
-  const initWidthRef = useRef(initWidth);
+  const navId = useId();
 
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [activeId, setActiveId] = useState(defaultActiveId ?? safeItems[0].id);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const sidebarRef = useRef<HTMLElement | null>(null);
   const wakeRef = useRef<() => void>(() => {});
+  const reducedRef = useRef(false);
   const phys = useRef({ w: initWidth, vel: 0, target: initWidth });
 
-  const isReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const applyWidth = useCallback(() => {
     if (sidebarRef.current) {
       sidebarRef.current.style.width = \`\${Math.max(collapsedWidth, phys.current.w).toFixed(2)}px\`;
     }
   }, [collapsedWidth]);
+
+  const snapWidthToTarget = useCallback(() => {
+    const p = phys.current;
+    p.w = p.target;
+    p.vel = 0;
+    applyWidth();
+  }, [applyWidth]);
+
+  useLayoutEffect(() => {
+    applyWidth();
+  }, [applyWidth]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      snapWidthToTarget();
+    }
+  }, [reducedMotion, snapWidthToTarget]);
 
   useEffect(() => {
     let rafId = 0;
@@ -103,7 +127,7 @@ export function CollapsibleSidebar({
       lastTs = now;
       const p = phys.current;
 
-      if (isReducedMotion()) {
+      if (reducedRef.current) {
         p.w = p.target;
         p.vel = 0;
         applyWidth();
@@ -129,7 +153,6 @@ export function CollapsibleSidebar({
       }
     };
 
-    applyWidth();
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -137,16 +160,13 @@ export function CollapsibleSidebar({
   }, [applyWidth]);
 
   useEffect(() => {
-    const p = phys.current;
-    p.target = expanded ? expandedWidth : collapsedWidth;
-    if (isReducedMotion()) {
-      p.w = p.target;
-      p.vel = 0;
-      applyWidth();
+    phys.current.target = expanded ? expandedWidth : collapsedWidth;
+    if (reducedMotion) {
+      snapWidthToTarget();
       return;
     }
     wakeRef.current();
-  }, [expanded, expandedWidth, collapsedWidth, applyWidth]);
+  }, [expanded, expandedWidth, collapsedWidth, reducedMotion, snapWidthToTarget]);
 
   const avatarInitial = brandName.trim().charAt(0).toUpperCase() || "J";
   const activeIndex = Math.max(
@@ -158,8 +178,7 @@ export function CollapsibleSidebar({
     <aside
       ref={sidebarRef}
       aria-label="Sidebar navigation"
-      className={\`flex shrink-0 flex-col gap-[10px] overflow-hidden rounded-[20px] bg-[#222222] p-[9px] select-none \${className}\`}
-      style={{ width: \`\${initWidthRef.current}px\` }}
+      className={\`flex \${defaultExpanded ? "w-[192px]" : "w-[50px]"} shrink-0 flex-col gap-[10px] overflow-hidden rounded-[20px] bg-[#222222] p-[9px] select-none \${className}\`}
     >
       <div className="relative flex h-[32px] w-full items-center">
         <div
@@ -186,7 +205,9 @@ export function CollapsibleSidebar({
         <button
           type="button"
           aria-expanded={expanded}
+          aria-controls={navId}
           aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+          title={expanded ? "Collapse sidebar" : "Expand sidebar"}
           onClick={() => setExpanded((prev) => !prev)}
           className="absolute top-0 right-0 inline-flex h-[32px] w-[32px] cursor-pointer items-center justify-center rounded-[10px] bg-[#303030] text-[#FAFAFA] transition-[background-color,transform] duration-150 hover:bg-[#3A3A3A] active:scale-[0.93] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40"
         >
@@ -202,7 +223,7 @@ export function CollapsibleSidebar({
         </button>
       </div>
 
-      <nav aria-label="Primary sections" className="relative flex flex-col gap-[2px]">
+      <nav id={navId} aria-label="Primary sections" className="relative flex flex-col gap-[2px]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-[32px] rounded-[10px] bg-[#303030] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
@@ -219,6 +240,7 @@ export function CollapsibleSidebar({
               type="button"
               aria-current={isActive ? "page" : undefined}
               aria-label={item.label}
+              title={expanded ? undefined : item.label}
               onClick={() => {
                 setActiveId(item.id);
                 onActiveChange?.(item.id);

@@ -8,8 +8,8 @@
     },
     "collapsible-sidebar": {
       "component": "CollapsibleSidebar.tsx",
-      "componentHash": "1f5b0656c812a6ff656ec892e0799d76d1693c0625f9b613fe6b1adf71903053",
-      "docsHash": "c6b0b5f75f406df17847db5a31b5fdbc4f2711d99358c7b180eec2ee85ba0a8c"
+      "componentHash": "658692fc5da76b4d80afda53a1e280861a5eaa7ead037dee7f3282dfc315399f",
+      "docsHash": "5e2dad0439bd08bf6ee8bfd5abe75be295e9fe7aa7a405ff805b981d06144395"
     },
     "depth-focus-rail": {
       "component": "DepthFocusRail.tsx",
