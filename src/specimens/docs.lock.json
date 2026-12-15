@@ -16,6 +16,11 @@
       "componentHash": "d9f951ef26023cde0fdd522a80f7a2dc8c8a496788889400fbdcbf5395588841",
       "docsHash": "9ff3b22bc36ed33afac3598fd632afbe3495805e8e7634bfde7fc13c8aacea62"
     },
+    "directional-letter-roll": {
+      "component": "DirectionalLetterRoll.tsx",
+      "componentHash": "4287a6d336ba1630dedce003cf6d14d8e9132fbb677d57a8c93e8081f999095f",
+      "docsHash": "f1a469f86b193e117ed22b18027848d97d6717074ff681c50553556518b9adb0"
+    },
     "disclosure-accordion": {
       "component": "DisclosureAccordion.tsx",
       "componentHash": "24d3e89377e28e48c229c32470591f125e38a2ad0ba5c1cd86cb7851b607ef4c",
@@ -35,6 +40,11 @@
       "component": "HoldToConfirm.tsx",
       "componentHash": "4ed3cac43416e281f06ae0a4751b53f3b3dc126473fb85cd25ce45c37fa66974",
       "docsHash": "8030468053469bb197634243e4aae9213f407471cc32d3e807873f429ccf0dcd"
+    },
+    "ink-highlight-sweep": {
+      "component": "InkHighlightSweep.tsx",
+      "componentHash": "f1df7194ed6c56ac61c595c231b51767a361da31e7359697e9e75a238ec95016",
+      "docsHash": "d5244221d41406f4691aeeb395908df6c1139756836322d7a54b03e8bbb2531f"
     },
     "like-burst": {
       "component": "LikeBurst.tsx",

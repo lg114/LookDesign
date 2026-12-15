@@ -24,6 +24,8 @@ import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
 import { meta as morphingActionPillMeta } from "@/specimens/morphing-action-pill/meta";
 import { meta as depthFocusRailMeta } from "@/specimens/depth-focus-rail/meta";
 import { meta as viewModeMorphMeta } from "@/specimens/view-mode-morph/meta";
+import { meta as inkHighlightSweepMeta } from "@/specimens/ink-highlight-sweep/meta";
+import { meta as directionalLetterRollMeta } from "@/specimens/directional-letter-roll/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -189,6 +191,20 @@ export const SPECIMEN_REGISTRY = {
     meta: viewModeMorphMeta,
     component: () => import("@/specimens/view-mode-morph/ViewModeMorph").then((m) => m.ViewModeMorph),
     docs: () => import("@/specimens/view-mode-morph/docs"),
+  },
+  "ink-highlight-sweep": {
+    meta: inkHighlightSweepMeta,
+    component: () =>
+      import("@/specimens/ink-highlight-sweep/InkHighlightSweep").then((m) => m.InkHighlightSweep),
+    docs: () => import("@/specimens/ink-highlight-sweep/docs"),
+  },
+  "directional-letter-roll": {
+    meta: directionalLetterRollMeta,
+    component: () =>
+      import("@/specimens/directional-letter-roll/DirectionalLetterRoll").then(
+        (m) => m.DirectionalLetterRoll
+      ),
+    docs: () => import("@/specimens/directional-letter-roll/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
