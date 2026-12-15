@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
@@ -29,12 +29,13 @@ export function MorphingActionPill({
   const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
 
   const [phase, setPhase] = useState<ActionPhase>("idle");
+  const [liveStatus, setLiveStatus] = useState("");
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const phaseRef = useRef<ActionPhase>("idle");
   const pressedRef = useRef(false);
   const reducedRef = useRef(reducedMotion);
-  reducedRef.current = reducedMotion;
+  const prevInteractiveRef = useRef(interactive);
 
   const actionTimersRef = useRef<number[]>([]);
   const demoTimerRef = useRef<number | null>(null);
@@ -65,6 +66,40 @@ export function MorphingActionPill({
     el.style.width = `${phys.current.width.toFixed(2)}px`;
     el.style.transform = `scale(${phys.current.scale.toFixed(4)})`;
   }, []);
+
+  // Initialize pill width and scale imperatively before first paint so React never overwrites live rAF values
+  useLayoutEffect(() => {
+    applyTransform();
+  }, [applyTransform]);
+
+  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap active springs cleanly when enabled
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      const p = phys.current;
+      p.width = PHASE_WIDTH[phaseRef.current];
+      p.widthVel = 0;
+      p.scale = 1;
+      p.scaleVel = 0;
+      applyTransform();
+    }
+  }, [reducedMotion, applyTransform]);
+
+  // Release press state and clear manual timers/announcements whenever interactivity turns off
+  useEffect(() => {
+    const wasInteractive = prevInteractiveRef.current;
+    prevInteractiveRef.current = interactive;
+    if (!interactive) {
+      if (pressedRef.current) {
+        pressedRef.current = false;
+        wakeRef.current();
+      }
+      if (wasInteractive) {
+        clearActionTimers();
+        setLiveStatus("");
+      }
+    }
+  }, [interactive, clearActionTimers]);
 
   const setPhaseImmediate = useCallback(
     (next: ActionPhase, kickScaleVel = 0) => {
@@ -144,7 +179,6 @@ export function MorphingActionPill({
       }
     };
 
-    applyTransform();
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
@@ -159,18 +193,22 @@ export function MorphingActionPill({
   }, [clearDemoTimer, clearActionTimers]);
 
   const runDeploySequence = useCallback(
-    (onDone?: () => void) => {
+    (options?: { announce?: boolean; onDone?: () => void }) => {
       if (phaseRef.current !== "idle") return;
+      const announce = options?.announce ?? false;
       clearActionTimers();
       pressedRef.current = false;
       setPhaseImmediate("loading", -0.65);
+      if (announce) setLiveStatus("Deploying");
 
       const finishTimer = window.setTimeout(() => {
         setPhaseImmediate("success", 1.15);
+        if (announce) setLiveStatus("Deployed");
 
         const resetTimer = window.setTimeout(() => {
           setPhaseImmediate("idle");
-          onDone?.();
+          if (announce) setLiveStatus("");
+          options?.onDone?.();
         }, SUCCESS_HOLD_MS);
 
         actionTimersRef.current.push(resetTimer);
@@ -210,8 +248,10 @@ export function MorphingActionPill({
           schedule(900);
           return;
         }
-        runDeploySequence(() => {
-          if (!cancelled) schedule(1050);
+        runDeploySequence({
+          onDone: () => {
+            if (!cancelled) schedule(1050);
+          },
         });
       }, delayMs);
     };
@@ -230,8 +270,8 @@ export function MorphingActionPill({
   const surfaceClass = isIdle
     ? "bg-[#FAFAFA] text-[#141414] [@media(hover:hover)]:hover:bg-[#EAEAEA]"
     : isLoading
-      ? "bg-[#232323] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-      : "bg-[#152A1F] text-[#E6FAEE] shadow-[inset_0_1px_0_rgba(74,222,128,0.22)]";
+      ? "bg-[#232323] text-[#FAFAFA]"
+      : "bg-[#183224] text-[#E6FAEE]";
 
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
@@ -268,12 +308,11 @@ export function MorphingActionPill({
           if (!interactive) return;
           e.stopPropagation();
           stopAutoDemo();
-          runDeploySequence();
+          runDeploySequence({ announce: true });
         }}
-        className={`relative inline-flex h-[44px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color,box-shadow] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none ${
+        className={`relative inline-flex h-[44px] w-[120px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none ${
           interactive && isIdle ? "cursor-pointer" : interactive ? "cursor-default" : "pointer-events-none"
         } ${surfaceClass}`}
-        style={{ width: `${PHASE_WIDTH.idle}px` }}
       >
         {/* Idle CTA label */}
         <span
@@ -362,7 +401,7 @@ export function MorphingActionPill({
       </button>
 
       <span role="status" aria-live="polite" className="sr-only">
-        {isLoading ? "Deploying" : isSuccess ? "Deployed" : ""}
+        {liveStatus}
       </span>
     </div>
   );

@@ -8,7 +8,7 @@ export const docs: SpecimenDocs = {
 - Before editing, ask me one at a time (marking the recommended option): (a) which action button should adopt this morphing lifecycle and its labels (default "Deploy" / "Deployed" / "Failed"), and (b) whether to drive it declaratively via a status prop or wrap an async onAction handler. Wait for my go-ahead.
 
 1. Continuous 2nd-Order Spring Container (single button, zero text-wrap flicker)
-- Keep one <button type="button" className="relative inline-flex h-[44px] items-center justify-center overflow-hidden rounded-full">.
+- Keep one <button type="button" className="relative inline-flex h-[44px] w-[120px] items-center justify-center overflow-hidden rounded-full">. Initialize width and transform imperatively via useLayoutEffect (with zero JSX inline width style) so state re-renders never flash live rAF spring widths back to static values.
 - Drive button width and scale inside a demand-driven rAF loop (2nd-order damped spring integrating dt clamped <= 32ms; cancels cleanly when settled):
   - Width spring: stiffness 340, dampingRatio 0.74 targeting idle (120px) <-> loading circle (44px) <-> success (132px) <-> error (116px).
   - Scale spring: stiffness 420, dampingRatio 0.66 targeting 0.94 on pointer press in idle, with micro velocity kicks on state transitions (-0.65 into loading contraction, +1.15 bloom out to success/error).
@@ -16,11 +16,11 @@ export const docs: SpecimenDocs = {
 - Layer each phase inside pointer-events-none absolute inset-0 flex items-center justify-center whitespace-nowrap overlays so inner text never wraps or clips while container width contracts through 70px:
   - Outgoing overlay exits faster (130ms, scale(0.84) + 2px blur-fade) before container walls narrow; incoming overlay enters with 75–85ms delay (220ms cubic-bezier(0.22, 1, 0.36, 1)) once pill nears target width.
 
-2. Surface Hierarchy & SVG Details
+2. Pure-Flat Surface Hierarchy & SVG Details (zero borders or inset highlights)
 - Idle: crisp high-contrast primary pill (bg-[#FAFAFA] text-[#141414], hover #EAEAEA) with label + ArrowUpRight.
-- Loading: recedes smoothly into a 44×44px dark tonal circle (bg-[#232323], inset 0 1px 0 rgba(255,255,255,0.08)) with a 18×18 spinning white orbital SVG arc over a faint 16% white track.
-- Success: dark emerald tonal pill (bg-[#152A1F] text-[#E6FAEE], top highlight rgba(74,222,128,0.22)) framing an inline SVG checkmark whose stroke draws in (strokeDasharray 18, strokeDashoffset 18 -> 0 over 280ms).
-- Error (optional status="error"): dark crimson tonal pill (bg-[#2B1619] text-[#FEE2E2], top highlight rgba(248,113,113,0.22)) with X icon.
+- Loading: recedes smoothly into a 44×44px flat dark tonal circle (bg-[#232323]) with a 18×18 spinning white orbital SVG arc over a faint 16% white track.
+- Success: flat dark emerald tonal pill (bg-[#183224] text-[#E6FAEE]) framing an inline SVG checkmark whose stroke draws in (strokeDasharray 18, strokeDashoffset 18 -> 0 over 280ms).
+- Error (optional status="error"): flat dark crimson tonal pill (bg-[#32191D] text-[#FEE2E2]) with X icon.
 
 3. Accessibility & Reduced Motion
 - Reflect aria-busy={status === "loading"} and announce status updates via a visually hidden role="status" aria-live="polite" region.
@@ -30,7 +30,7 @@ export const docs: SpecimenDocs = {
 - Clicking the pill compresses it cleanly into a 44px spinning circle with zero text wrap, springs open smoothly to the emerald checkmark pill (or shakes cleanly on error), and returns smoothly to idle.`,
   code: `"use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 
 export type MorphingActionStatus = "idle" | "loading" | "success" | "error";
@@ -77,6 +77,7 @@ export function MorphingActionPill({
   const phaseRef = useRef<MorphingActionStatus>(phase);
   const prevControlledRef = useRef<MorphingActionStatus>(phase);
   const pressedRef = useRef(false);
+  const reducedRef = useRef(false);
   const shakeStartRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const wakeRef = useRef<() => void>(() => {});
@@ -111,6 +112,22 @@ export function MorphingActionPill({
     el.style.width = \`\${phys.current.width.toFixed(2)}px\`;
     el.style.transform = \`translate3d(\${shakeX.toFixed(2)}px, 0, 0) scale(\${phys.current.scale.toFixed(4)})\`;
   }, []);
+
+  useLayoutEffect(() => {
+    applyTransform(0);
+  }, [applyTransform]);
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+    if (reducedMotion) {
+      phys.current.width = PHASE_WIDTH[phaseRef.current];
+      phys.current.widthVel = 0;
+      phys.current.scale = 1;
+      phys.current.scaleVel = 0;
+      shakeStartRef.current = 0;
+      applyTransform(0);
+    }
+  }, [reducedMotion, applyTransform]);
 
   useEffect(() => {
     const prev = prevControlledRef.current;
@@ -148,7 +165,7 @@ export function MorphingActionPill({
       const targetWidth = PHASE_WIDTH[targetPhase];
       const targetScale = pressedRef.current && targetPhase === "idle" ? 0.94 : 1;
 
-      if (reducedMotion) {
+      if (reducedRef.current) {
         p.width = targetWidth;
         p.widthVel = 0;
         p.scale = targetScale;
@@ -202,12 +219,11 @@ export function MorphingActionPill({
       }
     };
 
-    applyTransform(0);
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion, applyTransform]);
+  }, [applyTransform]);
 
   const handleClick = useCallback(async () => {
     if (phaseRef.current !== "idle") return;
@@ -247,10 +263,10 @@ export function MorphingActionPill({
   const surfaceClass = isIdle
     ? "bg-[#FAFAFA] text-[#141414] hover:bg-[#EAEAEA] cursor-pointer"
     : isLoading
-      ? "bg-[#232323] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] cursor-default"
+      ? "bg-[#232323] text-[#FAFAFA] cursor-default"
       : isSuccess
-        ? "bg-[#152A1F] text-[#E6FAEE] shadow-[inset_0_1px_0_rgba(74,222,128,0.22)] cursor-default"
-        : "bg-[#2B1619] text-[#FEE2E2] shadow-[inset_0_1px_0_rgba(248,113,113,0.22)] cursor-default";
+        ? "bg-[#183224] text-[#E6FAEE] cursor-default"
+        : "bg-[#32191D] text-[#FEE2E2] cursor-default";
 
   return (
     <>
@@ -292,8 +308,7 @@ export function MorphingActionPill({
           wakeRef.current();
         }}
         onClick={handleClick}
-        className={\`relative inline-flex h-[44px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color,box-shadow] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none \${surfaceClass} \${className}\`}
-        style={{ width: \`\${PHASE_WIDTH[phase]}px\` }}
+        className={\`relative inline-flex h-[44px] w-[120px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none \${surfaceClass} \${className}\`}
       >
         <span
           aria-hidden={!isIdle}

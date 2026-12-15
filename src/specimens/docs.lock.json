@@ -48,8 +48,8 @@
     },
     "morphing-action-pill": {
       "component": "MorphingActionPill.tsx",
-      "componentHash": "d35b68d2a0018938a40f3e7e8779cc7f6383e912a71ef66b3c49c36583faf871",
-      "docsHash": "deb72c745277d748cafae5675b149e7b7406dd522505962c46003e6ccc7e8968"
+      "componentHash": "ddbf236200e946840b4365359795ad5a1db002c6250f7e848fa6e1a3e7c7711f",
+      "docsHash": "47a968ce800a8c076f82aada107399bb28c2cac8b7dfaa39c2af11ca7d991bed"
     },
     "otp-input": {
       "component": "OTPInput.tsx",
