@@ -32,6 +32,9 @@ import { meta as tearOffTicketMeta } from "@/specimens/tear-off-ticket/meta";
 import { meta as cookieConsentPillMeta } from "@/specimens/cookie-consent-pill/meta";
 import { meta as dragScrubDateRangeMeta } from "@/specimens/drag-scrub-date-range/meta";
 import { meta as voiceTapeDictationMeta } from "@/specimens/voice-tape-dictation/meta";
+import { meta as swipeToArchiveRowMeta } from "@/specimens/swipe-to-archive-row/meta";
+import { meta as springReorderListMeta } from "@/specimens/spring-reorder-list/meta";
+import { meta as stackedToastDeckMeta } from "@/specimens/stacked-toast-deck/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -253,6 +256,30 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.VoiceTapeDictation
       ),
     docs: () => import("@/specimens/voice-tape-dictation/docs"),
+  },
+  "swipe-to-archive-row": {
+    meta: swipeToArchiveRowMeta,
+    component: () =>
+      import("@/specimens/swipe-to-archive-row/SwipeToArchiveRow").then(
+        (m) => m.SwipeToArchiveRow
+      ),
+    docs: () => import("@/specimens/swipe-to-archive-row/docs"),
+  },
+  "spring-reorder-list": {
+    meta: springReorderListMeta,
+    component: () =>
+      import("@/specimens/spring-reorder-list/SpringReorderList").then(
+        (m) => m.SpringReorderList
+      ),
+    docs: () => import("@/specimens/spring-reorder-list/docs"),
+  },
+  "stacked-toast-deck": {
+    meta: stackedToastDeckMeta,
+    component: () =>
+      import("@/specimens/stacked-toast-deck/StackedToastDeck").then(
+        (m) => m.StackedToastDeck
+      ),
+    docs: () => import("@/specimens/stacked-toast-deck/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 

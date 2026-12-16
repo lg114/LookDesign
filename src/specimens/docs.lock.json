@@ -101,6 +101,11 @@
       "componentHash": "5b0b331b6173e13cff84c81bd3bb1b1a038ec3f155b36b1a55d38eca3b81f891",
       "docsHash": "f7e69c951f2383bdaa4afafe76a3e7d82f92f82ffadb1afc8f2c6466e30b22fd"
     },
+    "spring-reorder-list": {
+      "component": "SpringReorderList.tsx",
+      "componentHash": "6be3062737720e343ffda7aa33d3a754a3f82655ba99739fc349d283ea58f85e",
+      "docsHash": "f55282b11af288dd397fd27a2f2b3e02193412ca1c880151271fec4b12195743"
+    },
     "spring-tab-pill": {
       "component": "SpringTabPill.tsx",
       "componentHash": "833286190abe1f330c3f8ab2dee975c8ae14508a34d0f5f6f0d710d8b3e2e318",
@@ -111,10 +116,20 @@
       "componentHash": "2bdfbc9ef4cef8eee269d676a4fa3e3b5b85684e906cbdce2f98303b4490fca8",
       "docsHash": "90cd22059092b367cd5a140e7833e6dec2fade1e89a62633ae9894d1f1d66815"
     },
+    "stacked-toast-deck": {
+      "component": "StackedToastDeck.tsx",
+      "componentHash": "71b50166999c392659b2e5aa1e4e36f10adbd4c3c50133b4867c7b8a05bde6b4",
+      "docsHash": "f13d4739d5833fe95c6d4748af7f4f91529c6bbc47d90e7e48caaed8f2536f62"
+    },
     "streaming-reply": {
       "component": "StreamingReply.tsx",
       "componentHash": "c56f677677bad77a07b7d31134726726afacd47eb3c79a2581bc9d48c7701c1f",
       "docsHash": "a2621bbd4ab8c737af840ebf8af5a26c47af31345dc46a9675058b6c4f211b43"
+    },
+    "swipe-to-archive-row": {
+      "component": "SwipeToArchiveRow.tsx",
+      "componentHash": "44f6bdbdc65cf72cdacb771fff510e0bd61b6a903d411ab4ae9c0c325fe5d0d9",
+      "docsHash": "94bcd4fad966717d5c95bf6e61844c7e04dff03270da26e3e6ed9dea3d63e8d6"
     },
     "tactile-ratchet-stepper": {
       "component": "TactileRatchetStepper.tsx",
