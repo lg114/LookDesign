@@ -76,6 +76,11 @@
       "componentHash": "e9bfaf01f195006b54f9f936d5d7f7c4869adee71181b51d65bdfb1d4886494b",
       "docsHash": "85207f4c6fd70682028431d7666ab59e888a7b853b707e2bf43e70ddf6abce62"
     },
+    "magnetic-split-pane": {
+      "component": "MagneticSplitPane.tsx",
+      "componentHash": "c210a9a2bbb4bc307d62bd7e35fc1418205e2086de288b80c040cee69dd82eff",
+      "docsHash": "e71c93b4d92c23e8997eeae6988a3f1150040bfb1a73ecfc1ced8bf2fd76cb18"
+    },
     "morphing-action-pill": {
       "component": "MorphingActionPill.tsx",
       "componentHash": "ddbf236200e946840b4365359795ad5a1db002c6250f7e848fa6e1a3e7c7711f",

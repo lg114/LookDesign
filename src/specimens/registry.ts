@@ -37,6 +37,7 @@ import { meta as springReorderListMeta } from "@/specimens/spring-reorder-list/m
 import { meta as stackedToastDeckMeta } from "@/specimens/stacked-toast-deck/meta";
 import { meta as magneticDropzoneMeta } from "@/specimens/magnetic-dropzone/meta";
 import { meta as snapDetentBottomSheetMeta } from "@/specimens/snap-detent-bottom-sheet/meta";
+import { meta as magneticSplitPaneMeta } from "@/specimens/magnetic-split-pane/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -298,6 +299,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.SnapDetentBottomSheet
       ),
     docs: () => import("@/specimens/snap-detent-bottom-sheet/docs"),
+  },
+  "magnetic-split-pane": {
+    meta: magneticSplitPaneMeta,
+    component: () =>
+      import("@/specimens/magnetic-split-pane/MagneticSplitPane").then(
+        (m) => m.MagneticSplitPane
+      ),
+    docs: () => import("@/specimens/magnetic-split-pane/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
