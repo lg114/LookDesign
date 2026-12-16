@@ -39,6 +39,7 @@ import { meta as magneticDropzoneMeta } from "@/specimens/magnetic-dropzone/meta
 import { meta as snapDetentBottomSheetMeta } from "@/specimens/snap-detent-bottom-sheet/meta";
 import { meta as magneticSplitPaneMeta } from "@/specimens/magnetic-split-pane/meta";
 import { meta as numberFlowOdometerMeta } from "@/specimens/number-flow-odometer/meta";
+import { meta as fluidTextUnfoldMeta } from "@/specimens/fluid-text-unfold/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -316,6 +317,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.NumberFlowOdometer
       ),
     docs: () => import("@/specimens/number-flow-odometer/docs"),
+  },
+  "fluid-text-unfold": {
+    meta: fluidTextUnfoldMeta,
+    component: () =>
+      import("@/specimens/fluid-text-unfold/FluidTextUnfold").then(
+        (m) => m.FluidTextUnfold
+      ),
+    docs: () => import("@/specimens/fluid-text-unfold/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 

@@ -46,6 +46,11 @@
       "componentHash": "120ac6fdef94423b74ed7be59f1a4f98b9b6a04eb6f6fc1fa0571270f6dbf565",
       "docsHash": "c357b20ad701489a97451345565eeb0db4ec26ba2821ec7679fab052bd5bca3d"
     },
+    "fluid-text-unfold": {
+      "component": "FluidTextUnfold.tsx",
+      "componentHash": "9729c6840fc7fddcd5c6126603a5f41e7df8413f756a67fa1023045fb5fc6d3b",
+      "docsHash": "ee8d156ce84f742d640f61edd46154a4a9bd29ac06465ed3be18bda05a77082c"
+    },
     "hold-like": {
       "component": "HoldLike.tsx",
       "componentHash": "1a661eb07da419d319c7d522d58bf6d1ad65d4dd42069ee9c1a5e7654cbf24ce",
