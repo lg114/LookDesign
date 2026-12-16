@@ -38,6 +38,7 @@ import { meta as stackedToastDeckMeta } from "@/specimens/stacked-toast-deck/met
 import { meta as magneticDropzoneMeta } from "@/specimens/magnetic-dropzone/meta";
 import { meta as snapDetentBottomSheetMeta } from "@/specimens/snap-detent-bottom-sheet/meta";
 import { meta as magneticSplitPaneMeta } from "@/specimens/magnetic-split-pane/meta";
+import { meta as numberFlowOdometerMeta } from "@/specimens/number-flow-odometer/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -307,6 +308,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.MagneticSplitPane
       ),
     docs: () => import("@/specimens/magnetic-split-pane/docs"),
+  },
+  "number-flow-odometer": {
+    meta: numberFlowOdometerMeta,
+    component: () =>
+      import("@/specimens/number-flow-odometer/NumberFlowOdometer").then(
+        (m) => m.NumberFlowOdometer
+      ),
+    docs: () => import("@/specimens/number-flow-odometer/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 

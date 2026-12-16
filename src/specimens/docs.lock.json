@@ -86,6 +86,11 @@
       "componentHash": "ddbf236200e946840b4365359795ad5a1db002c6250f7e848fa6e1a3e7c7711f",
       "docsHash": "47a968ce800a8c076f82aada107399bb28c2cac8b7dfaa39c2af11ca7d991bed"
     },
+    "number-flow-odometer": {
+      "component": "NumberFlowOdometer.tsx",
+      "componentHash": "66c10d8a897cf84c5a62a2ff9add4f890d935242d3ce94babbc64e8d2da75779",
+      "docsHash": "fbb04d1e6408b7cb600fb33381da1b6561652e6f32318d243bd51b566b2b6a35"
+    },
     "otp-input": {
       "component": "OTPInput.tsx",
       "componentHash": "d274e1d9ef00c342e86166c65de363eb55f71a3a8edf4665ac957030c8c00c86",
