@@ -71,6 +71,11 @@
       "componentHash": "561495c93e25876ca6066a6b4277aa6f0e3ccf9ac7d7d1cac5bee884c225f3a3",
       "docsHash": "bf4d96b5a223e896ef3d5173415a74c347ffc2ebb27cb3a9623baf8655627b33"
     },
+    "magnetic-dropzone": {
+      "component": "MagneticDropzone.tsx",
+      "componentHash": "e9bfaf01f195006b54f9f936d5d7f7c4869adee71181b51d65bdfb1d4886494b",
+      "docsHash": "85207f4c6fd70682028431d7666ab59e888a7b853b707e2bf43e70ddf6abce62"
+    },
     "morphing-action-pill": {
       "component": "MorphingActionPill.tsx",
       "componentHash": "ddbf236200e946840b4365359795ad5a1db002c6250f7e848fa6e1a3e7c7711f",

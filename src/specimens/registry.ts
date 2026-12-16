@@ -35,6 +35,7 @@ import { meta as voiceTapeDictationMeta } from "@/specimens/voice-tape-dictation
 import { meta as swipeToArchiveRowMeta } from "@/specimens/swipe-to-archive-row/meta";
 import { meta as springReorderListMeta } from "@/specimens/spring-reorder-list/meta";
 import { meta as stackedToastDeckMeta } from "@/specimens/stacked-toast-deck/meta";
+import { meta as magneticDropzoneMeta } from "@/specimens/magnetic-dropzone/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -280,6 +281,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.StackedToastDeck
       ),
     docs: () => import("@/specimens/stacked-toast-deck/docs"),
+  },
+  "magnetic-dropzone": {
+    meta: magneticDropzoneMeta,
+    component: () =>
+      import("@/specimens/magnetic-dropzone/MagneticDropzone").then(
+        (m) => m.MagneticDropzone
+      ),
+    docs: () => import("@/specimens/magnetic-dropzone/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
