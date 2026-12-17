@@ -463,6 +463,10 @@
     transition: none;
   }
 
+  .bench-settle-anim {
+    animation: none !important;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
@@ -590,6 +594,21 @@
   font-size: 18px;
 }
 
+@keyframes bench-settle {
+  from {
+    opacity: 0.45;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bench-settle-anim {
+  animation: bench-settle 200ms var(--ease-out-expo) both;
+}
+
 /* Responsive single-tree top navigation header */
 .header-inner > * {
   flex-shrink: 0;
@@ -610,19 +629,28 @@
   inset-block-start: 4.25rem;
   inset-block-start: anchor(--nav-menu-btn bottom);
   inset-inline-end: 1rem;
-  inline-size: min(80dvw, 15.5rem);
+  inset-inline-end: anchor(--nav-menu-btn right);
+  inline-size: min(80dvw, 13.5rem);
   max-inline-size: calc(100dvw - 2rem);
   block-size: fit-content;
   max-block-size: calc(100dvh - 6rem);
   margin-block-start: 0.5rem;
   padding: 0.375rem;
   border-radius: var(--radius-popover);
-  border: 1px solid var(--border-popover);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-popover);
+  border: 0;
+  background: #1a1a1a;
+  box-shadow: none;
   overflow: auto;
   overscroll-behavior: contain;
   color: var(--ink-primary);
+}
+
+.nav-sliding-pill {
+  display: none;
+}
+
+.nav-check-icon {
+  display: inline-flex;
 }
 
 .top-nav-menu:not(:is(:popover-open, .\:popover-open, [data-open="true"])) {
@@ -672,11 +700,11 @@
   }
 
   .site-header.is-wide .top-nav-menu {
-    position: static;
+    position: relative;
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     inline-size: auto;
     max-inline-size: none;
     block-size: auto;
@@ -692,11 +720,25 @@
     translate: none;
   }
 
+  .site-header.is-wide .nav-sliding-pill {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    pointer-events: none;
+    border-radius: var(--radius-nav);
+  }
+
+  .site-header.is-wide .nav-check-icon {
+    display: none;
+  }
+
   .site-header.is-wide .top-nav-menu::backdrop {
     display: none;
   }
 
-  .site-header.is-wide .top-nav-menu > li {
+  .site-header.is-wide .top-nav-menu > li:not(.nav-sliding-pill) {
     inline-size: auto;
   }
 }

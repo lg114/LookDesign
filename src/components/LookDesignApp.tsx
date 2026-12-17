@@ -1,12 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ArrowLeft, Check, ChevronDown } from "lucide-react";
 import { SPECIMENS, type ViewCategory } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
+import { clamp, stepDt } from "@/lib/motion";
 import { SpecimenBench } from "@/components/SpecimenBench";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
@@ -24,13 +32,17 @@ const FILTER_ITEMS: readonly { id: ViewCategory; label: string }[] = [
 const supportsPopover = () =>
   typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
 
-function runSmoothTransition(update: () => void, reducedMotion: boolean) {
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (!reducedMotion && typeof doc.startViewTransition === "function") {
-    doc.startViewTransition(() => flushSync(update));
-    return;
-  }
-  update();
+function stepSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): [number, number] {
+  const force = (target - value) * stiffness - velocity * damping;
+  const nextVel = velocity + force * dt;
+  return [value + nextVel * dt, nextVel];
 }
 
 export function LookDesignApp() {
@@ -40,13 +52,210 @@ export function LookDesignApp() {
   const [popoverOpen, setPopoverOpen] = useState(false);
 
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
+  const benchWrapRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const headerInnerRef = useRef<HTMLDivElement | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
   const navMenuRef = useRef<HTMLUListElement | null>(null);
+  const navItemRefs = useRef<Array<HTMLLIElement | null>>([]);
+  const navBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activePillRef = useRef<HTMLLIElement | null>(null);
+  const hoverPillRef = useRef<HTMLLIElement | null>(null);
   const navMenuId = useId();
   const likes = useLikes();
   const reducedMotion = usePrefersReducedMotion();
+
+  const reducedRef = useRef(reducedMotion);
+  const isWideRef = useRef(isWideNav);
+  const categoryRef = useRef<ViewCategory>(category);
+
+  // Demand-driven 2nd-order spring physics for the desktop sliding active & hover pills
+  const pillAnimRef = useRef({
+    rafId: 0,
+    lastTime: 0,
+    ready: false,
+    x: 0,
+    xVel: 0,
+    targetX: 0,
+    w: 0,
+    wVel: 0,
+    targetW: 0,
+    hoverVisible: false,
+    hx: 0,
+    hxVel: 0,
+    targetHx: 0,
+    hw: 0,
+    hwVel: 0,
+    targetHw: 0,
+    hOp: 0,
+    hOpVel: 0,
+    targetHOp: 0,
+  });
+
+  useEffect(() => {
+    reducedRef.current = reducedMotion;
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    isWideRef.current = isWideNav;
+  }, [isWideNav]);
+
+  useEffect(() => {
+    categoryRef.current = category;
+  }, [category]);
+
+  const paintPills = useCallback(() => {
+    const a = pillAnimRef.current;
+    if (activePillRef.current) {
+      activePillRef.current.style.transform = `translate3d(${a.x.toFixed(2)}px, 0, 0)`;
+      activePillRef.current.style.width = `${Math.max(0, a.w).toFixed(2)}px`;
+      activePillRef.current.style.opacity = a.ready && a.w > 0 ? "1" : "0";
+    }
+    if (hoverPillRef.current) {
+      hoverPillRef.current.style.transform = `translate3d(${a.hx.toFixed(2)}px, 0, 0)`;
+      hoverPillRef.current.style.width = `${Math.max(0, a.hw).toFixed(2)}px`;
+      hoverPillRef.current.style.opacity = clamp(a.hOp, 0, 1).toFixed(3);
+    }
+  }, []);
+
+  const kickPillLoop = useCallback(() => {
+    const a = pillAnimRef.current;
+    if (a.rafId !== 0) return;
+    a.lastTime = 0;
+
+    const tick = (now: number) => {
+      const dt = stepDt(now, a.lastTime);
+      a.lastTime = now;
+
+      if (reducedRef.current) {
+        a.x = a.targetX;
+        a.xVel = 0;
+        a.w = a.targetW;
+        a.wVel = 0;
+        a.hx = a.targetHx;
+        a.hxVel = 0;
+        a.hw = a.targetHw;
+        a.hwVel = 0;
+        a.hOp = a.targetHOp;
+        a.hOpVel = 0;
+        paintPills();
+        a.rafId = 0;
+        return;
+      }
+
+      const nx = stepSpring(a.x, a.xVel, a.targetX, 420, 31, dt);
+      a.x = nx[0];
+      a.xVel = nx[1];
+      const nw = stepSpring(a.w, a.wVel, a.targetW, 420, 31, dt);
+      a.w = nw[0];
+      a.wVel = nw[1];
+
+      const nhx = stepSpring(a.hx, a.hxVel, a.targetHx, 460, 34, dt);
+      a.hx = nhx[0];
+      a.hxVel = nhx[1];
+      const nhw = stepSpring(a.hw, a.hwVel, a.targetHw, 460, 34, dt);
+      a.hw = nhw[0];
+      a.hwVel = nhw[1];
+      const nho = stepSpring(a.hOp, a.hOpVel, a.targetHOp, 380, 30, dt);
+      a.hOp = nho[0];
+      a.hOpVel = nho[1];
+
+      paintPills();
+
+      const settled =
+        Math.abs(a.x - a.targetX) < 0.08 &&
+        Math.abs(a.xVel) < 0.4 &&
+        Math.abs(a.w - a.targetW) < 0.08 &&
+        Math.abs(a.wVel) < 0.4 &&
+        Math.abs(a.hx - a.targetHx) < 0.08 &&
+        Math.abs(a.hxVel) < 0.4 &&
+        Math.abs(a.hw - a.targetHw) < 0.08 &&
+        Math.abs(a.hwVel) < 0.4 &&
+        Math.abs(a.hOp - a.targetHOp) < 0.005 &&
+        Math.abs(a.hOpVel) < 0.03;
+
+      if (settled) {
+        a.x = a.targetX;
+        a.xVel = 0;
+        a.w = a.targetW;
+        a.wVel = 0;
+        a.hx = a.targetHx;
+        a.hxVel = 0;
+        a.hw = a.targetHw;
+        a.hwVel = 0;
+        a.hOp = a.targetHOp;
+        a.hOpVel = 0;
+        paintPills();
+        a.rafId = 0;
+        return;
+      }
+
+      a.rafId = window.requestAnimationFrame(tick);
+    };
+
+    a.rafId = window.requestAnimationFrame(tick);
+  }, [paintPills]);
+
+  const measureActivePill = useCallback(
+    (targetCategory: ViewCategory, snap: boolean) => {
+      const idx = FILTER_ITEMS.findIndex((item) => item.id === targetCategory);
+      const li = idx >= 0 ? navItemRefs.current[idx] : null;
+      if (!li || !isWideRef.current) return;
+      const w = li.offsetWidth;
+      if (w <= 0) return;
+
+      const a = pillAnimRef.current;
+      a.targetX = li.offsetLeft;
+      a.targetW = w;
+      if (snap || !a.ready || reducedRef.current) {
+        a.x = li.offsetLeft;
+        a.xVel = 0;
+        a.w = w;
+        a.wVel = 0;
+        a.ready = true;
+        paintPills();
+      } else {
+        a.ready = true;
+        kickPillLoop();
+      }
+    },
+    [kickPillLoop, paintPills]
+  );
+
+  // Snap active pill cleanly on initial mount or when toggling between narrow popover and wide nav
+  useLayoutEffect(() => {
+    if (isWideNav) {
+      measureActivePill(categoryRef.current, true);
+    }
+  }, [isWideNav, measureActivePill]);
+
+  useEffect(() => {
+    const a = pillAnimRef.current;
+    const menu = navMenuRef.current;
+    let alive = true;
+
+    const ro = menu
+      ? new ResizeObserver(() => {
+          if (isWideRef.current) measureActivePill(categoryRef.current, true);
+        })
+      : null;
+    if (ro && menu) ro.observe(menu);
+
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (alive && isWideRef.current) measureActivePill(categoryRef.current, true);
+      });
+    }
+
+    return () => {
+      alive = false;
+      ro?.disconnect();
+      if (a.rafId !== 0) {
+        window.cancelAnimationFrame(a.rafId);
+        a.rafId = 0;
+      }
+    };
+  }, [measureActivePill]);
 
   // Dynamically measure whether the single nav tree fits inline or switches to a native popover
   useEffect(() => {
@@ -162,19 +371,99 @@ export function LookDesignApp() {
     setPopoverOpen(false);
   }, []);
 
+  const triggerBenchSettle = useCallback(() => {
+    if (reducedMotion) return;
+    const el = benchWrapRef.current;
+    if (!el) return;
+    el.classList.remove("bench-settle-anim");
+    void el.offsetWidth;
+    el.classList.add("bench-settle-anim");
+  }, [reducedMotion]);
+
   const handleCategoryChange = useCallback(
     (next: ViewCategory) => {
       setBlinkTrigger((n) => n + 1);
       closeNavPopover();
+      // Hide hover follower smoothly when committing a new tab
+      pillAnimRef.current.hoverVisible = false;
+      pillAnimRef.current.targetHOp = 0;
+
       const el = feedScrollRef.current;
+      if (next !== category) {
+        setCategory(next);
+        measureActivePill(next, false);
+        triggerBenchSettle();
+      } else {
+        kickPillLoop();
+      }
       if (el && el.scrollTop > 40) {
-        if (next !== category) setCategory(next);
         el.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      }
+    },
+    [category, closeNavPopover, kickPillLoop, measureActivePill, reducedMotion, triggerBenchSettle]
+  );
+
+  const handleNavHover = useCallback(
+    (idx: number) => {
+      if (!isWideRef.current) return;
+      const item = FILTER_ITEMS[idx];
+      const li = navItemRefs.current[idx];
+      const a = pillAnimRef.current;
+      if (!item || !li || item.id === categoryRef.current) {
+        a.hoverVisible = false;
+        a.targetHOp = 0;
+        kickPillLoop();
         return;
       }
-      if (next !== category) runSmoothTransition(() => setCategory(next), reducedMotion);
+      const x = li.offsetLeft;
+      const w = li.offsetWidth;
+      a.targetHx = x;
+      a.targetHw = w;
+      if (!a.hoverVisible && a.hOp < 0.05) {
+        // Snap position before fading in so hover pill never flies across from an old tab
+        a.hx = x;
+        a.hxVel = 0;
+        a.hw = w;
+        a.hwVel = 0;
+      }
+      a.hoverVisible = true;
+      a.targetHOp = 1;
+      kickPillLoop();
     },
-    [category, closeNavPopover, reducedMotion]
+    [kickPillLoop]
+  );
+
+  const handleNavLeave = useCallback(() => {
+    const a = pillAnimRef.current;
+    a.hoverVisible = false;
+    a.targetHOp = 0;
+    kickPillLoop();
+  }, [kickPillLoop]);
+
+  const handleNavKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLUListElement>) => {
+      const target = e.target as HTMLElement | null;
+      const currentIdx = navBtnRefs.current.findIndex((btn) => btn === target);
+      if (currentIdx === -1) return;
+
+      const horizontal = isWideRef.current;
+      const prevKey = horizontal ? "ArrowLeft" : "ArrowUp";
+      const nextKey = horizontal ? "ArrowRight" : "ArrowDown";
+
+      let nextIdx = -1;
+      if (e.key === nextKey) nextIdx = (currentIdx + 1) % FILTER_ITEMS.length;
+      else if (e.key === prevKey) nextIdx = (currentIdx - 1 + FILTER_ITEMS.length) % FILTER_ITEMS.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = FILTER_ITEMS.length - 1;
+
+      if (nextIdx === -1) return;
+      e.preventDefault();
+      navBtnRefs.current[nextIdx]?.focus();
+      if (horizontal) {
+        handleCategoryChange(FILTER_ITEMS[nextIdx].id);
+      }
+    },
+    [handleCategoryChange]
   );
 
   const activeTabItem = FILTER_ITEMS.find((item) => item.id === category) ?? FILTER_ITEMS[0];
@@ -231,22 +520,52 @@ export function LookDesignApp() {
               ref={navMenuRef}
               id={navMenuId}
               data-open={popoverOpen ? "true" : "false"}
+              onPointerLeave={handleNavLeave}
+              onKeyDown={handleNavKeyDown}
               className="top-nav-menu"
             >
-              {FILTER_ITEMS.map(({ id, label }) => {
+              {/* Subtle spring hover follower & active pill (wide desktop nav only) */}
+              <li
+                ref={hoverPillRef}
+                aria-hidden="true"
+                className="nav-sliding-pill bg-control will-change-[transform,width,opacity]"
+              />
+              <li
+                ref={activePillRef}
+                aria-hidden="true"
+                className="nav-sliding-pill bg-control-hover will-change-[transform,width]"
+              />
+
+              {FILTER_ITEMS.map(({ id, label }, idx) => {
                 const active = category === id;
                 const count = categoryCounts[id];
                 return (
-                  <li key={id} className="w-full">
+                  <li
+                    key={id}
+                    ref={(el) => {
+                      navItemRefs.current[idx] = el;
+                    }}
+                    className="relative z-10 w-full"
+                  >
                     <button
+                      ref={(el) => {
+                        navBtnRefs.current[idx] = el;
+                      }}
                       type="button"
                       data-testid={`nav-filter-${id}`}
                       aria-pressed={active}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType !== "touch") handleNavHover(idx);
+                      }}
                       onClick={() => handleCategoryChange(id)}
-                      className={`group/nav inline-flex h-8 w-full cursor-pointer items-center rounded-nav px-3 text-[0.84375rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 ${
-                        active
-                          ? "bg-control-hover text-ink"
-                          : "text-ink-secondary [@media(hover:hover)]:hover:bg-control [@media(hover:hover)]:hover:text-ink"
+                      className={`group/nav inline-flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-nav px-3 text-[0.84375rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 ${
+                        isWideNav
+                          ? active
+                            ? "text-ink"
+                            : "text-ink-secondary [@media(hover:hover)]:hover:text-ink"
+                          : active
+                            ? "bg-control-hover text-ink"
+                            : "text-ink-secondary [@media(hover:hover)]:hover:bg-control [@media(hover:hover)]:hover:text-ink"
                       }`}
                     >
                       <span className="inline-flex items-baseline">
@@ -261,6 +580,13 @@ export function LookDesignApp() {
                           {count}
                         </sup>
                       </span>
+                      <Check
+                        aria-hidden="true"
+                        strokeWidth={2}
+                        className={`nav-check-icon h-3.5 w-3.5 shrink-0 text-ink-secondary transition-opacity duration-150 ${
+                          active ? "opacity-100" : "opacity-0"
+                        }`}
+                      />
                     </button>
                   </li>
                 );
@@ -311,16 +637,18 @@ export function LookDesignApp() {
                 ) : null}
               </div>
             ) : (
-              <SpecimenBench
-                specimens={filteredSpecimens}
-                activeAutoPlayId={spotlight.activeId}
-                scrollContainerRef={feedScrollRef}
-                isLiked={likes.isLiked}
-                onToggleLike={likes.toggleLike}
-                registerCard={spotlight.registerCard}
-                onCardEnter={spotlight.onCardEnter}
-                onCardLeave={spotlight.onCardLeave}
-              />
+              <div ref={benchWrapRef}>
+                <SpecimenBench
+                  specimens={filteredSpecimens}
+                  activeAutoPlayId={spotlight.activeId}
+                  scrollContainerRef={feedScrollRef}
+                  isLiked={likes.isLiked}
+                  onToggleLike={likes.toggleLike}
+                  registerCard={spotlight.registerCard}
+                  onCardEnter={spotlight.onCardEnter}
+                  onCardLeave={spotlight.onCardLeave}
+                />
+              </div>
             )}
           </main>
         </div>
