@@ -13,8 +13,8 @@
     },
     "ambient-weather-card": {
       "component": "AmbientWeatherCard.tsx",
-      "componentHash": "bc5aac31c5882c8b781d6b76a8ea1e3c7730f1eb0594877edd8f19d6fb91dde0",
-      "docsHash": "21619e180f34092c05a8253273e7d890643c835a02e4be1e91980791771f7b03"
+      "componentHash": "c3dfbaf42c3921b7b8ea486da04bd2ed5550a3b73b485627c0ba76aaf14e105e",
+      "docsHash": "f1dcfe9510a3eab15fede664a160b1ba0b5a23aad044ae62ec4bca09c983e6f5"
     },
     "collapsible-sidebar": {
       "component": "CollapsibleSidebar.tsx",

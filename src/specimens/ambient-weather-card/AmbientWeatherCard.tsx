@@ -209,31 +209,48 @@ interface SnowSeed {
   alpha: number;
 }
 
-// Deterministic particle seeds (zero Math.random() during SSR/render)
+// Deterministic particle seeds aligned strictly beneath the cloud canopy (x ~ 142..252)
 const RAIN_SEEDS: readonly RainSeed[] = Array.from({ length: RAIN_COUNT }, (_, i) => {
   const depth = i % 2 === 0 ? 1 : 0.68;
   return {
-    x: 102 + ((i * 37) % 156),
-    yOffset: (i * 23) % 108,
+    x: 146 + ((i * 29) % 104),
+    yOffset: (i * 21) % 88,
     speed: (132 + (i % 5) * 18) * depth,
     len: (9.5 + (i % 3) * 2.5) * depth,
-    alpha: (0.28 + (i % 4) * 0.11) * depth,
+    alpha: (0.3 + (i % 4) * 0.11) * depth,
   };
 });
 
 const SNOW_SEEDS: readonly SnowSeed[] = Array.from({ length: SNOW_COUNT }, (_, i) => {
   const near = i % 2 === 0;
   return {
-    x: 96 + ((i * 41) % 160),
-    yOffset: (i * 19) % 106,
-    speed: near ? 25 + (i % 4) * 4 : 16 + (i % 3) * 3,
-    radius: near ? 2.1 - (i % 3) * 0.22 : 1.35 + (i % 2) * 0.2,
-    swayAmp: near ? 7.5 : 4.5,
+    x: 142 + ((i * 31) % 110),
+    yOffset: (i * 19) % 88,
+    speed: near ? 24 + (i % 4) * 4 : 15 + (i % 3) * 3,
+    radius: near ? 2.05 - (i % 3) * 0.22 : 1.3 + (i % 2) * 0.2,
+    swayAmp: near ? 6.5 : 4.0,
     swayFreq: 1.4 + (i % 4) * 0.32,
     phase: i * 1.17,
-    alpha: near ? 0.78 : 0.46,
+    alpha: near ? 0.8 : 0.48,
   };
 });
+
+// 3 alternating branched storm lightning paths emerging cleanly beneath the front cloud belly
+const LIGHTNING_BOLTS: readonly string[] = [
+  "M 206 58 L 195 79 L 204 79 L 191 105 M 199 79 L 208 92",
+  "M 176 59 L 167 77 L 175 77 L 164 100 M 172 77 L 180 89",
+  "M 226 57 L 217 77 L 225 77 L 213 102 M 221 77 L 230 89",
+];
+
+// Restrained semantic highlight tint for the active bottom preset icon
+const ACTIVE_ICON_TINT: Record<WeatherId, string> = {
+  clear: "text-[#FCD34D]",
+  cloudy: "text-[#F1F5F9]",
+  rain: "text-[#93C5FD]",
+  snow: "text-[#E0F2FE]",
+  fog: "text-[#CBD5E1]",
+  storm: "text-[#C7D2FE]",
+};
 
 interface FogPlumeSeed {
   x0: number;
@@ -339,6 +356,10 @@ export function AmbientWeatherCard({
   playing = false,
 }: SpecimenComponentProps) {
   const uid = useId();
+  const sunCoronaGradId = `${uid}-sun-corona`;
+  const sunDiscGradId = `${uid}-sun-disc`;
+  const backCloudGradId = `${uid}-cloud-back`;
+  const frontCloudGradId = `${uid}-cloud-front`;
   const fogVeilGradId = `${uid}-fog-veil`;
   const fogSunGradId = `${uid}-fog-sun`;
   const fogWaveBackGradId = `${uid}-fog-wb`;
@@ -354,12 +375,16 @@ export function AmbientWeatherCard({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const skyGlowRef = useRef<SVGCircleElement | null>(null);
   const sunGroupRef = useRef<SVGGElement | null>(null);
-  const sunHaloInnerRef = useRef<SVGCircleElement | null>(null);
-  const sunHaloOuterRef = useRef<SVGCircleElement | null>(null);
+  const sunCoronaRef = useRef<SVGCircleElement | null>(null);
   const backCloudRef = useRef<SVGGElement | null>(null);
   const frontCloudRef = useRef<SVGGElement | null>(null);
-  const backCloudPathRef = useRef<SVGPathElement | null>(null);
-  const frontCloudPathRef = useRef<SVGPathElement | null>(null);
+  const backCloudTopStopRef = useRef<SVGStopElement | null>(null);
+  const backCloudBotStopRef = useRef<SVGStopElement | null>(null);
+  const frontCloudTopStopRef = useRef<SVGStopElement | null>(null);
+  const frontCloudBotStopRef = useRef<SVGStopElement | null>(null);
+  const rainGroupRef = useRef<SVGGElement | null>(null);
+  const snowGroupRef = useRef<SVGGElement | null>(null);
+  const windGroupRef = useRef<SVGGElement | null>(null);
   const rainLineRefs = useRef<Array<SVGLineElement | null>>([]);
   const snowDotRefs = useRef<Array<SVGCircleElement | null>>([]);
   const fogLayerRef = useRef<SVGGElement | null>(null);
@@ -368,7 +393,9 @@ export function AmbientWeatherCard({
   const fogWaveFrontRef = useRef<SVGPathElement | null>(null);
   const fogPlumeRefs = useRef<Array<SVGEllipseElement | null>>([]);
   const windPathRefs = useRef<Array<SVGPathElement | null>>([]);
-  const boltRef = useRef<SVGPathElement | null>(null);
+  const boltGroupRef = useRef<SVGGElement | null>(null);
+  const boltGlowRef = useRef<SVGPathElement | null>(null);
+  const boltCoreRef = useRef<SVGPathElement | null>(null);
   const tabListRef = useRef<HTMLDivElement | null>(null);
   const tabBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tabPillRef = useRef<HTMLSpanElement | null>(null);
@@ -422,13 +449,22 @@ export function AmbientWeatherCard({
     wind: initialRecipe.wind,
     fog: initialRecipe.fog,
     lightning: initialRecipe.lightning,
-    // Cloud drift accumulator & storm lightning flicker state
+    // Cloud drift accumulator, multi-bolt storm state & subtle pointer depth parallax
     cloudDrift: 0,
     windPhase: 0,
     rainPos: RAIN_SEEDS.map((s) => s.yOffset),
     snowPos: SNOW_SEEDS.map((s) => s.yOffset),
     lightningCooldown: 0.7,
     lightningPulse: 0,
+    boltVariant: 0,
+    isReturnStroke: false,
+    // Pointer depth parallax spring (normalized -1..1)
+    parX: 0,
+    parXVel: 0,
+    targetParX: 0,
+    parY: 0,
+    parYVel: 0,
+    targetParY: 0,
     // NumberFlow Odometer per-digit wheels + minus sign physics
     tempValue: initialTemp,
     digitSlots: createInitialDigitSlots(initialTemp, DEFAULT_DIGIT_W),
@@ -467,6 +503,9 @@ export function AmbientWeatherCard({
     const a = animRef.current;
     const flash = clamp(a.lightningPulse, 0, 1);
 
+    const px = a.parX;
+    const py = a.parY;
+
     // 1. Background card surface RGB + subtle storm sky flash
     if (cardRef.current) {
       const rr = Math.round(clamp(a.r + flash * 24, 0, 255));
@@ -475,69 +514,87 @@ export function AmbientWeatherCard({
       cardRef.current.style.backgroundColor = `rgb(${rr}, ${gg}, ${bb})`;
     }
 
-    // 1b. Subtle semantic ambient sky bloom in top-right quadrant
+    // 1b. Subtle semantic ambient sky bloom in top-right quadrant (far depth)
     if (skyGlowRef.current) {
       const gr = Math.round(clamp(a.glowR, 0, 255));
       const gg = Math.round(clamp(a.glowG, 0, 255));
       const gb = Math.round(clamp(a.glowB, 0, 255));
       const gOp = clamp(a.glowOp + flash * 0.1, 0, 0.26);
+      skyGlowRef.current.setAttribute("cx", (214 - px * 2.4).toFixed(2));
+      skyGlowRef.current.setAttribute("cy", (42 - py * 1.6).toFixed(2));
       skyGlowRef.current.setAttribute("fill", `rgb(${gr}, ${gg}, ${gb})`);
       skyGlowRef.current.setAttribute("fill-opacity", gOp.toFixed(3));
     }
 
-    // 2. Celestial Sun + breathing halos
+    // 2. Celestial Sun + soft radial breathing corona (far depth parallax)
     if (sunGroupRef.current) {
       const sunOp = clamp(a.sun, 0, 1);
       sunGroupRef.current.setAttribute(
         "transform",
-        `translate(${a.sunX.toFixed(2)} ${a.sunY.toFixed(2)}) scale(${a.sunScale.toFixed(3)})`
+        `translate(${(a.sunX - px * 2.2).toFixed(2)} ${(a.sunY - py * 1.5).toFixed(2)}) scale(${a.sunScale.toFixed(3)})`
       );
       sunGroupRef.current.setAttribute("opacity", sunOp.toFixed(3));
     }
-    const breath = reducedRef.current ? 0 : Math.sin(a.clock * 1.8);
-    if (sunHaloInnerRef.current) {
-      sunHaloInnerRef.current.setAttribute("r", (24.5 + breath * 1.8).toFixed(2));
-    }
-    if (sunHaloOuterRef.current) {
-      sunHaloOuterRef.current.setAttribute("r", (37.5 + breath * 3.2).toFixed(2));
+    const breath = reducedRef.current ? 0 : Math.sin(a.clock * 1.65);
+    if (sunCoronaRef.current) {
+      sunCoronaRef.current.setAttribute("r", (44 + breath * 3.6).toFixed(2));
     }
 
-    // 3. Dual-depth clouds (parallax drift + darkness + subtle underside lightning glow)
+    // 3. Dual-depth clouds (organic compound drift + top-lit/bottom-shaded gradient + cloud-belly lightning bounce)
     const cloudOp = clamp(a.clouds, 0, 1);
-    const driftBack = reducedRef.current ? 0 : Math.sin(a.cloudDrift * 0.55) * 6.5;
-    const driftFront = reducedRef.current ? 0 : Math.cos(a.cloudDrift * 0.8) * 8.5;
-    const cloudSlide = (1 - cloudOp) * 24;
+    const driftBack = reducedRef.current
+      ? 0
+      : Math.sin(a.cloudDrift * 0.42) * 4.2 + Math.sin(a.cloudDrift * 0.19 + 1.1) * 2.2;
+    const driftFront = reducedRef.current
+      ? 0
+      : Math.cos(a.cloudDrift * 0.54) * 5.2 + Math.sin(a.cloudDrift * 0.27 + 2.4) * 2.4;
+    const cloudSlide = (1 - cloudOp) * 26;
 
     if (backCloudRef.current) {
       backCloudRef.current.setAttribute(
         "transform",
-        `translate(${(152 + driftBack + cloudSlide).toFixed(2)} 24)`
+        `translate(${(134 + driftBack + cloudSlide + px * 3.0).toFixed(2)} ${(20 + py * 1.8).toFixed(2)})`
       );
-      backCloudRef.current.setAttribute("opacity", (cloudOp * 0.78).toFixed(3));
+      backCloudRef.current.setAttribute("opacity", (cloudOp * 0.84).toFixed(3));
     }
     if (frontCloudRef.current) {
       frontCloudRef.current.setAttribute(
         "transform",
-        `translate(${(162 + driftFront + cloudSlide * 1.15).toFixed(2)} 34)`
+        `translate(${(148 + driftFront + cloudSlide * 1.15 + px * 5.0).toFixed(2)} ${(29 + py * 2.6).toFixed(2)})`
       );
       frontCloudRef.current.setAttribute("opacity", cloudOp.toFixed(3));
     }
 
     const dk = clamp(a.cloudDarkness, 0, 1);
-    if (backCloudPathRef.current) {
-      const r = Math.round(lerp(82, 39, dk) + flash * 32);
-      const g = Math.round(lerp(91, 46, dk) + flash * 38);
-      const b = Math.round(lerp(104, 62, dk) + flash * 54);
-      backCloudPathRef.current.setAttribute("fill", `rgb(${r}, ${g}, ${b})`);
+    if (backCloudTopStopRef.current && backCloudBotStopRef.current) {
+      const tr = Math.round(clamp(lerp(96, 48, dk) + flash * 20, 0, 255));
+      const tg = Math.round(clamp(lerp(106, 56, dk) + flash * 24, 0, 255));
+      const tb = Math.round(clamp(lerp(120, 74, dk) + flash * 38, 0, 255));
+      const br = Math.round(clamp(lerp(68, 30, dk) + flash * 56, 0, 255));
+      const bg = Math.round(clamp(lerp(76, 36, dk) + flash * 66, 0, 255));
+      const bb = Math.round(clamp(lerp(90, 52, dk) + flash * 96, 0, 255));
+      backCloudTopStopRef.current.setAttribute("stop-color", `rgb(${tr}, ${tg}, ${tb})`);
+      backCloudBotStopRef.current.setAttribute("stop-color", `rgb(${br}, ${bg}, ${bb})`);
     }
-    if (frontCloudPathRef.current) {
-      const r = Math.round(lerp(106, 52, dk) + flash * 46);
-      const g = Math.round(lerp(116, 61, dk) + flash * 54);
-      const b = Math.round(lerp(130, 80, dk) + flash * 74);
-      frontCloudPathRef.current.setAttribute("fill", `rgb(${r}, ${g}, ${b})`);
+    if (frontCloudTopStopRef.current && frontCloudBotStopRef.current) {
+      const tr = Math.round(clamp(lerp(124, 62, dk) + flash * 28, 0, 255));
+      const tg = Math.round(clamp(lerp(134, 72, dk) + flash * 34, 0, 255));
+      const tb = Math.round(clamp(lerp(148, 92, dk) + flash * 52, 0, 255));
+      // Lightning illuminates the cloud underside much stronger than the top
+      const br = Math.round(clamp(lerp(82, 38, dk) + flash * 82, 0, 255));
+      const bg = Math.round(clamp(lerp(91, 46, dk) + flash * 96, 0, 255));
+      const bb = Math.round(clamp(lerp(106, 66, dk) + flash * 132, 0, 255));
+      frontCloudTopStopRef.current.setAttribute("stop-color", `rgb(${tr}, ${tg}, ${tb})`);
+      frontCloudBotStopRef.current.setAttribute("stop-color", `rgb(${br}, ${bg}, ${bb})`);
     }
 
-    // 4. Rain streaks (slanted dynamically by wind weight, soft fade above bottom controls)
+    // 4. Rain streaks (originating cleanly beneath cloud canopy, wind-slanted)
+    if (rainGroupRef.current) {
+      rainGroupRef.current.setAttribute(
+        "transform",
+        `translate(${(px * 4.2).toFixed(2)} ${(py * 2.2).toFixed(2)})`
+      );
+    }
     const rainWeight = clamp(a.rain, 0, 1);
     const slantDx = -(2.2 + a.wind * 4.4);
     for (let i = 0; i < RAIN_COUNT; i++) {
@@ -548,9 +605,9 @@ export function AmbientWeatherCard({
         continue;
       }
       const s = RAIN_SEEDS[i];
-      const y = 32 + a.rainPos[i]; // falls across y = 32..140
+      const y = 54 + a.rainPos[i]; // falls cleanly from cloud belly (54) down to 142
       const edgeFade =
-        clamp((y - 32) / 18, 0, 1) * clamp((140 - y) / 24, 0, 1);
+        clamp((y - 54) / 14, 0, 1) * clamp((142 - y) / 22, 0, 1);
       const x1 = s.x;
       const y1 = y;
       const x2 = x1 + slantDx * (s.len / 10);
@@ -563,7 +620,13 @@ export function AmbientWeatherCard({
       line.setAttribute("stroke-opacity", (s.alpha * rainWeight * edgeFade).toFixed(3));
     }
 
-    // 5. Snow flakes (gentle sinusoidal sway, soft fade above bottom controls)
+    // 5. Snow flakes (drifting gently from beneath cloud canopy)
+    if (snowGroupRef.current) {
+      snowGroupRef.current.setAttribute(
+        "transform",
+        `translate(${(px * 4.4).toFixed(2)} ${(py * 2.2).toFixed(2)})`
+      );
+    }
     const snowWeight = clamp(a.snow, 0, 1);
     for (let i = 0; i < SNOW_COUNT; i++) {
       const dot = snowDotRefs.current[i];
@@ -573,22 +636,26 @@ export function AmbientWeatherCard({
         continue;
       }
       const s = SNOW_SEEDS[i];
-      const y = 30 + a.snowPos[i]; // drifts across y = 30..136
+      const y = 50 + a.snowPos[i]; // drifts from cloud belly (50) down to 138
       const sway = reducedRef.current
         ? 0
         : Math.sin(a.clock * s.swayFreq + s.phase) * s.swayAmp;
       const edgeFade =
-        clamp((y - 30) / 16, 0, 1) * clamp((136 - y) / 22, 0, 1);
+        clamp((y - 50) / 14, 0, 1) * clamp((138 - y) / 22, 0, 1);
 
       dot.setAttribute("cx", (s.x + sway).toFixed(1));
       dot.setAttribute("cy", y.toFixed(1));
       dot.setAttribute("fill-opacity", (s.alpha * snowWeight * edgeFade).toFixed(3));
     }
 
-    // 6. Volumetric Drifting Mist Veil (seamless horizon waves + radial plumes + veiled sun haze)
+    // 6. Volumetric Drifting Mist Veil (foreground depth parallax)
     const fogWeight = clamp(a.fog, 0, 1);
     if (fogLayerRef.current) {
       fogLayerRef.current.setAttribute("opacity", fogWeight.toFixed(3));
+      fogLayerRef.current.setAttribute(
+        "transform",
+        `translate(${(px * 5.6).toFixed(2)} ${(py * 2.4).toFixed(2)})`
+      );
     }
     if (fogWeight > 0.005) {
       const fogTime = reducedRef.current ? 0 : a.clock;
@@ -619,6 +686,12 @@ export function AmbientWeatherCard({
     }
 
     // 7. Wind streak ribbons (active on strong wind / storm gusts)
+    if (windGroupRef.current) {
+      windGroupRef.current.setAttribute(
+        "transform",
+        `translate(${(px * 3.6).toFixed(2)} ${(py * 1.8).toFixed(2)})`
+      );
+    }
     const windVis = clamp((a.wind - 0.55) / 0.45, 0, 1);
     for (let i = 0; i < 3; i++) {
       const wp = windPathRefs.current[i];
@@ -634,10 +707,22 @@ export function AmbientWeatherCard({
       wp.setAttribute("stroke-opacity", (windVis * envelope * 0.36).toFixed(3));
     }
 
-    // 8. Storm Lightning bolt under front cloud
-    if (boltRef.current) {
-      const boltOp = a.lightning > 0.3 ? flash : 0;
-      boltRef.current.setAttribute("opacity", boltOp.toFixed(3));
+    // 8. Storm multi-path Lightning bolt + soft electric halo beneath front cloud
+    if (boltGroupRef.current) {
+      boltGroupRef.current.setAttribute(
+        "transform",
+        `translate(${(px * 4.8).toFixed(2)} ${(py * 2.4).toFixed(2)})`
+      );
+    }
+    const boltOp = a.lightning > 0.3 ? flash : 0;
+    const boltPath = LIGHTNING_BOLTS[a.boltVariant % LIGHTNING_BOLTS.length];
+    if (boltGlowRef.current) {
+      boltGlowRef.current.setAttribute("d", boltPath);
+      boltGlowRef.current.setAttribute("opacity", (boltOp * 0.44).toFixed(3));
+    }
+    if (boltCoreRef.current) {
+      boltCoreRef.current.setAttribute("d", boltPath);
+      boltCoreRef.current.setAttribute("opacity", boltOp.toFixed(3));
     }
 
     // 9. NumberFlow Odometer per-digit temperature wheels + minus sign + metadata settle
@@ -704,6 +789,12 @@ export function AmbientWeatherCard({
         a.fog = target.fog;
         a.lightning = target.lightning;
         a.lightningPulse = target.lightning > 0.5 ? 0.65 : 0;
+        a.parX = 0;
+        a.parXVel = 0;
+        a.targetParX = 0;
+        a.parY = 0;
+        a.parYVel = 0;
+        a.targetParY = 0;
         for (let i = 0; i < TEMP_SLOT_COUNT; i++) {
           const s = a.digitSlots[i];
           s.wheel = s.targetWheel;
@@ -758,26 +849,41 @@ export function AmbientWeatherCard({
       if (a.rain > 0.01) {
         const speedBoost = 0.9 + a.wind * 0.45;
         for (let i = 0; i < RAIN_COUNT; i++) {
-          a.rainPos[i] = (a.rainPos[i] + RAIN_SEEDS[i].speed * speedBoost * dt) % 108;
+          a.rainPos[i] = (a.rainPos[i] + RAIN_SEEDS[i].speed * speedBoost * dt) % 88;
         }
       }
 
       if (a.snow > 0.01) {
         for (let i = 0; i < SNOW_COUNT; i++) {
-          a.snowPos[i] = (a.snowPos[i] + SNOW_SEEDS[i].speed * dt) % 106;
+          a.snowPos[i] = (a.snowPos[i] + SNOW_SEEDS[i].speed * dt) % 88;
         }
       }
 
-      // Organic storm lightning double-flicker trigger
+      // Organic storm lightning with alternating bolt variants + authentic return-stroke double-flicker
       if (a.lightning > 0.5) {
         a.lightningCooldown -= dt;
         if (a.lightningCooldown <= 0) {
           a.lightningPulse = 1;
-          // Crisp double-flicker occasionally, then calm 2.2–3.4s interval
-          a.lightningCooldown = a.clock % 5 < 1.5 ? 0.22 : 2.3 + ((a.clock * 1.7) % 1.2);
+          if (!a.isReturnStroke) {
+            a.boltVariant = (a.boltVariant + 1) % LIGHTNING_BOLTS.length;
+            const shouldDouble = Math.floor(a.clock * 1.3) % 2 === 0;
+            a.isReturnStroke = shouldDouble;
+            a.lightningCooldown = shouldDouble ? 0.19 : 2.1 + ((a.clock * 1.7) % 1.3);
+          } else {
+            a.isReturnStroke = false;
+            a.lightningCooldown = 2.2 + ((a.clock * 1.9) % 1.2);
+          }
         }
       }
-      a.lightningPulse = Math.max(0, a.lightningPulse - dt * 5.8);
+      a.lightningPulse = Math.max(0, a.lightningPulse - dt * 5.6);
+
+      // Subtle 2nd-order spring pointer depth parallax
+      const prx = stepSpring(a.parX, a.parXVel, a.targetParX, 140, 20, dt);
+      a.parX = prx[0];
+      a.parXVel = prx[1];
+      const pry = stepSpring(a.parY, a.parYVel, a.targetParY, 140, 20, dt);
+      a.parY = pry[0];
+      a.parYVel = pry[1];
 
       // NumberFlow Odometer per-digit springs (ones snappier, tens/hundreds weightier)
       for (let i = 0; i < TEMP_SLOT_COUNT; i++) {
@@ -983,6 +1089,8 @@ export function AmbientWeatherCard({
     prevInteractiveRef.current = interactive;
     if (wasInteractive && !interactive) {
       setLiveStatus("");
+      animRef.current.targetParX = 0;
+      animRef.current.targetParY = 0;
       selectWeather(0, false);
     }
   }, [interactive, selectWeather]);
@@ -1048,6 +1156,19 @@ export function AmbientWeatherCard({
         ref={cardRef}
         role="region"
         aria-label={`Weather atmosphere card showing ${current.label}, ${current.temp} degrees`}
+        onPointerMove={(e) => {
+          if (!interactive || reducedRef.current || e.pointerType === "touch") return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const nx = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+          const ny = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
+          animRef.current.targetParX = nx;
+          animRef.current.targetParY = ny;
+        }}
+        onPointerLeave={() => {
+          animRef.current.targetParX = 0;
+          animRef.current.targetParY = 0;
+        }}
         className="relative flex h-[178px] w-[266px] max-w-full flex-col justify-between overflow-hidden rounded-[20px] bg-[#231E19] p-[14px]"
       >
         {/* Composable 60fps Atmospheric SVG Stage */}
@@ -1058,6 +1179,27 @@ export function AmbientWeatherCard({
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
           <defs>
+            {/* Soft radial solar corona + warm disc */}
+            <radialGradient id={sunCoronaGradId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FCD34D" stopOpacity="0.34" />
+              <stop offset="42%" stopColor="#F5B951" stopOpacity="0.14" />
+              <stop offset="76%" stopColor="#F5B951" stopOpacity="0.03" />
+              <stop offset="100%" stopColor="#F5B951" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={sunDiscGradId} cx="38%" cy="34%" r="68%">
+              <stop offset="0%" stopColor="#FDE68A" />
+              <stop offset="68%" stopColor="#F5BC58" />
+              <stop offset="100%" stopColor="#E5A23A" />
+            </radialGradient>
+            {/* Top-lit, bottom-shaded cloud gradients (lightning brightens bottom stop) */}
+            <linearGradient id={backCloudGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop ref={backCloudTopStopRef} offset="0%" stopColor="rgb(96, 106, 120)" />
+              <stop ref={backCloudBotStopRef} offset="100%" stopColor="rgb(68, 76, 90)" />
+            </linearGradient>
+            <linearGradient id={frontCloudGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop ref={frontCloudTopStopRef} offset="0%" stopColor="rgb(124, 134, 148)" />
+              <stop ref={frontCloudBotStopRef} offset="100%" stopColor="rgb(82, 91, 106)" />
+            </linearGradient>
             {/* Full-bleed atmospheric mist veil */}
             <linearGradient id={fogVeilGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#DCE4EE" stopOpacity="0.03" />
@@ -1101,20 +1243,19 @@ export function AmbientWeatherCard({
             fillOpacity="0.11"
           />
 
-          {/* Celestial Sun Layer */}
+          {/* Celestial Sun Layer (radial breathing corona + warm disc) */}
           <g ref={sunGroupRef} transform="translate(212 46) scale(1)" opacity="1">
-            <circle ref={sunHaloOuterRef} cx="0" cy="0" r="37.5" fill="#F5B951" fillOpacity="0.065" />
-            <circle ref={sunHaloInnerRef} cx="0" cy="0" r="24.5" fill="#F5B951" fillOpacity="0.14" />
-            <circle cx="0" cy="0" r="14.5" fill="#F5BC58" />
+            <circle ref={sunCoronaRef} cx="0" cy="0" r="44" fill={`url(#${sunCoronaGradId})`} />
+            <circle cx="0" cy="0" r="14.5" fill={`url(#${sunDiscGradId})`} />
           </g>
 
           {/* Wind Gust Ribbons Layer */}
-          <g fill="none" stroke="#CBD5E1" strokeWidth="1.25" strokeLinecap="round">
+          <g ref={windGroupRef} fill="none" stroke="#CBD5E1" strokeWidth="1.25" strokeLinecap="round">
             <path
               ref={(el) => {
                 windPathRefs.current[0] = el;
               }}
-              d="M 108 58 Q 148 54 196 58 Q 214 59 218 51"
+              d="M 108 62 Q 148 58 196 62 Q 214 63 218 55"
               strokeDasharray="56 220"
               strokeDashoffset="140"
               strokeOpacity="0"
@@ -1123,7 +1264,7 @@ export function AmbientWeatherCard({
               ref={(el) => {
                 windPathRefs.current[1] = el;
               }}
-              d="M 92 84 Q 146 80 212 84 Q 232 85 236 92"
+              d="M 92 86 Q 146 82 212 86 Q 232 87 236 94"
               strokeDasharray="68 220"
               strokeDashoffset="140"
               strokeOpacity="0"
@@ -1132,15 +1273,15 @@ export function AmbientWeatherCard({
               ref={(el) => {
                 windPathRefs.current[2] = el;
               }}
-              d="M 122 106 Q 166 102 224 106"
+              d="M 122 108 Q 166 104 224 108"
               strokeDasharray="48 220"
               strokeDashoffset="140"
               strokeOpacity="0"
             />
           </g>
 
-          {/* Precipitation: Rain Streaks */}
-          <g stroke="#93C5FD" strokeWidth="1.2" strokeLinecap="round">
+          {/* Precipitation: Rain Streaks (aligned beneath cloud deck) */}
+          <g ref={rainGroupRef} stroke="#93C5FD" strokeWidth="1.2" strokeLinecap="round">
             {RAIN_SEEDS.map((_, idx) => (
               <line
                 key={`rain-${idx}`}
@@ -1156,8 +1297,8 @@ export function AmbientWeatherCard({
             ))}
           </g>
 
-          {/* Precipitation: Drifting Snow Flakes */}
-          <g fill="#F1F5F9">
+          {/* Precipitation: Drifting Snow Flakes (aligned beneath cloud deck) */}
+          <g ref={snowGroupRef} fill="#F1F5F9">
             {SNOW_SEEDS.map((seed, idx) => (
               <circle
                 key={`snow-${idx}`}
@@ -1165,38 +1306,42 @@ export function AmbientWeatherCard({
                   snowDotRefs.current[idx] = el;
                 }}
                 cx={seed.x}
-                cy={30 + seed.yOffset}
+                cy={50 + seed.yOffset}
                 r={seed.radius}
                 fillOpacity="0"
               />
             ))}
           </g>
 
-          {/* Storm Lightning Bolt (tucked cleanly beneath front cloud) */}
-          <path
-            ref={boltRef}
-            d="M 204 62 L 194 82 L 203 82 L 192 104"
-            fill="none"
-            stroke="#F8FAFC"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0"
-          />
-
-          {/* Dual-Depth Pure-Flat Cloud Layer */}
-          <g ref={backCloudRef} transform="translate(176 24)" opacity="0">
+          {/* Storm Multi-Path Lightning Bolt + Soft Electric Halo */}
+          <g ref={boltGroupRef} fill="none" strokeLinecap="round" strokeLinejoin="round">
             <path
-              ref={backCloudPathRef}
-              d="M 16 28 H 64 A 11 11 0 0 0 64 6 A 14 14 0 0 0 38 2 A 12 12 0 0 0 16 10 A 9 9 0 0 0 16 28 Z"
-              fill="#525B68"
+              ref={boltGlowRef}
+              d={LIGHTNING_BOLTS[0]}
+              stroke="#A5B4FC"
+              strokeWidth="5.5"
+              opacity="0"
+            />
+            <path
+              ref={boltCoreRef}
+              d={LIGHTNING_BOLTS[0]}
+              stroke="#F8FAFC"
+              strokeWidth="1.9"
+              opacity="0"
             />
           </g>
-          <g ref={frontCloudRef} transform="translate(186 34)" opacity="0">
+
+          {/* Dual-Depth Top-Lit Cloud Canopy (wide enough to cover precipitation deck) */}
+          <g ref={backCloudRef} transform="translate(160 20)" opacity="0">
             <path
-              ref={frontCloudPathRef}
-              d="M 14 32 H 72 A 12 12 0 0 0 71 8 A 17 17 0 0 0 39 2 A 14 14 0 0 0 14 12 A 10 10 0 0 0 14 32 Z"
-              fill="#6A7482"
+              d="M 14 30 H 78 A 11.5 11.5 0 0 0 77 8 A 16 16 0 0 0 47 2 A 14 14 0 0 0 21 10 A 11 11 0 0 0 14 30 Z"
+              fill={`url(#${backCloudGradId})`}
+            />
+          </g>
+          <g ref={frontCloudRef} transform="translate(174 29)" opacity="0">
+            <path
+              d="M 14 34 H 92 A 13 13 0 0 0 91 9 A 18 18 0 0 0 58 2 A 16 16 0 0 0 28 11 A 14 14 0 0 0 14 34 Z"
+              fill={`url(#${frontCloudGradId})`}
             />
           </g>
 
@@ -1338,7 +1483,7 @@ export function AmbientWeatherCard({
                   interactive ? "cursor-pointer" : "pointer-events-none"
                 } ${
                   isActive
-                    ? "text-[#FAFAFA]"
+                    ? ACTIVE_ICON_TINT[preset.id]
                     : "text-[#9099A4] [@media(hover:hover)]:hover:text-[#E2E8F0]"
                 }`}
               >
