@@ -69,9 +69,8 @@ export function PasswordRollInput({
   const upperLidRef = useRef<SVGPathElement | null>(null);
   const lowerLidRef = useRef<SVGPathElement | null>(null);
   const eyeClipPathRef = useRef<SVGPathElement | null>(null);
-  const irisGroupRef = useRef<SVGGElement | null>(null);
-  const slashMaskRef = useRef<SVGLineElement | null>(null);
-  const slashRef = useRef<SVGLineElement | null>(null);
+  const pupilRef = useRef<SVGCircleElement | null>(null);
+  const lashRefs = useRef<Array<SVGLineElement | null>>([]);
 
   const [value, setValue] = useState(DEFAULT_PASSWORD);
   const [mode, setMode] = useState<RevealMode>("hidden");
@@ -99,19 +98,15 @@ export function PasswordRollInput({
     rafId: 0,
     lastTime: 0,
     slots: createInitialSlots(),
-    // Living eye openness 0 (closed) -> 0.84 (peeking) -> 1 (locked visible)
+    // Living eye openness 0 (gracefully closed) -> 0.86 (peeking) -> 1 (open)
     eyeOpen: 0,
     eyeOpenVel: 0,
     targetEyeOpen: 0,
-    // Diagonal hide slash 1 (drawn) -> 0 (retracted)
-    slash: 1,
-    slashVel: 0,
-    targetSlash: 1,
     // Tactile press squash on eye button
     btnScale: 1,
     btnScaleVel: 0,
     targetBtnScale: 1,
-    // Subtle living pupil gaze offset
+    // Subtle living pupil gaze offset (always rests dead-center at (12, 12))
     pupilX: 0,
     pupilXVel: 0,
     targetPupilX: 0,
@@ -162,50 +157,62 @@ export function PasswordRollInput({
       }
     }
 
-    // 2. Living SVG eye geometry (flexible Bezier eyelids, clipped iris/pupil, crisp slash)
-    const open = clamp(a.eyeOpen, 0, 1.08);
+    // 2. Sculpted 24x24 cubic-Bezier eye (Lucide/SF-Symbols proportions, zero jagged slash)
+    const open = clamp(a.eyeOpen, 0, 1.06);
     const openClamped = clamp(open, 0, 1);
-    const slash = clamp(a.slash, 0, 1);
+    const closed = clamp(1 - openClamped, 0, 1);
 
-    const topCtrlY = 11.4 - open * 7.8;
-    const botCtrlY = 11.4 + open * 5.0;
-    const upperD = `M 2.5 10 Q 10 ${topCtrlY.toFixed(2)} 17.5 10`;
-    const lowerD = `M 2.5 10 Q 10 ${botCtrlY.toFixed(2)} 17.5 10`;
-    const clipD = `M 2.5 10 Q 10 ${topCtrlY.toFixed(2)} 17.5 10 Q 10 ${botCtrlY.toFixed(2)} 2.5 10 Z`;
+    // Closed resting curve: optically centered downward arc (y = 11.2 -> 14.6 -> 11.2)
+    // Open almond curve: symmetrical upper (y = 12 -> 5.4 -> 12) & lower (y = 12 -> 18.6 -> 12)
+    const cornerY = 11.2 + open * 0.8;
+    const upperCtrlY = 14.6 - open * 9.2;
+    const upperSideY = 13.7 - open * 6.7;
+    const lowerCtrlY = 14.6 + open * 4.0;
+    const lowerSideY = 13.7 + open * 3.3;
 
-    if (upperLidRef.current) upperLidRef.current.setAttribute("d", upperD);
+    const upperD = `M 2.5 ${cornerY.toFixed(2)} C 5.2 ${upperSideY.toFixed(2)} 8.4 ${upperCtrlY.toFixed(2)} 12 ${upperCtrlY.toFixed(2)} C 15.6 ${upperCtrlY.toFixed(2)} 18.8 ${upperSideY.toFixed(2)} 21.5 ${cornerY.toFixed(2)}`;
+    const lowerD = `M 2.5 ${cornerY.toFixed(2)} C 5.2 ${lowerSideY.toFixed(2)} 8.4 ${lowerCtrlY.toFixed(2)} 12 ${lowerCtrlY.toFixed(2)} C 15.6 ${lowerCtrlY.toFixed(2)} 18.8 ${lowerSideY.toFixed(2)} 21.5 ${cornerY.toFixed(2)}`;
+    const clipD = `${upperD} C 18.8 ${lowerSideY.toFixed(2)} 15.6 ${lowerCtrlY.toFixed(2)} 12 ${lowerCtrlY.toFixed(2)} C 8.4 ${lowerCtrlY.toFixed(2)} 5.2 ${lowerSideY.toFixed(2)} 2.5 ${cornerY.toFixed(2)} Z`;
+
+    if (upperLidRef.current) {
+      upperLidRef.current.setAttribute("d", upperD);
+      // Fade upper lid cleanly into lower lid at rest so closed arc never double-strokes
+      upperLidRef.current.setAttribute("stroke-opacity", clamp(openClamped * 1.6, 0, 1).toFixed(3));
+    }
     if (lowerLidRef.current) {
       lowerLidRef.current.setAttribute("d", lowerD);
-      lowerLidRef.current.setAttribute(
-        "stroke-opacity",
-        clamp(0.45 + openClamped * 0.55, 0, 1).toFixed(3)
-      );
     }
-    if (eyeClipPathRef.current) eyeClipPathRef.current.setAttribute("d", clipD);
+    if (eyeClipPathRef.current) {
+      eyeClipPathRef.current.setAttribute("d", clipD);
+    }
 
-    if (irisGroupRef.current) {
+    // Pure clean single pupil dead-centered at (12, 12)
+    if (pupilRef.current) {
       const px = a.pupilX * openClamped;
       const py = a.pupilY * openClamped;
-      const irisScale = 0.55 + openClamped * 0.45;
-      irisGroupRef.current.setAttribute(
-        "transform",
-        `translate(${(10 + px).toFixed(2)} ${(10 + py).toFixed(2)}) scale(${irisScale.toFixed(3)})`
-      );
-      irisGroupRef.current.setAttribute(
-        "opacity",
-        clamp((openClamped - 0.08) / 0.35, 0, 1).toFixed(3)
-      );
+      const r = 1.6 + openClamped * 1.25;
+      pupilRef.current.setAttribute("cx", (12 + px).toFixed(2));
+      pupilRef.current.setAttribute("cy", (12 + py).toFixed(2));
+      pupilRef.current.setAttribute("r", r.toFixed(2));
+      pupilRef.current.setAttribute("opacity", clamp((openClamped - 0.1) / 0.35, 0, 1).toFixed(3));
     }
 
-    const dashOffset = ((1 - slash) * 17.2).toFixed(2);
-    const slashOp = clamp(slash * 2.2, 0, 1).toFixed(3);
-    if (slashMaskRef.current) {
-      slashMaskRef.current.setAttribute("stroke-dashoffset", dashOffset);
-      slashMaskRef.current.setAttribute("stroke-opacity", slashOp);
-    }
-    if (slashRef.current) {
-      slashRef.current.setAttribute("stroke-dashoffset", dashOffset);
-      slashRef.current.setAttribute("stroke-opacity", slashOp);
+    // 3 delicate closed-eye lashes growing smoothly from the closed arc (retract to zero when open)
+    const lashGrow = clamp((closed - 0.15) / 0.85, 0, 1);
+    const lashSpecs: readonly [number, number, number, number][] = [
+      [7.4, 13.9, -1.1, 2.2],
+      [12.0, 14.8, 0.0, 2.5],
+      [16.6, 13.9, 1.1, 2.2],
+    ];
+    for (let i = 0; i < lashSpecs.length; i++) {
+      const lash = lashRefs.current[i];
+      if (!lash) continue;
+      const [x1, y1, dx, dy] = lashSpecs[i];
+      lash.setAttribute("x1", x1.toFixed(2));
+      lash.setAttribute("y1", y1.toFixed(2));
+      lash.setAttribute("x2", (x1 + dx * lashGrow).toFixed(2));
+      lash.setAttribute("y2", (y1 + dy * lashGrow).toFixed(2));
+      lash.setAttribute("stroke-opacity", (lashGrow * 0.9).toFixed(3));
     }
 
     // 3. Tactile button press scale
@@ -232,8 +239,6 @@ export function PasswordRollInput({
         }
         a.eyeOpen = a.targetEyeOpen;
         a.eyeOpenVel = 0;
-        a.slash = a.targetSlash;
-        a.slashVel = 0;
         a.btnScale = a.targetBtnScale;
         a.btnScaleVel = 0;
         a.pupilX = 0;
@@ -266,13 +271,9 @@ export function PasswordRollInput({
         }
       }
 
-      const eo = stepSpring(a.eyeOpen, a.eyeOpenVel, a.targetEyeOpen, 290, 23, dt);
+      const eo = stepSpring(a.eyeOpen, a.eyeOpenVel, a.targetEyeOpen, 280, 23, dt);
       a.eyeOpen = eo[0];
       a.eyeOpenVel = eo[1];
-
-      const sl = stepSpring(a.slash, a.slashVel, a.targetSlash, 340, 28, dt);
-      a.slash = sl[0];
-      a.slashVel = sl[1];
 
       const bs = stepSpring(a.btnScale, a.btnScaleVel, a.targetBtnScale, 420, 28, dt);
       a.btnScale = bs[0];
@@ -291,8 +292,6 @@ export function PasswordRollInput({
       const eyeSettled =
         Math.abs(a.eyeOpen - a.targetEyeOpen) < 0.0015 &&
         Math.abs(a.eyeOpenVel) < 0.008 &&
-        Math.abs(a.slash - a.targetSlash) < 0.002 &&
-        Math.abs(a.slashVel) < 0.01 &&
         Math.abs(a.btnScale - a.targetBtnScale) < 0.001 &&
         Math.abs(a.btnScaleVel) < 0.008 &&
         Math.abs(a.pupilX - a.targetPupilX) < 0.01 &&
@@ -303,8 +302,6 @@ export function PasswordRollInput({
       if (!anyMoving && eyeSettled) {
         a.eyeOpen = a.targetEyeOpen;
         a.eyeOpenVel = 0;
-        a.slash = a.targetSlash;
-        a.slashVel = 0;
         a.btnScale = a.targetBtnScale;
         a.btnScaleVel = 0;
         a.pupilX = a.targetPupilX;
@@ -353,18 +350,15 @@ export function PasswordRollInput({
 
       if (next === "hidden") {
         a.targetEyeOpen = 0;
-        a.targetSlash = 1;
         a.targetPupilX = 0;
         a.targetPupilY = 0;
       } else if (next === "peeking") {
-        a.targetEyeOpen = 0.84;
-        a.targetSlash = 0;
-        a.targetPupilX = -1.4;
+        a.targetEyeOpen = 0.88;
+        a.targetPupilX = 0;
         a.targetPupilY = 0;
       } else {
         a.targetEyeOpen = 1;
-        a.targetSlash = 0;
-        a.targetPupilX = -1.0;
+        a.targetPupilX = 0;
         a.targetPupilY = 0;
       }
 
@@ -451,7 +445,7 @@ export function PasswordRollInput({
           applyMode("hidden", false);
         },
       },
-      // Click-to-lock + calm gaze
+      // Click-to-lock (pupil stays dead-center)
       {
         wait: 1000,
         run: () => {
@@ -463,21 +457,11 @@ export function PasswordRollInput({
         wait: 150,
         run: () => {
           animRef.current.targetBtnScale = 1;
-          animRef.current.targetPupilX = -1.9;
-          animRef.current.targetPupilY = -0.2;
           kickLoop();
         },
       },
       {
-        wait: 1100,
-        run: () => {
-          animRef.current.targetPupilX = -0.5;
-          animRef.current.targetPupilY = 0.15;
-          kickLoop();
-        },
-      },
-      {
-        wait: 900,
+        wait: 1850,
         run: () => {
           applyMode("hidden", false);
         },
@@ -520,15 +504,20 @@ export function PasswordRollInput({
     const dx = e.clientX - (rect.left + rect.width / 2);
     const dy = e.clientY - (rect.top + rect.height / 2);
     const dist = Math.hypot(dx, dy) || 1;
-    const strength = clamp(dist / 70, 0, 1);
-    animRef.current.targetPupilX = clamp((dx / dist) * 2.1 * strength, -2.1, 2.1);
-    animRef.current.targetPupilY = clamp((dy / dist) * 1.1 * strength, -1.1, 1.1);
+    // Keep dead-centered when hovering directly on the eye button; only subtle gaze shift across the field
+    if (dist < 18) {
+      animRef.current.targetPupilX = 0;
+      animRef.current.targetPupilY = 0;
+    } else {
+      const strength = clamp((dist - 18) / 80, 0, 1);
+      animRef.current.targetPupilX = clamp((dx / dist) * 1.15 * strength, -1.15, 1.15);
+      animRef.current.targetPupilY = clamp((dy / dist) * 0.65 * strength, -0.65, 0.65);
+    }
     kickLoop();
   };
 
   const handleFieldPointerLeave = () => {
-    if (modeRef.current === "hidden") return;
-    animRef.current.targetPupilX = modeRef.current === "peeking" ? -1.4 : -1.0;
+    animRef.current.targetPupilX = 0;
     animRef.current.targetPupilY = 0;
     kickLoop();
   };
@@ -614,7 +603,6 @@ export function PasswordRollInput({
         a.slots[i].vel = 0;
         a.slots[i].delay = 0;
       }
-      a.targetPupilX = -2.0 + clamp(nextLen / MAX_LENGTH, 0, 1) * 1.4;
       kickLoop();
     } else if (nextLen > prevLen && !reducedRef.current) {
       // Native password feel: briefly show newly typed char, then roll cleanly into a dot
@@ -652,7 +640,6 @@ export function PasswordRollInput({
   };
 
   const chars = Array.from(value);
-  const surfaceColor = focused || mode !== "hidden" ? "#222222" : "#1B1B1B";
 
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
@@ -752,66 +739,68 @@ export function PasswordRollInput({
           } ${mode !== "hidden" ? "text-[#FAFAFA]" : "text-[#8E8E8E]"}`}
         >
           <svg
-            viewBox="0 0 20 20"
+            viewBox="0 0 24 24"
             aria-hidden="true"
             className="h-[18px] w-[18px] overflow-visible"
           >
             <defs>
               <clipPath id={eyeClipId}>
-                <path ref={eyeClipPathRef} d="M 2.5 10 Q 10 11.4 17.5 10 Q 10 11.4 2.5 10 Z" />
+                <path
+                  ref={eyeClipPathRef}
+                  d="M 2.5 12 C 5.2 14.5 8.4 15.6 12 15.6 C 15.6 15.6 18.8 14.5 21.5 12 C 18.8 14.5 15.6 15.6 12 15.6 C 8.4 15.6 5.2 14.5 2.5 12 Z"
+                />
               </clipPath>
             </defs>
 
+            {/* Clean single pupil revealed smoothly behind the lifting upper eyelid */}
             <g clipPath={`url(#${eyeClipId})`}>
-              <g ref={irisGroupRef} transform="translate(10 10) scale(0.55)" opacity="0">
-                <circle cx="0" cy="0" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.25" strokeOpacity="0.35" />
-                <circle cx="0" cy="0" r="2.1" fill="currentColor" />
-                <circle cx="-0.75" cy="-0.75" r="0.6" fill={surfaceColor} />
-              </g>
+              <circle
+                ref={pupilRef}
+                cx="12"
+                cy="12"
+                r="2.8"
+                fill="currentColor"
+                opacity="0"
+              />
             </g>
 
+            {/* Symmetrical cubic-Bezier eyelids */}
             <path
               ref={upperLidRef}
-              d="M 2.5 10 Q 10 11.4 17.5 10"
+              d="M 2.5 12 C 5.2 14.5 8.4 15.6 12 15.6 C 15.6 15.6 18.8 14.5 21.5 12"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.75"
               strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeOpacity="0"
             />
             <path
               ref={lowerLidRef}
-              d="M 2.5 10 Q 10 11.4 17.5 10"
+              d="M 2.5 12 C 5.2 14.5 8.4 15.6 12 15.6 C 15.6 15.6 18.8 14.5 21.5 12"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.5"
+              strokeWidth="1.75"
               strokeLinecap="round"
-              strokeOpacity="0.45"
+              strokeLinejoin="round"
             />
 
-            <line
-              ref={slashMaskRef}
-              x1="4.2"
-              y1="15.8"
-              x2="15.8"
-              y2="4.2"
-              stroke={surfaceColor}
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeDasharray="17.2"
-              strokeDashoffset="0"
-            />
-            <line
-              ref={slashRef}
-              x1="4.2"
-              y1="15.8"
-              x2="15.8"
-              y2="4.2"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeDasharray="17.2"
-              strokeDashoffset="0"
-            />
+            {/* 3 delicate closed-eye lashes (retract cleanly into the lid when open) */}
+            <g stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
+              {[0, 1, 2].map((i) => (
+                <line
+                  key={i}
+                  ref={(el) => {
+                    lashRefs.current[i] = el;
+                  }}
+                  x1="12"
+                  y1="15.8"
+                  x2="12"
+                  y2="18.4"
+                  strokeOpacity="0.9"
+                />
+              ))}
+            </g>
           </svg>
         </button>
       </div>
