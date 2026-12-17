@@ -116,6 +116,11 @@
       "componentHash": "d26d8bdc627dd73a09599206692c5198700fc02ed5f5e8700434c6746fb7ce4e",
       "docsHash": "5f417c876d4a5cb0d10990b22c499f1eeb05c52864c282b1e09c52c2aa14729a"
     },
+    "redacted-ink-reveal": {
+      "component": "RedactedInkReveal.tsx",
+      "componentHash": "5745b487ae74ab004637a206b2a74d06a44d7c47eb8956b33c0a13dfd256e3a8",
+      "docsHash": "249a7b8cc1460e8f83e91e02072427083a69325f337828703e222536699e6da1"
+    },
     "shared-bounds-grid-zoom": {
       "component": "SharedBoundsGridZoom.tsx",
       "componentHash": "04c96b37bac0e1c1fc6e075f66b5ef6c4a4d6c9b286caa938a5f6ccabccc805c",

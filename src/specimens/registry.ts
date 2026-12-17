@@ -41,6 +41,7 @@ import { meta as magneticSplitPaneMeta } from "@/specimens/magnetic-split-pane/m
 import { meta as numberFlowOdometerMeta } from "@/specimens/number-flow-odometer/meta";
 import { meta as fluidTextUnfoldMeta } from "@/specimens/fluid-text-unfold/meta";
 import { meta as adaptiveMediaGridMeta } from "@/specimens/adaptive-media-grid/meta";
+import { meta as redactedInkRevealMeta } from "@/specimens/redacted-ink-reveal/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -334,6 +335,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.AdaptiveMediaGrid
       ),
     docs: () => import("@/specimens/adaptive-media-grid/docs"),
+  },
+  "redacted-ink-reveal": {
+    meta: redactedInkRevealMeta,
+    component: () =>
+      import("@/specimens/redacted-ink-reveal/RedactedInkReveal").then(
+        (m) => m.RedactedInkReveal
+      ),
+    docs: () => import("@/specimens/redacted-ink-reveal/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
