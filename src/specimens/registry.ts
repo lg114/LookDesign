@@ -43,6 +43,7 @@ import { meta as fluidTextUnfoldMeta } from "@/specimens/fluid-text-unfold/meta"
 import { meta as adaptiveMediaGridMeta } from "@/specimens/adaptive-media-grid/meta";
 import { meta as redactedInkRevealMeta } from "@/specimens/redacted-ink-reveal/meta";
 import { meta as ambientWeatherCardMeta } from "@/specimens/ambient-weather-card/meta";
+import { meta as passwordRollInputMeta } from "@/specimens/password-roll-input/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -352,6 +353,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.AmbientWeatherCard
       ),
     docs: () => import("@/specimens/ambient-weather-card/docs"),
+  },
+  "password-roll-input": {
+    meta: passwordRollInputMeta,
+    component: () =>
+      import("@/specimens/password-roll-input/PasswordRollInput").then(
+        (m) => m.PasswordRollInput
+      ),
+    docs: () => import("@/specimens/password-roll-input/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 

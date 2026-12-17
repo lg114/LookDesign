@@ -111,6 +111,11 @@
       "componentHash": "d274e1d9ef00c342e86166c65de363eb55f71a3a8edf4665ac957030c8c00c86",
       "docsHash": "7b970fa0615e4505843c7826de802c579428888af3d393847d05d585801481dc"
     },
+    "password-roll-input": {
+      "component": "PasswordRollInput.tsx",
+      "componentHash": "08941021d9fae16341a9a4b091e11898b5473442c1a341da618673b5e190d05d",
+      "docsHash": "5cced998ec273f6cabc76aab349887fd3f2d37dcba8f60feef882f9779f22897"
+    },
     "progress-pagination": {
       "component": "ProgressPagination.tsx",
       "componentHash": "995eea9813fe212e04b0549d999b63838d8db83f08a309eb1c39c9955390a645",
