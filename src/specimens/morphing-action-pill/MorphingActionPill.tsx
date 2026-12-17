@@ -1,146 +1,155 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { springDamp, stepDt } from "@/lib/motion";
+import { ArrowUpRight, X } from "lucide-react";
 
-type ActionPhase = "idle" | "loading" | "success";
+export type MorphingActionStatus = "idle" | "loading" | "success" | "error";
 
-const PHASE_WIDTH: Record<ActionPhase, number> = {
+export interface MorphingActionPillProps {
+  idleLabel?: string;
+  successLabel?: string;
+  errorLabel?: string;
+  /** Optional controlled status; omit to trigger async lifecycle via onAction(). */
+  status?: MorphingActionStatus;
+  /** Async or sync callback when uncontrolled. Throwing switches to error shake state. */
+  onAction?: () => Promise<void> | void;
+  /** Auto-reset delay (ms) after success/error in uncontrolled mode. Default: 1550. */
+  resetDelayMs?: number;
+  disabled?: boolean;
+  className?: string;
+}
+
+const PHASE_WIDTH: Record<MorphingActionStatus, number> = {
   idle: 120,
   loading: 44,
   success: 132,
+  error: 116,
 };
 
-const LOADING_MS = 1150;
-const SUCCESS_HOLD_MS = 1550;
-
 const WIDTH_STIFFNESS = 340;
-const WIDTH_DAMP = springDamp(WIDTH_STIFFNESS, 0.74);
+const WIDTH_DAMP = 2 * Math.sqrt(WIDTH_STIFFNESS) * 0.74;
 const SCALE_STIFFNESS = 420;
-const SCALE_DAMP = springDamp(SCALE_STIFFNESS, 0.66);
+const SCALE_DAMP = 2 * Math.sqrt(SCALE_STIFFNESS) * 0.66;
 
 export function MorphingActionPill({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  idleLabel = "Deploy",
+  successLabel = "Deployed",
+  errorLabel = "Failed",
+  status,
+  onAction,
+  resetDelayMs = 1550,
+  disabled = false,
+  className = "",
+}: MorphingActionPillProps) {
+  const [internalPhase, setInternalPhase] = useState<MorphingActionStatus>("idle");
+  const [reducedMotion, setReducedMotion] = useState(false);
 
-  const [phase, setPhase] = useState<ActionPhase>("idle");
-  const [liveStatus, setLiveStatus] = useState("");
-
+  const phase = status ?? internalPhase;
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const phaseRef = useRef<ActionPhase>("idle");
+  const phaseRef = useRef<MorphingActionStatus>(phase);
+  const prevControlledRef = useRef<MorphingActionStatus>(phase);
   const pressedRef = useRef(false);
-  const reducedRef = useRef(reducedMotion);
-  const prevInteractiveRef = useRef(interactive);
-
-  const actionTimersRef = useRef<number[]>([]);
-  const demoTimerRef = useRef<number | null>(null);
+  const reducedRef = useRef(false);
+  const shakeStartRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
-    width: PHASE_WIDTH.idle,
+    width: PHASE_WIDTH[phase],
     widthVel: 0,
     scale: 1,
     scaleVel: 0,
   });
 
-  const clearActionTimers = useCallback(() => {
-    for (const id of actionTimersRef.current) window.clearTimeout(id);
-    actionTimersRef.current = [];
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
 
-  const clearDemoTimer = useCallback(() => {
-    if (demoTimerRef.current !== null) {
-      window.clearTimeout(demoTimerRef.current);
-      demoTimerRef.current = null;
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
   }, []);
 
-  const applyTransform = useCallback(() => {
+  useEffect(() => clearTimer, [clearTimer]);
+
+  const applyTransform = useCallback((shakeX = 0) => {
     const el = buttonRef.current;
     if (!el) return;
     el.style.width = `${phys.current.width.toFixed(2)}px`;
-    el.style.transform = `scale(${phys.current.scale.toFixed(4)})`;
+    el.style.transform = `translate3d(${shakeX.toFixed(2)}px, 0, 0) scale(${phys.current.scale.toFixed(4)})`;
   }, []);
 
-  // Initialize pill width and scale imperatively before first paint so React never overwrites live rAF values
   useLayoutEffect(() => {
-    applyTransform();
+    applyTransform(0);
   }, [applyTransform]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap active springs cleanly when enabled
   useEffect(() => {
     reducedRef.current = reducedMotion;
     if (reducedMotion) {
-      const p = phys.current;
-      p.width = PHASE_WIDTH[phaseRef.current];
-      p.widthVel = 0;
-      p.scale = 1;
-      p.scaleVel = 0;
-      applyTransform();
+      phys.current.width = PHASE_WIDTH[phaseRef.current];
+      phys.current.widthVel = 0;
+      phys.current.scale = 1;
+      phys.current.scaleVel = 0;
+      shakeStartRef.current = 0;
+      applyTransform(0);
     }
   }, [reducedMotion, applyTransform]);
 
-  // Release press state and clear manual timers/announcements whenever interactivity turns off
   useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (!interactive) {
-      if (pressedRef.current) {
-        pressedRef.current = false;
-        wakeRef.current();
-      }
-      if (wasInteractive) {
-        clearActionTimers();
-        setLiveStatus("");
-      }
+    if (disabled && pressedRef.current) {
+      pressedRef.current = false;
+      wakeRef.current();
     }
-  }, [interactive, clearActionTimers]);
+  }, [disabled]);
 
-  const setPhaseImmediate = useCallback(
-    (next: ActionPhase, kickScaleVel = 0) => {
-      phaseRef.current = next;
-      setPhase(next);
-      if (reducedRef.current) {
-        phys.current.width = PHASE_WIDTH[next];
+  useEffect(() => {
+    const prev = prevControlledRef.current;
+    prevControlledRef.current = phase;
+    phaseRef.current = phase;
+
+    if (prev !== phase) {
+      if (reducedMotion) {
+        phys.current.width = PHASE_WIDTH[phase];
         phys.current.widthVel = 0;
         phys.current.scale = 1;
         phys.current.scaleVel = 0;
-        applyTransform();
-        return;
+        shakeStartRef.current = 0;
+        applyTransform(0);
+      } else {
+        if (phase === "loading") phys.current.scaleVel -= 0.65;
+        if (phase === "success" || phase === "error") phys.current.scaleVel += 1.15;
+        if (phase === "error") shakeStartRef.current = performance.now();
+        wakeRef.current();
       }
-      if (kickScaleVel !== 0) {
-        phys.current.scaleVel += kickScaleVel;
-      }
-      wakeRef.current();
-    },
-    [applyTransform]
-  );
+    }
+  }, [phase, reducedMotion, applyTransform]);
 
-  // Demand-driven 2nd-order rAF spring loop for smooth Dynamic Island width & scale morphing
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = stepDt(now, lastTs);
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
 
+      const targetPhase = phaseRef.current;
       const p = phys.current;
-      const targetWidth = PHASE_WIDTH[phaseRef.current];
-      const targetScale = pressedRef.current && phaseRef.current === "idle" ? 0.94 : 1;
+      const targetWidth = PHASE_WIDTH[targetPhase];
+      const targetScale = pressedRef.current && targetPhase === "idle" ? 0.94 : 1;
 
       if (reducedRef.current) {
         p.width = targetWidth;
         p.widthVel = 0;
         p.scale = targetScale;
         p.scaleVel = 0;
-        applyTransform();
+        applyTransform(0);
         lastTs = 0;
         return;
       }
@@ -150,6 +159,16 @@ export function MorphingActionPill({
 
       p.scaleVel += ((targetScale - p.scale) * SCALE_STIFFNESS - p.scaleVel * SCALE_DAMP) * dt;
       p.scale += p.scaleVel * dt;
+
+      let shakeX = 0;
+      if (targetPhase === "error" && shakeStartRef.current > 0) {
+        const elapsed = (now - shakeStartRef.current) / 1000;
+        if (elapsed < 0.42) {
+          shakeX = Math.sin(elapsed * 46) * Math.exp(-elapsed * 8.5) * 6;
+        } else {
+          shakeStartRef.current = 0;
+        }
+      }
 
       const widthDone = Math.abs(targetWidth - p.width) < 0.08 && Math.abs(p.widthVel) < 0.25;
       const scaleDone = Math.abs(targetScale - p.scale) < 0.0008 && Math.abs(p.scaleVel) < 0.008;
@@ -163,9 +182,9 @@ export function MorphingActionPill({
         p.scaleVel = 0;
       }
 
-      applyTransform();
+      applyTransform(shakeX);
 
-      if (!widthDone || !scaleDone) {
+      if (!widthDone || !scaleDone || shakeX !== 0) {
         rafId = requestAnimationFrame(tick);
       } else {
         lastTs = 0;
@@ -185,107 +204,75 @@ export function MorphingActionPill({
     };
   }, [applyTransform]);
 
-  useEffect(() => {
-    return () => {
-      clearDemoTimer();
-      clearActionTimers();
-    };
-  }, [clearDemoTimer, clearActionTimers]);
+  const handleClick = useCallback(async (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (disabled || phaseRef.current !== "idle") return;
+    e.stopPropagation();
+    pressedRef.current = false;
 
-  const runDeploySequence = useCallback(
-    (options?: { announce?: boolean; onDone?: () => void }) => {
-      if (phaseRef.current !== "idle") return;
-      const announce = options?.announce ?? false;
-      clearActionTimers();
-      pressedRef.current = false;
-      setPhaseImmediate("loading", -0.65);
-      if (announce) setLiveStatus("Deploying");
-
-      const finishTimer = window.setTimeout(() => {
-        setPhaseImmediate("success", 1.15);
-        if (announce) setLiveStatus("Deployed");
-
-        const resetTimer = window.setTimeout(() => {
-          setPhaseImmediate("idle");
-          if (announce) setLiveStatus("");
-          options?.onDone?.();
-        }, SUCCESS_HOLD_MS);
-
-        actionTimersRef.current.push(resetTimer);
-      }, LOADING_MS);
-
-      actionTimersRef.current.push(finishTimer);
-    },
-    [clearActionTimers, setPhaseImmediate]
-  );
-
-  // Autonomous gallery choreography: deploy -> 44px spinner -> deployed -> settle
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
-        clearActionTimers();
-        pressedRef.current = false;
-        phaseRef.current = "idle";
-        setPhase("idle");
-        phys.current = {
-          width: PHASE_WIDTH.idle,
-          widthVel: 0,
-          scale: 1,
-          scaleVel: 0,
-        };
-        applyTransform();
-      }
+    if (status !== undefined) {
+      await onAction?.();
       return;
     }
 
-    let cancelled = false;
-    const schedule = (delayMs: number) => {
-      clearDemoTimer();
-      demoTimerRef.current = window.setTimeout(() => {
-        demoTimerRef.current = null;
-        if (cancelled) return;
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-        runDeploySequence({
-          onDone: () => {
-            if (!cancelled) schedule(1050);
-          },
-        });
-      }, delayMs);
-    };
+    clearTimer();
+    setInternalPhase("loading");
+    try {
+      if (onAction) {
+        await onAction();
+      } else {
+        await new Promise((r) => window.setTimeout(r, 1150));
+      }
+      setInternalPhase("success");
+    } catch {
+      setInternalPhase("error");
+    }
 
-    schedule(600);
-    return () => {
-      cancelled = true;
-      clearDemoTimer();
-    };
-  }, [runAutoDemo, userTookControl, runDeploySequence, clearActionTimers, clearDemoTimer, applyTransform]);
+    if (resetDelayMs > 0) {
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        setInternalPhase("idle");
+      }, resetDelayMs);
+    }
+  }, [disabled, status, onAction, resetDelayMs, clearTimer]);
 
   const isIdle = phase === "idle";
   const isLoading = phase === "loading";
   const isSuccess = phase === "success";
+  const isError = phase === "error";
 
   const surfaceClass = isIdle
-    ? "bg-[#FAFAFA] text-[#141414] [@media(hover:hover)]:hover:bg-[#EAEAEA]"
+    ? `bg-[#FAFAFA] text-[#141414] ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#EAEAEA]"}`
     : isLoading
-      ? "bg-[#232323] text-[#FAFAFA]"
-      : "bg-[#183224] text-[#E6FAEE]";
+      ? "bg-[#232323] text-[#FAFAFA] cursor-default"
+      : isSuccess
+        ? "bg-[#183224] text-[#E6FAEE] cursor-default"
+        : "bg-[#32191D] text-[#FEE2E2] cursor-default";
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
+    <>
+      <style>{`
+        @keyframes ld-morph-orbit {
+          to { transform: rotate(360deg); }
+        }
+        .ld-morph-orbit {
+          animation: ld-morph-orbit 0.85s linear infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ld-morph-orbit { animation: none !important; }
+        }
+      `}</style>
+
       <button
         ref={buttonRef}
         type="button"
-        data-testid="morphing-action-pill"
+        disabled={disabled}
         data-phase={phase}
         aria-busy={isLoading}
-        aria-label={isLoading ? "Deploying" : isSuccess ? "Deployed" : "Deploy"}
-        disabled={!interactive}
+        aria-label={isLoading ? "Loading" : isSuccess ? successLabel : isError ? errorLabel : idleLabel}
         onPointerDown={(e) => {
-          if (!interactive || (e.pointerType === "mouse" && e.button !== 0)) return;
+          if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
           if (!isIdle) return;
+          e.stopPropagation();
           pressedRef.current = true;
           wakeRef.current();
         }}
@@ -295,26 +282,16 @@ export function MorphingActionPill({
           wakeRef.current();
         }}
         onPointerCancel={() => {
-          if (!pressedRef.current) return;
           pressedRef.current = false;
           wakeRef.current();
         }}
         onPointerLeave={() => {
-          if (!pressedRef.current) return;
           pressedRef.current = false;
           wakeRef.current();
         }}
-        onClick={(e) => {
-          if (!interactive) return;
-          e.stopPropagation();
-          stopAutoDemo();
-          runDeploySequence({ announce: true });
-        }}
-        className={`relative inline-flex h-[44px] w-[120px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none ${
-          interactive && isIdle ? "cursor-pointer" : interactive ? "cursor-default" : "pointer-events-none"
-        } ${surfaceClass}`}
+        onClick={handleClick}
+        className={`relative inline-flex h-[44px] w-[120px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none ${surfaceClass} ${className}`}
       >
-        {/* Idle CTA label */}
         <span
           aria-hidden={!isIdle}
           className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[5px] whitespace-nowrap transition-[opacity,transform,filter] motion-reduce:transition-none"
@@ -328,12 +305,11 @@ export function MorphingActionPill({
           }}
         >
           <span className="text-[13.5px] leading-none font-semibold tracking-[-0.015em]">
-            Deploy
+            {idleLabel}
           </span>
           <ArrowUpRight className="h-[14px] w-[14px] shrink-0" strokeWidth={2.3} aria-hidden="true" />
         </span>
 
-        {/* Loading 44px orbital arc spinner */}
         <span
           aria-hidden={!isLoading}
           className="pointer-events-none absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
@@ -344,14 +320,7 @@ export function MorphingActionPill({
           }}
         >
           <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
-            <circle
-              cx="12"
-              cy="12"
-              r="8.5"
-              fill="none"
-              stroke="rgba(255,255,255,0.16)"
-              strokeWidth="2.2"
-            />
+            <circle cx="12" cy="12" r="8.5" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="2.2" />
             <circle
               cx="12"
               cy="12"
@@ -361,12 +330,11 @@ export function MorphingActionPill({
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeDasharray="17 38"
-              className="morph-pill-orbit-anim origin-center"
+              className="ld-morph-orbit origin-center"
             />
           </svg>
         </span>
 
-        {/* Success SVG stroke draw checkmark + Deployed label */}
         <span
           aria-hidden={!isSuccess}
           className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[6px] whitespace-nowrap transition-[opacity,transform,filter] motion-reduce:transition-none"
@@ -395,14 +363,32 @@ export function MorphingActionPill({
             />
           </svg>
           <span className="text-[13.5px] leading-none font-medium tracking-[-0.015em]">
-            Deployed
+            {successLabel}
+          </span>
+        </span>
+
+        <span
+          aria-hidden={!isError}
+          className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[5px] whitespace-nowrap transition-[opacity,transform,filter] motion-reduce:transition-none"
+          style={{
+            opacity: isError ? 1 : 0,
+            transform: isError ? "scale(1)" : "scale(0.88)",
+            filter: isError ? "blur(0px)" : "blur(2px)",
+            transitionDuration: isError ? "220ms" : "130ms",
+            transitionDelay: isError ? "75ms" : "0ms",
+            transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        >
+          <X className="h-[14px] w-[14px] shrink-0 text-[#F87171]" strokeWidth={2.4} aria-hidden="true" />
+          <span className="text-[13.5px] leading-none font-medium tracking-[-0.015em]">
+            {errorLabel}
           </span>
         </span>
       </button>
 
       <span role="status" aria-live="polite" className="sr-only">
-        {liveStatus}
+        {isLoading ? "Processing" : isSuccess ? successLabel : isError ? errorLabel : ""}
       </span>
-    </div>
+    </>
   );
 }

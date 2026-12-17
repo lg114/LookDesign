@@ -3,32 +3,69 @@
 import React, {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { Check, FileCode2, FileText, Layers, X } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
+
+export interface MagneticDropzonePose {
+  dragging: boolean;
+  chipX?: number;
+  chipY?: number;
+  chipScale?: number;
+  chipRotate?: number;
+  magnet?: number;
+  wellScale?: number;
+  leanX?: number;
+  leanY?: number;
+  armed?: boolean;
+}
+
+export interface MagneticDropzoneHandle {
+  setDemoPose: (pose: MagneticDropzonePose) => void;
+  commitSampleUpload: (announce?: boolean) => void;
+  reset: (advanceSample?: boolean, announce?: boolean) => void;
+}
+
+export interface MagneticDropzoneProps {
+  /** Optional real file callback invoked when a user drops or selects a file. */
+  onFileSelect?: (file: File) => void;
+  /** Show the built-in draggable sample file chip above the dropzone for instant testing. */
+  showDemoChip?: boolean;
+  /** Open the native file picker when clicking the well (false triggers a sample upload preview). */
+  browseOnClick?: boolean;
+  accept?: string;
+  disabled?: boolean;
+  className?: string;
+  ref?: React.Ref<MagneticDropzoneHandle>;
+}
 
 type DropPhase = "idle" | "absorbing" | "uploading" | "done";
 
-interface SampleFile {
+interface DisplayFile {
   name: string;
   size: string;
   kind: "code" | "design" | "doc";
 }
 
-const SAMPLE_FILES: readonly SampleFile[] = [
+const SAMPLE_FILES: readonly DisplayFile[] = [
   { name: "tokens.json", size: "14 KB", kind: "code" },
   { name: "motion.fig", size: "2.4 MB", kind: "design" },
   { name: "brief.pdf", size: "420 KB", kind: "doc" },
 ];
 
-// Top-center clockwise perimeter path for a 248×126 rounded-[18px] dropzone well (1px inset, r=17)
 const ORBIT_PATH =
   "M 124 1 H 230 A 17 17 0 0 1 247 18 V 108 A 17 17 0 0 1 230 125 H 18 A 17 17 0 0 1 1 108 V 18 A 17 17 0 0 1 18 1 Z";
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+
+function stepSpring(value: number, velocity: number, target: number, stiffness: number, damping: number, dt: number): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
+}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -37,19 +74,16 @@ function formatBytes(bytes: number): string {
 }
 
 function mixStrokeColor(magnet: number): string {
-  // #383838 (56) idle -> #D4D4D4 (212) armed
   const v = Math.round(56 + clamp(magnet, 0, 1) * 156);
   return `rgb(${v}, ${v}, ${v})`;
 }
 
 function mixWellBg(magnet: number): string {
-  // #1B1B1B (27) idle -> #232323 (35) magnetically engaged
   const v = Math.round(27 + clamp(magnet, 0, 1) * 8);
   return `rgb(${v}, ${v}, ${v})`;
 }
 
 function mixOrbitStroke(completeFlash: number): string {
-  // Pure white (#FAFAFA) while sweeping -> crisp emerald (#34D399) on loop closure
   const t = clamp(completeFlash, 0, 1);
   const r = Math.round(250 + (52 - 250) * t);
   const g = Math.round(250 + (211 - 250) * t);
@@ -57,7 +91,7 @@ function mixOrbitStroke(completeFlash: number): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-function SampleFileIcon({ kind }: { kind: SampleFile["kind"] }) {
+function SampleFileIcon({ kind }: { kind: DisplayFile["kind"] }) {
   if (kind === "code") {
     return <FileCode2 className="h-[13px] w-[13px] text-[#60A5FA]" strokeWidth={2} aria-hidden="true" />;
   }
@@ -68,15 +102,15 @@ function SampleFileIcon({ kind }: { kind: SampleFile["kind"] }) {
 }
 
 export function MagneticDropzone({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
-
-  // Imperative DOM refs (zero JSX inline style conflict with rAF)
+  onFileSelect,
+  showDemoChip = true,
+  browseOnClick = true,
+  accept,
+  disabled = false,
+  className = "",
+  ref,
+}: MagneticDropzoneProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const wellRef = useRef<HTMLDivElement | null>(null);
   const wellBorderRef = useRef<SVGRectElement | null>(null);
   const orbitPathRef = useRef<SVGPathElement | null>(null);
@@ -89,28 +123,17 @@ export function MagneticDropzone({
 
   const [phase, setPhase] = useState<DropPhase>("idle");
   const [sampleIdx, setSampleIdx] = useState(0);
-  const [uploadedFile, setUploadedFile] = useState<SampleFile>(SAMPLE_FILES[0]);
+  const [uploadedFile, setUploadedFile] = useState<DisplayFile>(SAMPLE_FILES[0]);
   const [isArmed, setIsArmed] = useState(false);
   const [liveStatus, setLiveStatus] = useState("");
 
-  // React 19 StrictMode-safe refs
-  const interactiveRef = useRef(interactive);
-  const reducedRef = useRef(reducedMotion);
+  const disabledRef = useRef(disabled);
+  const prevDisabledRef = useRef(disabled);
   const phaseRef = useRef<DropPhase>(phase);
   const sampleIdxRef = useRef(sampleIdx);
-  const prevInteractiveRef = useRef(interactive);
+  const onFileSelectRef = useRef(onFileSelect);
+  const absorbTimerRef = useRef<number | null>(null);
 
-  const timersRef = useRef<{
-    absorb: number | null;
-    demo: number | null;
-    demoRaf: number;
-  }>({
-    absorb: null,
-    demo: null,
-    demoRaf: 0,
-  });
-
-  // Pointer drag state for the built-in draggable file chip
   const dragRef = useRef({
     active: false,
     pointerId: -1,
@@ -122,31 +145,25 @@ export function MagneticDropzone({
     overZone: false,
   });
 
-  // Imperative 60fps spring physics state
   const animRef = useRef({
     rafId: 0,
     lastTime: 0,
-    // Magnetic engagement (0 idle <-> 1 file hovering over dropzone)
     magnet: 0,
     magnetVel: 0,
     targetMagnet: 0,
-    // Dropzone subtle inward brace scale
     wellScale: 1,
     wellScaleVel: 0,
     targetWellScale: 1,
-    // Folder lean toward approaching file/cursor
     leanX: 0,
     leanXVel: 0,
     targetLeanX: 0,
     leanY: 0,
     leanYVel: 0,
     targetLeanY: 0,
-    // Folder elastic squash-and-stretch on swallow snap
     folderSX: 1,
     folderSXVel: 0,
     folderSY: 1,
     folderSYVel: 0,
-    // Built-in draggable file chip coordinates & dive absorption
     chipX: 0,
     chipXVel: 0,
     targetChipX: 0,
@@ -163,25 +180,20 @@ export function MagneticDropzone({
     chipOpacityVel: 0,
     targetChipOpacity: 1,
     chipDragging: false,
-    // Perimeter orbit sweep (0..1) + closure emerald flash & fadeout
     uploadProgress: 0,
     uploadStartMs: 0,
     orbitOpacity: 0,
-    orbitFlash: 0, // 0 white -> 1 emerald flash on 100% closure
+    orbitFlash: 0,
     orbitClosing: false,
-    // Done check badge spring scale
     checkScale: 0,
     checkScaleVel: 0,
     targetCheckScale: 0,
   });
 
   useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
-
-  useEffect(() => {
-    reducedRef.current = reducedMotion;
-  }, [reducedMotion]);
+    disabledRef.current = disabled;
+    onFileSelectRef.current = onFileSelect;
+  }, [disabled, onFileSelect]);
 
   useEffect(() => {
     phaseRef.current = phase;
@@ -191,18 +203,14 @@ export function MagneticDropzone({
     sampleIdxRef.current = sampleIdx;
   }, [sampleIdx]);
 
-  const clearTimers = useCallback(() => {
-    if (timersRef.current.absorb !== null) {
-      window.clearTimeout(timersRef.current.absorb);
-      timersRef.current.absorb = null;
-    }
-    if (timersRef.current.demo !== null) {
-      window.clearTimeout(timersRef.current.demo);
-      timersRef.current.demo = null;
-    }
-    if (timersRef.current.demoRaf !== 0) {
-      window.cancelAnimationFrame(timersRef.current.demoRaf);
-      timersRef.current.demoRaf = 0;
+  const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const clearAbsorbTimer = useCallback(() => {
+    if (absorbTimerRef.current !== null) {
+      window.clearTimeout(absorbTimerRef.current);
+      absorbTimerRef.current = null;
     }
   }, []);
 
@@ -270,14 +278,13 @@ export function MagneticDropzone({
     const tick = (now: number) => {
       const dt = stepDt(now, a.lastTime);
       a.lastTime = now;
+      const reduced = isReducedMotion();
 
       let anyMoving = false;
 
-      // Drive clockwise perimeter orbit progress while uploading
       if (phaseRef.current === "uploading") {
-        const duration = reducedRef.current ? 320 : 1040;
+        const duration = reduced ? 320 : 1040;
         const rawT = clamp((now - a.uploadStartMs) / duration, 0, 1);
-        // Smooth ease-out-in feel: swift initial launch, poised climb, crisp loop closure
         const eased =
           rawT < 0.72
             ? Math.pow(rawT / 0.72, 0.88) * 0.84
@@ -291,14 +298,13 @@ export function MagneticDropzone({
           a.uploadProgress = 1;
           a.orbitFlash = 1;
           a.orbitClosing = true;
-          a.checkScale = reducedRef.current ? 1 : 0.42;
-          a.checkScaleVel = reducedRef.current ? 0 : 7.8;
+          a.checkScale = reduced ? 1 : 0.42;
+          a.checkScaleVel = reduced ? 0 : 7.8;
           a.targetCheckScale = 1;
           setPhase("done");
           phaseRef.current = "done";
         }
       } else if (a.orbitClosing) {
-        // Gentle emerald closure flash fading smoothly back out after full loop completes
         a.orbitOpacity = Math.max(0, a.orbitOpacity - dt * 2.15);
         if (a.orbitOpacity > 0.005) {
           anyMoving = true;
@@ -308,7 +314,7 @@ export function MagneticDropzone({
         }
       }
 
-      if (reducedRef.current) {
+      if (reduced) {
         a.magnet = a.targetMagnet;
         a.magnetVel = 0;
         a.wellScale = a.targetWellScale;
@@ -336,56 +342,22 @@ export function MagneticDropzone({
         return;
       }
 
-      // 2nd-order damped springs
-      const mg = stepSpring(a.magnet, a.magnetVel, a.targetMagnet, 360, 26, dt);
-      a.magnet = mg[0];
-      a.magnetVel = mg[1];
-
-      const ws = stepSpring(a.wellScale, a.wellScaleVel, a.targetWellScale, 380, 26, dt);
-      a.wellScale = ws[0];
-      a.wellScaleVel = ws[1];
-
-      const lx = stepSpring(a.leanX, a.leanXVel, a.targetLeanX, 280, 22, dt);
-      a.leanX = lx[0];
-      a.leanXVel = lx[1];
-
-      const ly = stepSpring(a.leanY, a.leanYVel, a.targetLeanY, 280, 22, dt);
-      a.leanY = ly[0];
-      a.leanYVel = ly[1];
-
-      const fsx = stepSpring(a.folderSX, a.folderSXVel, 1, 460, 21, dt);
-      a.folderSX = fsx[0];
-      a.folderSXVel = fsx[1];
-
-      const fsy = stepSpring(a.folderSY, a.folderSYVel, 1, 460, 21, dt);
-      a.folderSY = fsy[0];
-      a.folderSYVel = fsy[1];
+      [a.magnet, a.magnetVel] = stepSpring(a.magnet, a.magnetVel, a.targetMagnet, 360, 26, dt);
+      [a.wellScale, a.wellScaleVel] = stepSpring(a.wellScale, a.wellScaleVel, a.targetWellScale, 380, 26, dt);
+      [a.leanX, a.leanXVel] = stepSpring(a.leanX, a.leanXVel, a.targetLeanX, 280, 22, dt);
+      [a.leanY, a.leanYVel] = stepSpring(a.leanY, a.leanYVel, a.targetLeanY, 280, 22, dt);
+      [a.folderSX, a.folderSXVel] = stepSpring(a.folderSX, a.folderSXVel, 1, 460, 21, dt);
+      [a.folderSY, a.folderSYVel] = stepSpring(a.folderSY, a.folderSYVel, 1, 460, 21, dt);
 
       if (!a.chipDragging) {
-        const cx = stepSpring(a.chipX, a.chipXVel, a.targetChipX, 340, 26, dt);
-        a.chipX = cx[0];
-        a.chipXVel = cx[1];
-
-        const cy = stepSpring(a.chipY, a.chipYVel, a.targetChipY, 340, 26, dt);
-        a.chipY = cy[0];
-        a.chipYVel = cy[1];
+        [a.chipX, a.chipXVel] = stepSpring(a.chipX, a.chipXVel, a.targetChipX, 340, 26, dt);
+        [a.chipY, a.chipYVel] = stepSpring(a.chipY, a.chipYVel, a.targetChipY, 340, 26, dt);
       }
 
-      const cs = stepSpring(a.chipScale, a.chipScaleVel, a.targetChipScale, 380, 26, dt);
-      a.chipScale = cs[0];
-      a.chipScaleVel = cs[1];
-
-      const cr = stepSpring(a.chipRotate, a.chipRotateVel, a.targetChipRotate, 340, 24, dt);
-      a.chipRotate = cr[0];
-      a.chipRotateVel = cr[1];
-
-      const co = stepSpring(a.chipOpacity, a.chipOpacityVel, a.targetChipOpacity, 360, 28, dt);
-      a.chipOpacity = co[0];
-      a.chipOpacityVel = co[1];
-
-      const chk = stepSpring(a.checkScale, a.checkScaleVel, a.targetCheckScale, 420, 20, dt);
-      a.checkScale = chk[0];
-      a.checkScaleVel = chk[1];
+      [a.chipScale, a.chipScaleVel] = stepSpring(a.chipScale, a.chipScaleVel, a.targetChipScale, 380, 26, dt);
+      [a.chipRotate, a.chipRotateVel] = stepSpring(a.chipRotate, a.chipRotateVel, a.targetChipRotate, 340, 24, dt);
+      [a.chipOpacity, a.chipOpacityVel] = stepSpring(a.chipOpacity, a.chipOpacityVel, a.targetChipOpacity, 360, 28, dt);
+      [a.checkScale, a.checkScaleVel] = stepSpring(a.checkScale, a.checkScaleVel, a.targetCheckScale, 420, 20, dt);
 
       paintAll();
 
@@ -442,17 +414,17 @@ export function MagneticDropzone({
   useEffect(() => {
     const a = animRef.current;
     return () => {
-      clearTimers();
+      clearAbsorbTimer();
       if (a.rafId !== 0) {
         window.cancelAnimationFrame(a.rafId);
         a.rafId = 0;
       }
     };
-  }, [clearTimers]);
+  }, [clearAbsorbTimer]);
 
   const resetToIdle = useCallback(
     (advanceSample = true, announce = false) => {
-      clearTimers();
+      clearAbsorbTimer();
       setIsArmed(false);
       if (advanceSample) {
         const nextIdx = (sampleIdxRef.current + 1) % SAMPLE_FILES.length;
@@ -460,6 +432,7 @@ export function MagneticDropzone({
         setSampleIdx(nextIdx);
       }
 
+      const reduced = isReducedMotion();
       const a = animRef.current;
       a.chipDragging = false;
       a.targetMagnet = 0;
@@ -469,15 +442,15 @@ export function MagneticDropzone({
       a.chipX = 0;
       a.chipXVel = 0;
       a.targetChipX = 0;
-      a.chipY = reducedRef.current ? 0 : -12;
+      a.chipY = reduced ? 0 : -12;
       a.chipYVel = 0;
       a.targetChipY = 0;
-      a.chipScale = reducedRef.current ? 1 : 0.88;
+      a.chipScale = reduced ? 1 : 0.88;
       a.chipScaleVel = 0;
       a.targetChipScale = 1;
       a.chipRotate = 0;
       a.targetChipRotate = 0;
-      a.chipOpacity = reducedRef.current ? 1 : 0;
+      a.chipOpacity = reduced ? 1 : 0;
       a.targetChipOpacity = 1;
       a.uploadProgress = 0;
       a.orbitOpacity = 0;
@@ -491,16 +464,13 @@ export function MagneticDropzone({
       if (announce) setLiveStatus("Ready for another file");
       kickLoop();
     },
-    [clearTimers, kickLoop]
+    [clearAbsorbTimer, kickLoop]
   );
 
   const commitUpload = useCallback(
-    (file: SampleFile, options?: { announce?: boolean; onFinished?: () => void }) => {
-      const announce = options?.announce ?? false;
-      if (timersRef.current.absorb !== null) {
-        window.clearTimeout(timersRef.current.absorb);
-        timersRef.current.absorb = null;
-      }
+    (file: DisplayFile, nativeFile?: File, announce = true) => {
+      clearAbsorbTimer();
+      if (nativeFile) onFileSelectRef.current?.(nativeFile);
 
       setUploadedFile(file);
       setIsArmed(false);
@@ -529,149 +499,90 @@ export function MagneticDropzone({
       a.targetCheckScale = 0;
       kickLoop();
 
-      const absorbMs = reducedRef.current ? 50 : 250;
-      timersRef.current.absorb = window.setTimeout(() => {
-        timersRef.current.absorb = null;
-        animRef.current.uploadStartMs = performance.now();
-        setPhase("uploading");
-        phaseRef.current = "uploading";
-        kickLoop();
-
-        if (options?.onFinished) {
-          const uploadTotalMs = reducedRef.current ? 360 : 1120;
-          timersRef.current.absorb = window.setTimeout(() => {
-            timersRef.current.absorb = null;
-            options.onFinished?.();
-          }, uploadTotalMs);
-        }
-      }, absorbMs);
+      absorbTimerRef.current = window.setTimeout(
+        () => {
+          absorbTimerRef.current = null;
+          animRef.current.uploadStartMs = performance.now();
+          setPhase("uploading");
+          phaseRef.current = "uploading";
+          kickLoop();
+        },
+        isReducedMotion() ? 50 : 250
+      );
     },
-    [kickLoop]
+    [clearAbsorbTimer, kickLoop]
   );
 
-  // Clean up drags & reset state when interactivity disables
+  const ingestNativeFile = useCallback(
+    (file: File) => {
+      const display: DisplayFile = {
+        name: file.name,
+        size: formatBytes(file.size),
+        kind:
+          file.name.endsWith(".json") || file.name.endsWith(".ts")
+            ? "code"
+            : file.name.endsWith(".fig") || file.name.endsWith(".svg")
+              ? "design"
+              : "doc",
+      };
+      commitUpload(display, file, true);
+    },
+    [commitUpload]
+  );
+
   useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
+    const wasDisabled = prevDisabledRef.current;
+    prevDisabledRef.current = disabled;
+    if (!wasDisabled && disabled) {
       dragRef.current.active = false;
       setLiveStatus("");
       resetToIdle(false, false);
     }
-  }, [interactive, resetToIdle]);
+  }, [disabled, resetToIdle]);
 
-  // Autonomous showcase: perched chip glides into well -> magnet pulls & folder opens -> perimeter orbit sweeps -> emerald closure flash -> done
-  useEffect(() => {
-    if (!runAutoDemo) {
-      clearTimers();
-      if (!userTookControl) {
-        resetToIdle(false, false);
-      }
-      return;
-    }
-
-    let active = true;
-    const schedule = (fn: () => void, ms: number) => {
-      timersRef.current.demo = window.setTimeout(() => {
-        timersRef.current.demo = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(fn, 900);
-          return;
-        }
-        fn();
-      }, ms);
-    };
-
-    const runCycle = () => {
-      if (!active) return;
-      const file = SAMPLE_FILES[sampleIdxRef.current % SAMPLE_FILES.length];
-
-      if (reducedRef.current) {
-        commitUpload(file, {
-          announce: false,
-          onFinished: () => {
-            if (!active) return;
-            schedule(() => {
-              resetToIdle(true, false);
-              schedule(runCycle, 760);
-            }, 1350);
-          },
-        });
-        return;
-      }
-
-      const a = animRef.current;
-      a.chipDragging = true;
-      a.targetChipScale = 1.06;
-      kickLoop();
-
-      const startTs = performance.now();
-      const glideMs = 780;
-
-      const animateApproach = (now: number) => {
-        if (!active || !a.chipDragging) return;
-        const t = clamp((now - startTs) / glideMs, 0, 1);
-        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-        a.chipX = Math.sin(t * Math.PI) * 14;
-        a.chipY = eased * 78;
-        a.targetChipRotate = Math.cos(t * Math.PI) * -3.5;
-
-        const proximity = clamp((a.chipY - 18) / 52, 0, 1);
-        a.targetMagnet = proximity;
-        a.targetWellScale = 1 - proximity * 0.028;
-        a.targetLeanX = (a.chipX / 24) * 3.5 * proximity;
-        a.targetLeanY = -2.5 * proximity;
-
-        if (proximity > 0.65) setIsArmed(true);
+  useImperativeHandle(
+    ref,
+    () => ({
+      setDemoPose: (pose) => {
+        const a = animRef.current;
+        a.chipDragging = pose.dragging;
+        if (pose.chipX !== undefined) a.chipX = pose.chipX;
+        if (pose.chipY !== undefined) a.chipY = pose.chipY;
+        if (pose.chipScale !== undefined) a.targetChipScale = pose.chipScale;
+        if (pose.chipRotate !== undefined) a.targetChipRotate = pose.chipRotate;
+        if (pose.magnet !== undefined) a.targetMagnet = pose.magnet;
+        if (pose.wellScale !== undefined) a.targetWellScale = pose.wellScale;
+        if (pose.leanX !== undefined) a.targetLeanX = pose.leanX;
+        if (pose.leanY !== undefined) a.targetLeanY = pose.leanY;
+        if (pose.armed !== undefined) setIsArmed(pose.armed);
+        kickLoop();
         paintAll();
+      },
+      commitSampleUpload: (announce = false) => {
+        const file = SAMPLE_FILES[sampleIdxRef.current % SAMPLE_FILES.length];
+        commitUpload(file, undefined, announce);
+      },
+      reset: (advanceSample = false, announce = false) => {
+        resetToIdle(advanceSample, announce);
+      },
+    }),
+    [commitUpload, kickLoop, paintAll, resetToIdle]
+  );
 
-        if (t < 1) {
-          timersRef.current.demoRaf = window.requestAnimationFrame(animateApproach);
-        } else {
-          timersRef.current.demoRaf = 0;
-          schedule(() => {
-            if (!active) return;
-            commitUpload(file, {
-              announce: false,
-              onFinished: () => {
-                if (!active) return;
-                schedule(() => {
-                  resetToIdle(true, false);
-                  schedule(runCycle, 760);
-                }, 1450);
-              },
-            });
-          }, 220);
-        }
-      };
-
-      timersRef.current.demoRaf = window.requestAnimationFrame(animateApproach);
-    };
-
-    schedule(runCycle, 720);
-
-    return () => {
-      active = false;
-      clearTimers();
-    };
-  }, [runAutoDemo, userTookControl, clearTimers, commitUpload, kickLoop, paintAll, resetToIdle]);
-
-  // Pointer drag handlers on the built-in grabbable file chip
   const handleChipPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!interactiveRef.current || phaseRef.current !== "idle") return;
+      if (disabledRef.current || phaseRef.current !== "idle") return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
 
       e.stopPropagation();
-      stopAutoDemo();
-      clearTimers();
-      capturePointer(e.currentTarget, e.pointerId);
+      clearAbsorbTimer();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
 
       const a = animRef.current;
       a.chipDragging = true;
-      a.targetChipScale = reducedRef.current ? 1 : 1.06;
+      a.targetChipScale = isReducedMotion() ? 1 : 1.06;
       kickLoop();
 
       dragRef.current = {
@@ -685,7 +596,7 @@ export function MagneticDropzone({
         overZone: false,
       };
     },
-    [stopAutoDemo, clearTimers, kickLoop]
+    [clearAbsorbTimer, kickLoop]
   );
 
   const handleChipPointerMove = useCallback(
@@ -695,7 +606,6 @@ export function MagneticDropzone({
 
       const dx = e.clientX - d.startX;
       const dy = e.clientY - d.startY;
-
       const now = performance.now();
       const dtMs = Math.max(4, now - d.lastTs);
       const instantVelX = ((e.clientX - d.lastX) / dtMs) * 1000;
@@ -743,7 +653,11 @@ export function MagneticDropzone({
       const d = dragRef.current;
       if (!d.active || d.pointerId !== e.pointerId) return;
 
-      releasePointer(e.currentTarget, e.pointerId);
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
       d.active = false;
       d.pointerId = -1;
 
@@ -751,8 +665,7 @@ export function MagneticDropzone({
       a.chipDragging = false;
 
       if (!cancelled && d.overZone && phaseRef.current === "idle") {
-        const file = SAMPLE_FILES[sampleIdxRef.current % SAMPLE_FILES.length];
-        commitUpload(file, { announce: true });
+        commitUpload(SAMPLE_FILES[sampleIdxRef.current % SAMPLE_FILES.length], undefined, true);
         return;
       }
 
@@ -770,14 +683,12 @@ export function MagneticDropzone({
     [commitUpload, kickLoop]
   );
 
-  // Native OS file drag-and-drop handlers on the dropzone well
   const handleNativeDragOver = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
-      if (!interactiveRef.current || phaseRef.current !== "idle") return;
+      if (disabledRef.current || phaseRef.current !== "idle") return;
       e.preventDefault();
       e.stopPropagation();
-      stopAutoDemo();
-      clearTimers();
+      clearAbsorbTimer();
 
       const wellRect = wellRef.current?.getBoundingClientRect();
       const a = animRef.current;
@@ -792,12 +703,12 @@ export function MagneticDropzone({
       setIsArmed(true);
       kickLoop();
     },
-    [stopAutoDemo, clearTimers, kickLoop]
+    [clearAbsorbTimer, kickLoop]
   );
 
   const handleNativeDragLeave = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
-      if (!interactiveRef.current) return;
+      if (disabledRef.current) return;
       if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
       setIsArmed(false);
       const a = animRef.current;
@@ -812,28 +723,16 @@ export function MagneticDropzone({
 
   const handleNativeDrop = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
-      if (!interactiveRef.current || phaseRef.current !== "idle") return;
+      if (disabledRef.current || phaseRef.current !== "idle") return;
       e.preventDefault();
       e.stopPropagation();
-      stopAutoDemo();
-      clearTimers();
+      clearAbsorbTimer();
 
       const dropped = e.dataTransfer?.files?.[0];
-      const file: SampleFile = dropped
-        ? {
-            name: dropped.name,
-            size: formatBytes(dropped.size),
-            kind: dropped.name.endsWith(".json") || dropped.name.endsWith(".ts")
-              ? "code"
-              : dropped.name.endsWith(".fig") || dropped.name.endsWith(".svg")
-                ? "design"
-                : "doc",
-          }
-        : SAMPLE_FILES[sampleIdxRef.current % SAMPLE_FILES.length];
-
-      commitUpload(file, { announce: true });
+      if (dropped) ingestNativeFile(dropped);
+      else commitUpload(SAMPLE_FILES[sampleIdxRef.current % SAMPLE_FILES.length], undefined, true);
     },
-    [stopAutoDemo, clearTimers, commitUpload]
+    [clearAbsorbTimer, commitUpload, ingestNativeFile]
   );
 
   const currentSample = SAMPLE_FILES[sampleIdx % SAMPLE_FILES.length];
@@ -843,14 +742,27 @@ export function MagneticDropzone({
   const showFileCard = isUploading || isDone;
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 select-none">
-      <div className="relative flex w-[248px] max-w-full flex-col items-center">
-        {/* Built-in grabbable mini file chip perched cleanly above the dropzone */}
+    <div className={`relative flex w-[248px] max-w-full flex-col items-center select-none ${className}`}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={accept}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) ingestNativeFile(picked);
+          e.target.value = "";
+        }}
+      />
+
+      {showDemoChip ? (
         <div className="relative z-20 mb-[10px] flex h-[30px] items-center justify-center">
           <div
             ref={chipRef}
             role="button"
-            tabIndex={interactive && isIdle ? 0 : -1}
+            tabIndex={!disabled && isIdle ? 0 : -1}
             aria-hidden={!isIdle || undefined}
             aria-label={`Drag ${currentSample.name} into dropzone or press Enter to upload`}
             onPointerDown={handleChipPointerDown}
@@ -858,15 +770,14 @@ export function MagneticDropzone({
             onPointerUp={(e) => endChipDrag(e, false)}
             onPointerCancel={(e) => endChipDrag(e, true)}
             onKeyDown={(e) => {
-              if (!interactive || !isIdle) return;
+              if (disabled || !isIdle) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                stopAutoDemo();
-                commitUpload(currentSample, { announce: true });
+                commitUpload(currentSample, undefined, true);
               }
             }}
             className={`inline-flex h-[30px] items-center gap-[6px] rounded-[10px] bg-[#262626] px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#EAEAEA] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-              interactive && isIdle
+              !disabled && isIdle
                 ? "cursor-grab touch-none active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#303030]"
                 : "pointer-events-none"
             }`}
@@ -875,187 +786,164 @@ export function MagneticDropzone({
             <span>{currentSample.name}</span>
           </div>
         </div>
+      ) : null}
 
-        {/* Magnetic Dropzone Well with Integrated Perimeter Orbit Progress */}
+      <div
+        ref={wellRef}
+        role={browseOnClick ? "button" : "region"}
+        tabIndex={browseOnClick && !disabled && isIdle ? 0 : -1}
+        aria-label={browseOnClick ? "Drop file or click to browse" : "Magnetic file dropzone"}
+        onDragOver={handleNativeDragOver}
+        onDragLeave={handleNativeDragLeave}
+        onDrop={handleNativeDrop}
+        onClick={(e) => {
+          if (disabled || !isIdle) return;
+          e.stopPropagation();
+          if (browseOnClick) fileInputRef.current?.click();
+          else commitUpload(currentSample, undefined, true);
+        }}
+        onKeyDown={(e) => {
+          if (!browseOnClick || disabled || !isIdle) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+        className={`relative flex h-[126px] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] bg-[#1B1B1B] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 ${
+          !disabled && isIdle ? "cursor-pointer" : ""
+        }`}
+      >
+        <svg
+          viewBox="0 0 248 126"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        >
+          <rect
+            ref={wellBorderRef}
+            x="1"
+            y="1"
+            width="246"
+            height="124"
+            rx="17"
+            ry="17"
+            fill="none"
+            stroke="#383838"
+            strokeWidth="1.25"
+            strokeDasharray="5 5"
+            vectorEffect="non-scaling-stroke"
+          />
+          <path
+            ref={orbitPathRef}
+            d={ORBIT_PATH}
+            pathLength={100}
+            fill="none"
+            stroke="#FAFAFA"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeDasharray="100"
+            strokeDashoffset="100"
+            strokeOpacity="0"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+
         <div
-          ref={wellRef}
-          role="region"
-          aria-label="Magnetic file dropzone"
-          onDragOver={handleNativeDragOver}
-          onDragLeave={handleNativeDragLeave}
-          onDrop={handleNativeDrop}
-          onClick={(e) => {
-            if (!interactive || !isIdle) return;
-            e.stopPropagation();
-            stopAutoDemo();
-            commitUpload(currentSample, { announce: true });
-          }}
-          className={`relative flex h-[126px] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] bg-[#1B1B1B] will-change-transform ${
-            interactive && isIdle ? "cursor-pointer" : ""
+          aria-hidden={showFileCard}
+          className={`flex flex-col items-center transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            showFileCard ? "pointer-events-none scale-90 opacity-0" : "scale-100 opacity-100"
           }`}
         >
-          {/* SVG Perimeter Track: base dashed outline + clockwise solid orbit progress stroke */}
-          <svg
-            viewBox="0 0 248 126"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-          >
-            <rect
-              ref={wellBorderRef}
-              x="1"
-              y="1"
-              width="246"
-              height="124"
-              rx="17"
-              ry="17"
-              fill="none"
-              stroke="#383838"
-              strokeWidth="1.25"
-              strokeDasharray="5 5"
-              vectorEffect="non-scaling-stroke"
-            />
-            <path
-              ref={orbitPathRef}
-              d={ORBIT_PATH}
-              pathLength={100}
-              fill="none"
-              stroke="#FAFAFA"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeDasharray="100"
-              strokeDashoffset="100"
-              strokeOpacity="0"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-
-          {/* Idle & Absorbing State: Articulated Pure-Flat Folder Catcher */}
-          <div
-            aria-hidden={showFileCard}
-            className={`flex flex-col items-center transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              showFileCard
-                ? "pointer-events-none scale-90 opacity-0"
-                : "scale-100 opacity-100"
-            }`}
-          >
-            <div ref={folderWrapRef} className="will-change-transform">
-              <svg
-                width="54"
-                height="46"
-                viewBox="0 0 54 46"
-                fill="none"
-                aria-hidden="true"
-                className="overflow-visible"
-              >
-                <path
-                  d="M4 11C4 8.23858 6.23858 6 9 6H19.5C21.1 6 22.5 6.8 23.4 8.1L25 10.4C25.6 11.2 26.5 11.7 27.5 11.7H45C47.7614 11.7 50 13.9386 50 16.7V38C50 40.7614 47.7614 43 45 43H9C6.23858 43 4 40.7614 4 38V11Z"
-                  fill="#313131"
-                />
-                <rect
-                  ref={folderPaperRef}
-                  x="11"
-                  y="14"
-                  width="32"
-                  height="22"
-                  rx="4"
-                  fill="#DEDEDE"
-                />
-                <g ref={folderFlapRef}>
-                  <rect
-                    x="4"
-                    y="17"
-                    width="46"
-                    height="26"
-                    rx="6"
-                    fill={isArmed ? "#545454" : "#444444"}
-                  />
-                </g>
-              </svg>
-            </div>
-
-            <span
-              className={`mt-[8px] text-[11.5px] font-medium tracking-[-0.01em] transition-colors duration-150 ${
-                isArmed ? "text-[#F2F2F2]" : "text-[#8E8E8E]"
-              }`}
-            >
-              {isArmed ? "Release to drop" : "Drop file or click"}
-            </span>
+          <div ref={folderWrapRef} className="will-change-transform">
+            <svg width="54" height="46" viewBox="0 0 54 46" fill="none" aria-hidden="true" className="overflow-visible">
+              <path
+                d="M4 11C4 8.23858 6.23858 6 9 6H19.5C21.1 6 22.5 6.8 23.4 8.1L25 10.4C25.6 11.2 26.5 11.7 27.5 11.7H45C47.7614 11.7 50 13.9386 50 16.7V38C50 40.7614 47.7614 43 45 43H9C6.23858 43 4 40.7614 4 38V11Z"
+                fill="#313131"
+              />
+              <rect ref={folderPaperRef} x="11" y="14" width="32" height="22" rx="4" fill="#DEDEDE" />
+              <g ref={folderFlapRef}>
+                <rect x="4" y="17" width="46" height="26" rx="6" fill={isArmed ? "#545454" : "#444444"} />
+              </g>
+            </svg>
           </div>
 
-          {/* Unified Uploading -> Done File Card (zero layout jump when orbit completes!) */}
-          <div
-            aria-hidden={!showFileCard}
-            className={`absolute inset-0 flex items-center justify-center px-4 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              showFileCard
-                ? "scale-100 opacity-100"
-                : "pointer-events-none scale-95 opacity-0"
+          <span
+            className={`mt-[8px] text-[11.5px] font-medium tracking-[-0.01em] transition-colors duration-150 ${
+              isArmed ? "text-[#F2F2F2]" : "text-[#8E8E8E]"
             }`}
           >
-            <div
-              className={`flex w-full items-center gap-[10px] rounded-[13px] py-[8px] pr-[8px] pl-[10px] transition-colors duration-250 motion-reduce:transition-none ${
-                isDone ? "bg-[#252525]" : "bg-[#212121]"
-              }`}
-            >
-              <span
-                className={`relative inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#303030] ${
-                  isUploading ? "animate-pulse motion-reduce:animate-none" : ""
-                }`}
-              >
-                <SampleFileIcon kind={uploadedFile.kind} />
-                <span
-                  ref={checkBadgeRef}
-                  aria-hidden="true"
-                  className="absolute -right-[3px] -bottom-[3px] inline-flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#22C55E] text-[#111111] ring-2 ring-[#252525] will-change-transform"
-                >
-                  <Check className="h-[8.5px] w-[8.5px]" strokeWidth={3.2} />
-                </span>
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#F2F2F2]">
-                  {uploadedFile.name}
-                </div>
-                <div className="mt-[1px] text-[10.5px] leading-[1.2] tabular-nums text-[#919191]">
-                  {isDone ? (
-                    <span>Uploaded · {uploadedFile.size}</span>
-                  ) : (
-                    <span ref={pctTextRef}>Uploading · 0%</span>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={!interactive || !isDone}
-                tabIndex={interactive && isDone ? 0 : -1}
-                aria-label="Remove uploaded file"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!interactive) return;
-                  stopAutoDemo();
-                  resetToIdle(true, true);
-                }}
-                className={`inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full text-[#8C8C8C] transition-[opacity,background-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-                  isDone
-                    ? `opacity-100 ${
-                        interactive
-                          ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#353535] [@media(hover:hover)]:hover:text-[#FAFAFA]"
-                          : "pointer-events-none"
-                      }`
-                    : "pointer-events-none opacity-0"
-                }`}
-              >
-                <X className="h-[12.5px] w-[12.5px]" strokeWidth={2.2} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+            {isArmed ? "Release to drop" : "Drop file or click"}
+          </span>
         </div>
 
-        <span role="status" aria-live="polite" className="sr-only">
-          {liveStatus}
-        </span>
+        <div
+          aria-hidden={!showFileCard}
+          className={`absolute inset-0 flex items-center justify-center px-4 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            showFileCard ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
+          }`}
+        >
+          <div
+            className={`flex w-full items-center gap-[10px] rounded-[13px] py-[8px] pr-[8px] pl-[10px] transition-colors duration-250 motion-reduce:transition-none ${
+              isDone ? "bg-[#252525]" : "bg-[#212121]"
+            }`}
+          >
+            <span
+              className={`relative inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#303030] ${
+                isUploading ? "animate-pulse motion-reduce:animate-none" : ""
+              }`}
+            >
+              <SampleFileIcon kind={uploadedFile.kind} />
+              <span
+                ref={checkBadgeRef}
+                aria-hidden="true"
+                className="absolute -right-[3px] -bottom-[3px] inline-flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#22C55E] text-[#111111] ring-2 ring-[#252525] will-change-transform"
+              >
+                <Check className="h-[8.5px] w-[8.5px]" strokeWidth={3.2} />
+              </span>
+            </span>
+
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#F2F2F2]">
+                {uploadedFile.name}
+              </div>
+              <div className="mt-[1px] text-[10.5px] leading-[1.2] tabular-nums text-[#919191]">
+                {isDone ? (
+                  <span>Uploaded · {uploadedFile.size}</span>
+                ) : (
+                  <span ref={pctTextRef}>Uploading · 0%</span>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={disabled || !isDone}
+              tabIndex={!disabled && isDone ? 0 : -1}
+              aria-label="Remove uploaded file"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (disabled) return;
+                resetToIdle(true, true);
+              }}
+              className={`inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full text-[#8C8C8C] transition-[opacity,background-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+                isDone
+                  ? `opacity-100 ${
+                      disabled
+                        ? "pointer-events-none"
+                        : "cursor-pointer [@media(hover:hover)]:hover:bg-[#353535] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    }`
+                  : "pointer-events-none opacity-0"
+              }`}
+            >
+              <X className="h-[12.5px] w-[12.5px]" strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </div>
+
+      <span role="status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </span>
     </div>
   );
 }

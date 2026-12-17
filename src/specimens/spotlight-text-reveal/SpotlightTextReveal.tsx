@@ -1,28 +1,39 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { springDamp, stepDt } from "@/lib/motion";
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
-const LINES = ["Hello", "world."] as const;
+export interface SpotlightTextRevealHandle {
+  setNormalizedSpotlight: (pos: { nx: number; ny: number; radius?: number } | null) => void;
+  setPointerCoordinate: (clientX: number, clientY: number) => void;
+  sweep: () => void;
+}
 
+export interface SpotlightTextRevealProps {
+  /** Lines of display copy to illuminate */
+  lines?: readonly string[];
+  /** Resting spotlight radius in pixels */
+  restRadius?: number;
+  /** Active hover spotlight radius in pixels */
+  hoverRadius?: number;
+  /** Optional CSS font-family override */
+  fontFamily?: string;
+  disabled?: boolean;
+  style?: React.CSSProperties;
+  ref?: React.Ref<SpotlightTextRevealHandle>;
+  className?: string;
+}
+
+const DEFAULT_LINES = ["Hello", "world."] as const;
 const DEFAULT_WIDTH = 184;
 const DEFAULT_HEIGHT = 96;
-
 const REST_NORM_X = 0.28;
 const REST_NORM_Y = 0.34;
-const REST_RADIUS = 92;
-const HOVER_RADIUS = 108;
-const SWEEP_RADIUS = 114;
+const SWEEP_DURATION_MS = 860;
 
 const POS_STIFFNESS = 220;
-const POS_DAMP = springDamp(POS_STIFFNESS, 0.92);
+const POS_DAMP = 2 * Math.sqrt(POS_STIFFNESS) * 0.92;
 const RAD_STIFFNESS = 180;
-const RAD_DAMP = springDamp(RAD_STIFFNESS, 0.92);
-
-const AUTO_CYCLE_MS = 4200;
-const SWEEP_DURATION_MS = 860;
+const RAD_DAMP = 2 * Math.sqrt(RAD_STIFFNESS) * 0.92;
 
 interface SpotState {
   x: number;
@@ -35,36 +46,52 @@ interface SpotState {
 }
 
 export function SpotlightTextReveal({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  lines = DEFAULT_LINES,
+  restRadius = 92,
+  hoverRadius = 108,
+  fontFamily,
+  disabled = false,
+  style,
+  ref,
+  className = "",
+}: SpotlightTextRevealProps) {
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const lockupRef = useRef<HTMLButtonElement | null>(null);
   const overlayRef = useRef<HTMLSpanElement | null>(null);
 
-  const sizeRef = useRef<{ w: number; h: number }>({
-    w: DEFAULT_WIDTH,
-    h: DEFAULT_HEIGHT,
-  });
+  const sizeRef = useRef<{ w: number; h: number }>({ w: DEFAULT_WIDTH, h: DEFAULT_HEIGHT });
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
+  const normSpotRef = useRef<{ nx: number; ny: number; radius?: number } | null>(null);
   const sweepStartRef = useRef<number | null>(null);
+  const hiddenAtRef = useRef<number | null>(null);
+  const reducedRef = useRef(false);
   const spotRef = useRef<SpotState>({
     x: DEFAULT_WIDTH * REST_NORM_X,
     y: DEFAULT_HEIGHT * REST_NORM_Y,
-    r: REST_RADIUS,
+    r: restRadius,
     vx: 0,
     vy: 0,
     vr: 0,
     initialized: false,
   });
-
   const wakeRef = useRef<() => void>(() => {});
-  const autoStartRef = useRef(0);
-  const hiddenAtRef = useRef<number | null>(null);
-  const reducedRef = useRef(reducedMotion);
-  const runAutoDemoRef = useRef(runAutoDemo);
-  const prevInteractiveRef = useRef(interactive);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (disabled) {
+      pointerPosRef.current = null;
+      sweepStartRef.current = null;
+      if (!reducedRef.current) wakeRef.current();
+    }
+  }, [disabled]);
 
   const readLockupSize = useCallback((entry?: ResizeObserverEntry) => {
     const borderBox = entry?.borderBoxSize?.[0];
@@ -90,8 +117,6 @@ export function SpotlightTextReveal({
     overlay.style.opacity = "1";
   }, []);
 
-  // Initialize cached dimensions and paint mask imperatively before first paint so parent
-  // re-renders never flash the live rAF spotlight back to its resting coordinates.
   useLayoutEffect(() => {
     const { w, h } = readLockupSize();
     sizeRef.current = { w, h };
@@ -100,19 +125,15 @@ export function SpotlightTextReveal({
     if (!sp.initialized) {
       sp.x = w * REST_NORM_X;
       sp.y = h * REST_NORM_Y;
-      sp.r = REST_RADIUS;
+      sp.r = restRadius;
       sp.vx = sp.vy = sp.vr = 0;
       sp.initialized = true;
     }
 
-    if (reducedMotion) {
-      paintMask(0, 0, REST_RADIUS, true);
-    } else {
-      paintMask(sp.x, sp.y, sp.r, false);
-    }
-  }, [reducedMotion, readLockupSize, paintMask]);
+    if (reducedMotion) paintMask(0, 0, restRadius, true);
+    else paintMask(sp.x, sp.y, sp.r, false);
+  }, [reducedMotion, restRadius, readLockupSize, paintMask]);
 
-  // Cache lockup dimensions via ResizeObserver so the rAF loop never reads layout properties per frame
   useEffect(() => {
     const el = lockupRef.current;
     if (!el) return;
@@ -122,41 +143,34 @@ export function SpotlightTextReveal({
       const prev = sizeRef.current;
       if (Math.abs(next.w - prev.w) > 0.5 || Math.abs(next.h - prev.h) > 0.5) {
         sizeRef.current = next;
-        if (!reducedRef.current) {
-          wakeRef.current();
-        }
+        if (!reducedRef.current) wakeRef.current();
       }
     };
 
     syncSize();
-
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver((entries) => {
-      syncSize(entries[0]);
-    });
+    const ro = new ResizeObserver((entries) => syncSize(entries[0]));
     ro.observe(el);
     return () => ro.disconnect();
   }, [readLockupSize]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and reset transient state when enabled
   useEffect(() => {
     reducedRef.current = reducedMotion;
     if (reducedMotion) {
       pointerPosRef.current = null;
+      normSpotRef.current = null;
       sweepStartRef.current = null;
       const sp = spotRef.current;
       const { w, h } = sizeRef.current;
       sp.x = w * REST_NORM_X;
       sp.y = h * REST_NORM_Y;
-      sp.r = REST_RADIUS;
+      sp.r = restRadius;
       sp.vx = sp.vy = sp.vr = 0;
       sp.initialized = true;
-      paintMask(0, 0, REST_RADIUS, true);
+      paintMask(0, 0, restRadius, true);
     }
-  }, [reducedMotion, paintMask]);
+  }, [reducedMotion, restRadius, paintMask]);
 
-  // Single unified demand-driven rAF simulation for pointer inertia, tap sweep, and idle auto-beam.
-  // Gallery state is read through refs so the loop survives the user taking control mid-animation.
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -167,7 +181,7 @@ export function SpotlightTextReveal({
         const { w, h } = sizeRef.current;
         sp.x = w * REST_NORM_X;
         sp.y = h * REST_NORM_Y;
-        sp.r = REST_RADIUS;
+        sp.r = restRadius;
         sp.vx = sp.vy = sp.vr = 0;
         sp.initialized = true;
       }
@@ -175,18 +189,17 @@ export function SpotlightTextReveal({
 
     const tick = (now: number) => {
       rafId = 0;
-
       if (document.hidden) {
         if (hiddenAtRef.current === null) hiddenAtRef.current = now;
         lastTs = 0;
         return;
       }
 
-      const dt = stepDt(now, lastTs);
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
 
       if (reducedRef.current) {
-        paintMask(0, 0, REST_RADIUS, true);
+        paintMask(0, 0, restRadius, true);
         lastTs = 0;
         return;
       }
@@ -197,7 +210,7 @@ export function SpotlightTextReveal({
 
       let targetX = w * REST_NORM_X;
       let targetY = h * REST_NORM_Y;
-      let targetR = REST_RADIUS;
+      let targetR = restRadius;
       let keepRunning = false;
 
       const sweepStart = sweepStartRef.current;
@@ -206,33 +219,26 @@ export function SpotlightTextReveal({
         if (u >= 1) {
           sweepStartRef.current = null;
         } else {
-          // Smooth S-curve diagonal beam across both lines
           const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
           targetX = -w * 0.12 + w * 1.24 * eased;
           targetY = h * (0.26 + 0.48 * eased);
-          targetR = SWEEP_RADIUS * (0.85 + 0.15 * Math.sin(u * Math.PI));
+          targetR = (hoverRadius + 6) * (0.85 + 0.15 * Math.sin(u * Math.PI));
           keepRunning = true;
         }
       } else if (pointerPosRef.current !== null) {
         targetX = pointerPosRef.current.x;
         targetY = pointerPosRef.current.y;
-        targetR = HOVER_RADIUS;
-      } else if (runAutoDemoRef.current) {
-        if (autoStartRef.current === 0) autoStartRef.current = now;
-        const elapsed = Math.max(0, now - autoStartRef.current);
-        const theta = (elapsed / AUTO_CYCLE_MS) * Math.PI * 2;
-        targetX = w * (0.5 + 0.38 * Math.sin(theta));
-        targetY = h * (0.5 + 0.26 * Math.sin(theta * 2) * 0.85);
-        targetR = 98 + 8 * Math.cos(theta);
-        keepRunning = true;
+        targetR = hoverRadius;
+      } else if (normSpotRef.current !== null) {
+        targetX = w * normSpotRef.current.nx;
+        targetY = h * normSpotRef.current.ny;
+        targetR = normSpotRef.current.radius ?? hoverRadius;
       }
 
       sp.vx += ((targetX - sp.x) * POS_STIFFNESS - sp.vx * POS_DAMP) * dt;
       sp.x += sp.vx * dt;
-
       sp.vy += ((targetY - sp.y) * POS_STIFFNESS - sp.vy * POS_DAMP) * dt;
       sp.y += sp.vy * dt;
-
       sp.vr += ((targetR - sp.r) * RAD_STIFFNESS - sp.vr * RAD_DAMP) * dt;
       sp.r += sp.vr * dt;
 
@@ -254,12 +260,8 @@ export function SpotlightTextReveal({
       }
 
       paintMask(sp.x, sp.y, sp.r, false);
-
-      if (keepRunning) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (keepRunning) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -275,29 +277,19 @@ export function SpotlightTextReveal({
           rafId = 0;
         }
         lastTs = 0;
-        if (hiddenAtRef.current === null) {
-          hiddenAtRef.current = performance.now();
-        }
+        if (hiddenAtRef.current === null) hiddenAtRef.current = performance.now();
       } else {
         const now = performance.now();
         if (hiddenAtRef.current !== null) {
           const hiddenDuration = Math.max(0, now - hiddenAtRef.current);
-          if (autoStartRef.current > 0) {
-            autoStartRef.current += hiddenDuration;
-          }
-          if (sweepStartRef.current !== null) {
-            sweepStartRef.current += hiddenDuration;
-          }
+          if (sweepStartRef.current !== null) sweepStartRef.current += hiddenDuration;
           hiddenAtRef.current = null;
         }
-        if (!reducedRef.current) {
-          wakeRef.current();
-        }
+        if (!reducedRef.current) wakeRef.current();
       }
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
-
     if (document.hidden) {
       if (hiddenAtRef.current === null) hiddenAtRef.current = performance.now();
     } else {
@@ -305,122 +297,97 @@ export function SpotlightTextReveal({
     }
 
     ensureInit();
-    if (reducedMotion) {
-      paintMask(0, 0, REST_RADIUS, true);
-    } else {
-      wakeRef.current();
-    }
+    if (reducedMotion) paintMask(0, 0, restRadius, true);
+    else wakeRef.current();
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion, paintMask]);
+  }, [reducedMotion, restRadius, hoverRadius, paintMask]);
 
-  // Gallery hand-off: mirror runAutoDemo into ref and enter/leave auto-demo without tearing down the simulation
-  useEffect(() => {
-    runAutoDemoRef.current = runAutoDemo;
-    if (reducedMotion) return;
-    if (runAutoDemo) {
-      const now = performance.now();
-      autoStartRef.current = now;
-      if (document.hidden) {
-        hiddenAtRef.current = now;
-      } else {
-        hiddenAtRef.current = null;
+  useImperativeHandle(
+    ref,
+    () => ({
+      setNormalizedSpotlight(pos) {
+        normSpotRef.current = pos;
+        if (!reducedRef.current) wakeRef.current();
+      },
+      setPointerCoordinate(clientX, clientY) {
+        const lockup = lockupRef.current;
+        if (!lockup) return;
+        const rect = lockup.getBoundingClientRect();
+        pointerPosRef.current = { x: clientX - rect.left, y: clientY - rect.top };
+        normSpotRef.current = null;
+        sweepStartRef.current = null;
         wakeRef.current();
-      }
-    } else if (!userTookControl) {
-      pointerPosRef.current = null;
-      sweepStartRef.current = null;
-      wakeRef.current();
-    }
-  }, [runAutoDemo, userTookControl, reducedMotion]);
-
-  // Reset active pointer/sweep targets when interactivity turns off so the beam springs smoothly back to rest
-  useEffect(() => {
-    if (prevInteractiveRef.current && !interactive) {
-      pointerPosRef.current = null;
-      sweepStartRef.current = null;
-      if (!reducedRef.current) {
+      },
+      sweep() {
+        if (reducedRef.current) return;
+        pointerPosRef.current = null;
+        sweepStartRef.current = performance.now();
         wakeRef.current();
-      }
-    }
-    prevInteractiveRef.current = interactive;
-  }, [interactive]);
-
-  const updatePointerFromEvent = (clientX: number, clientY: number) => {
-    const lockup = lockupRef.current;
-    if (!lockup) return;
-    const rect = lockup.getBoundingClientRect();
-    pointerPosRef.current = {
-      x: clientX - rect.left,
-      y: clientY - rect.top,
-    };
-    sweepStartRef.current = null;
-    wakeRef.current();
-  };
+      },
+    }),
+    []
+  );
 
   return (
-    <div
-      data-testid="spotlight-stage"
+    <button
+      ref={lockupRef}
+      type="button"
+      disabled={disabled}
+      aria-label={`${lines.join(" ")} — interactive spotlight text reveal`}
       onPointerMove={(e) => {
-        if (!interactive || e.pointerType === "touch") return;
-        stopAutoDemo();
-        updatePointerFromEvent(e.clientX, e.clientY);
+        if (disabled || e.pointerType === "touch") return;
+        const lockup = lockupRef.current;
+        if (!lockup) return;
+        const rect = lockup.getBoundingClientRect();
+        pointerPosRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        normSpotRef.current = null;
+        sweepStartRef.current = null;
+        wakeRef.current();
       }}
       onPointerLeave={(e) => {
         if (e.pointerType === "touch") return;
         pointerPosRef.current = null;
         wakeRef.current();
       }}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none"
+      onClick={(e) => {
+        if (disabled || reducedRef.current) return;
+        e.stopPropagation();
+        pointerPosRef.current = null;
+        sweepStartRef.current = performance.now();
+        wakeRef.current();
+      }}
+      className={`relative inline-flex flex-col items-start rounded-[12px] px-3 py-2 text-left text-[42px] leading-[1.06] font-semibold tracking-[-0.035em] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+        disabled ? "pointer-events-none" : "cursor-pointer"
+      } ${className}`}
+      style={{
+        ...(fontFamily ? { fontFamily } : {}),
+        ...style,
+      }}
     >
-      <button
-        ref={lockupRef}
-        type="button"
-        data-testid="spotlight-text-reveal"
-        disabled={!interactive}
-        aria-label={`${LINES.join(" ")} — interactive spotlight text reveal`}
-        onClick={(e) => {
-          if (!interactive || reducedRef.current) return;
-          e.stopPropagation();
-          stopAutoDemo();
-          pointerPosRef.current = null;
-          sweepStartRef.current = performance.now();
-          wakeRef.current();
-        }}
-        className={`relative inline-flex flex-col items-start rounded-[12px] px-3 py-2 text-left text-[clamp(30px,9.8cqi,42px)] leading-[1.06] font-semibold tracking-[-0.035em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
-          interactive ? "cursor-pointer" : "pointer-events-none"
-        }`}
+      <span className="flex flex-col text-[#4A4A4A]">
+        {lines.map((line, i) => (
+          <span key={`${i}-${line}`}>{line}</span>
+        ))}
+      </span>
+
+      <span
+        ref={overlayRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex flex-col px-3 py-2 text-[#FAFAFA]"
         style={{
-          fontFamily: '"Google Sans Flex Variable", var(--font-sans)',
+          maskRepeat: "no-repeat",
+          WebkitMaskRepeat: "no-repeat",
         }}
       >
-        {/* Base legible sculptural layer (always readable without pointer) */}
-        <span className="flex flex-col text-[#4A4A4A]">
-          {LINES.map((line) => (
-            <span key={line}>{line}</span>
-          ))}
-        </span>
-
-        {/* Luminous masked spotlight overlay (non-essential visual enhancement) */}
-        <span
-          ref={overlayRef}
-          aria-hidden="true"
-          data-testid="spotlight-overlay"
-          className="pointer-events-none absolute inset-0 flex flex-col px-3 py-2 text-[#FAFAFA]"
-          style={{
-            maskRepeat: "no-repeat",
-            WebkitMaskRepeat: "no-repeat",
-          }}
-        >
-          {LINES.map((line) => (
-            <span key={line}>{line}</span>
-          ))}
-        </span>
-      </button>
-    </div>
+        {lines.map((line, i) => (
+          <span key={`${i}-${line}`}>{line}</span>
+        ))}
+      </span>
+    </button>
   );
 }

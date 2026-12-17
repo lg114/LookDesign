@@ -1,49 +1,39 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { capturePointer, clamp, releasePointer, springDamp, stepDt } from "@/lib/motion";
 
-const MONTH_LABEL = "Feb 2026";
-const MONTH_SHORT = "Feb";
+export interface DragScrubDateRangeProps {
+  monthLabel?: string;
+  monthShort?: string;
+  /** Number of days in the displayed month (default 28 for Feb 2026 4×7 grid). */
+  daysCount?: number;
+  startDay?: number;
+  endDay?: number;
+  defaultStart?: number;
+  defaultEnd?: number;
+  onRangeChange?: (start: number, end: number) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"] as const;
-const DAYS_COUNT = 28; // Feb 2026: Sun Feb 1 -> Sat Feb 28 (exact 4×7 matrix)
 const COLS = 7;
-const ROWS = 4;
-
 const CAL_W = 248;
 const CAL_H = 192;
 const CELL_W = 32;
 const CELL_H = 28;
 const ROW_GAP = 3;
-const ROW_STEP = CELL_H + ROW_GAP; // 31
+const ROW_STEP = CELL_H + ROW_GAP;
 const CAP_SIZE = 28;
-const CAP_OFFSET_X = (CELL_W - CAP_SIZE) / 2; // 2
-
-const INITIAL_START = 9;
-const INITIAL_END = 14;
+const CAP_OFFSET_X = (CELL_W - CAP_SIZE) / 2;
 
 const CAP_K = 440;
-const CAP_DAMP = springDamp(CAP_K, 0.8);
+const CAP_DAMP = 2 * Math.sqrt(CAP_K) * 0.8;
 const SCALE_K = 480;
-const SCALE_DAMP = springDamp(SCALE_K, 0.72);
+const SCALE_DAMP = 2 * Math.sqrt(SCALE_K) * 0.72;
 
-function dayToCoords(day: number) {
-  const idx = clamp(day - 1, 0, DAYS_COUNT - 1);
-  const col = idx % COLS;
-  const row = Math.floor(idx / COLS);
-  return {
-    x: col * CELL_W + CAP_OFFSET_X,
-    y: row * ROW_STEP,
-  };
-}
-
-function formatRangeSummary(start: number, end: number): string {
-  const count = end - start + 1;
-  if (start === end) return `${MONTH_SHORT} ${start} · 1d`;
-  return `${MONTH_SHORT} ${start} – ${end} · ${count}d`;
-}
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
 interface CapSpring {
   x: number;
@@ -57,26 +47,49 @@ interface CapSpring {
   ts: number;
 }
 
-function makeCap(day: number): CapSpring {
-  const { x, y } = dayToCoords(day);
+function dayToCoords(day: number, daysCount: number) {
+  const idx = clamp(day - 1, 0, daysCount - 1);
+  return {
+    x: (idx % COLS) * CELL_W + CAP_OFFSET_X,
+    y: Math.floor(idx / COLS) * ROW_STEP,
+  };
+}
+
+function makeCap(day: number, daysCount: number): CapSpring {
+  const { x, y } = dayToCoords(day, daysCount);
   return { x, vx: 0, tx: x, y, vy: 0, ty: y, scale: 1, vs: 0, ts: 1 };
 }
 
 export function DragScrubDateRange({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
+  monthLabel = "Feb 2026",
+  monthShort = "Feb",
+  daysCount = 28,
+  startDay,
+  endDay,
+  defaultStart = 9,
+  defaultEnd = 14,
+  onRangeChange,
+  disabled = false,
+  className = "",
+}: DragScrubDateRangeProps) {
+  const safeDays = clamp(daysCount, 28, 31);
+  const rows = Math.ceil(safeDays / COLS);
+  const initStart = clamp(Math.min(startDay ?? defaultStart, endDay ?? defaultEnd), 1, safeDays);
+  const initEnd = clamp(Math.max(startDay ?? defaultStart, endDay ?? defaultEnd), 1, safeDays);
 
-  const [rangeStart, setRangeStart] = useState(INITIAL_START);
-  const [rangeEnd, setRangeEnd] = useState(INITIAL_END);
+  const [internalRange, setInternalRange] = useState({ start: initStart, end: initEnd });
+  const rangeStart = startDay !== undefined && endDay !== undefined
+    ? clamp(Math.min(startDay, endDay), 1, safeDays)
+    : internalRange.start;
+  const rangeEnd = startDay !== undefined && endDay !== undefined
+    ? clamp(Math.max(startDay, endDay), 1, safeDays)
+    : internalRange.end;
+
   const [pickingAnchor, setPickingAnchor] = useState<number | null>(null);
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
-  const [focusedDay, setFocusedDay] = useState(INITIAL_START);
+  const [focusedDay, setFocusedDay] = useState(initStart);
   const [stageScale, setStageScale] = useState(1);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -85,35 +98,37 @@ export function DragScrubDateRange({
   const endCapRef = useRef<HTMLSpanElement | null>(null);
   const dayBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const rangeRef = useRef({ start: INITIAL_START, end: INITIAL_END });
-  const reducedRef = useRef(reducedMotion);
+  const rangeRef = useRef({ start: rangeStart, end: rangeEnd });
+  const onRangeChangeRef = useRef(onRangeChange);
+  const reducedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
   const suppressClickRef = useRef(false);
 
-  const dragRef = useRef<{
-    tracking: boolean;
-    dragging: boolean;
-    pointerId: number;
-    anchorDay: number;
-    originDay: number;
-    startX: number;
-    startY: number;
-    activeCap: "start" | "end";
-  }>({
+  const dragRef = useRef({
     tracking: false,
     dragging: false,
     pointerId: -1,
-    anchorDay: INITIAL_START,
-    originDay: INITIAL_START,
+    anchorDay: initStart,
     startX: 0,
     startY: 0,
-    activeCap: "end",
+    activeCap: "end" as "start" | "end",
   });
 
-  const startCap = useRef<CapSpring>(makeCap(INITIAL_START));
-  const endCap = useRef<CapSpring>(makeCap(INITIAL_END));
+  const startCap = useRef<CapSpring>(makeCap(rangeStart, safeDays));
+  const endCap = useRef<CapSpring>(makeCap(rangeEnd, safeDays));
 
-  // Proportional scaling fallback for ultra-narrow or short containers; stays crisp 1:1 normally
+  useEffect(() => {
+    onRangeChangeRef.current = onRangeChange;
+  }, [onRangeChange]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -129,6 +144,9 @@ export function DragScrubDateRange({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  const formatSummary = (start: number, end: number) =>
+    start === end ? `${monthShort} ${start} · 1d` : `${monthShort} ${start} – ${end} · ${end - start + 1}d`;
 
   const paintCaps = useCallback(() => {
     const s = startCap.current;
@@ -156,47 +174,44 @@ export function DragScrubDateRange({
     paintCaps();
   }, [paintCaps]);
 
-  // Initialize floating endpoint caps imperatively before first paint
   useLayoutEffect(() => {
     paintCaps();
   }, [paintCaps]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle springs immediately when enabled
   useEffect(() => {
     reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      snapCaps();
-    }
+    if (reducedMotion) snapCaps();
   }, [reducedMotion, snapCaps]);
 
-  // Reset active drag, hover preview, and manual announcements whenever interactivity turns off
   useEffect(() => {
-    if (!interactive) {
-      const d = dragRef.current;
-      if (d.tracking || d.dragging) {
-        if (d.dragging && gridRef.current) {
-          releasePointer(gridRef.current, d.pointerId);
-        }
-        d.tracking = false;
-        d.dragging = false;
-        d.pointerId = -1;
+    if (!disabled) return;
+    const d = dragRef.current;
+    if (d.tracking || d.dragging) {
+      if (d.dragging && gridRef.current) {
+        try {
+          if (gridRef.current.hasPointerCapture(d.pointerId)) {
+            gridRef.current.releasePointerCapture(d.pointerId);
+          }
+        } catch {}
       }
-      suppressClickRef.current = false;
-      setHoveredDay(null);
-      setPickingAnchor(null);
-      setLiveMessage("");
-      startCap.current.ts = 1;
-      endCap.current.ts = 1;
-      if (reducedRef.current) snapCaps();
-      else wakeRef.current();
+      d.tracking = false;
+      d.dragging = false;
+      d.pointerId = -1;
     }
-  }, [interactive, snapCaps]);
+    suppressClickRef.current = false;
+    setHoveredDay(null);
+    setPickingAnchor(null);
+    setLiveMessage("");
+    startCap.current.ts = 1;
+    endCap.current.ts = 1;
+    if (reducedRef.current) snapCaps();
+    else wakeRef.current();
+  }, [disabled, snapCaps]);
 
-  // Sync cap spring targets whenever range endpoints change
   useEffect(() => {
     rangeRef.current = { start: rangeStart, end: rangeEnd };
-    const sc = dayToCoords(rangeStart);
-    const ec = dayToCoords(rangeEnd);
+    const sc = dayToCoords(rangeStart, safeDays);
+    const ec = dayToCoords(rangeEnd, safeDays);
     startCap.current.tx = sc.x;
     startCap.current.ty = sc.y;
     endCap.current.tx = ec.x;
@@ -207,9 +222,8 @@ export function DragScrubDateRange({
       return;
     }
     wakeRef.current();
-  }, [rangeStart, rangeEnd, reducedMotion, snapCaps]);
+  }, [rangeStart, rangeEnd, safeDays, reducedMotion, snapCaps]);
 
-  // Demand-driven 2nd-order rAF loop for smooth endpoint cap gliding & tactile press bounce
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -273,66 +287,44 @@ export function DragScrubDateRange({
     };
   }, [paintCaps, snapCaps]);
 
-  // Autonomous gallery choreography: showcase edge stretch across week wrap + fresh range scrub
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
-        setPickingAnchor(null);
-        setRangeStart(INITIAL_START);
-        setRangeEnd(INITIAL_END);
+  const setRange = useCallback(
+    (s: number, e: number) => {
+      const nextStart = clamp(Math.min(s, e), 1, safeDays);
+      const nextEnd = clamp(Math.max(s, e), 1, safeDays);
+      if (startDay === undefined || endDay === undefined) {
+        setInternalRange({ start: nextStart, end: nextEnd });
       }
-      return;
-    }
+      onRangeChangeRef.current?.(nextStart, nextEnd);
+    },
+    [endDay, safeDays, startDay]
+  );
 
-    const keyframes: readonly [number, number][] = [
-      [9, 17], // stretch end across Saturday -> Sunday wrap
-      [11, 17], // pull start inward
-      [4, 11], // jump to earlier week scrub
-      [9, 14], // return to resting span
-    ];
-    let step = 0;
-    let timerId: number | null = null;
+  const pointToDay = useCallback(
+    (clientX: number, clientY: number): number | null => {
+      const grid = gridRef.current;
+      if (!grid) return null;
+      const rect = grid.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const normX = clamp((clientX - rect.left) / rect.width, 0, 0.9999);
+      const normY = clamp((clientY - rect.top) / rect.height, 0, 0.9999);
+      const col = Math.floor(normX * COLS);
+      const row = Math.floor(normY * rows);
+      return clamp(row * COLS + col + 1, 1, safeDays);
+    },
+    [rows, safeDays]
+  );
 
-    const schedule = (delayMs: number) => {
-      timerId = window.setTimeout(() => {
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-        const [s, e] = keyframes[step % keyframes.length];
-        setRangeStart(s);
-        setRangeEnd(e);
-        step += 1;
-        schedule(1650);
-      }, delayMs);
-    };
-
-    schedule(680);
-    return () => {
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, [runAutoDemo, userTookControl]);
-
-  const pointToDay = useCallback((clientX: number, clientY: number): number | null => {
-    const grid = gridRef.current;
-    if (!grid) return null;
-    const rect = grid.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    const normX = clamp((clientX - rect.left) / rect.width, 0, 0.9999);
-    const normY = clamp((clientY - rect.top) / rect.height, 0, 0.9999);
-    const col = Math.floor(normX * COLS);
-    const row = Math.floor(normY * ROWS);
-    return clamp(row * COLS + col + 1, 1, DAYS_COUNT);
-  }, []);
-
-  const announceRange = useCallback((start: number, end: number) => {
-    const days = end - start + 1;
-    setLiveMessage(
-      start === end
-        ? `Selected ${MONTH_SHORT} ${start}, 1 day`
-        : `Selected ${MONTH_SHORT} ${start} to ${MONTH_SHORT} ${end}, ${days} days`
-    );
-  }, []);
+  const announceRange = useCallback(
+    (start: number, end: number) => {
+      const days = end - start + 1;
+      setLiveMessage(
+        start === end
+          ? `Selected ${monthShort} ${start}, 1 day`
+          : `Selected ${monthShort} ${start} to ${monthShort} ${end}, ${days} days`
+      );
+    },
+    [monthShort]
+  );
 
   const finishPointerDrag = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
     const d = dragRef.current;
@@ -342,7 +334,11 @@ export function DragScrubDateRange({
     d.tracking = false;
     d.dragging = false;
     d.pointerId = -1;
-    releasePointer(e.currentTarget, e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
 
     startCap.current.ts = 1;
     endCap.current.ts = 1;
@@ -363,20 +359,15 @@ export function DragScrubDateRange({
     }
   };
 
-  // Compute live preview range when user clicked a first day and is hovering to pick the second
   const previewStart =
-    pickingAnchor !== null && hoveredDay !== null
-      ? Math.min(pickingAnchor, hoveredDay)
-      : rangeStart;
+    pickingAnchor !== null && hoveredDay !== null ? Math.min(pickingAnchor, hoveredDay) : rangeStart;
   const previewEnd =
-    pickingAnchor !== null && hoveredDay !== null
-      ? Math.max(pickingAnchor, hoveredDay)
-      : rangeEnd;
+    pickingAnchor !== null && hoveredDay !== null ? Math.max(pickingAnchor, hoveredDay) : rangeEnd;
 
   return (
     <div
       ref={containerRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none"
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none ${className}`}
     >
       <div
         className="relative shrink-0"
@@ -392,27 +383,22 @@ export function DragScrubDateRange({
           className="flex h-[192px] w-[248px] flex-col rounded-[16px] bg-[#1C1C1C] px-[12px] py-[10px]"
           style={
             stageScale < 1
-              ? {
-                  transform: `scale(${stageScale.toFixed(4)})`,
-                  transformOrigin: "top left",
-                }
+              ? { transform: `scale(${stageScale.toFixed(4)})`, transformOrigin: "top left" }
               : undefined
           }
         >
-          {/* Top bar: Month + live range badge */}
           <div className="mb-[6px] flex h-[26px] items-center justify-between gap-2 px-0.5">
             <span className="text-[12px] leading-none font-semibold tracking-[-0.015em] text-[#F2F2F2]">
-              {MONTH_LABEL}
+              {monthLabel}
             </span>
             <span
               data-testid="date-range-summary"
               className="inline-flex h-[22px] items-center rounded-[7px] bg-[#262626] px-2 text-[10.5px] leading-none font-medium text-[#D8D8D8] tabular-nums"
             >
-              {formatRangeSummary(previewStart, previewEnd)}
+              {formatSummary(previewStart, previewEnd)}
             </span>
           </div>
 
-          {/* Weekday header */}
           <div
             aria-hidden="true"
             className="mb-[3px] grid h-[16px] grid-cols-7 text-center text-[10px] leading-[16px] font-medium text-[#858585]"
@@ -422,22 +408,19 @@ export function DragScrubDateRange({
             ))}
           </div>
 
-          {/* Interactive 4×7 date grid supporting both click-click and drag-scrub / edge-stretch */}
           <div
             ref={gridRef}
             role="grid"
-            aria-label={`${MONTH_LABEL} date range`}
+            aria-label={`${monthLabel} date range`}
             onPointerLeave={(e) => {
               if (e.pointerType !== "touch") setHoveredDay(null);
             }}
             onPointerDown={(e) => {
-              if (!interactive || (e.pointerType === "mouse" && e.button !== 0)) return;
+              if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
               const hitDay = pointToDay(e.clientX, e.clientY);
               if (hitDay === null) return;
               e.stopPropagation();
-              stopAutoDemo();
 
-              // Grabbing either existing white endpoint stretches/shrinks from the opposite anchor
               let anchor = hitDay;
               let activeCap: "start" | "end" = "end";
               if (pickingAnchor === null) {
@@ -455,7 +438,6 @@ export function DragScrubDateRange({
                 dragging: false,
                 pointerId: e.pointerId,
                 anchorDay: anchor,
-                originDay: hitDay,
                 startX: e.clientX,
                 startY: e.clientY,
                 activeCap,
@@ -478,7 +460,9 @@ export function DragScrubDateRange({
               if (!d.dragging && Math.hypot(dx, dy) > 4) {
                 d.dragging = true;
                 setPickingAnchor(null);
-                capturePointer(e.currentTarget, e.pointerId);
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {}
               }
               if (!d.dragging) return;
 
@@ -492,8 +476,7 @@ export function DragScrubDateRange({
               endCap.current.ts = d.activeCap === "end" ? 0.92 : 1;
 
               if (nextStart !== rangeRef.current.start || nextEnd !== rangeRef.current.end) {
-                setRangeStart(nextStart);
-                setRangeEnd(nextEnd);
+                setRange(nextStart, nextEnd);
                 setFocusedDay(hitDay);
               }
             }}
@@ -502,7 +485,6 @@ export function DragScrubDateRange({
             className="relative grid grid-cols-7 gap-y-[3px]"
             style={{ touchAction: "none" }}
           >
-            {/* Floating spring endpoint caps (rendered cleanly beneath day numerals) */}
             <span
               ref={startCapRef}
               aria-hidden="true"
@@ -514,7 +496,7 @@ export function DragScrubDateRange({
               className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#FAFAFA] will-change-transform"
             />
 
-            {Array.from({ length: DAYS_COUNT }, (_, idx) => {
+            {Array.from({ length: safeDays }, (_, idx) => {
               const day = idx + 1;
               const col = idx % COLS;
               const isStart = day === rangeStart;
@@ -528,17 +510,14 @@ export function DragScrubDateRange({
                 day >= previewStart &&
                 day <= previewEnd &&
                 !isEndpoint;
-              const isHovered = interactive && hoveredDay === day && !isEndpoint;
+              const isHovered = !disabled && hoveredDay === day && !isEndpoint;
 
-              // Seamless range connector strip geometry with crisp row-wrap rounding
               const showStrip = !isSingle && (isInRange || isStart || isEnd);
               let stripClass = "";
               if (showStrip) {
-                if (isStart && col < COLS - 1) {
-                  stripClass = "left-1/2 right-0";
-                } else if (isEnd && col > 0) {
-                  stripClass = "left-0 right-1/2";
-                } else if (isInRange) {
+                if (isStart && col < COLS - 1) stripClass = "left-1/2 right-0";
+                else if (isEnd && col > 0) stripClass = "left-0 right-1/2";
+                else if (isInRange) {
                   const roundLeft = col === 0 ? "rounded-l-[9px] left-[2px]" : "left-0";
                   const roundRight = col === COLS - 1 ? "rounded-r-[9px] right-[2px]" : "right-0";
                   stripClass = `${roundLeft} ${roundRight}`;
@@ -553,62 +532,57 @@ export function DragScrubDateRange({
                   }}
                   type="button"
                   data-testid={`cal-day-${day}`}
-                  aria-label={`${MONTH_SHORT} ${day}, 2026`}
+                  aria-label={`${monthShort} ${day}`}
                   aria-pressed={isEndpoint || isInRange}
-                  disabled={!interactive}
-                  tabIndex={interactive && focusedDay === day ? 0 : -1}
+                  disabled={disabled}
+                  tabIndex={!disabled && focusedDay === day ? 0 : -1}
                   onPointerEnter={(e) => {
-                    if (interactive && e.pointerType !== "touch") setHoveredDay(day);
+                    if (!disabled && e.pointerType !== "touch") setHoveredDay(day);
                   }}
                   onClick={(e) => {
-                    if (!interactive) return;
+                    if (disabled) return;
                     e.stopPropagation();
                     if (suppressClickRef.current) return;
-                    stopAutoDemo();
                     setFocusedDay(day);
 
                     if (pickingAnchor === null) {
                       setPickingAnchor(day);
-                      setRangeStart(day);
-                      setRangeEnd(day);
+                      setRange(day, day);
                       announceRange(day, day);
                     } else {
                       const nextStart = Math.min(pickingAnchor, day);
                       const nextEnd = Math.max(pickingAnchor, day);
                       setPickingAnchor(null);
-                      setRangeStart(nextStart);
-                      setRangeEnd(nextEnd);
+                      setRange(nextStart, nextEnd);
                       announceRange(nextStart, nextEnd);
                     }
                   }}
                   onKeyDown={(e) => {
-                    if (!interactive) return;
+                    if (disabled) return;
                     let delta = 0;
                     if (e.key === "ArrowRight") delta = 1;
                     else if (e.key === "ArrowLeft") delta = -1;
                     else if (e.key === "ArrowDown") delta = COLS;
                     else if (e.key === "ArrowUp") delta = -COLS;
                     else if (e.key === "Home") delta = 1 - day;
-                    else if (e.key === "End") delta = DAYS_COUNT - day;
+                    else if (e.key === "End") delta = safeDays - day;
 
                     if (delta !== 0) {
                       e.preventDefault();
-                      stopAutoDemo();
-                      const nextDay = clamp(day + delta, 1, DAYS_COUNT);
+                      const nextDay = clamp(day + delta, 1, safeDays);
                       setFocusedDay(nextDay);
                       if (e.shiftKey) {
                         const anchor = pickingAnchor ?? rangeStart;
                         const s = Math.min(anchor, nextDay);
                         const end = Math.max(anchor, nextDay);
-                        setRangeStart(s);
-                        setRangeEnd(end);
+                        setRange(s, end);
                         announceRange(s, end);
                       }
                       dayBtnRefs.current[nextDay - 1]?.focus();
                     }
                   }}
                   className={`relative flex h-[28px] w-[32px] items-center justify-center text-[11.5px] leading-none tabular-nums focus-visible:z-30 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-white/55 ${
-                    interactive
+                    !disabled
                       ? isEndpoint
                         ? "cursor-grab active:cursor-grabbing"
                         : "cursor-pointer"
@@ -616,22 +590,13 @@ export function DragScrubDateRange({
                   }`}
                 >
                   {stripClass ? (
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute inset-y-0 z-0 bg-[#2C2C2C] ${stripClass}`}
-                    />
+                    <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 z-0 bg-[#2C2C2C] ${stripClass}`} />
                   ) : null}
 
                   {isPreviewOnly && !stripClass ? (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#252525]"
-                    />
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#252525]" />
                   ) : isHovered && !stripClass ? (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#262626]"
-                    />
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#262626]" />
                   ) : null}
 
                   <span

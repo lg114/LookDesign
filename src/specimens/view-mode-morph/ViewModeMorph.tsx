@@ -1,34 +1,41 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  Compass,
-  Layers,
-  LayoutGrid,
-  List,
-  PanelLeft,
-  SlidersHorizontal,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, springDamp, stepDt } from "@/lib/motion";
+import { Compass, Layers, LayoutGrid, List, PanelLeft, SlidersHorizontal, Sparkles } from "lucide-react";
 
-type ViewMode = "list" | "grid" | "focus";
+export type ViewMorphMode = "list" | "grid" | "focus";
 
-interface CollectionItem {
+export interface ViewMorphItem {
   id: string;
   title: string;
   subtitle: string;
-  specLabel: string;
-  specValue: string;
-  specSubLabel: string;
-  specSubValue: string;
-  Icon: LucideIcon;
+  specLabel?: string;
+  specValue?: string;
+  specSubLabel?: string;
+  specSubValue?: string;
+  icon?: React.ReactNode;
 }
 
-const ITEMS: readonly CollectionItem[] = [
+export interface ViewModeMorphProps {
+  /** Four items to morph across List, Grid, and Focus formations. */
+  items?: readonly ViewMorphItem[];
+  /** Controlled active view mode; omit to manage internally. */
+  mode?: ViewMorphMode;
+  /** Initial view mode in uncontrolled mode. */
+  defaultMode?: ViewMorphMode;
+  /** Fired when the user changes view mode. */
+  onModeChange?: (mode: ViewMorphMode) => void;
+  /** Controlled focused item index; omit to manage internally. */
+  focusedIndex?: number;
+  /** Initial focused item index. */
+  defaultFocusedIndex?: number;
+  /** Fired when focused item changes. */
+  onFocusChange?: (index: number) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+const DEFAULT_ITEMS: readonly ViewMorphItem[] = [
   {
     id: "tokens",
     title: "Tokens",
@@ -37,7 +44,7 @@ const ITEMS: readonly CollectionItem[] = [
     specValue: "Neutral",
     specSubLabel: "Scale",
     specSubValue: "4 steps",
-    Icon: Layers,
+    icon: <Layers className="h-[12px] w-[12px]" strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     id: "motion",
@@ -47,7 +54,7 @@ const ITEMS: readonly CollectionItem[] = [
     specValue: "2nd-order",
     specSubLabel: "Damping",
     specSubValue: "0.80",
-    Icon: Sparkles,
+    icon: <Sparkles className="h-[12px] w-[12px]" strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     id: "layout",
@@ -57,7 +64,7 @@ const ITEMS: readonly CollectionItem[] = [
     specValue: "Shared",
     specSubLabel: "Reflow",
     specSubValue: "0 ms",
-    Icon: Compass,
+    icon: <Compass className="h-[12px] w-[12px]" strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     id: "surface",
@@ -67,32 +74,32 @@ const ITEMS: readonly CollectionItem[] = [
     specValue: "Borderless",
     specSubLabel: "Layer",
     specSubValue: "GPU",
-    Icon: SlidersHorizontal,
+    icon: <SlidersHorizontal className="h-[12px] w-[12px]" strokeWidth={1.85} aria-hidden="true" />,
   },
-] as const;
+];
 
-const MODES: readonly { id: ViewMode; label: string; Icon: LucideIcon }[] = [
-  { id: "list", label: "List", Icon: List },
-  { id: "grid", label: "Grid", Icon: LayoutGrid },
-  { id: "focus", label: "Focus", Icon: PanelLeft },
-] as const;
+const MODES: readonly { id: ViewMorphMode; label: string; icon: React.ReactNode }[] = [
+  { id: "list", label: "List", icon: <List className="h-[12px] w-[12px]" strokeWidth={1.9} aria-hidden="true" /> },
+  { id: "grid", label: "Grid", icon: <LayoutGrid className="h-[12px] w-[12px]" strokeWidth={1.9} aria-hidden="true" /> },
+  { id: "focus", label: "Focus", icon: <PanelLeft className="h-[12px] w-[12px]" strokeWidth={1.9} aria-hidden="true" /> },
+];
 
 const STAGE_W = 260;
 const STAGE_H = 162;
-const HEADER_H = 28;
-const HEADER_GAP = 8;
-const TOTAL_H = HEADER_H + HEADER_GAP + STAGE_H;
+const TOTAL_H = 28 + 8 + STAGE_H;
 
-// Per-slot stiffness cascade gives cards an organic peel-and-settle cadence
 const CARD_STIFFNESS = [370, 342, 318, 296] as const;
 const CARD_ZETA = 0.81;
-const CARD_DAMP = CARD_STIFFNESS.map((k) => springDamp(k, CARD_ZETA));
+const CARD_DAMP = CARD_STIFFNESS.map((k) => 2 * Math.sqrt(k) * CARD_ZETA);
 const FALLBACK_OUTER_K = 320;
-const FALLBACK_OUTER_DAMP = springDamp(FALLBACK_OUTER_K, CARD_ZETA);
+const FALLBACK_OUTER_DAMP = 2 * Math.sqrt(FALLBACK_OUTER_K) * CARD_ZETA;
 const INNER_K = 400;
-const INNER_DAMP = springDamp(INNER_K, 0.84);
+const INNER_DAMP = 2 * Math.sqrt(INNER_K) * 0.84;
 const PILL_K = 430;
-const PILL_DAMP = springDamp(PILL_K, 0.82);
+const PILL_DAMP = 2 * Math.sqrt(PILL_K) * 0.82;
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
 interface CardPose {
   x: number;
@@ -109,23 +116,21 @@ interface CardPose {
 }
 
 type PoseKey = keyof CardPose;
-
 interface SpringChannel {
   pos: number;
   vel: number;
 }
-
 type CardSpring = Record<PoseKey, SpringChannel>;
 
 const OUTER_KEYS: readonly PoseKey[] = ["x", "y", "w", "h"];
 const INNER_KEYS: readonly PoseKey[] = ["ix", "iy", "isize", "tx", "ty"];
 const POSE_KEYS: readonly PoseKey[] = [...OUTER_KEYS, "r", ...INNER_KEYS, "heroOp"];
 
-function getSlotIndex(itemIndex: number, mode: ViewMode, focusedIndex: number): number {
+function getSlotIndex(itemIndex: number, mode: ViewMorphMode, focusedIndex: number, count: number): number {
   if (mode !== "focus") return itemIndex;
   if (itemIndex === focusedIndex) return 0;
   let rank = 1;
-  for (let i = 0; i < ITEMS.length; i++) {
+  for (let i = 0; i < count; i++) {
     if (i === focusedIndex) continue;
     if (i === itemIndex) return rank;
     rank++;
@@ -133,71 +138,20 @@ function getSlotIndex(itemIndex: number, mode: ViewMode, focusedIndex: number): 
   return itemIndex;
 }
 
-function getTargetPose(mode: ViewMode, slot: number): CardPose {
+function getTargetPose(mode: ViewMorphMode, slot: number): CardPose {
   if (mode === "list") {
-    return {
-      x: 0,
-      y: slot * 42,
-      w: STAGE_W,
-      h: 36,
-      r: 11,
-      ix: 8,
-      iy: 7,
-      isize: 22,
-      tx: 39,
-      ty: 5,
-      heroOp: 0,
-    };
+    return { x: 0, y: slot * 42, w: STAGE_W, h: 36, r: 11, ix: 8, iy: 7, isize: 22, tx: 39, ty: 5, heroOp: 0 };
   }
-
   if (mode === "grid") {
     const col = slot % 2;
     const row = Math.floor(slot / 2);
-    return {
-      x: col * 134,
-      y: row * 85,
-      w: 126,
-      h: 77,
-      r: 13,
-      ix: 11,
-      iy: 10,
-      isize: 24,
-      tx: 11,
-      ty: 41,
-      heroOp: 0,
-    };
+    return { x: col * 134, y: row * 85, w: 126, h: 77, r: 13, ix: 11, iy: 10, isize: 24, tx: 11, ty: 41, heroOp: 0 };
   }
-
   if (slot === 0) {
-    return {
-      x: 0,
-      y: 0,
-      w: 132,
-      h: STAGE_H,
-      r: 14,
-      ix: 12,
-      iy: 12,
-      isize: 28,
-      tx: 12,
-      ty: 52,
-      heroOp: 1,
-    };
+    return { x: 0, y: 0, w: 132, h: STAGE_H, r: 14, ix: 12, iy: 12, isize: 28, tx: 12, ty: 52, heroOp: 1 };
   }
-
   const stackIdx = slot - 1;
-  return {
-    x: 140,
-    y: stackIdx * 56,
-    w: 120,
-    h: 50,
-    r: 11,
-    ix: 9,
-    iy: 14,
-    isize: 22,
-    tx: 38,
-    ty: 12,
-    heroOp: 0,
-  };
+  return { x: 140, y: stackIdx * 56, w: 120, h: 50, r: 11, ix: 9, iy: 14, isize: 22, tx: 38, ty: 12, heroOp: 0 };
 }
 
 function makeSpring(p: CardPose): CardSpring {
@@ -244,13 +198,7 @@ function stepChannel(
   return false;
 }
 
-function stepCardSpring(
-  s: CardSpring,
-  t: CardPose,
-  outerK: number,
-  outerDamp: number,
-  dt: number
-): boolean {
+function stepCardSpring(s: CardSpring, t: CardPose, outerK: number, outerDamp: number, dt: number): boolean {
   let settled = true;
   for (const key of OUTER_KEYS) {
     if (!stepChannel(s[key], t[key], outerK, outerDamp, dt)) settled = false;
@@ -259,30 +207,39 @@ function stepCardSpring(
   for (const key of INNER_KEYS) {
     if (!stepChannel(s[key], t[key], INNER_K, INNER_DAMP, dt)) settled = false;
   }
-  if (!stepChannel(s.heroOp, t.heroOp, INNER_K, INNER_DAMP, dt, 0.005, 0.04)) {
-    settled = false;
-  }
+  if (!stepChannel(s.heroOp, t.heroOp, INNER_K, INNER_DAMP, dt, 0.005, 0.04)) settled = false;
   return settled;
 }
 
 export function ViewModeMorph({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
+  items = DEFAULT_ITEMS,
+  mode: controlledMode,
+  defaultMode = "list",
+  onModeChange,
+  focusedIndex: controlledFocus,
+  defaultFocusedIndex = 0,
+  onFocusChange,
+  disabled = false,
+  className = "",
+}: ViewModeMorphProps) {
+  const safeItems = (items.length >= 4 ? items : DEFAULT_ITEMS).slice(0, 4);
+  const [internalMode, setInternalMode] = useState<ViewMorphMode>(defaultMode);
+  const [internalFocus, setInternalFocus] = useState(() => clamp(defaultFocusedIndex, 0, safeItems.length - 1));
+  const mode = controlledMode !== undefined ? controlledMode : internalMode;
+  const focusedIndex = clamp(
+    controlledFocus !== undefined ? controlledFocus : internalFocus,
+    0,
+    safeItems.length - 1
   );
 
-  const [mode, setMode] = useState<ViewMode>("list");
-  const [focusedIndex, setFocusedIndex] = useState(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [stageScale, setStageScale] = useState(1);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const modeRef = useRef<ViewMode>("list");
-  const focusedRef = useRef(0);
-  const reducedRef = useRef(reducedMotion);
+  const modeRef = useRef<ViewMorphMode>(mode);
+  const focusedRef = useRef(focusedIndex);
+  const reducedRef = useRef(false);
 
   const modeBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const cardBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -291,32 +248,43 @@ export function ViewModeMorph({
   const textRefs = useRef<(HTMLDivElement | null)[]>([]);
   const heroRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const pillPhys = useRef({ pos: 0, vel: 0, target: 0 });
+  const initModeIdx = Math.max(0, MODES.findIndex((m) => m.id === mode));
+  const pillPhys = useRef({ pos: initModeIdx * 26, vel: 0, target: initModeIdx * 26 });
   const cardSprings = useRef<CardSpring[]>(
-    ITEMS.map((_, idx) => makeSpring(getTargetPose("list", idx)))
+    safeItems.map((_, idx) =>
+      makeSpring(getTargetPose(mode, getSlotIndex(idx, mode, focusedIndex, safeItems.length)))
+    )
   );
   const targetsRef = useRef<CardPose[]>(
-    ITEMS.map((_, idx) => getTargetPose("list", idx))
+    safeItems.map((_, idx) =>
+      getTargetPose(mode, getSlotIndex(idx, mode, focusedIndex, safeItems.length))
+    )
   );
   const wakeRef = useRef<() => void>(() => {});
 
-  // Smooth proportional fallback for ultra-narrow or short containers; stays crisp 1:1 at normal card widths
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (disabled) setHoveredIndex(null);
+  }, [disabled]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
 
-    const updateScale = (availW: number, availH: number) => {
-      if (availW <= 0) return;
-      const widthRatio = availW / STAGE_W;
-      const heightRatio = availH > 0 ? availH / TOTAL_H : 1;
-      const next = Math.round(clamp(Math.min(1, widthRatio, heightRatio), 0.6, 1) * 1000) / 1000;
-      setStageScale((prev) => (Math.abs(prev - next) < 0.002 ? prev : next));
-    };
-
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry) return;
-      updateScale(entry.contentRect.width, entry.contentRect.height);
+      if (!entry || entry.contentRect.width <= 0) return;
+      const wRatio = entry.contentRect.width / STAGE_W;
+      const hRatio = entry.contentRect.height > 0 ? entry.contentRect.height / TOTAL_H : 1;
+      const next = Math.round(clamp(Math.min(1, wRatio, hRatio), 0.6, 1) * 1000) / 1000;
+      setStageScale((prev) => (Math.abs(prev - next) < 0.002 ? prev : next));
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -357,37 +325,27 @@ export function ViewModeMorph({
     if (pillRef.current) {
       pillRef.current.style.transform = `translate3d(${pillPhys.current.pos.toFixed(2)}px, 0, 0)`;
     }
-    for (let i = 0; i < ITEMS.length; i++) {
+    for (let i = 0; i < safeItems.length; i++) {
       paintCard(i, cardSprings.current[i]);
     }
-  }, [paintCard]);
+  }, [safeItems.length, paintCard]);
 
-  // Initialize card bounds and inner shared-element transforms before first paint so cards never flash stacked at (0, 0)
   useLayoutEffect(() => {
     paintAll();
   }, [paintAll]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap springs immediately when enabled
   useEffect(() => {
     reducedRef.current = reducedMotion;
     if (reducedMotion) {
       pillPhys.current.pos = pillPhys.current.target;
       pillPhys.current.vel = 0;
-      for (let i = 0; i < ITEMS.length; i++) {
+      for (let i = 0; i < safeItems.length; i++) {
         snapSpring(cardSprings.current[i], targetsRef.current[i]);
       }
       paintAll();
     }
-  }, [reducedMotion, paintAll]);
+  }, [reducedMotion, safeItems.length, paintAll]);
 
-  // Reset hover highlight whenever interactivity turns off
-  useEffect(() => {
-    if (!interactive) {
-      setHoveredIndex(null);
-    }
-  }, [interactive]);
-
-  // Demand-driven 2nd-order rAF spring loop for cards, shared inner elements, and mode pill
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -400,7 +358,7 @@ export function ViewModeMorph({
       if (reducedRef.current) {
         pillPhys.current.pos = pillPhys.current.target;
         pillPhys.current.vel = 0;
-        for (let i = 0; i < ITEMS.length; i++) {
+        for (let i = 0; i < safeItems.length; i++) {
           snapSpring(cardSprings.current[i], targetsRef.current[i]);
         }
         paintAll();
@@ -408,16 +366,10 @@ export function ViewModeMorph({
         return;
       }
 
-      let allSettled = stepChannel(
-        pillPhys.current,
-        pillPhys.current.target,
-        PILL_K,
-        PILL_DAMP,
-        dt
-      );
+      let allSettled = stepChannel(pillPhys.current, pillPhys.current.target, PILL_K, PILL_DAMP, dt);
 
-      for (let i = 0; i < ITEMS.length; i++) {
-        const slot = getSlotIndex(i, modeRef.current, focusedRef.current);
+      for (let i = 0; i < safeItems.length; i++) {
+        const slot = getSlotIndex(i, modeRef.current, focusedRef.current, safeItems.length);
         const outerK = CARD_STIFFNESS[slot] ?? FALLBACK_OUTER_K;
         const outerDamp = CARD_DAMP[slot] ?? FALLBACK_OUTER_DAMP;
         if (!stepCardSpring(cardSprings.current[i], targetsRef.current[i], outerK, outerDamp, dt)) {
@@ -426,12 +378,8 @@ export function ViewModeMorph({
       }
 
       paintAll();
-
-      if (!allSettled) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (!allSettled) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -445,92 +393,57 @@ export function ViewModeMorph({
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [paintAll]);
-
-  const applyLayoutState = useCallback(
-    (nextMode: ViewMode, nextFocus: number) => {
-      modeRef.current = nextMode;
-      focusedRef.current = nextFocus;
-
-      const modeIndex = MODES.findIndex((m) => m.id === nextMode);
-      pillPhys.current.target = Math.max(0, modeIndex) * 26;
-
-      for (let i = 0; i < ITEMS.length; i++) {
-        const slot = getSlotIndex(i, nextMode, nextFocus);
-        targetsRef.current[i] = getTargetPose(nextMode, slot);
-      }
-
-      if (reducedRef.current) {
-        pillPhys.current.pos = pillPhys.current.target;
-        pillPhys.current.vel = 0;
-        for (let i = 0; i < ITEMS.length; i++) {
-          snapSpring(cardSprings.current[i], targetsRef.current[i]);
-        }
-        paintAll();
-      } else {
-        wakeRef.current();
-      }
-    },
-    [paintAll]
-  );
+  }, [safeItems.length, paintAll]);
 
   useEffect(() => {
-    applyLayoutState(mode, focusedIndex);
-  }, [mode, focusedIndex, applyLayoutState]);
+    modeRef.current = mode;
+    focusedRef.current = focusedIndex;
 
-  // Autonomous choreography: List -> Grid -> Focus (hero 0) -> Focus (promote 2) -> Grid -> List
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
-        setMode("list");
-        setFocusedIndex(0);
-      }
-      return;
+    const modeIndex = MODES.findIndex((m) => m.id === mode);
+    pillPhys.current.target = Math.max(0, modeIndex) * 26;
+
+    for (let i = 0; i < safeItems.length; i++) {
+      const slot = getSlotIndex(i, mode, focusedIndex, safeItems.length);
+      targetsRef.current[i] = getTargetPose(mode, slot);
     }
 
-    const sequence: readonly { mode: ViewMode; focus: number }[] = [
-      { mode: "grid", focus: 0 },
-      { mode: "focus", focus: 0 },
-      { mode: "focus", focus: 2 },
-      { mode: "grid", focus: 2 },
-      { mode: "list", focus: 0 },
-    ];
-    let step = -1;
-    let intervalId: number | null = null;
+    if (reducedRef.current) {
+      pillPhys.current.pos = pillPhys.current.target;
+      pillPhys.current.vel = 0;
+      for (let i = 0; i < safeItems.length; i++) {
+        snapSpring(cardSprings.current[i], targetsRef.current[i]);
+      }
+      paintAll();
+    } else {
+      wakeRef.current();
+    }
+  }, [mode, focusedIndex, safeItems.length, paintAll]);
 
-    const advance = () => {
-      if (document.hidden) return;
-      step = (step + 1) % sequence.length;
-      setMode(sequence[step].mode);
-      setFocusedIndex(sequence[step].focus);
-    };
-
-    const startTimer = window.setTimeout(() => {
-      advance();
-      intervalId = window.setInterval(advance, 1650);
-    }, 550);
-
-    return () => {
-      window.clearTimeout(startTimer);
-      if (intervalId !== null) window.clearInterval(intervalId);
-    };
-  }, [runAutoDemo, userTookControl]);
-
-  const selectMode = (nextMode: ViewMode, focusTab = false) => {
-    setMode(nextMode);
+  const selectMode = (nextMode: ViewMorphMode, focusTab = false) => {
+    if (disabled) return;
+    if (controlledMode === undefined) setInternalMode(nextMode);
+    onModeChange?.(nextMode);
     if (focusTab) {
       const idx = MODES.findIndex((m) => m.id === nextMode);
       modeBtnRefs.current[idx]?.focus();
     }
   };
 
+  const selectFocus = (nextIdx: number, focusBtn = false) => {
+    if (disabled) return;
+    const bounded = clamp(nextIdx, 0, safeItems.length - 1);
+    if (controlledFocus === undefined) setInternalFocus(bounded);
+    onFocusChange?.(bounded);
+    if (focusBtn) cardBtnRefs.current[bounded]?.focus();
+  };
+
   const activeModeMeta = MODES.find((m) => m.id === mode) ?? MODES[0];
-  const activeItem = ITEMS[focusedIndex] ?? ITEMS[0];
+  const activeItem = safeItems[focusedIndex] ?? safeItems[0];
 
   return (
     <div
       ref={containerRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none"
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none ${className}`}
     >
       <div
         className="relative shrink-0"
@@ -543,14 +456,10 @@ export function ViewModeMorph({
           className="flex w-[260px] flex-col"
           style={
             stageScale < 1
-              ? {
-                  transform: `scale(${stageScale.toFixed(4)})`,
-                  transformOrigin: "top left",
-                }
+              ? { transform: `scale(${stageScale.toFixed(4)})`, transformOrigin: "top left" }
               : undefined
           }
         >
-          {/* Header bar with live mode · focus indicator and spring segmented switcher */}
           <div className="mb-[8px] flex h-[28px] items-center justify-between gap-2 px-0.5">
             <div
               data-testid="view-mode-status"
@@ -577,7 +486,6 @@ export function ViewModeMorph({
 
               {MODES.map((m, idx) => {
                 const isActive = mode === m.id;
-                const Icon = m.Icon;
                 const modeLabel = `${m.label} view`;
                 return (
                   <button
@@ -590,16 +498,15 @@ export function ViewModeMorph({
                     title={modeLabel}
                     aria-label={modeLabel}
                     aria-pressed={isActive}
-                    disabled={!interactive}
-                    tabIndex={interactive ? 0 : -1}
+                    disabled={disabled}
+                    tabIndex={disabled ? -1 : 0}
                     onClick={(e) => {
-                      if (!interactive) return;
+                      if (disabled) return;
                       e.stopPropagation();
-                      stopAutoDemo();
                       selectMode(m.id);
                     }}
                     onKeyDown={(e) => {
-                      if (!interactive) return;
+                      if (disabled) return;
                       let nextIdx: number | null = null;
                       if (e.key === "ArrowRight") nextIdx = (idx + 1) % MODES.length;
                       else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + MODES.length) % MODES.length;
@@ -607,7 +514,6 @@ export function ViewModeMorph({
                       else if (e.key === "End") nextIdx = MODES.length - 1;
                       if (nextIdx !== null) {
                         e.preventDefault();
-                        stopAutoDemo();
                         selectMode(MODES[nextIdx].id, true);
                       }
                     }}
@@ -615,16 +521,15 @@ export function ViewModeMorph({
                       isActive
                         ? "text-[#F5F5F5]"
                         : "text-[#8E8E8E] [@media(hover:hover)]:hover:text-[#CCCCCC]"
-                    } ${interactive ? "cursor-pointer" : "pointer-events-none"}`}
+                    } ${disabled ? "pointer-events-none" : "cursor-pointer"}`}
                   >
-                    <Icon className="h-[12px] w-[12px]" strokeWidth={1.9} aria-hidden="true" />
+                    {m.icon}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Fixed-bounds stage: cards morph in absolute coordinates with zero parent reflow */}
           <div
             role="listbox"
             aria-label="Collection items"
@@ -636,11 +541,10 @@ export function ViewModeMorph({
             }}
             className="relative h-[162px] w-[260px]"
           >
-            {ITEMS.map((item, idx) => {
+            {safeItems.map((item, idx) => {
               const isFocused = idx === focusedIndex;
-              const isHovered = interactive && hoveredIndex === idx;
+              const isHovered = !disabled && hoveredIndex === idx;
               const isHero = mode === "focus" && isFocused;
-              const Icon = item.Icon;
 
               const bg = isHero
                 ? isHovered
@@ -665,44 +569,36 @@ export function ViewModeMorph({
                   data-testid={`morph-item-${item.id}`}
                   aria-selected={isFocused}
                   aria-label={`${item.title}, ${item.subtitle}`}
-                  tabIndex={interactive ? (isFocused ? 0 : -1) : -1}
+                  disabled={disabled}
+                  tabIndex={disabled ? -1 : isFocused ? 0 : -1}
                   onPointerEnter={(e) => {
-                    if (interactive && e.pointerType !== "touch") setHoveredIndex(idx);
+                    if (!disabled && e.pointerType !== "touch") setHoveredIndex(idx);
                   }}
                   onClick={(e) => {
-                    if (!interactive) return;
+                    if (disabled) return;
                     e.stopPropagation();
-                    stopAutoDemo();
-                    setFocusedIndex(idx);
+                    selectFocus(idx);
                   }}
                   onKeyDown={(e) => {
-                    if (!interactive) return;
+                    if (disabled) return;
                     let next: number | null = null;
-                    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-                      next = (idx + 1) % ITEMS.length;
-                    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-                      next = (idx - 1 + ITEMS.length) % ITEMS.length;
-                    } else if (e.key === "Home") {
-                      next = 0;
-                    } else if (e.key === "End") {
-                      next = ITEMS.length - 1;
-                    }
+                    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (idx + 1) % safeItems.length;
+                    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (idx - 1 + safeItems.length) % safeItems.length;
+                    else if (e.key === "Home") next = 0;
+                    else if (e.key === "End") next = safeItems.length - 1;
                     if (next !== null) {
                       e.preventDefault();
-                      stopAutoDemo();
-                      setFocusedIndex(next);
-                      cardBtnRefs.current[next]?.focus();
+                      selectFocus(next, true);
                     }
                   }}
                   className={`absolute top-0 left-0 overflow-hidden text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-                    interactive ? "cursor-pointer" : "pointer-events-none"
+                    disabled ? "pointer-events-none" : "cursor-pointer"
                   }`}
                   style={{
                     zIndex: isFocused ? 20 : 10 - idx,
                     backgroundColor: bg,
                   }}
                 >
-                  {/* Shared Icon Badge */}
                   <div
                     ref={(el) => {
                       iconRefs.current[idx] = el;
@@ -726,10 +622,9 @@ export function ViewModeMorph({
                             : "#9E9E9E",
                     }}
                   >
-                    <Icon className="h-[12px] w-[12px]" strokeWidth={1.85} aria-hidden="true" />
+                    {item.icon}
                   </div>
 
-                  {/* Shared Title + Subtitle */}
                   <div
                     ref={(el) => {
                       textRefs.current[idx] = el;
@@ -751,7 +646,6 @@ export function ViewModeMorph({
                     </span>
                   </div>
 
-                  {/* Hero-only expanded detail spec rows */}
                   <div
                     ref={(el) => {
                       heroRefs.current[idx] = el;

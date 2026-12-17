@@ -4,14 +4,12 @@ import React, {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { ArrowUp, Check, Mic, Trash2, X } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
 
 type DictationPhase = "idle" | "recording" | "sent";
 
@@ -20,7 +18,27 @@ interface LiveWord {
   text: string;
 }
 
-const PHRASES: readonly (readonly string[])[] = [
+export interface VoiceTapeDictationHandle {
+  startDemoRecording: (onComplete?: () => void) => void;
+  triggerDemoSend: (onDone?: () => void) => void;
+  reset: () => void;
+}
+
+export interface VoiceTapeDictationProps {
+  placeholder?: string;
+  /** Demo phrases streamed word-by-word when no live speech recognition stream is connected. */
+  samplePhrases?: readonly (readonly string[])[];
+  /** Optional real-time normalized microphone level reader (0..1), e.g. from Web Audio AnalyserNode. */
+  getAudioLevel?: () => number;
+  onSubmit?: (text: string) => void;
+  onDictationComplete?: (text: string) => void;
+  onInteract?: () => void;
+  disabled?: boolean;
+  className?: string;
+  ref?: React.Ref<VoiceTapeDictationHandle>;
+}
+
+const DEFAULT_PHRASES: readonly (readonly string[])[] = [
   ["Keep", "surfaces", "pure", "flat"],
   ["Tighten", "spring", "damping", "slightly"],
   ["Ship", "the", "voice", "input", "today"],
@@ -46,6 +64,38 @@ const PILL_CANCEL_W = 32;
 const CANCEL_DRAG_PX = 54;
 const HOLD_TAP_THRESHOLD_MS = 260;
 
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+
+function stepSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
+}
+
+function capturePointer(el: Element, pointerId: number) {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch {
+    // Unsupported or already released pointer id
+  }
+}
+
+function releasePointer(el: Element, pointerId: number) {
+  try {
+    if (el.hasPointerCapture(pointerId)) {
+      el.releasePointerCapture(pointerId);
+    }
+  } catch {
+    // Unsupported or already released pointer id
+  }
+}
+
 function formatTimer(seconds: number): string {
   const clamped = Math.max(0, Math.floor(seconds));
   const mins = Math.floor(clamped / 60);
@@ -53,10 +103,6 @@ function formatTimer(seconds: number): string {
   return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
-/**
- * Generates an organic spoken-cadence bar amplitude (0..1) synchronized with
- * real-time word recognition impulses.
- */
 function sampleVoiceLevel(t: number, seed: number, speechBurst: number): number {
   const syllable =
     Math.sin(t * 7.2 + seed * 1.7) * 0.5 + Math.sin(t * 13.4 - seed * 0.9) * 0.5;
@@ -66,21 +112,14 @@ function sampleVoiceLevel(t: number, seed: number, speechBurst: number): number 
   return clamp(raw, 0.08, 1);
 }
 
-function lerpChannel(a: number, b: number, t: number): number {
-  return Math.round(a + (b - a) * t);
-}
-
 function barFillColor(level: number, cancelMix: number): string {
   const baseLum = Math.round(135 + level * 115); // #878787 (quiet) -> #FAFAFA (peak)
-  const r = lerpChannel(baseLum, 248, cancelMix);
-  const g = lerpChannel(baseLum, 113, cancelMix);
-  const b = lerpChannel(baseLum, 113, cancelMix);
+  const r = Math.round(baseLum + (248 - baseLum) * cancelMix);
+  const g = Math.round(baseLum + (113 - baseLum) * cancelMix);
+  const b = Math.round(baseLum + (113 - baseLum) * cancelMix);
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/**
- * Crisp soft-ink reveal for each live-recognized word appearing in the top transcript row.
- */
 function LiveTranscriptWord({
   text,
   reducedMotion,
@@ -113,14 +152,16 @@ function LiveTranscriptWord({
 }
 
 export function VoiceTapeDictation({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
-
+  placeholder = "Speak or type…",
+  samplePhrases = DEFAULT_PHRASES,
+  getAudioLevel,
+  onSubmit,
+  onDictationComplete,
+  onInteract,
+  disabled = false,
+  className = "",
+  ref,
+}: VoiceTapeDictationProps) {
   const inputId = useId();
   const shellRef = useRef<HTMLFormElement | null>(null);
   const topDeckRef = useRef<HTMLDivElement | null>(null);
@@ -128,6 +169,7 @@ export function VoiceTapeDictation({
   const micPillRef = useRef<HTMLButtonElement | null>(null);
   const barRefs = useRef<Array<SVGRectElement | null>>([]);
 
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [phase, setPhase] = useState<DictationPhase>("idle");
   const [value, setValue] = useState("");
   const [prefixText, setPrefixText] = useState("");
@@ -137,21 +179,22 @@ export function VoiceTapeDictation({
   const [liveStatus, setLiveStatus] = useState("");
 
   // React 19 StrictMode-safe refs synced via useEffect
-  const interactiveRef = useRef(interactive);
+  const disabledRef = useRef(disabled);
   const reducedRef = useRef(reducedMotion);
   const phaseRef = useRef<DictationPhase>(phase);
   const valueRef = useRef(value);
   const prefixTextRef = useRef(prefixText);
   const liveWordsRef = useRef(liveWords);
-  const prevInteractiveRef = useRef(interactive);
+  const audioLevelRef = useRef(getAudioLevel);
+  const onSubmitRef = useRef(onSubmit);
+  const onDictationCompleteRef = useRef(onDictationComplete);
+  const onInteractRef = useRef(onInteract);
 
   const phraseIndexRef = useRef(0);
   const wordIdRef = useRef(1);
   const wordTimerRef = useRef<number | null>(null);
   const sentTimerRef = useRef<number | null>(null);
-  const demoTimerRef = useRef<number | null>(null);
 
-  // Pointer gesture tracking for dual tap / hold / slide-left-to-cancel
   const dragRef = useRef({
     active: false,
     pointerId: -1,
@@ -163,7 +206,6 @@ export function VoiceTapeDictation({
   });
   const suppressNextClickRef = useRef(false);
 
-  // Imperative 60fps rAF state for springs + scrolling tape buffer
   const animRef = useRef({
     rafId: 0,
     lastTime: 0,
@@ -173,34 +215,36 @@ export function VoiceTapeDictation({
     speechBurst: 0,
     scrollOffset: 0,
     bars: new Array<number>(BAR_COUNT).fill(0.08),
-    // Top live-transcript deck open spring (0 <-> 1)
     deckOpen: 0,
     deckOpenVel: 0,
     targetDeckOpen: 0,
-    // Capsule inhale scale spring
     scale: 1,
     scaleVel: 0,
     targetScale: 1,
-    // Right pill morph width spring (30 <-> 70 <-> 32)
     pillW: PILL_IDLE_W,
     pillWVel: 0,
     targetPillW: PILL_IDLE_W,
-    // Right pill rubber-band slide-left offset
     pillX: 0,
     pillXVel: 0,
     targetPillX: 0,
-    // Tape amplitude envelope (0 collapsed <-> 1 active)
     tapeEnv: 0,
     tapeEnvVel: 0,
     targetTapeEnv: 0,
-    // Cancel tint/flatten interpolation (0 <-> 1)
     cancelMix: 0,
     targetCancelMix: 0,
   });
 
   useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    disabledRef.current = disabled;
+  }, [disabled]);
 
   useEffect(() => {
     reducedRef.current = reducedMotion;
@@ -221,6 +265,22 @@ export function VoiceTapeDictation({
   useEffect(() => {
     liveWordsRef.current = liveWords;
   }, [liveWords]);
+
+  useEffect(() => {
+    audioLevelRef.current = getAudioLevel;
+  }, [getAudioLevel]);
+
+  useEffect(() => {
+    onSubmitRef.current = onSubmit;
+  }, [onSubmit]);
+
+  useEffect(() => {
+    onDictationCompleteRef.current = onDictationComplete;
+  }, [onDictationComplete]);
+
+  useEffect(() => {
+    onInteractRef.current = onInteract;
+  }, [onInteract]);
 
   const clearActionTimers = useCallback(() => {
     if (wordTimerRef.current !== null) {
@@ -255,7 +315,7 @@ export function VoiceTapeDictation({
     const env = clamp(a.tapeEnv, 0, 1);
     const flatten = 1 - a.cancelMix * 0.88;
     const minH = 2.4;
-    const maxSpan = 18.2; // max bar height = 20.6px inside 26px viewBox
+    const maxSpan = 18.2;
 
     for (let i = 0; i < BAR_COUNT; i++) {
       const rect = barRefs.current[i];
@@ -277,7 +337,7 @@ export function VoiceTapeDictation({
     a.lastTime = 0;
 
     const tick = (now: number) => {
-      const dt = stepDt(now, a.lastTime);
+      const dt = a.lastTime === 0 ? 1 / 60 : Math.min((now - a.lastTime) / 1000, 0.032);
       a.lastTime = now;
 
       const isRec = phaseRef.current === "recording";
@@ -311,40 +371,40 @@ export function VoiceTapeDictation({
         return;
       }
 
-      // Decay speech syllable burst organically toward ambient floor between recognized words
       a.speechBurst = Math.max(0.18, a.speechBurst - dt * 1.45);
 
-      // Advance scrolling voice tape continuously right-to-left while recording
       if (isRec) {
         a.scrollOffset += dt * TAPE_SPEED_PX;
         const elapsed = (now - a.recordStartMs) / 1000;
         while (a.scrollOffset >= BAR_STEP) {
           a.scrollOffset -= BAR_STEP;
           a.bars.shift();
-          a.bars.push(sampleVoiceLevel(elapsed, a.voiceSeed, a.speechBurst));
+          const nextLvl = audioLevelRef.current
+            ? clamp(audioLevelRef.current(), 0.08, 1)
+            : sampleVoiceLevel(elapsed, a.voiceSeed, a.speechBurst);
+          a.bars.push(nextLvl);
         }
       }
 
-      // 2nd-order damped springs for deck expansion, capsule inhale, pill morph, and tape envelope
-      const dk = stepSpring(a.deckOpen, a.deckOpenVel, a.targetDeckOpen, 320, 27, dt);
-      a.deckOpen = dk[0];
-      a.deckOpenVel = dk[1];
-
-      const sc = stepSpring(a.scale, a.scaleVel, a.targetScale, 320, 26, dt);
-      a.scale = sc[0];
-      a.scaleVel = sc[1];
-
-      const pw = stepSpring(a.pillW, a.pillWVel, a.targetPillW, 380, 28, dt);
-      a.pillW = pw[0];
-      a.pillWVel = pw[1];
-
-      const px = stepSpring(a.pillX, a.pillXVel, a.targetPillX, 400, 29, dt);
-      a.pillX = px[0];
-      a.pillXVel = px[1];
-
-      const te = stepSpring(a.tapeEnv, a.tapeEnvVel, a.targetTapeEnv, 290, 25, dt);
-      a.tapeEnv = te[0];
-      a.tapeEnvVel = te[1];
+      [a.deckOpen, a.deckOpenVel] = stepSpring(
+        a.deckOpen,
+        a.deckOpenVel,
+        a.targetDeckOpen,
+        320,
+        27,
+        dt
+      );
+      [a.scale, a.scaleVel] = stepSpring(a.scale, a.scaleVel, a.targetScale, 320, 26, dt);
+      [a.pillW, a.pillWVel] = stepSpring(a.pillW, a.pillWVel, a.targetPillW, 380, 28, dt);
+      [a.pillX, a.pillXVel] = stepSpring(a.pillX, a.pillXVel, a.targetPillX, 400, 29, dt);
+      [a.tapeEnv, a.tapeEnvVel] = stepSpring(
+        a.tapeEnv,
+        a.tapeEnvVel,
+        a.targetTapeEnv,
+        290,
+        25,
+        dt
+      );
 
       const mixRate = 1 - Math.exp(-16 * dt);
       a.cancelMix += (a.targetCancelMix - a.cancelMix) * mixRate;
@@ -397,10 +457,6 @@ export function VoiceTapeDictation({
     const a = animRef.current;
     return () => {
       clearActionTimers();
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
       if (a.rafId !== 0) {
         window.cancelAnimationFrame(a.rafId);
         a.rafId = 0;
@@ -409,9 +465,10 @@ export function VoiceTapeDictation({
   }, [clearActionTimers]);
 
   const stopRecording = useCallback(
-    (options?: { discard?: boolean; announce?: boolean; onDone?: () => void }) => {
+    (options?: { discard?: boolean; announce?: boolean; notify?: boolean; onDone?: () => void }) => {
       const discard = options?.discard ?? false;
       const announce = options?.announce ?? false;
+      const notify = options?.notify ?? true;
 
       clearActionTimers();
       setCancelArmed(false);
@@ -449,6 +506,7 @@ export function VoiceTapeDictation({
               : "Recording stopped"
         );
       }
+      if (notify && !discard && nextValue) onDictationCompleteRef.current?.(nextValue);
 
       kickLoop();
       options?.onDone?.();
@@ -457,13 +515,15 @@ export function VoiceTapeDictation({
   );
 
   const startRecording = useCallback(
-    (options?: { announce?: boolean; onComplete?: () => void }) => {
+    (options?: { announce?: boolean; notify?: boolean; onComplete?: () => void }) => {
+      if (samplePhrases.length === 0) return;
       const announce = options?.announce ?? false;
+      const notify = options?.notify ?? true;
       clearActionTimers();
       setCancelArmed(false);
       setElapsedSec(0);
 
-      const phrase = PHRASES[phraseIndexRef.current % PHRASES.length];
+      const phrase = samplePhrases[phraseIndexRef.current % samplePhrases.length];
       phraseIndexRef.current += 1;
 
       const existing = valueRef.current.trim();
@@ -501,7 +561,6 @@ export function VoiceTapeDictation({
       if (announce) setLiveStatus("Recording voice");
       kickLoop();
 
-      // Stream live recognized words into the top transcript row in sync with tape voice bursts
       let idx = 0;
       const emitNextWord = () => {
         if (phaseRef.current !== "recording") return;
@@ -511,21 +570,19 @@ export function VoiceTapeDictation({
         const updated = [...liveWordsRef.current, { id: wordIdRef.current++, text: word }];
         liveWordsRef.current = updated;
         setLiveWords(updated);
-
-        // Surge bottom scrolling tape bars to match each recognized word's syllable weight
         animRef.current.speechBurst = clamp(0.75 + word.length * 0.055, 0.8, 1.15);
 
         if (idx < phrase.length) {
           const delay = reducedRef.current ? 260 : 370 + Math.min(word.length, 8) * 26;
           wordTimerRef.current = window.setTimeout(emitNextWord, delay);
         } else {
-          // Stay open while user is actively holding; in tap mode or autoDemo, pause briefly then commit
           wordTimerRef.current = window.setTimeout(() => {
             wordTimerRef.current = null;
             if (phaseRef.current === "recording" && !dragRef.current.active) {
               stopRecording({
                 discard: false,
                 announce,
+                notify,
                 onDone: options?.onComplete,
               });
             }
@@ -535,16 +592,18 @@ export function VoiceTapeDictation({
 
       wordTimerRef.current = window.setTimeout(emitNextWord, reducedRef.current ? 160 : 340);
     },
-    [clearActionTimers, kickLoop, stopRecording]
+    [clearActionTimers, kickLoop, samplePhrases, stopRecording]
   );
 
   const triggerSend = useCallback(
-    (options?: { announce?: boolean; onDone?: () => void }) => {
+    (options?: { announce?: boolean; notify?: boolean; onDone?: () => void }) => {
       const announce = options?.announce ?? false;
+      const notify = options?.notify ?? true;
       const trimmed = valueRef.current.trim();
       if (!trimmed) return;
 
       clearActionTimers();
+      if (notify) onSubmitRef.current?.(trimmed);
       setValue("");
       valueRef.current = "";
       setPrefixText("");
@@ -564,47 +623,47 @@ export function VoiceTapeDictation({
     [clearActionTimers]
   );
 
-  // Clean up active drag, timers, and announcements when interactivity disables
+  // Clean up active drag, timers, and announcements when disabled transitions to true
   useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
-      dragRef.current.active = false;
-      dragRef.current.pointerId = -1;
-      dragRef.current.armed = false;
-      clearActionTimers();
-      setCancelArmed(false);
-      setPrefixText("");
-      setLiveWords([]);
-      setValue("");
-      setPhase("idle");
-      setLiveStatus("");
-      const a = animRef.current;
-      a.targetDeckOpen = 0;
-      a.targetScale = 1;
-      a.targetPillW = PILL_IDLE_W;
-      a.targetPillX = 0;
-      a.targetTapeEnv = 0;
-      a.targetCancelMix = 0;
-      a.speechBurst = 0;
-      kickLoop();
-    }
-  }, [interactive, clearActionTimers, kickLoop]);
+    if (!disabled) return;
+    dragRef.current.active = false;
+    dragRef.current.pointerId = -1;
+    dragRef.current.armed = false;
+    clearActionTimers();
+    setCancelArmed(false);
+    setPrefixText("");
+    setLiveWords([]);
+    setValue("");
+    setPhase("idle");
+    setLiveStatus("");
+    const a = animRef.current;
+    a.targetDeckOpen = 0;
+    a.targetScale = 1;
+    a.targetPillW = PILL_IDLE_W;
+    a.targetPillX = 0;
+    a.targetTapeEnv = 0;
+    a.targetCancelMix = 0;
+    a.speechBurst = 0;
+    kickLoop();
+  }, [disabled, clearActionTimers, kickLoop]);
 
-  // Autonomous showcase: idle -> top live words + bottom rolling tape & morphed pill -> fold -> send -> loop
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-      if (!userTookControl) {
+  useImperativeHandle(
+    ref,
+    () => ({
+      startDemoRecording: (onComplete) => {
+        startRecording({ announce: false, notify: false, onComplete });
+      },
+      triggerDemoSend: (onDone) => {
+        triggerSend({ announce: false, notify: false, onDone });
+      },
+      reset: () => {
         clearActionTimers();
         setCancelArmed(false);
         setPrefixText("");
         setLiveWords([]);
         setValue("");
         setPhase("idle");
+        setLiveStatus("");
         const a = animRef.current;
         a.targetDeckOpen = 0;
         a.targetScale = 1;
@@ -614,62 +673,17 @@ export function VoiceTapeDictation({
         a.targetCancelMix = 0;
         a.speechBurst = 0;
         kickLoop();
-      }
-      return;
-    }
+      },
+    }),
+    [clearActionTimers, kickLoop, startRecording, triggerSend]
+  );
 
-    let active = true;
-
-    const schedule = (fn: () => void, ms: number) => {
-      demoTimerRef.current = window.setTimeout(() => {
-        demoTimerRef.current = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(fn, 900);
-          return;
-        }
-        fn();
-      }, ms);
-    };
-
-    const runCycle = () => {
-      startRecording({
-        announce: false,
-        onComplete: () => {
-          if (!active) return;
-          schedule(() => {
-            triggerSend({
-              announce: false,
-              onDone: () => {
-                if (!active) return;
-                schedule(runCycle, 760);
-              },
-            });
-          }, 1500);
-        },
-      });
-    };
-
-    schedule(runCycle, 680);
-
-    return () => {
-      active = false;
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-      clearActionTimers();
-    };
-  }, [runAutoDemo, userTookControl, clearActionTimers, kickLoop, startRecording, triggerSend]);
-
-  // Pointer handlers on the morphing Mic Pill: tap-to-toggle + hold-to-speak + slide-left-to-cancel
   const handleMicPointerDown = useCallback(
     (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (!interactiveRef.current) return;
-      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (disabledRef.current || (e.pointerType === "mouse" && e.button !== 0)) return;
 
       e.stopPropagation();
-      stopAutoDemo();
+      onInteractRef.current?.();
       capturePointer(e.currentTarget, e.pointerId);
 
       const wasRec = phaseRef.current === "recording";
@@ -685,10 +699,10 @@ export function VoiceTapeDictation({
       suppressNextClickRef.current = true;
 
       if (!wasRec) {
-        startRecording({ announce: true });
+        startRecording({ announce: true, notify: true });
       }
     },
-    [stopAutoDemo, startRecording]
+    [startRecording]
   );
 
   const handleMicPointerMove = useCallback(
@@ -733,7 +747,7 @@ export function VoiceTapeDictation({
       const shouldDiscard = cancelled || d.armed;
 
       if (d.wasAlreadyRecording) {
-        stopRecording({ discard: false, announce: true });
+        stopRecording({ discard: false, announce: true, notify: true });
         return;
       }
 
@@ -746,11 +760,10 @@ export function VoiceTapeDictation({
       }
 
       if (shouldDiscard) {
-        stopRecording({ discard: true, announce: true });
+        stopRecording({ discard: true, announce: true, notify: true });
         return;
       }
 
-      // Quick tap (< 260ms, no slide): latch recording open; user taps ✓ or × when done
       if (elapsed < HOLD_TAP_THRESHOLD_MS && !d.moved) {
         animRef.current.targetPillX = 0;
         animRef.current.targetPillW = PILL_ACTIVE_W;
@@ -759,8 +772,7 @@ export function VoiceTapeDictation({
         return;
       }
 
-      // Hold-and-release in place: finish & keep all live recognized words
-      stopRecording({ discard: false, announce: true });
+      stopRecording({ discard: false, announce: true, notify: true });
     },
     [stopRecording, kickLoop]
   );
@@ -772,39 +784,39 @@ export function VoiceTapeDictation({
         suppressNextClickRef.current = false;
         return;
       }
-      if (!interactiveRef.current) return;
-      stopAutoDemo();
+      if (disabledRef.current) return;
+      onInteractRef.current?.();
 
       if (phaseRef.current === "recording") {
-        stopRecording({ discard: false, announce: true });
+        stopRecording({ discard: false, announce: true, notify: true });
       } else {
-        startRecording({ announce: true });
+        startRecording({ announce: true, notify: true });
       }
     },
-    [stopAutoDemo, startRecording, stopRecording]
+    [startRecording, stopRecording]
   );
 
   const handleCancelClick = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
-      if (!interactiveRef.current || phaseRef.current !== "recording") return;
-      stopAutoDemo();
-      stopRecording({ discard: true, announce: true });
+      if (disabledRef.current || phaseRef.current !== "recording") return;
+      onInteractRef.current?.();
+      stopRecording({ discard: true, announce: true, notify: true });
     },
-    [stopAutoDemo, stopRecording]
+    [stopRecording]
   );
 
   const handleFormSubmit = useCallback(
     (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (!interactiveRef.current) return;
-      stopAutoDemo();
+      if (disabledRef.current) return;
+      onInteractRef.current?.();
       if (phaseRef.current === "idle" && valueRef.current.trim().length > 0) {
         inputRef.current?.blur();
-        triggerSend({ announce: true });
+        triggerSend({ announce: true, notify: true });
       }
     },
-    [stopAutoDemo, triggerSend]
+    [triggerSend]
   );
 
   const isRecording = phase === "recording";
@@ -822,239 +834,229 @@ export function VoiceTapeDictation({
         : "bg-[#1E1E1E] focus-within:bg-[#262626]";
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
-      <form
-        ref={shellRef}
-        onSubmit={handleFormSubmit}
-        data-testid="voice-tape-form"
-        data-phase={phase}
-        className={`relative flex w-[274px] max-w-full flex-col rounded-[22px] p-[8px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none ${shellToneClass}`}
+    <form
+      ref={shellRef}
+      onSubmit={handleFormSubmit}
+      data-testid="voice-tape-form"
+      data-phase={phase}
+      className={`relative flex w-[274px] max-w-full flex-col rounded-[22px] p-[8px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform select-none motion-reduce:transition-none ${shellToneClass} ${className}`}
+    >
+      {/* Top Row: Live Speech-to-Text Transcript Deck (smoothly unfolds upward while recording) */}
+      <div
+        ref={topDeckRef}
+        aria-hidden={!isRecording}
+        className="mb-0 h-0 w-full overflow-hidden px-[7px] opacity-0"
       >
-        {/* Top Row: Live Speech-to-Text Transcript Deck (smoothly unfolds upward while recording) */}
-        <div
-          ref={topDeckRef}
-          aria-hidden={!isRecording}
-          className="mb-0 h-0 w-full overflow-hidden px-[7px] opacity-0"
-        >
-          <div className="flex h-[26px] w-full items-center justify-end overflow-hidden whitespace-nowrap text-[13px] leading-[1.45] tracking-[-0.01em]">
-            <div className="inline-flex min-w-full items-center">
-              {!hasLiveTranscript ? (
-                <span className="text-[#858585]">Listening…</span>
-              ) : (
-                <>
-                  {prefixText ? (
-                    <span className="mr-[4px] text-[#B5B5B5]">{prefixText}</span>
-                  ) : null}
+        <div className="flex h-[26px] w-full items-center justify-end overflow-hidden whitespace-nowrap text-[13px] leading-[1.45] tracking-[-0.01em]">
+          <div className="inline-flex min-w-full items-center">
+            {!hasLiveTranscript ? (
+              <span className="text-[#858585]">Listening…</span>
+            ) : (
+              <>
+                {prefixText ? (
+                  <span className="mr-[4px] text-[#B5B5B5]">{prefixText}</span>
+                ) : null}
 
-                  {liveWords.map((word, idx) => (
-                    <React.Fragment key={word.id}>
-                      {idx > 0 ? <span className="inline-block w-[3.5px]" /> : null}
-                      <span
-                        className={
-                          cancelArmed
-                            ? "text-[#FCA5A5]/75 transition-colors duration-150"
-                            : "text-[#FAFAFA] transition-colors duration-150"
-                        }
-                      >
-                        <LiveTranscriptWord text={word.text} reducedMotion={reducedMotion} />
-                      </span>
-                    </React.Fragment>
-                  ))}
+                {liveWords.map((word, idx) => (
+                  <React.Fragment key={word.id}>
+                    {idx > 0 ? <span className="inline-block w-[3.5px]" /> : null}
+                    <span
+                      className={
+                        cancelArmed
+                          ? "text-[#FCA5A5]/75 transition-colors duration-150"
+                          : "text-[#FAFAFA] transition-colors duration-150"
+                      }
+                    >
+                      <LiveTranscriptWord text={word.text} reducedMotion={reducedMotion} />
+                    </span>
+                  </React.Fragment>
+                ))}
 
-                  <span
-                    aria-hidden="true"
-                    className={`ml-[2px] inline-block h-[13px] w-[1.5px] shrink-0 rounded-full animate-pulse motion-reduce:animate-none ${
-                      cancelArmed ? "bg-[#F87171]" : "bg-[#FAFAFA]/75"
-                    }`}
-                  />
-                </>
-              )}
-            </div>
+                <span
+                  aria-hidden="true"
+                  className={`ml-[2px] inline-block h-[13px] w-[1.5px] shrink-0 rounded-full animate-pulse motion-reduce:animate-none ${
+                    cancelArmed ? "bg-[#F87171]" : "bg-[#FAFAFA]/75"
+                  }`}
+                />
+              </>
+            )}
           </div>
         </div>
+      </div>
 
-        {/* Bottom Row (persistent anchor): idle input <-> [Cancel X | Scrolling Tape | Morphed Pill] */}
-        <div className="relative flex w-full items-center gap-[8px]">
-          {/* Left cancel button smoothly unfolds only while recording */}
-          <button
-            type="button"
-            disabled={!interactive || !isRecording}
-            tabIndex={isRecording ? 0 : -1}
-            aria-hidden={!isRecording || undefined}
-            aria-label="Cancel recording"
-            onClick={handleCancelClick}
-            className={`inline-flex h-[28px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#323232] text-[#B8B8B8] transition-[width,opacity,transform,margin,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-              isRecording
-                ? `w-[28px] scale-100 opacity-100 ${
-                    interactive
-                      ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#3C3C3C] [@media(hover:hover)]:hover:text-[#FAFAFA]"
-                      : "pointer-events-none"
-                  }`
-                : "pointer-events-none -mr-[8px] w-0 scale-75 opacity-0"
+      {/* Bottom Row (persistent anchor): idle input <-> [Cancel X | Scrolling Tape | Morphed Pill] */}
+      <div className="relative flex w-full items-center gap-[8px]">
+        <button
+          type="button"
+          disabled={disabled || !isRecording}
+          tabIndex={isRecording ? 0 : -1}
+          aria-hidden={!isRecording || undefined}
+          aria-label="Cancel recording"
+          onClick={handleCancelClick}
+          className={`inline-flex h-[28px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#323232] text-[#B8B8B8] transition-[width,opacity,transform,margin,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+            isRecording
+              ? `w-[28px] scale-100 opacity-100 ${
+                  disabled
+                    ? "pointer-events-none"
+                    : "cursor-pointer [@media(hover:hover)]:hover:bg-[#3C3C3C] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                }`
+              : "pointer-events-none -mr-[8px] w-0 scale-75 opacity-0"
+          }`}
+        >
+          <X className="h-[13px] w-[13px]" strokeWidth={2.2} aria-hidden="true" />
+        </button>
+
+        <div className="relative flex min-h-[30px] flex-1 items-center overflow-hidden">
+          <label htmlFor={inputId} className="sr-only">
+            Voice or text message
+          </label>
+
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="text"
+            value={value}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={disabled}
+            tabIndex={isRecording ? -1 : 0}
+            aria-hidden={isRecording || undefined}
+            placeholder={isSent ? "Message sent…" : placeholder}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              onInteractRef.current?.();
+              if (phase === "sent") setPhase("idle");
+              if (liveStatus) setLiveStatus("");
+              setValue(e.target.value);
+            }}
+            className={`w-full bg-transparent py-[4px] pl-[7px] text-[13px] leading-[1.45] tracking-[-0.01em] text-[#FAFAFA] outline-none transition-opacity duration-150 select-text placeholder:text-[#808080] motion-reduce:transition-none ${
+              isRecording ? "pointer-events-none opacity-0" : "opacity-100"
+            }`}
+          />
+
+          <div
+            aria-hidden={!isRecording}
+            className={`pointer-events-none absolute inset-0 flex items-center transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              isRecording ? "opacity-100" : "opacity-0"
             }`}
           >
-            <X className="h-[13px] w-[13px]" strokeWidth={2.2} aria-hidden="true" />
-          </button>
-
-          {/* Center slot: idle editable input OR live scrolling voice tape */}
-          <div className="relative flex min-h-[30px] flex-1 items-center overflow-hidden">
-            <label htmlFor={inputId} className="sr-only">
-              Voice or text message
-            </label>
-
-            <input
-              ref={inputRef}
-              id={inputId}
-              type="text"
-              value={value}
-              spellCheck={false}
-              autoComplete="off"
-              disabled={!interactive}
-              tabIndex={isRecording ? -1 : 0}
-              aria-hidden={isRecording || undefined}
-              placeholder={isSent ? "Message sent…" : "Speak or type…"}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                stopAutoDemo();
-                if (phase === "sent") setPhase("idle");
-                if (liveStatus) setLiveStatus("");
-                setValue(e.target.value);
-              }}
-              className={`w-full bg-transparent py-[4px] pl-[7px] text-[13px] leading-[1.45] tracking-[-0.01em] text-[#FAFAFA] outline-none transition-opacity duration-150 select-text placeholder:text-[#808080] motion-reduce:transition-none ${
-                isRecording ? "pointer-events-none opacity-0" : "opacity-100"
-              }`}
-            />
-
-            {/* Live right-to-left scrolling vertical voice tape */}
-            <div
-              aria-hidden={!isRecording}
-              className={`pointer-events-none absolute inset-0 flex items-center transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                isRecording ? "opacity-100" : "opacity-0"
-              }`}
+            <svg
+              viewBox={`0 0 ${TAPE_W} ${TAPE_H}`}
+              preserveAspectRatio="none"
+              className="h-[26px] w-full [mask-image:linear-gradient(90deg,transparent_0%,black_12%,black_90%,transparent_100%)]"
             >
-              <svg
-                viewBox={`0 0 ${TAPE_W} ${TAPE_H}`}
-                preserveAspectRatio="none"
-                className="h-[26px] w-full [mask-image:linear-gradient(90deg,transparent_0%,black_12%,black_90%,transparent_100%)]"
-              >
-                {Array.from({ length: BAR_COUNT }, (_, idx) => (
-                  <rect
-                    key={idx}
-                    ref={(el) => {
-                      barRefs.current[idx] = el;
-                    }}
-                    x={idx * BAR_STEP}
-                    y={(TAPE_H - 2.4) * 0.5}
-                    width={BAR_W}
-                    height={2.4}
-                    rx={BAR_W * 0.5}
-                    fill="#9A9A9A"
-                  />
-                ))}
-              </svg>
-            </div>
-          </div>
-
-          {/* Right action cluster: persistent spring-morphing Mic Pill + contextual Send */}
-          <div className="relative flex shrink-0 items-center gap-[5px]">
-            <button
-              ref={micPillRef}
-              type="button"
-              disabled={!interactive}
-              aria-pressed={isRecording}
-              aria-label={
-                cancelArmed
-                  ? "Release to cancel recording"
-                  : isRecording
-                    ? "Finish recording"
-                    : "Dictate message"
-              }
-              onPointerDown={handleMicPointerDown}
-              onPointerMove={handleMicPointerMove}
-              onPointerUp={(e) => endMicGesture(e, false)}
-              onPointerCancel={(e) => endMicGesture(e, true)}
-              onClick={handleMicClick}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && phaseRef.current === "recording") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  stopRecording({ discard: true, announce: true });
-                }
-              }}
-              className={`relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-                interactive ? "cursor-pointer touch-none" : "pointer-events-none"
-              } ${
-                cancelArmed
-                  ? "bg-[#CF3040] text-[#FAFAFA]"
-                  : isRecording
-                    ? "bg-[#FAFAFA] text-[#141414]"
-                    : showSend
-                      ? "bg-transparent text-[#9A9A9A] [@media(hover:hover)]:hover:bg-[#2E2E2E] [@media(hover:hover)]:hover:text-[#FAFAFA]"
-                      : "bg-[#2C2C2C] text-[#E5E5E5] [@media(hover:hover)]:hover:bg-[#353535] [@media(hover:hover)]:hover:text-[#FAFAFA]"
-              }`}
-            >
-              {/* Idle Mic icon */}
-              <Mic
-                className={`absolute h-[14px] w-[14px] transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
-                  isRecording ? "scale-75 opacity-0" : "scale-100 opacity-100"
-                }`}
-                strokeWidth={2.05}
-                aria-hidden="true"
-              />
-
-              {/* Active morphed pill face: live crimson dot + tabular timer + check */}
-              <span
-                aria-hidden="true"
-                className={`inline-flex items-center gap-[5px] whitespace-nowrap transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
-                  isRecording && !cancelArmed
-                    ? "scale-100 opacity-100"
-                    : "scale-90 opacity-0"
-                }`}
-              >
-                <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#DC2626] animate-pulse motion-reduce:animate-none" />
-                <span className="text-[11px] leading-none font-semibold tracking-[-0.01em] tabular-nums">
-                  {formatTimer(elapsedSec)}
-                </span>
-                <Check className="h-[12.5px] w-[12.5px] shrink-0" strokeWidth={2.4} />
-              </span>
-
-              {/* Cancel-armed trash icon */}
-              <Trash2
-                className={`absolute h-[13.5px] w-[13.5px] transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
-                  cancelArmed ? "scale-100 opacity-100" : "scale-75 opacity-0"
-                }`}
-                strokeWidth={2.1}
-                aria-hidden="true"
-              />
-            </button>
-
-            {/* Contextual Send button when text is ready */}
-            <button
-              type="submit"
-              disabled={!interactive || !showSend}
-              tabIndex={showSend ? 0 : -1}
-              aria-hidden={!showSend || undefined}
-              aria-label="Send message"
-              onClick={(e) => e.stopPropagation()}
-              className={`inline-flex h-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FAFAFA] text-[#141414] transition-[width,opacity,transform,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-                showSend
-                  ? `w-[30px] scale-100 opacity-100 ${
-                      interactive
-                        ? "cursor-pointer [@media(hover:hover)]:hover:scale-[1.05] active:scale-[0.92]"
-                        : "pointer-events-none"
-                    }`
-                  : "pointer-events-none -ml-[5px] w-0 scale-75 opacity-0"
-              }`}
-            >
-              <ArrowUp className="h-[14px] w-[14px]" strokeWidth={2.25} aria-hidden="true" />
-            </button>
+              {Array.from({ length: BAR_COUNT }, (_, idx) => (
+                <rect
+                  key={idx}
+                  ref={(el) => {
+                    barRefs.current[idx] = el;
+                  }}
+                  x={idx * BAR_STEP}
+                  y={(TAPE_H - 2.4) * 0.5}
+                  width={BAR_W}
+                  height={2.4}
+                  rx={BAR_W * 0.5}
+                  fill="#9A9A9A"
+                />
+              ))}
+            </svg>
           </div>
         </div>
 
-        <span role="status" aria-live="polite" className="sr-only">
-          {liveStatus}
-        </span>
-      </form>
-    </div>
+        <div className="relative flex shrink-0 items-center gap-[5px]">
+          <button
+            ref={micPillRef}
+            type="button"
+            disabled={disabled}
+            aria-pressed={isRecording}
+            aria-label={
+              cancelArmed
+                ? "Release to cancel recording"
+                : isRecording
+                  ? "Finish recording"
+                  : "Dictate message"
+            }
+            onPointerDown={handleMicPointerDown}
+            onPointerMove={handleMicPointerMove}
+            onPointerUp={(e) => endMicGesture(e, false)}
+            onPointerCancel={(e) => endMicGesture(e, true)}
+            onClick={handleMicClick}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && phaseRef.current === "recording") {
+                e.preventDefault();
+                e.stopPropagation();
+                stopRecording({ discard: true, announce: true, notify: true });
+              }
+            }}
+            className={`relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+              disabled ? "pointer-events-none" : "cursor-pointer touch-none"
+            } ${
+              cancelArmed
+                ? "bg-[#CF3040] text-[#FAFAFA]"
+                : isRecording
+                  ? "bg-[#FAFAFA] text-[#141414]"
+                  : showSend
+                    ? "bg-transparent text-[#9A9A9A] [@media(hover:hover)]:hover:bg-[#2E2E2E] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    : "bg-[#2C2C2C] text-[#E5E5E5] [@media(hover:hover)]:hover:bg-[#353535] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+            }`}
+          >
+            <Mic
+              className={`absolute h-[14px] w-[14px] transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
+                isRecording ? "scale-75 opacity-0" : "scale-100 opacity-100"
+              }`}
+              strokeWidth={2.05}
+              aria-hidden="true"
+            />
+
+            <span
+              aria-hidden="true"
+              className={`inline-flex items-center gap-[5px] whitespace-nowrap transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
+                isRecording && !cancelArmed
+                  ? "scale-100 opacity-100"
+                  : "scale-90 opacity-0"
+              }`}
+            >
+              <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#DC2626] animate-pulse motion-reduce:animate-none" />
+              <span className="text-[11px] leading-none font-semibold tracking-[-0.01em] tabular-nums">
+                {formatTimer(elapsedSec)}
+              </span>
+              <Check className="h-[12.5px] w-[12.5px] shrink-0" strokeWidth={2.4} />
+            </span>
+
+            <Trash2
+              className={`absolute h-[13.5px] w-[13.5px] transition-[opacity,transform] duration-150 motion-reduce:transition-none ${
+                cancelArmed ? "scale-100 opacity-100" : "scale-75 opacity-0"
+              }`}
+              strokeWidth={2.1}
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="submit"
+            disabled={disabled || !showSend}
+            tabIndex={showSend ? 0 : -1}
+            aria-hidden={!showSend || undefined}
+            aria-label="Send message"
+            onClick={(e) => e.stopPropagation()}
+            className={`inline-flex h-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FAFAFA] text-[#141414] transition-[width,opacity,transform,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+              showSend
+                ? `w-[30px] scale-100 opacity-100 ${
+                    disabled
+                      ? "pointer-events-none"
+                      : "cursor-pointer [@media(hover:hover)]:hover:scale-[1.05] active:scale-[0.92]"
+                  }`
+                : "pointer-events-none -ml-[5px] w-0 scale-75 opacity-0"
+            }`}
+          >
+            <ArrowUp className="h-[14px] w-[14px]" strokeWidth={2.25} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <span role="status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </span>
+    </form>
   );
 }

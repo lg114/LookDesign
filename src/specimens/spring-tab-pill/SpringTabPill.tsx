@@ -1,65 +1,85 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, springDamp, stepDt } from "@/lib/motion";
 
-interface TabItem {
-  id: string;
+export interface SpringTabItem<T extends string = string> {
+  id: T;
   label: string;
 }
 
-const TABS: readonly TabItem[] = [
-  { id: "all", label: "All" },
-  { id: "design", label: "Design" },
-  { id: "motion", label: "Motion" },
-  { id: "code", label: "Code" },
-] as const;
-
-// Choreography showcasing both adjacent hops and cross-tab leaps
-const DEMO_SEQUENCE = [0, 2, 3, 1, 3, 0] as const;
-
-const PILL_STIFFNESS = 460;
-const PILL_DAMP = springDamp(PILL_STIFFNESS, 0.8);
-const SHELL_STIFFNESS = 380;
-const SHELL_DAMP = springDamp(SHELL_STIFFNESS, 0.82);
-const PRESS_STIFFNESS = 520;
-const PRESS_DAMP = springDamp(PRESS_STIFFNESS, 0.86);
-
-const BASE_TAB_PX = 15;
-const MIN_TAB_PX = 10;
-const NARROW_STAGE_THRESHOLD = 304;
-const STAGE_MIN_INSET = 16; // 8px breathing room per side so focus ring never clips
-
-const GHOST_TRANSITION =
-  "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+export interface SpringTabPillProps<T extends string = string> {
+  items?: readonly SpringTabItem<T>[];
+  value?: T;
+  defaultValue?: T;
+  onChange?: (nextId: T) => void;
+  onInteract?: () => void;
+  ariaLabel?: string;
+  tabPaddingPx?: number;
+  disabled?: boolean;
+  className?: string;
+}
 
 interface TabMetrics {
   left: number;
   width: number;
 }
 
-function computeTabPx(stageWidth: number): number {
-  if (stageWidth <= 0 || stageWidth >= NARROW_STAGE_THRESHOLD) return BASE_TAB_PX;
-  return clamp(Math.floor((stageWidth - 184) / 8), MIN_TAB_PX, BASE_TAB_PX);
+const DEFAULT_TABS: readonly SpringTabItem[] = [
+  { id: "all", label: "All" },
+  { id: "design", label: "Design" },
+  { id: "motion", label: "Motion" },
+  { id: "code", label: "Code" },
+];
+
+const PILL_STIFFNESS = 460;
+const PILL_DAMP = 2 * Math.sqrt(PILL_STIFFNESS) * 0.8;
+const SHELL_STIFFNESS = 380;
+const SHELL_DAMP = 2 * Math.sqrt(SHELL_STIFFNESS) * 0.82;
+const PRESS_STIFFNESS = 520;
+const PRESS_DAMP = 2 * Math.sqrt(PRESS_STIFFNESS) * 0.86;
+
+const GHOST_TRANSITION =
+  "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+
+function stepSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
 }
 
-export function SpringTabPill({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+export function SpringTabPill<T extends string = string>({
+  items = DEFAULT_TABS as unknown as readonly SpringTabItem<T>[],
+  value: controlledValue,
+  defaultValue,
+  onChange,
+  onInteract,
+  ariaLabel = "Tabs",
+  tabPaddingPx,
+  disabled = false,
+  className = "",
+}: SpringTabPillProps<T>) {
   const groupId = useId();
+  const [internalValue, setInternalValue] = useState<T>(
+    () => (defaultValue ?? items[0]?.id) as T
+  );
+  const currentValue = controlledValue !== undefined ? controlledValue : internalValue;
+  const activeIndex = Math.max(
+    0,
+    items.findIndex((item) => item.id === currentValue)
+  );
 
-  const [activeIndex, setActiveIndex] = useState(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [pressedIndex, setPressedIndex] = useState<number | null>(null);
   const [measured, setMeasured] = useState(false);
-  const [tabPx, setTabPx] = useState(BASE_TAB_PX);
-  const [pillScale, setPillScale] = useState(1);
 
-  const stageElRef = useRef<HTMLDivElement | null>(null);
   const shellElRef = useRef<HTMLDivElement | null>(null);
   const trackElRef = useRef<HTMLDivElement | null>(null);
   const ghostElRef = useRef<HTMLDivElement | null>(null);
@@ -70,10 +90,12 @@ export function SpringTabPill({
     tabs: [],
     trackWidth: 0,
   });
-  const activeIndexRef = useRef(0);
+  const activeIndexRef = useRef(activeIndex);
   const hoveredIndexRef = useRef<number | null>(null);
   const reducedRef = useRef(false);
   const ghostEngagedRef = useRef(false);
+  const onChangeRef = useRef(onChange);
+  const onInteractRef = useRef(onInteract);
 
   const wakeRef = useRef<() => void>(() => {});
   const phys = useRef({
@@ -116,7 +138,6 @@ export function SpringTabPill({
     []
   );
 
-  // Sync mirror refs in effects (StrictMode-safe; never mutate refs during render)
   useEffect(() => {
     activeIndexRef.current = activeIndex;
   }, [activeIndex]);
@@ -126,15 +147,29 @@ export function SpringTabPill({
   }, [hoveredIndex]);
 
   useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion && phys.current.ready) {
-      const p = phys.current;
-      p.x = p.targetX;
-      p.w = p.targetW;
-      p.xVel = p.wVel = p.shellX = p.shellVel = p.press = p.pressVel = p.targetPress = 0;
-      applyVisuals(p.x, p.w, 0, 0, 0);
-    }
-  }, [reducedMotion, applyVisuals]);
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    onInteractRef.current = onInteract;
+  }, [onInteract]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      reducedRef.current = mq.matches;
+      if (mq.matches && phys.current.ready) {
+        const p = phys.current;
+        p.x = p.targetX;
+        p.w = p.targetW;
+        p.xVel = p.wVel = p.shellX = p.shellVel = p.press = p.pressVel = p.targetPress = 0;
+        applyVisuals(p.x, p.w, 0, 0, 0);
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [applyVisuals]);
 
   // Ghost hover: fade in cleanly in-place on first entry, glide between tabs inside track, fade out in-place on exit
   const syncGhost = useCallback((index: number | null) => {
@@ -168,33 +203,11 @@ export function SpringTabPill({
     el.style.opacity = isActive ? "0" : "1";
   }, []);
 
-  const updateContainerFit = useCallback(() => {
-    const stage = stageElRef.current;
-    if (!stage) return;
-    const stageW = stage.clientWidth;
-    if (stageW <= 0) return;
-
-    const nextTabPx = computeTabPx(stageW);
-    setTabPx((prev) => (prev === nextTabPx ? prev : nextTabPx));
-
-    const shell = shellElRef.current;
-    if (!shell) return;
-    const shellW = shell.offsetWidth;
-    if (shellW <= 0) return;
-
-    const availW = Math.max(120, stageW - STAGE_MIN_INSET);
-    const nextScale =
-      availW >= shellW
-        ? 1
-        : Math.round(clamp(availW / shellW, 0.6, 1) * 1000) / 1000;
-    setPillScale((prev) => (Math.abs(prev - nextScale) < 0.002 ? prev : nextScale));
-  }, []);
-
   const measureTabs = useCallback(
     (snap = false) => {
       const track = trackElRef.current;
       if (!track) return;
-      const tabs: TabMetrics[] = TABS.map((_, i) => {
+      const tabs: TabMetrics[] = items.map((_, i) => {
         const el = tabRefs.current[i];
         return el ? { left: el.offsetLeft, width: el.offsetWidth } : { left: 0, width: 0 };
       });
@@ -227,54 +240,35 @@ export function SpringTabPill({
         }
       }
     },
-    [applyVisuals]
+    [items, applyVisuals]
   );
 
-  // Measure before first paint and re-sync on container/track resize or font swap
   useLayoutEffect(() => {
-    updateContainerFit();
     measureTabs(true);
-
-    const stage = stageElRef.current;
     const track = trackElRef.current;
     if (!track) return;
 
-    const ro = new ResizeObserver(() => {
-      updateContainerFit();
-      measureTabs(true);
-    });
+    const ro = new ResizeObserver(() => measureTabs(true));
     ro.observe(track);
-    if (stage) ro.observe(stage);
-
     let cancelled = false;
     if (typeof document !== "undefined" && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
-        if (!cancelled) {
-          updateContainerFit();
-          measureTabs(true);
-        }
+        if (!cancelled) measureTabs(true);
       });
     }
     return () => {
       cancelled = true;
       ro.disconnect();
     };
-  }, [measureTabs, updateContainerFit]);
+  }, [measureTabs, tabPaddingPx]);
 
-  // Re-sync measurements and proportional fallback immediately when narrow padding updates
-  useLayoutEffect(() => {
-    measureTabs(true);
-    updateContainerFit();
-  }, [tabPx, measureTabs, updateContainerFit]);
-
-  // Demand-driven 2nd-order spring simulation
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = stepDt(now, lastTs);
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
       const p = phys.current;
       if (!p.ready) return;
@@ -288,27 +282,39 @@ export function SpringTabPill({
         return;
       }
 
-      p.xVel += ((p.targetX - p.x) * PILL_STIFFNESS - p.xVel * PILL_DAMP) * dt;
-      p.x += p.xVel * dt;
-
-      p.wVel += ((p.targetW - p.w) * PILL_STIFFNESS - p.wVel * PILL_DAMP) * dt;
-      p.w += p.wVel * dt;
-
-      p.shellVel += (-p.shellX * SHELL_STIFFNESS - p.shellVel * SHELL_DAMP) * dt;
-      p.shellX += p.shellVel * dt;
-
-      p.pressVel += ((p.targetPress - p.press) * PRESS_STIFFNESS - p.pressVel * PRESS_DAMP) * dt;
-      p.press += p.pressVel * dt;
+      [p.x, p.xVel] = stepSpring(p.x, p.xVel, p.targetX, PILL_STIFFNESS, PILL_DAMP, dt);
+      [p.w, p.wVel] = stepSpring(p.w, p.wVel, p.targetW, PILL_STIFFNESS, PILL_DAMP, dt);
+      [p.shellX, p.shellVel] = stepSpring(p.shellX, p.shellVel, 0, SHELL_STIFFNESS, SHELL_DAMP, dt);
+      [p.press, p.pressVel] = stepSpring(
+        p.press,
+        p.pressVel,
+        p.targetPress,
+        PRESS_STIFFNESS,
+        PRESS_DAMP,
+        dt
+      );
 
       const xDone = Math.abs(p.targetX - p.x) < 0.05 && Math.abs(p.xVel) < 0.2;
       const wDone = Math.abs(p.targetW - p.w) < 0.05 && Math.abs(p.wVel) < 0.2;
       const sDone = Math.abs(p.shellX) < 0.02 && Math.abs(p.shellVel) < 0.1;
       const pDone = Math.abs(p.targetPress - p.press) < 0.004 && Math.abs(p.pressVel) < 0.02;
 
-      if (xDone) { p.x = p.targetX; p.xVel = 0; }
-      if (wDone) { p.w = p.targetW; p.wVel = 0; }
-      if (sDone) { p.shellX = 0; p.shellVel = 0; }
-      if (pDone) { p.press = p.targetPress; p.pressVel = 0; }
+      if (xDone) {
+        p.x = p.targetX;
+        p.xVel = 0;
+      }
+      if (wDone) {
+        p.w = p.targetW;
+        p.wVel = 0;
+      }
+      if (sDone) {
+        p.shellX = 0;
+        p.shellVel = 0;
+      }
+      if (pDone) {
+        p.press = p.targetPress;
+        p.pressVel = 0;
+      }
 
       applyVisuals(p.x, p.w, p.xVel, p.shellX, p.press);
 
@@ -331,6 +337,33 @@ export function SpringTabPill({
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, [applyVisuals]);
+
+  // Trigger spring whenever activeIndex changes (supports both controlled and uncontrolled usage)
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+    if (ghostEngagedRef.current) syncGhost(hoveredIndexRef.current);
+
+    const target = metricsRef.current.tabs[activeIndex];
+    const p = phys.current;
+    if (!target || !p.ready) return;
+    if (target.left === p.targetX && target.width === p.targetW) return;
+
+    if (reducedRef.current) {
+      p.x = p.targetX = target.left;
+      p.w = p.targetW = target.width;
+      p.xVel = p.wVel = p.shellX = p.shellVel = p.press = p.pressVel = 0;
+      applyVisuals(p.x, p.w, 0, 0, 0);
+      return;
+    }
+
+    const dx = target.left - p.x;
+    p.targetX = target.left;
+    p.targetW = target.width;
+    p.targetPress = 0;
+    // Subtle coupled outer-track inertia scaled by travel distance
+    p.shellVel += Math.sign(dx) * Math.min(30, Math.abs(dx) * 0.19);
+    wakeRef.current();
+  }, [activeIndex, applyVisuals, syncGhost]);
 
   const setPressTarget = useCallback(
     (pressed: boolean) => {
@@ -356,13 +389,12 @@ export function SpringTabPill({
 
   // Clear hover, press, and ghost capsule cleanly whenever interactivity turns off
   useEffect(() => {
-    if (!interactive) {
-      hoveredIndexRef.current = null;
-      setHoveredIndex(null);
-      clearPress();
-      syncGhost(null);
-    }
-  }, [interactive, clearPress, syncGhost]);
+    if (!disabled) return;
+    hoveredIndexRef.current = null;
+    setHoveredIndex(null);
+    clearPress();
+    syncGhost(null);
+  }, [disabled, clearPress, syncGhost]);
 
   // Guarantee press state resets if pointer is released or cancelled outside the pill
   useEffect(() => {
@@ -377,228 +409,163 @@ export function SpringTabPill({
     };
   }, [pressedIndex, clearPress]);
 
-  const selectTab = useCallback(
+  const selectIndex = useCallback(
     (nextIndex: number, focusTab = false) => {
-      const clamped = clamp(nextIndex, 0, TABS.length - 1);
+      const clamped = clamp(nextIndex, 0, items.length - 1);
       if (focusTab) tabRefs.current[clamped]?.focus();
-      if (clamped === activeIndexRef.current) return;
-
-      activeIndexRef.current = clamped;
-      setActiveIndex(clamped);
-
-      // Hide ghost softly if pointer is currently sitting on the newly selected tab
-      if (ghostEngagedRef.current && ghostElRef.current) {
-        syncGhost(hoveredIndexRef.current);
-      }
-
-      const target = metricsRef.current.tabs[clamped];
-      if (!target) return;
-      const p = phys.current;
-
-      if (reducedRef.current || !p.ready) {
-        p.ready = true;
-        p.x = p.targetX = target.left;
-        p.w = p.targetW = target.width;
-        p.xVel = p.wVel = p.shellX = p.shellVel = p.press = p.pressVel = 0;
-        applyVisuals(p.x, p.w, 0, 0, 0);
-        return;
-      }
-
-      const dx = target.left - p.x;
-      p.targetX = target.left;
-      p.targetW = target.width;
-      p.targetPress = 0;
-      // Subtle coupled outer-track inertia scaled by travel distance
-      p.shellVel += Math.sign(dx) * Math.min(30, Math.abs(dx) * 0.19);
-      wakeRef.current();
+      const nextItem = items[clamped];
+      if (!nextItem || nextItem.id === currentValue) return;
+      if (controlledValue === undefined) setInternalValue(nextItem.id);
+      onChangeRef.current?.(nextItem.id);
     },
-    [applyVisuals, syncGhost]
+    [items, currentValue, controlledValue]
   );
 
-  // Autonomous gallery showcase when idle
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) selectTab(0);
-      return;
-    }
-
-    let step = 0;
-    let intervalId: number | null = null;
-    const startTimer = window.setTimeout(() => {
-      if (!document.hidden) {
-        step = (step + 1) % DEMO_SEQUENCE.length;
-        selectTab(DEMO_SEQUENCE[step]);
-      }
-      intervalId = window.setInterval(() => {
-        if (document.hidden) return;
-        step = (step + 1) % DEMO_SEQUENCE.length;
-        selectTab(DEMO_SEQUENCE[step]);
-      }, 1650);
-    }, 450);
-
-    return () => {
-      window.clearTimeout(startTimer);
-      if (intervalId !== null) window.clearInterval(intervalId);
-    };
-  }, [runAutoDemo, userTookControl, selectTab]);
-
-  const effectiveHovered = interactive ? hoveredIndex : null;
-  const effectivePressed = interactive ? pressedIndex : null;
+  const effectiveHovered = disabled ? null : hoveredIndex;
+  const effectivePressed = disabled ? null : pressedIndex;
   const activePressed = effectivePressed === activeIndex;
-  const tabPaddingStyle = tabPx < BASE_TAB_PX ? { paddingInline: `${tabPx}px` } : undefined;
+  const tabStyle = tabPaddingPx !== undefined ? { paddingInline: `${tabPaddingPx}px` } : undefined;
+  const tabPaddingClass = tabPaddingPx !== undefined ? "" : "px-[clamp(10px,3.5vw,15px)]";
 
   return (
     <div
-      ref={stageElRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden px-2 select-none"
+      ref={shellElRef}
+      role="radiogroup"
+      aria-label={ariaLabel}
+      onPointerUp={clearPress}
+      onPointerCancel={clearPress}
+      onPointerLeave={(e) => {
+        clearPress();
+        if (e.pointerType === "touch") return;
+        hoveredIndexRef.current = null;
+        setHoveredIndex(null);
+        syncGhost(null);
+      }}
+      className={`relative inline-flex max-w-full shrink-0 items-center rounded-full bg-[#0C0C0C] p-[4px] select-none ${className}`}
     >
-      <div
-        className="inline-flex shrink-0 items-center justify-center"
-        style={pillScale < 1 ? { transform: `scale(${pillScale})` } : undefined}
-      >
+      <div ref={trackElRef} className="relative isolate flex items-center">
+        {/* Layer 1: In-Place Fade / Glide Ghost Hover Capsule */}
         <div
-          ref={shellElRef}
-          role="radiogroup"
-          aria-label="Spring tab pill"
-          onPointerUp={clearPress}
-          onPointerCancel={clearPress}
-          onPointerLeave={(e) => {
-            clearPress();
-            if (e.pointerType === "touch") return;
-            hoveredIndexRef.current = null;
-            setHoveredIndex(null);
-            syncGhost(null);
-          }}
-          className="relative inline-flex shrink-0 items-center rounded-full bg-[#0C0C0C] p-[4px]"
-        >
-          <div ref={trackElRef} className="relative isolate flex items-center">
-            {/* Layer 1: In-Place Fade / Glide Ghost Hover Capsule */}
-            <div
-              ref={ghostElRef}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-white/[0.045] opacity-0"
-            />
+          ref={ghostElRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-white/[0.045] opacity-0"
+        />
 
-            {/* Layer 2: Interactive Tab Buttons (Muted Base Ink; focus ring elevates to z-30 above active capsule) */}
-            <div className="flex items-center">
-              {TABS.map((tab, index) => {
-                const isSelected = index === activeIndex;
-                const isHovered = index === effectiveHovered;
-                const isPressed = index === effectivePressed;
+        {/* Layer 2: Interactive Tab Buttons (focus ring elevates to z-30 above Layer 3) */}
+        <div className="flex items-center">
+          {items.map((tab, index) => {
+            const isSelected = index === activeIndex;
+            const isHovered = index === effectiveHovered;
+            const isPressed = index === effectivePressed;
 
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabRefs.current[index] = el;
-                    }}
-                    id={`${groupId}-option-${tab.id}`}
-                    type="button"
-                    role="radio"
-                    data-testid={`spring-tab-${tab.id}`}
-                    aria-checked={isSelected}
-                    tabIndex={interactive ? (isSelected ? 0 : -1) : -1}
-                    disabled={!interactive}
-                    onPointerEnter={(e) => {
-                      if (!interactive || e.pointerType === "touch") return;
-                      hoveredIndexRef.current = index;
-                      setHoveredIndex(index);
-                      syncGhost(index);
-                    }}
-                    onPointerLeave={() => {
-                      if (pressedIndex === index) clearPress();
-                    }}
-                    onPointerDown={(e) => {
-                      if (!interactive) return;
-                      if (e.pointerType === "mouse" && e.button !== 0) return;
-                      e.stopPropagation();
-                      setPressedIndex(index);
-                      if (index === activeIndexRef.current) setPressTarget(true);
-                    }}
-                    onPointerUp={clearPress}
-                    onPointerCancel={clearPress}
-                    onClick={(e) => {
-                      if (!interactive) return;
-                      e.stopPropagation();
-                      stopAutoDemo();
-                      clearPress();
-                      selectTab(index);
-                    }}
-                    onKeyDown={(e) => {
-                      if (!interactive) return;
-                      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-                        e.preventDefault();
-                        stopAutoDemo();
-                        selectTab((activeIndexRef.current + 1) % TABS.length, true);
-                      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-                        e.preventDefault();
-                        stopAutoDemo();
-                        selectTab((activeIndexRef.current - 1 + TABS.length) % TABS.length, true);
-                      } else if (e.key === "Home") {
-                        e.preventDefault();
-                        stopAutoDemo();
-                        selectTab(0, true);
-                      } else if (e.key === "End") {
-                        e.preventDefault();
-                        stopAutoDemo();
-                        selectTab(TABS.length - 1, true);
-                      }
-                    }}
-                    style={tabPaddingStyle}
-                    className={`group/tab relative inline-flex h-[38px] items-center justify-center rounded-full px-[15px] text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none ${
-                      interactive ? "cursor-pointer" : "pointer-events-none"
-                    } ${
-                      !measured && isSelected
-                        ? "bg-[#282828] text-[#FAFAFA]"
-                        : isHovered
-                          ? "text-white/[0.78]"
-                          : "text-white/[0.52]"
-                    }`}
-                  >
-                    <span
-                      className={`relative z-10 inline-flex items-center justify-center transition-transform duration-150 ${
-                        isPressed ? "scale-[0.97]" : ""
-                      }`}
-                    >
-                      {tab.label}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 z-30 rounded-full group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-white/45"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Layer 3: Opaque Borderless Active Capsule + Luminous Ink (Velocity Stretch & Press Squeeze) */}
-            <div
-              ref={clipElRef}
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 z-20 flex items-center transition-[background-color,opacity] duration-150 ${
-                measured ? "opacity-100" : "opacity-0"
-              }`}
-              style={{
-                backgroundColor: activePressed ? "#303030" : "#282828",
-              }}
-            >
-              {TABS.map((tab, index) => (
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el;
+                }}
+                id={`${groupId}-option-${tab.id}`}
+                type="button"
+                role="radio"
+                data-testid={`spring-tab-${tab.id}`}
+                aria-checked={isSelected}
+                tabIndex={disabled ? -1 : isSelected ? 0 : -1}
+                disabled={disabled}
+                onPointerEnter={(e) => {
+                  if (disabled || e.pointerType === "touch") return;
+                  hoveredIndexRef.current = index;
+                  setHoveredIndex(index);
+                  syncGhost(index);
+                }}
+                onPointerLeave={() => {
+                  if (pressedIndex === index) clearPress();
+                }}
+                onPointerDown={(e) => {
+                  if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+                  e.stopPropagation();
+                  setPressedIndex(index);
+                  if (index === activeIndexRef.current) setPressTarget(true);
+                }}
+                onPointerUp={clearPress}
+                onPointerCancel={clearPress}
+                onClick={(e) => {
+                  if (disabled) return;
+                  e.stopPropagation();
+                  onInteractRef.current?.();
+                  clearPress();
+                  selectIndex(index);
+                }}
+                onKeyDown={(e) => {
+                  if (disabled) return;
+                  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    onInteractRef.current?.();
+                    selectIndex((activeIndexRef.current + 1) % items.length, true);
+                  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    onInteractRef.current?.();
+                    selectIndex((activeIndexRef.current - 1 + items.length) % items.length, true);
+                  } else if (e.key === "Home") {
+                    e.preventDefault();
+                    onInteractRef.current?.();
+                    selectIndex(0, true);
+                  } else if (e.key === "End") {
+                    e.preventDefault();
+                    onInteractRef.current?.();
+                    selectIndex(items.length - 1, true);
+                  }
+                }}
+                style={tabStyle}
+                className={`group/tab relative inline-flex h-[38px] items-center justify-center rounded-full text-[13.5px] leading-none font-medium tracking-[-0.015em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none ${tabPaddingClass} ${
+                  disabled ? "pointer-events-none" : "cursor-pointer"
+                } ${
+                  !measured && isSelected
+                    ? "bg-[#282828] text-[#FAFAFA]"
+                    : isHovered
+                      ? "text-white/[0.78]"
+                      : "text-white/[0.52]"
+                }`}
+              >
                 <span
-                  key={tab.id}
-                  style={tabPaddingStyle}
-                  className="inline-flex h-[38px] items-center justify-center rounded-full px-[15px] text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap text-[#FAFAFA]"
+                  className={`relative z-10 inline-flex items-center justify-center transition-transform duration-150 ${
+                    isPressed ? "scale-[0.97]" : ""
+                  }`}
                 >
-                  <span
-                    className={`inline-flex items-center justify-center transition-transform duration-150 ${
-                      effectivePressed === index ? "scale-[0.97]" : ""
-                    }`}
-                  >
-                    {tab.label}
-                  </span>
+                  {tab.label}
                 </span>
-              ))}
-            </div>
-          </div>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-30 rounded-full group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-white/45"
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Layer 3: Opaque Borderless Active Capsule + Luminous Ink (Velocity Stretch & Press Squeeze) */}
+        <div
+          ref={clipElRef}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 z-20 flex items-center transition-[background-color,opacity] duration-150 ${
+            measured ? "opacity-100" : "opacity-0"
+          }`}
+          style={{ backgroundColor: activePressed ? "#303030" : "#282828" }}
+        >
+          {items.map((tab, index) => (
+            <span
+              key={tab.id}
+              style={tabStyle}
+              className={`inline-flex h-[38px] items-center justify-center rounded-full text-[13.5px] leading-none font-medium tracking-[-0.015em] whitespace-nowrap text-[#FAFAFA] ${tabPaddingClass}`}
+            >
+              <span
+                className={`inline-flex items-center justify-center transition-transform duration-150 ${
+                  effectivePressed === index ? "scale-[0.97]" : ""
+                }`}
+              >
+                {tab.label}
+              </span>
+            </span>
+          ))}
         </div>
       </div>
     </div>

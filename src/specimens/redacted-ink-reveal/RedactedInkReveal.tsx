@@ -4,89 +4,121 @@ import React, {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
 
-interface RedactedField {
-  id: string;
-  secret: string;
-  label: string;
-  mono?: boolean;
+export interface RedactedInkRevealHandle {
+  setPreview: (next: [boolean, boolean], fromLeft?: [boolean, boolean]) => void;
 }
 
-const FIELDS: readonly RedactedField[] = [
-  { id: "token", secret: "sk_live_9x4K", label: "API token", mono: true },
-  { id: "date", secret: "Oct 18", label: "deploy date", mono: false },
-];
+export interface RedactedInkRevealProps {
+  token?: string;
+  date?: string;
+  disabled?: boolean;
+  ref?: React.Ref<RedactedInkRevealHandle>;
+  className?: string;
+}
 
 interface FieldPhysics {
-  reveal: number; // 0 sealed redacted bar -> 1 fully wiped open
+  reveal: number;
   revealVel: number;
   targetReveal: number;
-  fromLeft: boolean; // true: wipes left->right, false: wipes right->left
+  fromLeft: boolean;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function stepSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
 }
 
 export function RedactedInkReveal({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
-
+  token = "sk_live_9x4K",
+  date = "Oct 18",
+  disabled = false,
+  ref,
+  className = "",
+}: RedactedInkRevealProps) {
   const patternId = useId();
+  const fields = [
+    { id: "token", secret: token, label: "API token", mono: true },
+    { id: "date", secret: date, label: "deploy date", mono: false },
+  ] as const;
 
-  // Imperative DOM refs per redacted field (zero JSX inline style conflict with rAF)
   const coverRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const secretRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const edgeRefs = useRef<Array<HTMLSpanElement | null>>([]);
 
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [hovered, setHovered] = useState<[boolean, boolean]>([false, false]);
   const [pinned, setPinned] = useState<[boolean, boolean]>([false, false]);
-  const [demoRevealed, setDemoRevealed] = useState<[boolean, boolean]>([false, false]);
+  const [preview, setPreview] = useState<[boolean, boolean]>([false, false]);
   const [liveStatus, setLiveStatus] = useState("");
 
-  // React 19 StrictMode-safe refs
-  const interactiveRef = useRef(interactive);
-  const reducedRef = useRef(reducedMotion);
-  const prevInteractiveRef = useRef(interactive);
-
-  const physicsRef = useRef<FieldPhysics[]>(
-    FIELDS.map(() => ({
-      reveal: 0,
-      revealVel: 0,
-      targetReveal: 0,
-      fromLeft: true,
-    }))
-  );
+  const reducedRef = useRef(false);
+  const physicsRef = useRef<FieldPhysics[]>([
+    { reveal: 0, revealVel: 0, targetReveal: 0, fromLeft: true },
+    { reveal: 0, revealVel: 0, targetReveal: 0, fromLeft: true },
+  ]);
 
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const demoTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     reducedRef.current = reducedMotion;
   }, [reducedMotion]);
 
+  useEffect(() => {
+    if (disabled) {
+      setHovered([false, false]);
+      setPinned([false, false]);
+      setLiveStatus("");
+    }
+  }, [disabled]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setPreview(next, fromLeft) {
+        if (fromLeft) {
+          physicsRef.current[0].fromLeft = fromLeft[0];
+          physicsRef.current[1].fromLeft = fromLeft[1];
+        }
+        setPreview(next);
+      },
+    }),
+    []
+  );
+
   const paintAll = useCallback(() => {
     const phys = physicsRef.current;
-    for (let i = 0; i < FIELDS.length; i++) {
+    for (let i = 0; i < 2; i++) {
       const p = phys[i];
       const cover = coverRefs.current[i];
       const secret = secretRefs.current[i];
       const edge = edgeRefs.current[i];
-
       const r = clamp(p.reveal, 0, 1);
 
       if (cover) {
@@ -95,7 +127,6 @@ export function RedactedInkReveal({
           cover.style.opacity = (1 - r).toFixed(3);
         } else {
           const pct = (r * 100).toFixed(2);
-          // Wipe ink bar away along entry direction (left->right or right->left)
           cover.style.clipPath = p.fromLeft
             ? `inset(0 0 0 ${pct}% round 6px)`
             : `inset(0 ${pct}% 0 0 round 6px)`;
@@ -119,9 +150,8 @@ export function RedactedInkReveal({
           edge.style.opacity = "0";
         } else {
           const posPct = p.fromLeft ? r * 100 : (1 - r) * 100;
-          const fade = Math.sin(r * Math.PI);
           edge.style.left = `${posPct.toFixed(2)}%`;
-          edge.style.opacity = clamp(fade * 0.95, 0, 1).toFixed(3);
+          edge.style.opacity = clamp(Math.sin(r * Math.PI) * 0.95, 0, 1).toFixed(3);
         }
       }
     }
@@ -132,13 +162,13 @@ export function RedactedInkReveal({
     lastTimeRef.current = 0;
 
     const tick = (now: number) => {
-      const dt = stepDt(now, lastTimeRef.current);
+      const dt = lastTimeRef.current ? Math.min(0.032, (now - lastTimeRef.current) / 1000) : 0.016;
       lastTimeRef.current = now;
 
       const phys = physicsRef.current;
 
       if (reducedRef.current) {
-        for (let i = 0; i < FIELDS.length; i++) {
+        for (let i = 0; i < 2; i++) {
           phys[i].reveal = phys[i].targetReveal;
           phys[i].revealVel = 0;
         }
@@ -148,13 +178,11 @@ export function RedactedInkReveal({
       }
 
       let anyMoving = false;
-
-      for (let i = 0; i < FIELDS.length; i++) {
+      for (let i = 0; i < 2; i++) {
         const p = phys[i];
         const nr = stepSpring(p.reveal, p.revealVel, p.targetReveal, 210, 23, dt);
         p.reveal = nr[0];
         p.revealVel = nr[1];
-
         if (Math.abs(p.reveal - p.targetReveal) > 0.003 || Math.abs(p.revealVel) > 0.02) {
           anyMoving = true;
         } else {
@@ -169,7 +197,6 @@ export function RedactedInkReveal({
         rafRef.current = 0;
         return;
       }
-
       rafRef.current = window.requestAnimationFrame(tick);
     };
 
@@ -180,8 +207,8 @@ export function RedactedInkReveal({
     paintAll();
   }, [paintAll]);
 
-  const effective0 = hovered[0] || pinned[0] || demoRevealed[0];
-  const effective1 = hovered[1] || pinned[1] || demoRevealed[1];
+  const effective0 = hovered[0] || pinned[0] || preview[0];
+  const effective1 = hovered[1] || pinned[1] || preview[1];
   const allRevealed = effective0 && effective1;
 
   useEffect(() => {
@@ -192,10 +219,6 @@ export function RedactedInkReveal({
 
   useEffect(() => {
     return () => {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
       if (rafRef.current !== 0) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
@@ -203,177 +226,61 @@ export function RedactedInkReveal({
     };
   }, []);
 
-  // Clean reset when interactivity turns off
-  useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
-      setHovered([false, false]);
-      setPinned([false, false]);
-      setLiveStatus("");
-    }
-  }, [interactive]);
-
-  // Autonomous showcase: redacted -> wipe token L->R -> wipe date L->R -> reseal R->L cascade
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-      if (!userTookControl) {
-        setDemoRevealed([false, false]);
-      }
-      return;
-    }
-
-    let active = true;
-    let step = 0;
-
-    const schedule = (waitMs: number) => {
-      demoTimerRef.current = window.setTimeout(() => {
-        demoTimerRef.current = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-        const beat = step % 4;
-        step += 1;
-
-        if (beat === 0) {
-          physicsRef.current[0].fromLeft = true;
-          setDemoRevealed([true, false]);
-          schedule(1050);
-        } else if (beat === 1) {
-          physicsRef.current[1].fromLeft = true;
-          setDemoRevealed([true, true]);
-          schedule(1550);
-        } else if (beat === 2) {
-          physicsRef.current[1].fromLeft = false;
-          setDemoRevealed([true, false]);
-          schedule(340);
-        } else {
-          physicsRef.current[0].fromLeft = false;
-          setDemoRevealed([false, false]);
-          schedule(1150);
-        }
-      }, waitMs);
-    };
-
-    schedule(820);
-
-    return () => {
-      active = false;
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-    };
-  }, [runAutoDemo, userTookControl]);
-
-  const handleEnter = useCallback(
-    (idx: 0 | 1, e: React.PointerEvent<HTMLButtonElement>) => {
-      if (!interactiveRef.current || e.pointerType !== "mouse") return;
-      stopAutoDemo();
-      setDemoRevealed([false, false]);
-
-      const rect = e.currentTarget.getBoundingClientRect();
-      const midX = rect.left + rect.width * 0.5;
-      physicsRef.current[idx].fromLeft = e.clientX <= midX;
-
-      setHovered((prev) => {
-        const next: [boolean, boolean] = [prev[0], prev[1]];
-        next[idx] = true;
-        return next;
-      });
-    },
-    [stopAutoDemo]
-  );
-
-  const handleLeave = useCallback(
-    (idx: 0 | 1, e: React.PointerEvent<HTMLButtonElement>) => {
-      if (!interactiveRef.current || e.pointerType !== "mouse") return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const midX = rect.left + rect.width * 0.5;
-      physicsRef.current[idx].fromLeft = e.clientX <= midX;
-
-      setHovered((prev) => {
-        const next: [boolean, boolean] = [prev[0], prev[1]];
-        next[idx] = false;
-        return next;
-      });
-    },
-    []
-  );
-
-  const handleToggleOne = useCallback(
-    (idx: 0 | 1, e: React.MouseEvent<HTMLButtonElement>) => {
-      e.stopPropagation();
-      if (!interactiveRef.current) return;
-      stopAutoDemo();
-      setDemoRevealed([false, false]);
-
-      const rect = e.currentTarget.getBoundingClientRect();
-      if (e.clientX > 0) {
-        physicsRef.current[idx].fromLeft = e.clientX <= rect.left + rect.width * 0.5;
-      } else {
-        physicsRef.current[idx].fromLeft = true;
-      }
-
-      setPinned((prev) => {
-        const next: [boolean, boolean] = [prev[0], prev[1]];
-        next[idx] = !prev[idx];
-        setLiveStatus(
-          next[idx]
-            ? `Revealed ${FIELDS[idx].label}: ${FIELDS[idx].secret}`
-            : `Redacted ${FIELDS[idx].label}`
-        );
-        return next;
-      });
-    },
-    [stopAutoDemo]
-  );
-
-  const handleToggleAll = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement>) => {
-      e.stopPropagation();
-      if (!interactiveRef.current) return;
-      stopAutoDemo();
-      setDemoRevealed([false, false]);
-      setHovered([false, false]);
-
-      const nextOpen = !allRevealed;
-      physicsRef.current[0].fromLeft = nextOpen;
-      physicsRef.current[1].fromLeft = nextOpen;
-      setPinned([nextOpen, nextOpen]);
-      setLiveStatus(nextOpen ? "All redacted fields revealed" : "All fields redacted");
-    },
-    [allRevealed, stopAutoDemo]
-  );
-
   const renderRedactedToken = (idx: 0 | 1) => {
-    const field = FIELDS[idx];
+    const field = fields[idx];
     const isRevealed = idx === 0 ? effective0 : effective1;
 
     return (
       <button
         type="button"
-        disabled={!interactive}
+        disabled={disabled}
         aria-pressed={isRevealed}
         aria-label={
-          isRevealed
-            ? `Hide ${field.label} ${field.secret}`
-            : `Reveal redacted ${field.label}`
+          isRevealed ? `Hide ${field.label} ${field.secret}` : `Reveal redacted ${field.label}`
         }
-        onPointerEnter={(e) => handleEnter(idx, e)}
-        onPointerLeave={(e) => handleLeave(idx, e)}
-        onClick={(e) => handleToggleOne(idx, e)}
+        onPointerEnter={(e) => {
+          if (disabled || e.pointerType !== "mouse") return;
+          setPreview([false, false]);
+          const rect = e.currentTarget.getBoundingClientRect();
+          physicsRef.current[idx].fromLeft = e.clientX <= rect.left + rect.width * 0.5;
+          setHovered((prev) => {
+            const next: [boolean, boolean] = [prev[0], prev[1]];
+            next[idx] = true;
+            return next;
+          });
+        }}
+        onPointerLeave={(e) => {
+          if (disabled || e.pointerType !== "mouse") return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          physicsRef.current[idx].fromLeft = e.clientX <= rect.left + rect.width * 0.5;
+          setHovered((prev) => {
+            const next: [boolean, boolean] = [prev[0], prev[1]];
+            next[idx] = false;
+            return next;
+          });
+        }}
+        onClick={(e) => {
+          if (disabled) return;
+          e.stopPropagation();
+          setPreview([false, false]);
+          const rect = e.currentTarget.getBoundingClientRect();
+          physicsRef.current[idx].fromLeft =
+            e.clientX > 0 ? e.clientX <= rect.left + rect.width * 0.5 : true;
+          setPinned((prev) => {
+            const next: [boolean, boolean] = [prev[0], prev[1]];
+            next[idx] = !prev[idx];
+            setLiveStatus(
+              next[idx]
+                ? `Revealed ${field.label}: ${field.secret}`
+                : `Redacted ${field.label}`
+            );
+            return next;
+          });
+        }}
         className={`relative mx-[3px] inline-flex items-center overflow-hidden rounded-[6px] bg-[#1E1E1E] px-[7px] py-[1px] align-baseline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80 ${
-          interactive ? "cursor-pointer" : "pointer-events-none"
+          disabled ? "pointer-events-none" : "cursor-pointer"
         }`}
       >
-        {/* Revealed secret text underneath */}
         <span
           ref={(el) => {
             secretRefs.current[idx] = el;
@@ -387,7 +294,6 @@ export function RedactedInkReveal({
           {field.secret}
         </span>
 
-        {/* Tactile matte redaction ink bar with subtle micro-grain pattern */}
         <span
           ref={(el) => {
             coverRefs.current[idx] = el;
@@ -395,17 +301,11 @@ export function RedactedInkReveal({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[6px] bg-[#2D2D2D]"
         >
-          <svg
-            aria-hidden="true"
-            className="h-full w-full opacity-55"
-            width="100%"
-            height="100%"
-          >
+          <svg aria-hidden="true" className="h-full w-full opacity-55" width="100%" height="100%">
             <rect width="100%" height="100%" fill={`url(#${patternId})`} />
           </svg>
         </span>
 
-        {/* Crisp 1.5px white leading wiper hairline riding the reveal edge */}
         <span
           ref={(el) => {
             edgeRefs.current[idx] = el;
@@ -419,9 +319,9 @@ export function RedactedInkReveal({
 
   return (
     <div
-      className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-5 select-none"
+      className={`relative inline-flex flex-col items-center select-none ${className}`}
       onKeyDown={(e) => {
-        if (!interactive) return;
+        if (disabled) return;
         if (e.key === "Escape" && (pinned[0] || pinned[1] || hovered[0] || hovered[1])) {
           e.preventDefault();
           physicsRef.current[0].fromLeft = false;
@@ -432,15 +332,9 @@ export function RedactedInkReveal({
         }
       }}
     >
-      {/* Shared zero-cost inline SVG micro-grain pattern for the redaction ink bars */}
       <svg aria-hidden="true" className="pointer-events-none absolute h-0 w-0">
         <defs>
-          <pattern
-            id={patternId}
-            width="8"
-            height="8"
-            patternUnits="userSpaceOnUse"
-          >
+          <pattern id={patternId} width="8" height="8" patternUnits="userSpaceOnUse">
             <circle cx="1.5" cy="1.8" r="0.7" fill="#636363" />
             <circle cx="5.4" cy="3.2" r="0.55" fill="#4C4C4C" />
             <circle cx="3.2" cy="6.1" r="0.65" fill="#5B5B5B" />
@@ -449,7 +343,6 @@ export function RedactedInkReveal({
         </defs>
       </svg>
 
-      {/* Editorial Redacted Sentence */}
       <p className="w-[266px] max-w-full text-center text-[15px] leading-[1.9] font-medium tracking-[-0.015em] text-[#B8B8B8]">
         <span>Rotate token</span>
         {renderRedactedToken(0)}
@@ -458,15 +351,24 @@ export function RedactedInkReveal({
         <span>deploy.</span>
       </p>
 
-      {/* Compact Pure-Flat Reveal / Redact Toggle */}
       <button
         type="button"
-        disabled={!interactive}
-        onClick={handleToggleAll}
+        disabled={disabled}
+        onClick={(e) => {
+          if (disabled) return;
+          e.stopPropagation();
+          setPreview([false, false]);
+          setHovered([false, false]);
+          const nextOpen = !allRevealed;
+          physicsRef.current[0].fromLeft = nextOpen;
+          physicsRef.current[1].fromLeft = nextOpen;
+          setPinned([nextOpen, nextOpen]);
+          setLiveStatus(nextOpen ? "All redacted fields revealed" : "All fields redacted");
+        }}
         className={`mt-[18px] inline-flex h-[27px] items-center gap-[5.5px] rounded-full bg-[#1E1E1E] px-[11px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#A8A8A8] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-          interactive
-            ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#282828] [@media(hover:hover)]:hover:text-[#FAFAFA]"
-            : "pointer-events-none"
+          disabled
+            ? "pointer-events-none"
+            : "cursor-pointer [@media(hover:hover)]:hover:bg-[#282828] [@media(hover:hover)]:hover:text-[#FAFAFA]"
         }`}
       >
         {allRevealed ? (

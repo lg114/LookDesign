@@ -49,318 +49,188 @@ interface SpecimenEntry {
   meta: Specimen;
   /** Live component; `next/dynamic` turns each import into its own chunk. */
   component: () => Promise<ComponentType<SpecimenComponentProps>>;
-  /** Copyable Prompt + standalone code, fetched the first time it is copied. */
-  docs: () => Promise<{ docs: SpecimenDocs }>;
 }
 
 /**
  * Single source of truth for the specimen catalog.
  *
- * To add a specimen: create `src/specimens/<slug>/` with `meta.ts`, `docs.ts`
- * and `<Name>.tsx`, then add one entry below. No other file needs editing —
- * the catalog, the component map, the docs loaders and the id union are all
- * derived from this object.
+ * To add a specimen: create `src/specimens/<slug>/` with `meta.ts`, `prompt.md`,
+ * standalone `<Name>.tsx`, and `Demo.tsx`, then add one entry below. No other
+ * file needs editing — the catalog, component map, docs JSON endpoint, and
+ * id union are all derived from this object.
  */
 export const SPECIMEN_REGISTRY = {
   "tactile-ratchet-stepper": {
     meta: tactileRatchetStepperMeta,
-    component: () =>
-      import("@/specimens/tactile-ratchet-stepper/TactileRatchetStepper").then(
-        (m) => m.TactileRatchetStepper
-      ),
-    docs: () => import("@/specimens/tactile-ratchet-stepper/docs"),
+    component: () => import("@/specimens/tactile-ratchet-stepper/Demo").then((m) => m.Demo),
   },
   "theme-eclipse-toggle": {
     meta: themeEclipseToggleMeta,
-    component: () =>
-      import("@/specimens/theme-eclipse-toggle/ThemeEclipseToggle").then(
-        (m) => m.ThemeEclipseToggle
-      ),
-    docs: () => import("@/specimens/theme-eclipse-toggle/docs"),
+    component: () => import("@/specimens/theme-eclipse-toggle/Demo").then((m) => m.Demo),
   },
   "spring-tab-pill": {
     meta: springTabPillMeta,
-    component: () => import("@/specimens/spring-tab-pill/SpringTabPill").then((m) => m.SpringTabPill),
-    docs: () => import("@/specimens/spring-tab-pill/docs"),
+    component: () => import("@/specimens/spring-tab-pill/Demo").then((m) => m.Demo),
   },
   "like-burst": {
     meta: likeBurstMeta,
-    component: () => import("@/specimens/like-burst/LikeBurst").then((m) => m.LikeBurst),
-    docs: () => import("@/specimens/like-burst/docs"),
+    component: () => import("@/specimens/like-burst/Demo").then((m) => m.Demo),
   },
   "stacked-card-deck": {
     meta: stackedCardDeckMeta,
-    component: () =>
-      import("@/specimens/stacked-card-deck/StackedCardDeck").then((m) => m.StackedCardDeck),
-    docs: () => import("@/specimens/stacked-card-deck/docs"),
+    component: () => import("@/specimens/stacked-card-deck/Demo").then((m) => m.Demo),
   },
   "variable-weight-wave": {
     meta: variableWeightWaveMeta,
-    component: () =>
-      import("@/specimens/variable-weight-wave/VariableWeightWave").then(
-        (m) => m.VariableWeightWave
-      ),
-    docs: () => import("@/specimens/variable-weight-wave/docs"),
+    component: () => import("@/specimens/variable-weight-wave/Demo").then((m) => m.Demo),
   },
   "accordion-split-deck": {
     meta: accordionSplitDeckMeta,
-    component: () =>
-      import("@/specimens/accordion-split-deck/AccordionSplitDeck").then(
-        (m) => m.AccordionSplitDeck
-      ),
-    docs: () => import("@/specimens/accordion-split-deck/docs"),
+    component: () => import("@/specimens/accordion-split-deck/Demo").then((m) => m.Demo),
   },
   "hold-like": {
     meta: holdLikeMeta,
-    component: () => import("@/specimens/hold-like/HoldLike").then((m) => m.HoldLike),
-    docs: () => import("@/specimens/hold-like/docs"),
+    component: () => import("@/specimens/hold-like/Demo").then((m) => m.Demo),
   },
   "disclosure-accordion": {
     meta: disclosureAccordionMeta,
-    component: () =>
-      import("@/specimens/disclosure-accordion/DisclosureAccordion").then(
-        (m) => m.DisclosureAccordion
-      ),
-    docs: () => import("@/specimens/disclosure-accordion/docs"),
+    component: () => import("@/specimens/disclosure-accordion/Demo").then((m) => m.Demo),
   },
   "text-scramble-decode": {
     meta: textScrambleDecodeMeta,
-    component: () =>
-      import("@/specimens/text-scramble-decode/TextScrambleDecode").then(
-        (m) => m.TextScrambleDecode
-      ),
-    docs: () => import("@/specimens/text-scramble-decode/docs"),
+    component: () => import("@/specimens/text-scramble-decode/Demo").then((m) => m.Demo),
   },
   "spotlight-text-reveal": {
     meta: spotlightTextRevealMeta,
-    component: () =>
-      import("@/specimens/spotlight-text-reveal/SpotlightTextReveal").then(
-        (m) => m.SpotlightTextReveal
-      ),
-    docs: () => import("@/specimens/spotlight-text-reveal/docs"),
+    component: () => import("@/specimens/spotlight-text-reveal/Demo").then((m) => m.Demo),
   },
   "progress-pagination": {
     meta: progressPaginationMeta,
-    component: () =>
-      import("@/specimens/progress-pagination/ProgressPagination").then(
-        (m) => m.ProgressPagination
-      ),
-    docs: () => import("@/specimens/progress-pagination/docs"),
+    component: () => import("@/specimens/progress-pagination/Demo").then((m) => m.Demo),
   },
   "liquid-pull-refresh": {
     meta: liquidPullRefreshMeta,
-    component: () =>
-      import("@/specimens/liquid-pull-refresh/LiquidPullRefresh").then((m) => m.LiquidPullRefresh),
-    docs: () => import("@/specimens/liquid-pull-refresh/docs"),
+    component: () => import("@/specimens/liquid-pull-refresh/Demo").then((m) => m.Demo),
   },
   "dynamic-bento-grid": {
     meta: dynamicBentoGridMeta,
-    component: () =>
-      import("@/specimens/dynamic-bento-grid/DynamicBentoGrid").then((m) => m.DynamicBentoGrid),
-    docs: () => import("@/specimens/dynamic-bento-grid/docs"),
+    component: () => import("@/specimens/dynamic-bento-grid/Demo").then((m) => m.Demo),
   },
   "collapsible-sidebar": {
     meta: collapsibleSidebarMeta,
-    component: () =>
-      import("@/specimens/collapsible-sidebar/CollapsibleSidebar").then(
-        (m) => m.CollapsibleSidebar
-      ),
-    docs: () => import("@/specimens/collapsible-sidebar/docs"),
+    component: () => import("@/specimens/collapsible-sidebar/Demo").then((m) => m.Demo),
   },
   "prompt-box": {
     meta: promptBoxMeta,
-    component: () => import("@/specimens/prompt-box/PromptBox").then((m) => m.PromptBox),
-    docs: () => import("@/specimens/prompt-box/docs"),
+    component: () => import("@/specimens/prompt-box/Demo").then((m) => m.Demo),
   },
   "streaming-reply": {
     meta: streamingReplyMeta,
-    component: () => import("@/specimens/streaming-reply/StreamingReply").then((m) => m.StreamingReply),
-    docs: () => import("@/specimens/streaming-reply/docs"),
+    component: () => import("@/specimens/streaming-reply/Demo").then((m) => m.Demo),
   },
   "hold-to-confirm": {
     meta: holdToConfirmMeta,
-    component: () => import("@/specimens/hold-to-confirm/HoldToConfirm").then((m) => m.HoldToConfirm),
-    docs: () => import("@/specimens/hold-to-confirm/docs"),
+    component: () => import("@/specimens/hold-to-confirm/Demo").then((m) => m.Demo),
   },
   "otp-input": {
     meta: otpInputMeta,
-    component: () => import("@/specimens/otp-input/OTPInput").then((m) => m.OTPInput),
-    docs: () => import("@/specimens/otp-input/docs"),
+    component: () => import("@/specimens/otp-input/Demo").then((m) => m.Demo),
   },
   "word-roll": {
     meta: wordRollMeta,
-    component: () => import("@/specimens/word-roll/WordRoll").then((m) => m.WordRoll),
-    docs: () => import("@/specimens/word-roll/docs"),
+    component: () => import("@/specimens/word-roll/Demo").then((m) => m.Demo),
   },
   "morphing-action-pill": {
     meta: morphingActionPillMeta,
-    component: () =>
-      import("@/specimens/morphing-action-pill/MorphingActionPill").then(
-        (m) => m.MorphingActionPill
-      ),
-    docs: () => import("@/specimens/morphing-action-pill/docs"),
+    component: () => import("@/specimens/morphing-action-pill/Demo").then((m) => m.Demo),
   },
   "depth-focus-rail": {
     meta: depthFocusRailMeta,
-    component: () => import("@/specimens/depth-focus-rail/DepthFocusRail").then((m) => m.DepthFocusRail),
-    docs: () => import("@/specimens/depth-focus-rail/docs"),
+    component: () => import("@/specimens/depth-focus-rail/Demo").then((m) => m.Demo),
   },
   "view-mode-morph": {
     meta: viewModeMorphMeta,
-    component: () => import("@/specimens/view-mode-morph/ViewModeMorph").then((m) => m.ViewModeMorph),
-    docs: () => import("@/specimens/view-mode-morph/docs"),
+    component: () => import("@/specimens/view-mode-morph/Demo").then((m) => m.Demo),
   },
   "ink-highlight-sweep": {
     meta: inkHighlightSweepMeta,
-    component: () =>
-      import("@/specimens/ink-highlight-sweep/InkHighlightSweep").then((m) => m.InkHighlightSweep),
-    docs: () => import("@/specimens/ink-highlight-sweep/docs"),
+    component: () => import("@/specimens/ink-highlight-sweep/Demo").then((m) => m.Demo),
   },
   "directional-letter-roll": {
     meta: directionalLetterRollMeta,
-    component: () =>
-      import("@/specimens/directional-letter-roll/DirectionalLetterRoll").then(
-        (m) => m.DirectionalLetterRoll
-      ),
-    docs: () => import("@/specimens/directional-letter-roll/docs"),
+    component: () => import("@/specimens/directional-letter-roll/Demo").then((m) => m.Demo),
   },
   "shared-bounds-grid-zoom": {
     meta: sharedBoundsGridZoomMeta,
-    component: () =>
-      import("@/specimens/shared-bounds-grid-zoom/SharedBoundsGridZoom").then(
-        (m) => m.SharedBoundsGridZoom
-      ),
-    docs: () => import("@/specimens/shared-bounds-grid-zoom/docs"),
+    component: () => import("@/specimens/shared-bounds-grid-zoom/Demo").then((m) => m.Demo),
   },
   "elastic-pill-switch": {
     meta: elasticPillSwitchMeta,
-    component: () =>
-      import("@/specimens/elastic-pill-switch/ElasticPillSwitch").then((m) => m.ElasticPillSwitch),
-    docs: () => import("@/specimens/elastic-pill-switch/docs"),
+    component: () => import("@/specimens/elastic-pill-switch/Demo").then((m) => m.Demo),
   },
   "tear-off-ticket": {
     meta: tearOffTicketMeta,
-    component: () =>
-      import("@/specimens/tear-off-ticket/TearOffTicket").then((m) => m.TearOffTicket),
-    docs: () => import("@/specimens/tear-off-ticket/docs"),
+    component: () => import("@/specimens/tear-off-ticket/Demo").then((m) => m.Demo),
   },
   "cookie-consent-pill": {
     meta: cookieConsentPillMeta,
-    component: () =>
-      import("@/specimens/cookie-consent-pill/CookieConsentPill").then((m) => m.CookieConsentPill),
-    docs: () => import("@/specimens/cookie-consent-pill/docs"),
+    component: () => import("@/specimens/cookie-consent-pill/Demo").then((m) => m.Demo),
   },
   "drag-scrub-date-range": {
     meta: dragScrubDateRangeMeta,
-    component: () =>
-      import("@/specimens/drag-scrub-date-range/DragScrubDateRange").then(
-        (m) => m.DragScrubDateRange
-      ),
-    docs: () => import("@/specimens/drag-scrub-date-range/docs"),
+    component: () => import("@/specimens/drag-scrub-date-range/Demo").then((m) => m.Demo),
   },
   "voice-tape-dictation": {
     meta: voiceTapeDictationMeta,
-    component: () =>
-      import("@/specimens/voice-tape-dictation/VoiceTapeDictation").then(
-        (m) => m.VoiceTapeDictation
-      ),
-    docs: () => import("@/specimens/voice-tape-dictation/docs"),
+    component: () => import("@/specimens/voice-tape-dictation/Demo").then((m) => m.Demo),
   },
   "swipe-to-archive-row": {
     meta: swipeToArchiveRowMeta,
-    component: () =>
-      import("@/specimens/swipe-to-archive-row/SwipeToArchiveRow").then(
-        (m) => m.SwipeToArchiveRow
-      ),
-    docs: () => import("@/specimens/swipe-to-archive-row/docs"),
+    component: () => import("@/specimens/swipe-to-archive-row/Demo").then((m) => m.Demo),
   },
   "spring-reorder-list": {
     meta: springReorderListMeta,
-    component: () =>
-      import("@/specimens/spring-reorder-list/SpringReorderList").then(
-        (m) => m.SpringReorderList
-      ),
-    docs: () => import("@/specimens/spring-reorder-list/docs"),
+    component: () => import("@/specimens/spring-reorder-list/Demo").then((m) => m.Demo),
   },
   "stacked-toast-deck": {
     meta: stackedToastDeckMeta,
-    component: () =>
-      import("@/specimens/stacked-toast-deck/StackedToastDeck").then(
-        (m) => m.StackedToastDeck
-      ),
-    docs: () => import("@/specimens/stacked-toast-deck/docs"),
+    component: () => import("@/specimens/stacked-toast-deck/Demo").then((m) => m.Demo),
   },
   "magnetic-dropzone": {
     meta: magneticDropzoneMeta,
-    component: () =>
-      import("@/specimens/magnetic-dropzone/MagneticDropzone").then(
-        (m) => m.MagneticDropzone
-      ),
-    docs: () => import("@/specimens/magnetic-dropzone/docs"),
+    component: () => import("@/specimens/magnetic-dropzone/Demo").then((m) => m.Demo),
   },
   "snap-detent-bottom-sheet": {
     meta: snapDetentBottomSheetMeta,
-    component: () =>
-      import("@/specimens/snap-detent-bottom-sheet/SnapDetentBottomSheet").then(
-        (m) => m.SnapDetentBottomSheet
-      ),
-    docs: () => import("@/specimens/snap-detent-bottom-sheet/docs"),
+    component: () => import("@/specimens/snap-detent-bottom-sheet/Demo").then((m) => m.Demo),
   },
   "magnetic-split-pane": {
     meta: magneticSplitPaneMeta,
-    component: () =>
-      import("@/specimens/magnetic-split-pane/MagneticSplitPane").then(
-        (m) => m.MagneticSplitPane
-      ),
-    docs: () => import("@/specimens/magnetic-split-pane/docs"),
+    component: () => import("@/specimens/magnetic-split-pane/Demo").then((m) => m.Demo),
   },
   "number-flow-odometer": {
     meta: numberFlowOdometerMeta,
-    component: () =>
-      import("@/specimens/number-flow-odometer/NumberFlowOdometer").then(
-        (m) => m.NumberFlowOdometer
-      ),
-    docs: () => import("@/specimens/number-flow-odometer/docs"),
+    component: () => import("@/specimens/number-flow-odometer/Demo").then((m) => m.Demo),
   },
   "fluid-text-unfold": {
     meta: fluidTextUnfoldMeta,
-    component: () =>
-      import("@/specimens/fluid-text-unfold/FluidTextUnfold").then(
-        (m) => m.FluidTextUnfold
-      ),
-    docs: () => import("@/specimens/fluid-text-unfold/docs"),
+    component: () => import("@/specimens/fluid-text-unfold/Demo").then((m) => m.Demo),
   },
   "adaptive-media-grid": {
     meta: adaptiveMediaGridMeta,
-    component: () =>
-      import("@/specimens/adaptive-media-grid/AdaptiveMediaGrid").then(
-        (m) => m.AdaptiveMediaGrid
-      ),
-    docs: () => import("@/specimens/adaptive-media-grid/docs"),
+    component: () => import("@/specimens/adaptive-media-grid/Demo").then((m) => m.Demo),
   },
   "redacted-ink-reveal": {
     meta: redactedInkRevealMeta,
-    component: () =>
-      import("@/specimens/redacted-ink-reveal/RedactedInkReveal").then(
-        (m) => m.RedactedInkReveal
-      ),
-    docs: () => import("@/specimens/redacted-ink-reveal/docs"),
+    component: () => import("@/specimens/redacted-ink-reveal/Demo").then((m) => m.Demo),
   },
   "ambient-weather-card": {
     meta: ambientWeatherCardMeta,
-    component: () =>
-      import("@/specimens/ambient-weather-card/AmbientWeatherCard").then(
-        (m) => m.AmbientWeatherCard
-      ),
-    docs: () => import("@/specimens/ambient-weather-card/docs"),
+    component: () => import("@/specimens/ambient-weather-card/Demo").then((m) => m.Demo),
   },
   "password-roll-input": {
     meta: passwordRollInputMeta,
-    component: () =>
-      import("@/specimens/password-roll-input/PasswordRollInput").then(
-        (m) => m.PasswordRollInput
-      ),
-    docs: () => import("@/specimens/password-roll-input/docs"),
+    component: () => import("@/specimens/password-roll-input/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
@@ -373,6 +243,7 @@ export const SPECIMENS: Specimen[] = Object.values(SPECIMEN_REGISTRY)
   .reverse();
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
+const docsInFlight = new Map<SpecimenVisualId, Promise<SpecimenDocs | null>>();
 
 export function isRegisteredSlug(slug: string): slug is SpecimenVisualId {
   return Object.hasOwn(SPECIMEN_REGISTRY, slug);
@@ -383,14 +254,34 @@ export function getCachedSpecimenDocs(slug: string): SpecimenDocs | null {
   return docsCache.get(slug) ?? null;
 }
 
-/** Lazy-loads and caches a specimen's Prompt + code chunk on demand. */
+/** Lazy-loads and caches a specimen's Prompt + standalone code on demand. */
 export async function loadSpecimenDocs(specimen: Specimen): Promise<SpecimenDocs | null> {
-  if (!isRegisteredSlug(specimen.slug)) return null;
+  const { slug } = specimen;
+  if (!isRegisteredSlug(slug)) return null;
 
-  const cached = docsCache.get(specimen.slug);
+  const cached = docsCache.get(slug);
   if (cached) return cached;
 
-  const mod = await SPECIMEN_REGISTRY[specimen.slug].docs();
-  docsCache.set(specimen.slug, mod.docs);
-  return mod.docs;
+  const pending = docsInFlight.get(slug);
+  if (pending) return pending;
+
+  const req = fetch(`/specimens/${slug}/docs.json`)
+    .then(async (res) => {
+      if (!res.ok) return null;
+      return (await res.json()) as SpecimenDocs;
+    })
+    .then((docs) => {
+      if (docs && (typeof docs.prompt === "string" || typeof docs.code === "string")) {
+        docsCache.set(slug, docs);
+        return docs;
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      docsInFlight.delete(slug);
+    });
+
+  docsInFlight.set(slug, req);
+  return req;
 }

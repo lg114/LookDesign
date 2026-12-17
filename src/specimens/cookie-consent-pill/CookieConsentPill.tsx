@@ -1,20 +1,41 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Lock } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, springDamp, stepDt } from "@/lib/motion";
 
-type ConsentPhase = "banner" | "manage" | "saved";
-
-interface ShellDims {
-  w: number;
-  h: number;
-  r: number;
+export interface CookiePreferences {
+  essential: true;
+  analytics: boolean;
+  preferences: boolean;
 }
 
-const PHASE_DIMS: Record<ConsentPhase, ShellDims> = {
+export type CookieConsentPhase = "banner" | "manage" | "saved";
+
+export interface CookieConsentPillHandle {
+  setPhase: (phase: CookieConsentPhase) => void;
+  setAnalytics: (next: boolean) => void;
+  setPreferences: (next: boolean) => void;
+  reset: () => void;
+}
+
+export interface CookieConsentPillProps {
+  defaultAnalytics?: boolean;
+  defaultPreferences?: boolean;
+  onSave?: (prefs: CookiePreferences) => void;
+  disabled?: boolean;
+  className?: string;
+  ref?: React.Ref<CookieConsentPillHandle>;
+}
+
+const PHASE_DIMS: Record<CookieConsentPhase, { w: number; h: number; r: number }> = {
   banner: { w: 256, h: 92, r: 18 },
   manage: { w: 256, h: 188, r: 18 },
   saved: { w: 186, h: 46, r: 23 },
@@ -24,23 +45,17 @@ const MAX_STAGE_W = 256;
 const MAX_STAGE_H = 188;
 
 const SHELL_K = 330;
-const SHELL_DAMP = springDamp(SHELL_K, 0.8);
+const SHELL_DAMP = 2 * Math.sqrt(SHELL_K) * 0.8;
 const BITE_K = 480;
-const BITE_DAMP = springDamp(BITE_K, 0.68);
+const BITE_DAMP = 2 * Math.sqrt(BITE_K) * 0.68;
 const CHIP_K = 460;
-const CHIP_DAMP = springDamp(CHIP_K, 0.64);
+const CHIP_DAMP = 2 * Math.sqrt(CHIP_K) * 0.64;
 const CRUNCH_K = 520;
-const CRUNCH_DAMP = springDamp(CRUNCH_K, 0.58);
+const CRUNCH_DAMP = 2 * Math.sqrt(CRUNCH_K) * 0.58;
 const CRUMB_GRAVITY = 420;
 
-interface CrumbState {
-  active: boolean;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  op: number;
-}
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
 const CRUMB_SEEDS = [
   { x: 21, y: 7, vx: 38, vy: -32, color: "#DCBA8B", size: 3.1 },
@@ -48,26 +63,25 @@ const CRUMB_SEEDS = [
   { x: 19, y: 5, vx: 22, vy: -46, color: "#52321D", size: 2.2 },
 ] as const;
 
-// Gently organic hand-baked cookie silhouettes (outer toasted edge + inner matte dough)
 const COOKIE_OUTER_PATH =
   "M14 2.2 C17.4 2.1, 20.6 3.5, 22.9 6.0 C25.1 8.4, 26.0 11.4, 25.6 14.7 C25.3 18.0, 23.8 21.1, 21.3 23.2 C18.7 25.3, 15.6 26.0, 12.4 25.7 C9.1 25.4, 6.2 23.8, 4.3 21.3 C2.4 18.7, 1.9 15.5, 2.4 12.2 C2.9 9.0, 4.5 6.0, 7.1 4.1 C9.3 2.6, 11.6 2.3, 14 2.2 Z";
 const COOKIE_INNER_PATH =
   "M14 3.9 C16.9 3.8, 19.6 5.0, 21.5 7.1 C23.4 9.1, 24.2 11.8, 23.9 14.5 C23.6 17.3, 22.3 19.9, 20.2 21.7 C18.0 23.5, 15.3 24.1, 12.6 23.8 C9.8 23.6, 7.3 22.2, 5.7 20.1 C4.1 17.9, 3.7 15.2, 4.1 12.4 C4.5 9.7, 5.9 7.2, 8.1 5.6 C10.0 4.3, 11.9 4.0, 14 3.9 Z";
 
 export function CookieConsentPill({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
+  defaultAnalytics = true,
+  defaultPreferences = true,
+  onSave,
+  disabled = false,
+  className = "",
+  ref,
+}: CookieConsentPillProps) {
   const biteMaskId = useId();
-
-  const [phase, setPhase] = useState<ConsentPhase>("banner");
-  const [analytics, setAnalytics] = useState(true);
-  const [preferences, setPreferences] = useState(true);
+  const [phase, setPhase] = useState<CookieConsentPhase>("banner");
+  const [analytics, setAnalytics] = useState(defaultAnalytics);
+  const [preferences, setPreferences] = useState(defaultPreferences);
   const [stageScale, setStageScale] = useState(1);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -82,7 +96,8 @@ export function CookieConsentPill({
   const resetBtnRef = useRef<HTMLButtonElement | null>(null);
   const manageBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  const reducedRef = useRef(reducedMotion);
+  const reducedRef = useRef(false);
+  const onSaveRef = useRef(onSave);
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
@@ -95,29 +110,37 @@ export function CookieConsentPill({
     r: PHASE_DIMS.banner.r,
     rVel: 0,
     rTarget: PHASE_DIMS.banner.r,
-
     bite: 0,
     biteVel: 0,
     biteTarget: 0,
-
     crunchScale: 1,
     crunchScaleVel: 0,
     crunchRot: 0,
     crunchRotVel: 0,
-
-    chip2: 1,
+    chip2: defaultAnalytics ? 1 : 0,
     chip2Vel: 0,
-    chip2Target: 1,
-    chip3: 1,
+    chip2Target: defaultAnalytics ? 1 : 0,
+    chip3: defaultPreferences ? 1 : 0,
     chip3Vel: 0,
-    chip3Target: 1,
+    chip3Target: defaultPreferences ? 1 : 0,
   });
 
-  const crumbsRef = useRef<CrumbState[]>(
+  const crumbsRef = useRef(
     CRUMB_SEEDS.map((s) => ({ active: false, x: s.x, y: s.y, vx: 0, vy: 0, op: 0 }))
   );
 
-  // Proportional scaling fallback for ultra-narrow or short containers; stays crisp 1:1 normally
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -148,15 +171,9 @@ export function CookieConsentPill({
     }
 
     const bite = clamp(p.bite, 0, 1.15);
-    if (biteCircleARef.current) {
-      biteCircleARef.current.setAttribute("r", (bite * 4.7).toFixed(2));
-    }
-    if (biteCircleBRef.current) {
-      biteCircleBRef.current.setAttribute("r", (bite * 4.0).toFixed(2));
-    }
-    if (biteCircleCRef.current) {
-      biteCircleCRef.current.setAttribute("r", (bite * 3.3).toFixed(2));
-    }
+    biteCircleARef.current?.setAttribute("r", (bite * 4.7).toFixed(2));
+    biteCircleBRef.current?.setAttribute("r", (bite * 4.0).toFixed(2));
+    biteCircleCRef.current?.setAttribute("r", (bite * 3.3).toFixed(2));
 
     if (chip2Ref.current) {
       const s2 = clamp(p.chip2, 0, 1.15);
@@ -209,38 +226,23 @@ export function CookieConsentPill({
     const crumbs = crumbsRef.current;
     for (let i = 0; i < CRUMB_SEEDS.length; i++) {
       const seed = CRUMB_SEEDS[i];
-      crumbs[i] = {
-        active: true,
-        x: seed.x,
-        y: seed.y,
-        vx: seed.vx,
-        vy: seed.vy,
-        op: 1,
-      };
+      crumbs[i] = { active: true, x: seed.x, y: seed.y, vx: seed.vx, vy: seed.vy, op: 1 };
     }
   }, []);
 
-  // Initialize shell geometry and cookie SVG mask imperatively before first paint
   useLayoutEffect(() => {
     paintVisuals();
   }, [paintVisuals]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle active springs cleanly
   useEffect(() => {
     reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      snapAllToTargets();
-    }
+    if (reducedMotion) snapAllToTargets();
   }, [reducedMotion, snapAllToTargets]);
 
-  // Clear manual screen-reader announcements whenever interactivity turns off
   useEffect(() => {
-    if (!interactive) {
-      setLiveMessage("");
-    }
-  }, [interactive]);
+    if (disabled) setLiveMessage("");
+  }, [disabled]);
 
-  // Sync targets whenever phase or chip toggles change
   useEffect(() => {
     const dims = PHASE_DIMS[phase];
     const p = phys.current;
@@ -268,7 +270,6 @@ export function CookieConsentPill({
     wakeRef.current();
   }, [phase, analytics, preferences, reducedMotion, snapAllToTargets, spawnCrumbs]);
 
-  // Demand-driven 2nd-order rAF loop for shell morphing, cookie bite, chip pops, and falling crumbs
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -298,55 +299,19 @@ export function CookieConsentPill({
       ): [number, number] => {
         const nextVel = vel + ((target - val) * k - vel * damp) * dt;
         const nextVal = val + nextVel * dt;
-        if (Math.abs(target - nextVal) < posEps && Math.abs(nextVel) < velEps) {
-          return [target, 0];
-        }
+        if (Math.abs(target - nextVal) < posEps && Math.abs(nextVel) < velEps) return [target, 0];
         active = true;
         return [nextVal, nextVel];
       };
 
-      [p.w, p.wVel] = step(p.w, p.wVel, p.wTarget, SHELL_K, SHELL_DAMP, 0.08, 0.4);
-      [p.h, p.hVel] = step(p.h, p.hVel, p.hTarget, SHELL_K, SHELL_DAMP, 0.08, 0.4);
-      [p.r, p.rVel] = step(p.r, p.rVel, p.rTarget, SHELL_K, SHELL_DAMP, 0.05, 0.25);
-
-      [p.bite, p.biteVel] = step(p.bite, p.biteVel, p.biteTarget, BITE_K, BITE_DAMP, 0.002, 0.015);
-      [p.crunchScale, p.crunchScaleVel] = step(
-        p.crunchScale,
-        p.crunchScaleVel,
-        1,
-        CRUNCH_K,
-        CRUNCH_DAMP,
-        0.001,
-        0.01
-      );
-      [p.crunchRot, p.crunchRotVel] = step(
-        p.crunchRot,
-        p.crunchRotVel,
-        0,
-        CRUNCH_K,
-        CRUNCH_DAMP,
-        0.05,
-        0.4
-      );
-
-      [p.chip2, p.chip2Vel] = step(
-        p.chip2,
-        p.chip2Vel,
-        p.chip2Target,
-        CHIP_K,
-        CHIP_DAMP,
-        0.002,
-        0.015
-      );
-      [p.chip3, p.chip3Vel] = step(
-        p.chip3,
-        p.chip3Vel,
-        p.chip3Target,
-        CHIP_K,
-        CHIP_DAMP,
-        0.002,
-        0.015
-      );
+      [p.w, p.wVel] = step(p.w, p.wVel, p.wTarget, SHELL_K, SHELL_DAMP, 0.08, 0.5);
+      [p.h, p.hVel] = step(p.h, p.hVel, p.hTarget, SHELL_K, SHELL_DAMP, 0.08, 0.5);
+      [p.r, p.rVel] = step(p.r, p.rVel, p.rTarget, SHELL_K, SHELL_DAMP, 0.06, 0.3);
+      [p.bite, p.biteVel] = step(p.bite, p.biteVel, p.biteTarget, BITE_K, BITE_DAMP, 0.002, 0.02);
+      [p.crunchScale, p.crunchScaleVel] = step(p.crunchScale, p.crunchScaleVel, 1, CRUNCH_K, CRUNCH_DAMP, 0.001, 0.01);
+      [p.crunchRot, p.crunchRotVel] = step(p.crunchRot, p.crunchRotVel, 0, CRUNCH_K, CRUNCH_DAMP, 0.05, 0.4);
+      [p.chip2, p.chip2Vel] = step(p.chip2, p.chip2Vel, p.chip2Target, CHIP_K, CHIP_DAMP, 0.002, 0.015);
+      [p.chip3, p.chip3Vel] = step(p.chip3, p.chip3Vel, p.chip3Target, CHIP_K, CHIP_DAMP, 0.002, 0.015);
 
       for (const c of crumbsRef.current) {
         if (!c.active) continue;
@@ -363,11 +328,8 @@ export function CookieConsentPill({
       }
 
       paintVisuals();
-      if (active) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (active) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -383,60 +345,20 @@ export function CookieConsentPill({
     };
   }, [paintVisuals, snapAllToTargets]);
 
-  // Autonomous gallery choreography: Banner -> Manage -> toggle Analytics off (chip vanishes) -> Save (bite + crumbs) -> Reset
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
+  useImperativeHandle(
+    ref,
+    () => ({
+      setPhase: (next: CookieConsentPhase) => setPhase(next),
+      setAnalytics: (next: boolean) => setAnalytics(next),
+      setPreferences: (next: boolean) => setPreferences(next),
+      reset: () => {
         setPhase("banner");
-        setAnalytics(true);
-        setPreferences(true);
-      }
-      return;
-    }
-
-    let cancelled = false;
-    let timerId: number | null = null;
-    let step = 0;
-
-    const schedule = (delayMs: number) => {
-      timerId = window.setTimeout(() => {
-        if (cancelled) return;
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-        const stage = step % 5;
-        if (stage === 0) {
-          setPhase("manage");
-          step += 1;
-          schedule(950);
-        } else if (stage === 1) {
-          setAnalytics(false);
-          step += 1;
-          schedule(1050);
-        } else if (stage === 2) {
-          setPhase("saved");
-          step += 1;
-          schedule(1750);
-        } else if (stage === 3) {
-          setPhase("banner");
-          step += 1;
-          schedule(450);
-        } else {
-          setAnalytics(true);
-          setPreferences(true);
-          step += 1;
-          schedule(1150);
-        }
-      }, delayMs);
-    };
-
-    schedule(800);
-    return () => {
-      cancelled = true;
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, [runAutoDemo, userTookControl]);
+        setAnalytics(defaultAnalytics);
+        setPreferences(defaultPreferences);
+      },
+    }),
+    [defaultAnalytics, defaultPreferences]
+  );
 
   const enabledCount = 1 + (analytics ? 1 : 0) + (preferences ? 1 : 0);
   const isBanner = phase === "banner";
@@ -465,6 +387,7 @@ export function CookieConsentPill({
     setAnalytics(nextAnalytics);
     setPreferences(nextPreferences);
     setPhase("saved");
+    onSaveRef.current?.({ essential: true, analytics: nextAnalytics, preferences: nextPreferences });
     const count = 1 + (nextAnalytics ? 1 : 0) + (nextPreferences ? 1 : 0);
     setLiveMessage(
       count === 1 ? "Cookie preferences saved: essential only" : `Cookie preferences saved: ${count} of 3 enabled`
@@ -477,16 +400,13 @@ export function CookieConsentPill({
   return (
     <div
       ref={containerRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none"
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none ${className}`}
     >
       <div
         className="relative flex items-center justify-center"
         style={
           stageScale < 1
-            ? {
-                transform: `scale(${stageScale.toFixed(4)})`,
-                transformOrigin: "center center",
-              }
+            ? { transform: `scale(${stageScale.toFixed(4)})`, transformOrigin: "center center" }
             : undefined
         }
       >
@@ -497,18 +417,16 @@ export function CookieConsentPill({
           data-enabled-count={enabledCount}
           className="relative h-[92px] w-[256px] overflow-hidden rounded-[18px] bg-[#1E1E1E]"
         >
-          {/* Re-open button active only in collapsed saved state (no nested interactive buttons) */}
           <button
             ref={resetBtnRef}
             type="button"
             data-testid="cookie-reopen"
             aria-label={`${headerTitle}. Click to change cookie preferences.`}
-            disabled={!interactive || !isSaved}
-            tabIndex={interactive && isSaved ? 0 : -1}
+            disabled={disabled || !isSaved}
+            tabIndex={!disabled && isSaved ? 0 : -1}
             onClick={(e) => {
-              if (!interactive || !isSaved) return;
+              if (disabled || !isSaved) return;
               e.stopPropagation();
-              stopAutoDemo();
               setPhase("banner");
               setLiveMessage("Cookie preferences reopened");
               if (e.detail === 0) {
@@ -516,13 +434,12 @@ export function CookieConsentPill({
               }
             }}
             className={`absolute inset-0 z-30 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
-              interactive && isSaved
+              !disabled && isSaved
                 ? "cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-white/[0.03]"
                 : "pointer-events-none"
             }`}
           />
 
-          {/* Shared top header row (46px): Geometric Cookie + live status */}
           <div className="relative z-10 flex h-[46px] w-full items-center gap-2.5 px-3.5">
             <div className="relative flex h-[28px] w-[28px] shrink-0 items-center justify-center">
               <svg
@@ -534,7 +451,6 @@ export function CookieConsentPill({
                 <defs>
                   <mask id={biteMaskId}>
                     <rect x="0" y="0" width="28" height="28" fill="#ffffff" />
-                    {/* 3-scallop tooth-arc bite cutout along the top-right rim */}
                     <circle ref={biteCircleARef} cx="21.4" cy="5.0" r="0" fill="#000000" />
                     <circle ref={biteCircleBRef} cx="24.4" cy="8.8" r="0" fill="#000000" />
                     <circle ref={biteCircleCRef} cx="25.2" cy="13.0" r="0" fill="#000000" />
@@ -542,16 +458,12 @@ export function CookieConsentPill({
                 </defs>
 
                 <g mask={`url(#${biteMaskId})`}>
-                  {/* Two-tone matte baked biscuit: toasted crust edge + warm oat dough */}
                   <path d={COOKIE_OUTER_PATH} fill="#B88B56" />
                   <path d={COOKIE_INNER_PATH} fill="#DCBA8B" />
-
-                  {/* Subtle baked crumb dimples */}
                   <circle cx="15.2" cy="13.2" r="0.85" fill="#C49A67" />
                   <circle cx="8.2" cy="13.6" r="0.7" fill="#C49A67" />
                   <circle cx="14.2" cy="21.6" r="0.75" fill="#C49A67" />
 
-                  {/* Chip 1: Essential (always present, chunky cocoa chip) */}
                   <rect
                     x="7.6"
                     y="15.2"
@@ -562,11 +474,7 @@ export function CookieConsentPill({
                     transform="rotate(-14 9.7 17)"
                   />
 
-                  {/* Chip 2: Analytics (springs in/out from its own center) */}
-                  <g
-                    ref={chip2Ref}
-                    style={{ transformBox: "fill-box", transformOrigin: "center" }}
-                  >
+                  <g ref={chip2Ref} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
                     <rect
                       x="8.7"
                       y="7.1"
@@ -578,11 +486,7 @@ export function CookieConsentPill({
                     />
                   </g>
 
-                  {/* Chip 3: Preferences (springs in/out from its own center) */}
-                  <g
-                    ref={chip3Ref}
-                    style={{ transformBox: "fill-box", transformOrigin: "center" }}
-                  >
+                  <g ref={chip3Ref} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
                     <rect
                       x="15.2"
                       y="16.2"
@@ -596,7 +500,6 @@ export function CookieConsentPill({
                 </g>
               </svg>
 
-              {/* Micro biscuit & cocoa crumbs released when cookie is bitten */}
               {CRUMB_SEEDS.map((seed, idx) => (
                 <span
                   key={idx}
@@ -626,7 +529,6 @@ export function CookieConsentPill({
             </div>
           </div>
 
-          {/* Banner quick-action row (visible only in banner phase) */}
           <div
             aria-hidden={!isBanner}
             className={`absolute top-[46px] left-0 flex h-[46px] w-[256px] items-center gap-[6px] px-3.5 pb-3 transition-[opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
@@ -639,52 +541,54 @@ export function CookieConsentPill({
               ref={manageBtnRef}
               type="button"
               data-testid="cookie-manage"
-              disabled={!interactive || !isBanner}
-              tabIndex={interactive && isBanner ? 0 : -1}
+              disabled={disabled || !isBanner}
+              tabIndex={!disabled && isBanner ? 0 : -1}
               onClick={(e) => {
-                if (!interactive || !isBanner) return;
+                if (disabled || !isBanner) return;
                 e.stopPropagation();
-                stopAutoDemo();
                 setPhase("manage");
                 setLiveMessage("Opened cookie settings");
               }}
-              className="inline-flex h-[28px] flex-1 cursor-pointer items-center justify-center rounded-[9px] bg-[#282828] text-[11px] leading-none font-medium text-[#D0D0D0] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white"
+              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#282828] text-[11px] leading-none font-medium text-[#D0D0D0] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white ${
+                disabled ? "pointer-events-none" : "cursor-pointer"
+              }`}
             >
               Manage
             </button>
             <button
               type="button"
               data-testid="cookie-essential"
-              disabled={!interactive || !isBanner}
-              tabIndex={interactive && isBanner ? 0 : -1}
+              disabled={disabled || !isBanner}
+              tabIndex={!disabled && isBanner ? 0 : -1}
               onClick={(e) => {
-                if (!interactive || !isBanner) return;
+                if (disabled || !isBanner) return;
                 e.stopPropagation();
-                stopAutoDemo();
                 savePreferences(false, false, { focusReset: e.detail === 0 });
               }}
-              className="inline-flex h-[28px] flex-1 cursor-pointer items-center justify-center rounded-[9px] bg-[#282828] text-[11px] leading-none font-medium text-[#D0D0D0] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white"
+              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#282828] text-[11px] leading-none font-medium text-[#D0D0D0] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white ${
+                disabled ? "pointer-events-none" : "cursor-pointer"
+              }`}
             >
               Essential
             </button>
             <button
               type="button"
               data-testid="cookie-accept"
-              disabled={!interactive || !isBanner}
-              tabIndex={interactive && isBanner ? 0 : -1}
+              disabled={disabled || !isBanner}
+              tabIndex={!disabled && isBanner ? 0 : -1}
               onClick={(e) => {
-                if (!interactive || !isBanner) return;
+                if (disabled || !isBanner) return;
                 e.stopPropagation();
-                stopAutoDemo();
                 savePreferences(true, true, { focusReset: e.detail === 0 });
               }}
-              className="inline-flex h-[28px] flex-1 cursor-pointer items-center justify-center rounded-[9px] bg-[#FAFAFA] text-[11px] leading-none font-semibold text-[#141414] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/60 [@media(hover:hover)]:hover:bg-[#E8E8E8]"
+              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#FAFAFA] text-[11px] leading-none font-semibold text-[#141414] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/60 [@media(hover:hover)]:hover:bg-[#E8E8E8] ${
+                disabled ? "pointer-events-none" : "cursor-pointer"
+              }`}
             >
               Accept
             </button>
           </div>
 
-          {/* Manage panel: 3 live-linked preference rows + Save */}
           <div
             aria-hidden={!isManage}
             className={`absolute top-[46px] left-0 flex w-[256px] flex-col px-3.5 pb-3 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
@@ -694,7 +598,6 @@ export function CookieConsentPill({
             }`}
           >
             <div className="flex flex-col gap-[6px] pt-0.5 pb-3">
-              {/* Row 1: Essential (always active) */}
               <div className="flex h-[28px] items-center justify-between rounded-[9px] bg-[#242424] px-2.5">
                 <span className="text-[11.5px] leading-none font-medium text-[#D4D4D4]">
                   Essential
@@ -705,23 +608,23 @@ export function CookieConsentPill({
                 </span>
               </div>
 
-              {/* Row 2: Analytics -> Chip 2 */}
               <button
                 type="button"
                 role="switch"
                 aria-checked={analytics}
                 data-testid="cookie-toggle-analytics"
-                disabled={!interactive || !isManage}
-                tabIndex={interactive && isManage ? 0 : -1}
+                disabled={disabled || !isManage}
+                tabIndex={!disabled && isManage ? 0 : -1}
                 onClick={(e) => {
-                  if (!interactive || !isManage) return;
+                  if (disabled || !isManage) return;
                   e.stopPropagation();
-                  stopAutoDemo();
                   const next = !analytics;
                   setAnalytics(next);
                   setLiveMessage(`Analytics ${next ? "enabled" : "disabled"}`);
                 }}
-                className="flex h-[28px] w-full cursor-pointer items-center justify-between rounded-[9px] bg-[#242424] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#2A2A2A]"
+                className={`flex h-[28px] w-full items-center justify-between rounded-[9px] bg-[#242424] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#2A2A2A] ${
+                  disabled ? "pointer-events-none" : "cursor-pointer"
+                }`}
               >
                 <span className="text-[11.5px] leading-none font-medium text-[#E5E5E5]">
                   Analytics
@@ -741,23 +644,23 @@ export function CookieConsentPill({
                 </span>
               </button>
 
-              {/* Row 3: Preferences -> Chip 3 */}
               <button
                 type="button"
                 role="switch"
                 aria-checked={preferences}
                 data-testid="cookie-toggle-preferences"
-                disabled={!interactive || !isManage}
-                tabIndex={interactive && isManage ? 0 : -1}
+                disabled={disabled || !isManage}
+                tabIndex={!disabled && isManage ? 0 : -1}
                 onClick={(e) => {
-                  if (!interactive || !isManage) return;
+                  if (disabled || !isManage) return;
                   e.stopPropagation();
-                  stopAutoDemo();
                   const next = !preferences;
                   setPreferences(next);
                   setLiveMessage(`Preferences ${next ? "enabled" : "disabled"}`);
                 }}
-                className="flex h-[28px] w-full cursor-pointer items-center justify-between rounded-[9px] bg-[#242424] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#2A2A2A]"
+                className={`flex h-[28px] w-full items-center justify-between rounded-[9px] bg-[#242424] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#2A2A2A] ${
+                  disabled ? "pointer-events-none" : "cursor-pointer"
+                }`}
               >
                 <span className="text-[11.5px] leading-none font-medium text-[#E5E5E5]">
                   Preferences
@@ -782,30 +685,32 @@ export function CookieConsentPill({
               <button
                 type="button"
                 data-testid="cookie-back"
-                disabled={!interactive || !isManage}
-                tabIndex={interactive && isManage ? 0 : -1}
+                disabled={disabled || !isManage}
+                tabIndex={!disabled && isManage ? 0 : -1}
                 onClick={(e) => {
-                  if (!interactive || !isManage) return;
+                  if (disabled || !isManage) return;
                   e.stopPropagation();
-                  stopAutoDemo();
                   setPhase("banner");
                 }}
-                className="inline-flex h-[28px] cursor-pointer items-center justify-center rounded-[9px] bg-[#282828] px-3 text-[11px] leading-none font-medium text-[#C8C8C8] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white"
+                className={`inline-flex h-[28px] items-center justify-center rounded-[9px] bg-[#282828] px-3 text-[11px] leading-none font-medium text-[#C8C8C8] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white ${
+                  disabled ? "pointer-events-none" : "cursor-pointer"
+                }`}
               >
                 Back
               </button>
               <button
                 type="button"
                 data-testid="cookie-save"
-                disabled={!interactive || !isManage}
-                tabIndex={interactive && isManage ? 0 : -1}
+                disabled={disabled || !isManage}
+                tabIndex={!disabled && isManage ? 0 : -1}
                 onClick={(e) => {
-                  if (!interactive || !isManage) return;
+                  if (disabled || !isManage) return;
                   e.stopPropagation();
-                  stopAutoDemo();
                   savePreferences(analytics, preferences, { focusReset: e.detail === 0 });
                 }}
-                className="inline-flex h-[28px] flex-1 cursor-pointer items-center justify-center rounded-[9px] bg-[#FAFAFA] text-[11px] leading-none font-semibold text-[#141414] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/60 [@media(hover:hover)]:hover:bg-[#E8E8E8]"
+                className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#FAFAFA] text-[11px] leading-none font-semibold text-[#141414] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/60 [@media(hover:hover)]:hover:bg-[#E8E8E8] ${
+                  disabled ? "pointer-events-none" : "cursor-pointer"
+                }`}
               >
                 Save choices
               </button>

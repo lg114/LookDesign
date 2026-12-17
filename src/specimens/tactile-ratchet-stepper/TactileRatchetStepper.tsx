@@ -1,33 +1,70 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { capturePointer, clamp, releasePointer, springDamp, stepDt } from "@/lib/motion";
 
-const MIN_VAL = 0;
-const MAX_VAL = 12;
-const INITIAL_VAL = 5;
+export interface TactileDemoFrame {
+  value: number;
+  dir: 1 | -1;
+  pull: number;
+  shellOffset: number;
+  dragDir: -1 | 0 | 1;
+  blockedSide: -1 | 0 | 1;
+}
 
-const THUMB_STIFFNESS = 300;
-const THUMB_DAMP = springDamp(THUMB_STIFFNESS, 0.68);
-const SHELL_STIFFNESS = THUMB_STIFFNESS * 0.9;
-const SHELL_DAMP = springDamp(SHELL_STIFFNESS, 0.78);
-const TICK_STIFFNESS = 360 + THUMB_STIFFNESS * 0.6;
-const ROLL_MS = 204;
-const DEMO_CYCLE_MS = 9000;
-const DEMO_MAX_PULL = 18;
-const DEMO_FREQ = 1.2 + (THUMB_STIFFNESS - 140) / 340;
+export interface TactileRatchetStepperHandle {
+  applyDemoFrame: (frame: TactileDemoFrame) => void;
+  resetDemo: (initialVal: number) => void;
+}
+
+export interface TactileRatchetStepperProps {
+  value?: number;
+  defaultValue?: number;
+  min?: number;
+  max?: number;
+  stiffness?: number;
+  resistance?: number;
+  rate?: number;
+  compact?: boolean;
+  disabled?: boolean;
+  onChange?: (next: number) => void;
+  onInteract?: () => void;
+  className?: string;
+  ref?: React.Ref<TactileRatchetStepperHandle>;
+}
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+
+function capturePointer(el: Element, pointerId: number) {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch {
+    // Unsupported or already released pointer id
+  }
+}
+
+function releasePointer(el: Element, pointerId: number) {
+  try {
+    if (el.hasPointerCapture(pointerId)) {
+      el.releasePointerCapture(pointerId);
+    }
+  } catch {
+    // Unsupported or already released pointer id
+  }
+}
 
 function RollingDigit({
   digit,
   dir,
+  durationMs,
   delayMs,
+  compact,
 }: {
   digit: string;
   dir: 1 | -1;
+  durationMs: number;
   delayMs: number;
+  compact: boolean;
 }) {
   const [roll, setRoll] = useState<{
     digit: string;
@@ -41,36 +78,41 @@ function RollingDigit({
   }
 
   const ease = `cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms`;
+  const slotClass = compact ? "h-[26px] w-[12px] text-[18px]" : "h-[30px] w-[14px] text-[21px]";
 
   return (
     <span
-      className="stepper-pure-digit relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium leading-none tracking-[-0.025em] text-[#FAFAFA] tabular-nums"
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium leading-none tracking-[-0.025em] text-[#FAFAFA] tabular-nums ${slotClass}`}
       style={{
-        maskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
-        WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
+        maskImage:
+          "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
+        WebkitMaskImage:
+          "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
       }}
     >
       {roll.previous !== null ? (
         <span
           key={`o-${roll.v}`}
           aria-hidden="true"
-          className="ratchet-digit-anim pointer-events-none absolute inset-0 flex items-center justify-center leading-none text-[#FAFAFA] motion-reduce:hidden"
-          style={{
-            "--ry": roll.dir === 1 ? "-72%" : "72%",
-            animation: `ratchet-out ${ROLL_MS}ms ${ease} forwards`,
-          } as React.CSSProperties}
+          className="ld-ratchet-digit pointer-events-none absolute inset-0 flex items-center justify-center leading-none text-[#FAFAFA] motion-reduce:hidden"
+          style={
+            {
+              "--ry": roll.dir === 1 ? "-72%" : "72%",
+              animation: `ld-ratchet-out ${durationMs}ms ${ease} forwards`,
+            } as React.CSSProperties
+          }
         >
           {roll.previous}
         </span>
       ) : null}
       <span
         key={`i-${roll.v}`}
-        className="ratchet-digit-anim flex h-full w-full items-center justify-center leading-none text-[#FAFAFA]"
+        className="ld-ratchet-digit flex h-full w-full items-center justify-center leading-none text-[#FAFAFA]"
         style={
           roll.v > 0
             ? ({
                 "--ry": roll.dir === 1 ? "72%" : "-72%",
-                animation: `ratchet-in ${ROLL_MS}ms ${ease} backwards`,
+                animation: `ld-ratchet-in ${durationMs}ms ${ease} backwards`,
               } as React.CSSProperties)
             : undefined
         }
@@ -82,12 +124,22 @@ function RollingDigit({
 }
 
 export function TactileRatchetStepper({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
-
-  const [value, setValue] = useState(INITIAL_VAL);
+  value: controlledValue,
+  defaultValue = 5,
+  min = 0,
+  max = 12,
+  stiffness = 300,
+  resistance = 1.0,
+  rate = 1.0,
+  compact = false,
+  disabled = false,
+  onChange,
+  onInteract,
+  className = "",
+  ref,
+}: TactileRatchetStepperProps) {
+  const [internal, setInternal] = useState(defaultValue);
+  const value = controlledValue ?? internal;
   const [lastDir, setLastDir] = useState<1 | -1>(1);
   const [isDragging, setIsDragging] = useState(false);
   const [isThumbHovered, setIsThumbHovered] = useState(false);
@@ -95,13 +147,18 @@ export function TactileRatchetStepper({
   const [blockedSide, setBlockedSide] = useState<-1 | 0 | 1>(0);
   const [dragDir, setDragDir] = useState<-1 | 0 | 1>(0);
 
-  const containerElRef = useRef<HTMLDivElement | null>(null);
-  const shellElRef = useRef<HTMLDivElement | null>(null);
-  const thumbElRef = useRef<HTMLDivElement | null>(null);
-  const minusElRef = useRef<HTMLButtonElement | null>(null);
-  const plusElRef = useRef<HTMLButtonElement | null>(null);
-  const valueRef = useRef(INITIAL_VAL);
-  const reducedRef = useRef(reducedMotion);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
+  const minusRef = useRef<HTMLButtonElement | null>(null);
+  const plusRef = useRef<HTMLButtonElement | null>(null);
+
+  const valueRef = useRef(value);
+  const reducedRef = useRef(false);
+  const demoActiveRef = useRef(false);
+  const paramsRef = useRef({ stiffness, resistance, rate });
+  const onChangeRef = useRef(onChange);
+  const onInteractRef = useRef(onInteract);
+
   const heldSideRef = useRef<-1 | 0 | 1>(0);
   const holdTimerRef = useRef<number | null>(null);
   const blockedTimerRef = useRef<number | null>(null);
@@ -130,24 +187,42 @@ export function TactileRatchetStepper({
   }, [value]);
 
   useEffect(() => {
-    reducedRef.current = reducedMotion;
-  }, [reducedMotion]);
+    paramsRef.current = { stiffness, resistance, rate };
+  }, [stiffness, resistance, rate]);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    onInteractRef.current = onInteract;
+  }, [onInteract]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      reducedRef.current = mq.matches;
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const syncVisuals = useCallback((pullPx: number, scale = 1, shellTotalX = 0) => {
     const norm = clamp(pullPx / 28, -1, 1);
     const rp = Math.max(0, norm);
     const lp = Math.max(0, -norm);
-    if (shellElRef.current) shellElRef.current.style.transform = `translate3d(${shellTotalX.toFixed(2)}px, 0, 0)`;
-    if (minusElRef.current) {
-      minusElRef.current.style.opacity = (1 - rp * 0.45).toFixed(3);
-      minusElRef.current.style.transform = `translate3d(${(-lp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - lp * 0.08).toFixed(3)})`;
+    if (shellRef.current) shellRef.current.style.transform = `translate3d(${shellTotalX.toFixed(2)}px, 0, 0)`;
+    if (minusRef.current) {
+      minusRef.current.style.opacity = (1 - rp * 0.45).toFixed(3);
+      minusRef.current.style.transform = `translate3d(${(-lp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - lp * 0.08).toFixed(3)})`;
     }
-    if (plusElRef.current) {
-      plusElRef.current.style.opacity = (1 - lp * 0.45).toFixed(3);
-      plusElRef.current.style.transform = `translate3d(${(rp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - rp * 0.08).toFixed(3)})`;
+    if (plusRef.current) {
+      plusRef.current.style.opacity = (1 - lp * 0.45).toFixed(3);
+      plusRef.current.style.transform = `translate3d(${(rp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - rp * 0.08).toFixed(3)})`;
     }
-    if (thumbElRef.current) {
-      thumbElRef.current.style.transform = `translate3d(${pullPx.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
+    if (thumbRef.current) {
+      thumbRef.current.style.transform = `translate3d(${pullPx.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
     }
   }, []);
 
@@ -165,13 +240,14 @@ export function TactileRatchetStepper({
   const stepValue = useCallback(
     (dir: 1 | -1): boolean => {
       const next = valueRef.current + dir;
-      if (next < MIN_VAL || next > MAX_VAL) {
+      if (next < min || next > max) {
         triggerBoundaryRecoil(dir);
         return false;
       }
       valueRef.current = next;
       setLastDir(dir);
-      setValue(next);
+      if (controlledValue === undefined) setInternal(next);
+      onChangeRef.current?.(next);
       if (!reducedRef.current) {
         phys.current.tickVel += phys.current.dragging ? 1.5 : 1.8;
         phys.current.shellVel += dir * 30;
@@ -179,27 +255,28 @@ export function TactileRatchetStepper({
       }
       return true;
     },
-    [triggerBoundaryRecoil]
+    [controlledValue, min, max, triggerBoundaryRecoil]
   );
 
   const jumpToValue = useCallback(
     (target: number) => {
-      const clamped = Math.max(MIN_VAL, Math.min(MAX_VAL, target));
+      const clamped = clamp(target, min, max);
       if (clamped === valueRef.current) {
-        triggerBoundaryRecoil(clamped >= MAX_VAL ? 1 : -1);
+        triggerBoundaryRecoil(clamped >= max ? 1 : -1);
         return;
       }
       const dir: 1 | -1 = clamped > valueRef.current ? 1 : -1;
       valueRef.current = clamped;
       setLastDir(dir);
-      setValue(clamped);
+      if (controlledValue === undefined) setInternal(clamped);
+      onChangeRef.current?.(clamped);
       if (!reducedRef.current) {
         phys.current.tickVel += 1.8;
         phys.current.shellVel += dir * 26;
         wakeRef.current();
       }
     },
-    [triggerBoundaryRecoil]
+    [controlledValue, min, max, triggerBoundaryRecoil]
   );
 
   const clearHold = useCallback(() => {
@@ -235,23 +312,43 @@ export function TactileRatchetStepper({
     };
   }, [clearHold, releaseHoldState]);
 
+  useEffect(() => {
+    if (!disabled) return;
+    clearHold();
+    heldSideRef.current = 0;
+    setIsDragging(false);
+    setIsThumbHovered(false);
+    setPressedSide(0);
+    setDragDir(0);
+    setBlockedSide(0);
+    Object.assign(phys.current, {
+      dragging: false,
+      rawDx: 0,
+      targetThumbX: 0,
+      targetShellX: 0,
+      targetScale: 1,
+      hitWallDir: 0,
+    });
+  }, [clearHold, disabled]);
+
   const takeControl = useCallback(() => {
-    stopAutoDemo();
+    demoActiveRef.current = false;
+    onInteractRef.current?.();
     setDragDir(0);
     setBlockedSide(0);
     phys.current.targetThumbX = 0;
     phys.current.targetShellX = 0;
     phys.current.hitWallDir = 0;
-  }, [stopAutoDemo]);
+  }, []);
 
   // Native non-passive wheel listener so focused stepping blocks page scroll
   useEffect(() => {
-    const el = containerElRef.current;
-    if (!interactive || !el) return;
+    const el = shellRef.current;
+    if (!el || disabled) return;
 
     const onWheel = (e: WheelEvent) => {
       const active = document.activeElement;
-      if (!active || !shellElRef.current?.contains(active)) return;
+      if (!active || !el.contains(active)) return;
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
       if (Math.abs(d) < 2) return;
       e.preventDefault();
@@ -262,11 +359,11 @@ export function TactileRatchetStepper({
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [interactive, stepValue, takeControl]);
+  }, [disabled, stepValue, takeControl]);
 
-  // Demand-driven spring loop when user interacts
+  // Demand-driven 2nd-order rAF spring loop
   useEffect(() => {
-    if (!interactive || runAutoDemo) {
+    if (disabled) {
       wakeRef.current = () => {};
       return;
     }
@@ -275,9 +372,15 @@ export function TactileRatchetStepper({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = stepDt(now, lastTs);
+      if (demoActiveRef.current) {
+        lastTs = 0;
+        return;
+      }
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
       const p = phys.current;
+      const { stiffness: k, resistance: res, rate: spd } = paramsRef.current;
+      const damp = 2 * Math.sqrt(k) * (0.58 + ((k - 140) / 320) * 0.2);
 
       if (reducedRef.current) {
         p.thumbX = p.thumbVel = p.shellX = p.shellVel = p.tickVel = 0;
@@ -287,7 +390,7 @@ export function TactileRatchetStepper({
         if (p.dragging && absDx > 10) {
           const dir: 1 | -1 = p.rawDx > 0 ? 1 : -1;
           if (p.hitWallDir !== dir) {
-            const interval = 320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255;
+            const interval = (320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255) / spd;
             if (now - p.lastRatchetTs >= interval) {
               p.lastRatchetTs = now;
               if (!stepValue(dir)) p.hitWallDir = dir;
@@ -303,37 +406,33 @@ export function TactileRatchetStepper({
       if (p.dragging) {
         const absDx = Math.abs(p.rawDx);
         const dir: 1 | -1 = p.rawDx >= 0 ? 1 : -1;
-        // Release wall lock as soon as user reverses drag direction
-        if (p.hitWallDir !== 0 && p.hitWallDir !== dir) {
-          p.hitWallDir = 0;
-        }
+        if (p.hitWallDir !== 0 && p.hitWallDir !== dir) p.hitWallDir = 0;
         const pullingIntoWall =
-          (p.rawDx > 0 && valueRef.current >= MAX_VAL) ||
-          (p.rawDx < 0 && valueRef.current <= MIN_VAL);
-        // Double resistance & tighter travel when pushing against min/max wall
+          (p.rawDx > 0 && valueRef.current >= max) ||
+          (p.rawDx < 0 && valueRef.current <= min);
         const maxPull = pullingIntoWall ? 13 : 28;
-        const resDiv = pullingIntoWall ? 64 : 32;
+        const resDiv = (pullingIntoWall ? 64 : 32) * res;
         const rubber = (Math.sign(p.rawDx) * maxPull * absDx) / (absDx + resDiv);
         p.targetThumbX = rubber;
         p.targetShellX = rubber * 0.16;
         p.thumbX += (p.targetThumbX - p.thumbX) * Math.min(1, dt * 28);
         p.thumbVel = 0;
-
         if (absDx > 10 && p.hitWallDir !== dir) {
-          const interval = 320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255;
+          const interval = (320 - Math.pow(Math.min(1, (absDx - 10) / 86), 1.3) * 255) / spd;
           if (now - p.lastRatchetTs >= interval) {
             p.lastRatchetTs = now;
             if (!stepValue(dir)) p.hitWallDir = dir;
           }
         }
       } else {
-        p.thumbVel += ((p.targetThumbX - p.thumbX) * THUMB_STIFFNESS - p.thumbVel * THUMB_DAMP) * dt;
+        p.thumbVel += ((p.targetThumbX - p.thumbX) * k - p.thumbVel * damp) * dt;
         p.thumbX += p.thumbVel * dt;
       }
 
-      p.shellVel += ((p.targetShellX - p.shellX) * SHELL_STIFFNESS - p.shellVel * SHELL_DAMP) * dt;
+      const sk = k * 0.9;
+      p.shellVel += ((p.targetShellX - p.shellX) * sk - p.shellVel * 2 * Math.sqrt(sk) * 0.78) * dt;
       p.shellX += p.shellVel * dt;
-      p.tickVel += ((p.targetScale - p.tickScale) * TICK_STIFFNESS - p.tickVel * 28) * dt;
+      p.tickVel += ((p.targetScale - p.tickScale) * (360 + k * 0.6) - p.tickVel * 28) * dt;
       p.tickScale += p.tickVel * dt;
 
       let shake = 0;
@@ -346,9 +445,18 @@ export function TactileRatchetStepper({
       const td = !p.dragging && Math.abs(p.thumbX - p.targetThumbX) < 0.02 && Math.abs(p.thumbVel) < 0.1;
       const sd = Math.abs(p.shellX - p.targetShellX) < 0.02 && Math.abs(p.shellVel) < 0.1;
       const kd = Math.abs(p.tickScale - p.targetScale) < 0.001 && Math.abs(p.tickVel) < 0.01;
-      if (td) { p.thumbX = p.targetThumbX; p.thumbVel = 0; }
-      if (sd) { p.shellX = p.targetShellX; p.shellVel = 0; }
-      if (kd) { p.tickScale = p.targetScale; p.tickVel = 0; }
+      if (td) {
+        p.thumbX = p.targetThumbX;
+        p.thumbVel = 0;
+      }
+      if (sd) {
+        p.shellX = p.targetShellX;
+        p.shellVel = 0;
+      }
+      if (kd) {
+        p.tickScale = p.targetScale;
+        p.tickVel = 0;
+      }
 
       syncVisuals(p.thumbX, p.tickScale, p.shellX + shake);
       if (!td || !sd || !kd || p.dragging || p.shakeTime >= 0) rafId = requestAnimationFrame(tick);
@@ -356,24 +464,39 @@ export function TactileRatchetStepper({
     };
 
     wakeRef.current = () => {
+      if (demoActiveRef.current) return;
       if (!rafId) {
         lastTs = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     };
-    wakeRef.current();
+    if (!demoActiveRef.current) wakeRef.current();
     return () => {
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [interactive, runAutoDemo, stepValue, syncVisuals]);
+  }, [disabled, max, min, stepValue, syncVisuals]);
 
-  // Autonomous showcase loop: seamless 5 -> 12 (max recoil) -> 0 (min recoil) -> 5 cycle with background pause
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
-        setValue(INITIAL_VAL);
-        valueRef.current = INITIAL_VAL;
+  useImperativeHandle(
+    ref,
+    () => ({
+      applyDemoFrame: (frame) => {
+        demoActiveRef.current = true;
+        setDragDir((prev) => (prev === frame.dragDir ? prev : frame.dragDir));
+        setBlockedSide((prev) => (prev === frame.blockedSide ? prev : frame.blockedSide));
+        if (frame.value !== valueRef.current) {
+          valueRef.current = frame.value;
+          setLastDir(frame.dir);
+          if (controlledValue === undefined) setInternal(frame.value);
+        }
+        phys.current.thumbX = frame.pull;
+        phys.current.shellX = frame.shellOffset;
+        syncVisuals(frame.pull, 1, frame.shellOffset);
+      },
+      resetDemo: (initialVal) => {
+        demoActiveRef.current = false;
+        valueRef.current = initialVal;
+        if (controlledValue === undefined) setInternal(initialVal);
         setDragDir(0);
         setBlockedSide(0);
         phys.current.thumbX = 0;
@@ -382,142 +505,10 @@ export function TactileRatchetStepper({
         phys.current.targetShellX = 0;
         phys.current.targetScale = 1;
         syncVisuals(0, 1, 0);
-      }
-      return;
-    }
-
-    let rafId = 0;
-    let lastTs = 0;
-    let elapsed = 0;
-    let lastTint: -1 | 0 | 1 = 0;
-    let lastBlocked: -1 | 0 | 1 = 0;
-
-    const tickDemo = (now: number) => {
-      rafId = 0;
-      if (document.hidden) {
-        lastTs = 0;
-        return;
-      }
-
-      const dt = lastTs ? Math.min(64, Math.max(0, now - lastTs)) : 0;
-      lastTs = now;
-      elapsed += dt;
-      const t = (elapsed % DEMO_CYCLE_MS) / DEMO_CYCLE_MS;
-
-      let pull = 0;
-      let shellOffset = 0;
-      let val = INITIAL_VAL;
-      let dir: 1 | -1 = 1;
-      let tint: -1 | 0 | 1 = 0;
-      let blocked: -1 | 0 | 1 = 0;
-
-      if (t < 0.06) {
-        // Hold naturally at initial value 5 (no opening flash jump)
-        val = INITIAL_VAL;
-      } else if (t < 0.34) {
-        // Drag right: 5 -> 12 (showcases 9 -> 10 width expansion)
-        const u = (t - 0.06) / 0.28;
-        pull = Math.sin(Math.min(1, u * 1.65) * (Math.PI / 2)) * DEMO_MAX_PULL;
-        shellOffset = pull * 0.16;
-        val = Math.min(MAX_VAL, INITIAL_VAL + Math.floor(u * (MAX_VAL - INITIAL_VAL + 0.45)));
-        tint = 1;
-      } else if (t < 0.48) {
-        // Max wall recoil at 12 + spring snap-back
-        const u = (t - 0.34) / 0.14;
-        const s = u * 0.65;
-        const shake = s < 0.34 ? Math.sin(s * 48) * Math.exp(-s * 12) * 4 : 0;
-        pull = Math.cos(u * Math.PI * DEMO_FREQ) * Math.exp(-u * 5.2) * DEMO_MAX_PULL;
-        shellOffset = pull * 0.16 + shake;
-        val = MAX_VAL;
-        blocked = s < 0.32 ? 1 : 0;
-      } else if (t < 0.72) {
-        // Drag left: 12 -> 0 (showcases 10 -> 9 width contraction)
-        const u = (t - 0.48) / 0.24;
-        pull = -Math.sin(Math.min(1, u * 1.6) * (Math.PI / 2)) * DEMO_MAX_PULL * 0.92;
-        shellOffset = pull * 0.16;
-        val = Math.max(MIN_VAL, MAX_VAL - Math.floor(u * (MAX_VAL - MIN_VAL + 0.45)));
-        dir = -1;
-        tint = -1;
-      } else if (t < 0.85) {
-        // Min wall recoil at 0 + spring snap-back
-        const u = (t - 0.72) / 0.13;
-        const s = u * 0.65;
-        const shake = s < 0.34 ? -Math.sin(s * 48) * Math.exp(-s * 12) * 4 : 0;
-        pull = -Math.cos(u * Math.PI * DEMO_FREQ) * Math.exp(-u * 5.2) * (DEMO_MAX_PULL * 0.92);
-        shellOffset = pull * 0.16 + shake;
-        val = MIN_VAL;
-        dir = -1;
-        blocked = s < 0.32 ? -1 : 0;
-      } else if (t < 0.94) {
-        // Drag right back to 5 to close the loop smoothly
-        const u = (t - 0.85) / 0.09;
-        pull = Math.sin(Math.min(1, u * 1.7) * (Math.PI / 2)) * DEMO_MAX_PULL * 0.72;
-        shellOffset = pull * 0.16;
-        val = Math.min(INITIAL_VAL, MIN_VAL + Math.floor(u * (INITIAL_VAL - MIN_VAL + 0.45)));
-        tint = 1;
-      } else {
-        // Spring settle back to rest at 5
-        const u = (t - 0.94) / 0.06;
-        pull = Math.cos(u * Math.PI * DEMO_FREQ) * Math.exp(-u * 5.4) * (DEMO_MAX_PULL * 0.72);
-        shellOffset = pull * 0.16;
-        val = INITIAL_VAL;
-      }
-
-      if (tint !== lastTint) { lastTint = tint; setDragDir(tint); }
-      if (blocked !== lastBlocked) { lastBlocked = blocked; setBlockedSide(blocked); }
-      if (val !== valueRef.current) { valueRef.current = val; setLastDir(dir); setValue(val); }
-      phys.current.thumbX = pull;
-      phys.current.shellX = shellOffset;
-      syncVisuals(pull, 1, shellOffset);
-      rafId = requestAnimationFrame(tickDemo);
-    };
-
-    const scheduleDemo = () => {
-      if (!document.hidden && !rafId) {
-        lastTs = 0;
-        rafId = requestAnimationFrame(tickDemo);
-      }
-    };
-
-    const onVisChange = () => {
-      if (document.hidden) {
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-        lastTs = 0;
-      } else {
-        scheduleDemo();
-      }
-    };
-
-    document.addEventListener("visibilitychange", onVisChange);
-    scheduleDemo();
-    return () => {
-      document.removeEventListener("visibilitychange", onVisChange);
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [runAutoDemo, userTookControl, syncVisuals]);
-
-  useEffect(() => {
-    if (!interactive) {
-      clearHold();
-      heldSideRef.current = 0;
-      setIsDragging(false);
-      setIsThumbHovered(false);
-      setPressedSide(0);
-      setDragDir(0);
-      setBlockedSide(0);
-      Object.assign(phys.current, {
-        dragging: false,
-        rawDx: 0,
-        targetThumbX: 0,
-        targetShellX: 0,
-        targetScale: 1,
-        hitWallDir: 0,
-      });
-    }
-  }, [clearHold, interactive]);
+      },
+    }),
+    [controlledValue, syncVisuals]
+  );
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!phys.current.dragging) return;
@@ -537,27 +528,27 @@ export function TactileRatchetStepper({
   };
 
   const digits = String(value).split("");
+  const rollMs = Math.round(clamp(360 - stiffness * 0.52, 130, 320));
 
-  const renderSideBtn = (side: -1 | 1) => {
+  const renderBtn = (side: -1 | 1) => {
     const Icon = side === -1 ? Minus : Plus;
-    const ref = side === -1 ? minusElRef : plusElRef;
-    const atLimit = side === -1 ? value <= MIN_VAL : value >= MAX_VAL;
-    const isBlocked = blockedSide === side;
-    const isActive = !atLimit && (dragDir === side || pressedSide === side);
+    const atLimit = side === -1 ? value <= min : value >= max;
+    const blocked = blockedSide === side;
+    const active = !atLimit && (dragDir === side || pressedSide === side);
 
-    const color = isBlocked
+    const color = blocked
       ? "text-white/80"
-      : isActive
+      : active
         ? "text-white"
         : atLimit
           ? "text-white/[0.22]"
-          : interactive
-            ? "text-white/55 [@media(hover:hover)]:hover:text-white/90"
-            : "text-white/55";
+          : disabled
+            ? "text-white/55"
+            : "text-white/55 [@media(hover:hover)]:hover:text-white/90";
 
-    const surface = isBlocked
+    const surface = blocked
       ? "bg-white/[0.08]"
-      : !interactive || atLimit
+      : disabled || atLimit
         ? ""
         : pressedSide === side
           ? "bg-white/[0.07]"
@@ -565,7 +556,7 @@ export function TactileRatchetStepper({
 
     const releaseSide = (e?: React.PointerEvent<HTMLButtonElement>) => {
       if (e) releasePointer(e.currentTarget, e.pointerId);
-      if (!interactive || heldSideRef.current !== side) return;
+      if (disabled || heldSideRef.current !== side) return;
       heldSideRef.current = 0;
       clearHold();
       setPressedSide(0);
@@ -577,15 +568,14 @@ export function TactileRatchetStepper({
     return (
       <button
         key={side}
-        ref={ref}
+        ref={side === -1 ? minusRef : plusRef}
         type="button"
         tabIndex={-1}
         aria-label={side === -1 ? "Decrease" : "Increase"}
-        aria-disabled={interactive && atLimit ? true : undefined}
-        disabled={!interactive}
+        aria-disabled={!disabled && atLimit ? true : undefined}
+        disabled={disabled}
         onPointerDown={(e) => {
-          if (!interactive) return;
-          if (e.pointerType === "mouse" && e.button !== 0) return;
+          if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
           e.stopPropagation();
           capturePointer(e.currentTarget, e.pointerId);
           takeControl();
@@ -606,7 +596,7 @@ export function TactileRatchetStepper({
             holdTimerRef.current = window.setTimeout(() => {
               if (stepValue(side)) nextStep();
               else clearHold();
-            }, Math.max(58, 170 - c * 14));
+            }, Math.max(58, 170 - c * 14) / paramsRef.current.rate);
           };
           holdTimerRef.current = window.setTimeout(nextStep, 320);
         }}
@@ -622,13 +612,15 @@ export function TactileRatchetStepper({
           releaseSide();
         }}
         onBlur={() => releaseSide()}
-        className={`stepper-pure-btn relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
-          interactive ? (atLimit ? "cursor-default" : "cursor-pointer") : "pointer-events-none"
-        } ${surface} ${color}`}
+        className={`relative z-10 inline-flex items-center justify-center rounded-full transition-colors duration-150 ${
+          compact ? "h-full w-[clamp(38px,11.2cqi,48px)]" : "h-[44px] w-[52px]"
+        } ${disabled ? "pointer-events-none" : atLimit ? "cursor-default" : "cursor-pointer"} ${surface} ${color}`}
       >
         <Icon
-          className={`stepper-pure-icon transition-transform duration-120 motion-reduce:transition-none ${
-            isBlocked ? "scale-[0.86]" : pressedSide === side && !atLimit ? "scale-[0.88]" : ""
+          className={`transition-transform duration-120 motion-reduce:transition-none ${
+            compact ? "h-[15px] w-[15px]" : "h-[17px] w-[17px]"
+          } ${
+            blocked ? "scale-[0.86]" : pressedSide === side && !atLimit ? "scale-[0.88]" : ""
           }`}
           strokeWidth={1.65}
           aria-hidden="true"
@@ -637,103 +629,133 @@ export function TactileRatchetStepper({
     );
   };
 
-  const thumbEngaged = isDragging || dragDir !== 0;
-  const thumbBg = thumbEngaged
-    ? "#2E2E2E"
-    : interactive && isThumbHovered
-      ? "#2A2A2A"
-      : "#242424";
+  const engaged = isDragging || dragDir !== 0;
+  const thumbBg = engaged ? "#2E2E2E" : !disabled && isThumbHovered ? "#2A2A2A" : "#242424";
+  const digitW = compact ? 12 : 14;
 
   return (
     <div
-      ref={containerElRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden select-none"
+      ref={shellRef}
+      tabIndex={disabled ? undefined : 0}
+      role={disabled ? undefined : "spinbutton"}
+      aria-label={disabled ? undefined : "Tactile number stepper"}
+      aria-valuemin={disabled ? undefined : min}
+      aria-valuemax={disabled ? undefined : max}
+      aria-valuenow={disabled ? undefined : value}
+      onKeyDown={(e) => {
+        if (disabled) return;
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+          e.preventDefault();
+          takeControl();
+          stepValue(1);
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+          e.preventDefault();
+          takeControl();
+          stepValue(-1);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          takeControl();
+          jumpToValue(min);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          takeControl();
+          jumpToValue(max);
+        }
+      }}
+      onClick={(e) => {
+        if (!disabled) e.stopPropagation();
+      }}
+      onPointerDown={(e) => {
+        if (!disabled) e.stopPropagation();
+      }}
+      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] p-[4px] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+        compact ? "h-[46px] w-[clamp(156px,45cqi,186px)]" : "h-[52px] w-[208px]"
+      } ${className}`}
     >
+      <style>{`
+        @keyframes ld-ratchet-in {
+          from { opacity: 0; transform: translateY(var(--ry, 72%)) scale(0.92); filter: blur(2.5px); }
+          to { opacity: 1; transform: translateY(0%) scale(1); filter: blur(0px); }
+        }
+        @keyframes ld-ratchet-out {
+          from { opacity: 1; transform: translateY(0%) scale(1); filter: blur(0px); }
+          to { opacity: 0; transform: translateY(var(--ry, -72%)) scale(0.92); filter: blur(2.5px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ld-ratchet-digit { animation: none !important; }
+        }
+      `}</style>
+
+      {renderBtn(-1)}
+
       <div
-        ref={shellElRef}
-        tabIndex={interactive ? 0 : undefined}
-        role={interactive ? "spinbutton" : undefined}
-        aria-label={interactive ? "Tactile number stepper" : undefined}
-        aria-valuemin={interactive ? MIN_VAL : undefined}
-        aria-valuemax={interactive ? MAX_VAL : undefined}
-        aria-valuenow={interactive ? value : undefined}
-        onKeyDown={(e) => {
-          if (!interactive) return;
-          if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); takeControl(); stepValue(1); }
-          else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); takeControl(); stepValue(-1); }
-          else if (e.key === "Home") { e.preventDefault(); takeControl(); jumpToValue(MIN_VAL); }
-          else if (e.key === "End") { e.preventDefault(); takeControl(); jumpToValue(MAX_VAL); }
+        ref={thumbRef}
+        data-testid="ratchet-thumb"
+        onPointerEnter={(e) => {
+          if (!disabled && e.pointerType !== "touch") setIsThumbHovered(true);
         }}
-        onClick={(e) => interactive && e.stopPropagation()}
-        onPointerDown={(e) => interactive && e.stopPropagation()}
-        className="stepper-pure-shell relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "touch") setIsThumbHovered(false);
+        }}
+        onPointerDown={(e) => {
+          if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+          e.stopPropagation();
+          capturePointer(e.currentTarget, e.pointerId);
+          takeControl();
+          setIsDragging(true);
+          Object.assign(phys.current, {
+            dragging: true,
+            startX: e.clientX,
+            rawDx: 0,
+            targetScale: 0.96,
+            hitWallDir: 0,
+            lastRatchetTs: performance.now() - 160,
+          });
+          wakeRef.current();
+        }}
+        onPointerMove={(e) => {
+          if (disabled || !phys.current.dragging) return;
+          e.stopPropagation();
+          const dx = e.clientX - phys.current.startX;
+          phys.current.rawDx = dx;
+          setDragDir(Math.abs(dx) > 10 ? (dx > 0 ? 1 : -1) : 0);
+        }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDoubleClick={(e) => {
+          if (disabled) return;
+          e.stopPropagation();
+          takeControl();
+          jumpToValue(valueRef.current === defaultValue ? min : defaultValue);
+        }}
+        className={`relative z-20 flex items-center justify-center rounded-full transition-colors duration-150 ${
+          compact
+            ? "h-full min-w-[clamp(54px,15.5cqi,64px)] px-[12px]"
+            : "h-[44px] min-w-[70px] px-4"
+        } ${disabled ? "" : isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+        style={{
+          touchAction: "none",
+          backgroundColor: thumbBg,
+        }}
       >
-        {renderSideBtn(-1)}
         <div
-          ref={thumbElRef}
-          data-testid="ratchet-thumb"
-          onPointerEnter={(e) => {
-            if (interactive && e.pointerType !== "touch") setIsThumbHovered(true);
-          }}
-          onPointerLeave={(e) => {
-            if (e.pointerType !== "touch") setIsThumbHovered(false);
-          }}
-          onPointerDown={(e) => {
-            if (!interactive) return;
-            if (e.pointerType === "mouse" && e.button !== 0) return;
-            e.stopPropagation();
-            capturePointer(e.currentTarget, e.pointerId);
-            takeControl();
-            setIsDragging(true);
-            Object.assign(phys.current, {
-              dragging: true,
-              startX: e.clientX,
-              rawDx: 0,
-              targetScale: 0.96,
-              hitWallDir: 0,
-              lastRatchetTs: performance.now() - 160,
-            });
-            wakeRef.current();
-          }}
-          onPointerMove={(e) => {
-            if (!interactive || !phys.current.dragging) return;
-            e.stopPropagation();
-            const dx = e.clientX - phys.current.startX;
-            phys.current.rawDx = dx;
-            setDragDir(Math.abs(dx) > 10 ? (dx > 0 ? 1 : -1) : 0);
-          }}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onDoubleClick={(e) => {
-            if (!interactive) return;
-            e.stopPropagation();
-            takeControl();
-            jumpToValue(valueRef.current === INITIAL_VAL ? MIN_VAL : INITIAL_VAL);
-          }}
-          className={`stepper-pure-thumb relative z-20 flex items-center justify-center rounded-full transition-colors duration-150 ${
-            interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""
-          }`}
-          style={{
-            touchAction: "none",
-            backgroundColor: thumbBg,
-          }}
+          className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ width: `${digits.length * digitW}px` }}
         >
-          <div
-            className="flex items-center justify-center transition-[width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ width: `calc(${digits.length} * var(--pure-digit-w, 12px))` }}
-          >
-            {digits.map((ch, idx) => (
-              <RollingDigit
-                key={`p-${digits.length - 1 - idx}`}
-                digit={ch}
-                dir={lastDir}
-                delayMs={(digits.length - 1 - idx) * 24}
-              />
-            ))}
-          </div>
+          {digits.map((ch, idx) => (
+            <RollingDigit
+              key={`p-${digits.length - 1 - idx}`}
+              digit={ch}
+              dir={lastDir}
+              durationMs={rollMs}
+              delayMs={(digits.length - 1 - idx) * 24}
+              compact={compact}
+            />
+          ))}
         </div>
-        {renderSideBtn(1)}
       </div>
+
+      {renderBtn(1)}
     </div>
   );
 }

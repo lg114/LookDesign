@@ -1,16 +1,23 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import {
-  capturePointer,
-  clamp,
-  easeOutCubic,
-  releasePointer,
-  springDamp,
-  stepDt,
-} from "@/lib/motion";
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+
+export interface LiquidPullRefreshProps {
+  /** Async or sync callback triggered once refresh begins */
+  onRefresh?: () => Promise<void> | void;
+  /** Minimum refresh display time in ms so the spinner never flashes abruptly */
+  minRefreshMs?: number;
+  /** Content rendered inside the pullable feed area */
+  children?: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+  ref?: React.Ref<LiquidPullRefreshHandle>;
+}
+
+export interface LiquidPullRefreshHandle {
+  refresh: (announce?: boolean) => void;
+  reset: () => void;
+}
 
 const FEED_PRESETS = [
   [
@@ -31,26 +38,27 @@ const FEED_PRESETS = [
 ] as const;
 
 const CX = 120;
-const SNAP_THRESHOLD = 66;     // Feed pull distance (px) where the liquid neck snaps
-const REFRESH_HOLD_Y = 58;     // Resting feed offset while refreshing
-const DROP_REST_Y = 29;        // Centered floating droplet Y while refreshing
-const DROP_R = 13.5;           // Detached circular droplet radius
-const ARC_CIRCUMFERENCE = 2 * Math.PI * 6.2; // ~38.96
+const SNAP_THRESHOLD = 66;
+const REFRESH_HOLD_Y = 58;
+const DROP_REST_Y = 29;
+const DROP_R = 13.5;
+const ARC_CIRCUMFERENCE = 2 * Math.PI * 6.2;
 const CHECK_LENGTH = 15.5;
-
-const REFRESH_MS = 980;
 const DONE_HOLD_MS = 460;
 
 const FEED_K = 300;
-const FEED_DAMP = springDamp(FEED_K, 0.78);
+const FEED_DAMP = 2 * Math.sqrt(FEED_K) * 0.78;
 const DROP_K = 440;
-const DROP_DAMP = springDamp(DROP_K, 0.54);
+const DROP_DAMP = 2 * Math.sqrt(DROP_K) * 0.54;
 const RECOIL_K = 540;
-const RECOIL_DAMP = springDamp(RECOIL_K, 0.44);
+const RECOIL_DAMP = 2 * Math.sqrt(RECOIL_K) * 0.44;
 
 type Phase = "idle" | "pulling" | "detached" | "refreshing" | "done";
 
-/** C¹-continuous analytical teardrop + meniscus ceiling path (razor-sharp at any DPI) */
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+
 function buildAttachedPath(cy: number, rx: number, ry: number, topHalfW: number, neckHalfW: number): string {
   const neckY = cy * 0.44;
   const f = (n: number) => n.toFixed(2);
@@ -65,7 +73,6 @@ function buildAttachedPath(cy: number, rx: number, ry: number, topHalfW: number,
   ].join(" ");
 }
 
-/** Snapped liquid ceiling stub recoiling back into the top rim */
 function buildCeilingStubPath(recoilY: number): string {
   const h = Math.max(0, recoilY);
   if (h < 0.25) return "";
@@ -75,11 +82,13 @@ function buildCeilingStubPath(recoilY: number): string {
 }
 
 export function LiquidPullRefresh({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
-
+  onRefresh,
+  minRefreshMs = 980,
+  children,
+  disabled = false,
+  className = "h-[236px] w-[256px]",
+  ref,
+}: LiquidPullRefreshProps) {
   const [presetIdx, setPresetIdx] = useState(0);
   const [phaseLabel, setPhaseLabel] = useState<Phase>("idle");
   const [liveMessage, setLiveMessage] = useState("");
@@ -93,9 +102,10 @@ export function LiquidPullRefresh({
   const spinnerArcRef = useRef<SVGCircleElement | null>(null);
   const checkPathRef = useRef<SVGPathElement | null>(null);
 
-  const reducedRef = useRef(reducedMotion);
+  const onRefreshRef = useRef(onRefresh);
   const dragPointerIdRef = useRef<number | null>(null);
   const announceManualRef = useRef(false);
+  const refreshReadyRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
@@ -119,11 +129,9 @@ export function LiquidPullRefresh({
     phaseTs: 0,
   });
 
-  const setPhase = useCallback((next: Phase) => {
-    phys.current.phase = next;
-    phys.current.phaseTs = performance.now();
-    setPhaseLabel(next);
-  }, []);
+  const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const triggerDetach = useCallback(() => {
     const p = phys.current;
@@ -135,7 +143,7 @@ export function LiquidPullRefresh({
     p.dropYVel = -45;
     p.dropScale = 1;
     p.dropScaleVel = 5.4;
-    p.dropSquash = 0.22; // Jelly squash-to-round snap impulse
+    p.dropSquash = 0.22;
     p.dropSquashVel = -6.5;
     setPhaseLabel("detached");
   }, []);
@@ -144,17 +152,23 @@ export function LiquidPullRefresh({
     const p = phys.current;
     p.phase = "refreshing";
     p.phaseTs = performance.now();
+    refreshReadyRef.current = false;
     setPhaseLabel("refreshing");
     if (announceManualRef.current) {
       setLiveMessage("Refreshing feed");
     }
+
+    Promise.resolve(onRefreshRef.current?.()).finally(() => {
+      refreshReadyRef.current = true;
+      wakeRef.current();
+    });
   }, []);
 
   const completeRefresh = useCallback((now: number, popScale: boolean) => {
     const p = phys.current;
     p.phase = "done";
     p.phaseTs = now;
-    if (popScale) p.dropScaleVel = 4.2; // Celebratory pop on checkmark reveal
+    if (popScale) p.dropScaleVel = 4.2;
     setPhaseLabel("done");
     setPresetIdx((n) => (n + 1) % FEED_PRESETS.length);
     if (announceManualRef.current) {
@@ -191,7 +205,6 @@ export function LiquidPullRefresh({
       attachedEl.setAttribute("opacity", clamp(p.feedY / 10, 0, 1).toFixed(3));
       stubEl.setAttribute("d", "");
 
-      // Hide detached circle while attached so the narrower elliptical teardrop stays razor-clean
       dropCircleEl.setAttribute("opacity", "0");
       detachedEl.setAttribute("transform", `translate(${CX} ${cy.toFixed(2)}) scale(${clamp(p.feedY / 20, 0, 1).toFixed(3)})`);
       detachedEl.setAttribute("opacity", clamp((p.feedY - 12) / 16, 0, 1).toFixed(3));
@@ -204,7 +217,6 @@ export function LiquidPullRefresh({
       return;
     }
 
-    // Detached / refreshing / done / settled idle
     attachedEl.setAttribute("d", "");
     attachedEl.setAttribute("opacity", "0");
     stubEl.setAttribute("d", buildCeilingStubPath(p.recoilY));
@@ -230,7 +242,7 @@ export function LiquidPullRefresh({
 
     if (p.phase === "done") {
       const doneElapsed = now - p.phaseTs;
-      const checkT = reducedRef.current ? 1 : clamp(doneElapsed / 210, 0, 1);
+      const checkT = isReducedMotion() ? 1 : clamp(doneElapsed / 210, 0, 1);
       arcEl.setAttribute("opacity", Math.max(0, 1 - checkT * 2.2).toFixed(3));
       checkEl.setAttribute("opacity", "1");
       checkEl.setAttribute("stroke-dashoffset", (CHECK_LENGTH * (1 - easeOutCubic(checkT))).toFixed(2));
@@ -245,38 +257,16 @@ export function LiquidPullRefresh({
     }
   }, []);
 
-  // Initialize imperative SVG and feed transform attributes before first paint so re-renders never overwrite rAF state
   useLayoutEffect(() => {
     paintVisuals(performance.now());
   }, [paintVisuals]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap visuals immediately when enabled
   useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      const p = phys.current;
-      if (p.guidedPull) {
-        p.guidedPull = false;
-        if (p.phase === "pulling" || p.phase === "detached") {
-          enterRefreshing();
-          wakeRef.current();
-        }
-      }
-      if (!p.dragging) {
-        p.feedY = p.phase === "refreshing" ? REFRESH_HOLD_Y : 0;
-        p.dropY = p.phase === "refreshing" || p.phase === "done" ? DROP_REST_Y : -18;
-        p.dropScale = p.phase === "refreshing" || p.phase === "done" ? 1 : 0;
-        p.dropSquash = p.recoilY = 0;
-        p.feedVel = p.dropYVel = p.dropScaleVel = p.dropSquashVel = p.recoilVel = 0;
-        paintVisuals(performance.now());
-      }
-    }
-  }, [reducedMotion, enterRefreshing, paintVisuals]);
+    onRefreshRef.current = onRefresh;
+  }, [onRefresh]);
 
-  // Safely exit any active drag when interactivity turns off so the feed springs back instead of stalling mid-pull
   useEffect(() => {
-    if (interactive) return;
-
+    if (!disabled) return;
     setLiveMessage("");
     announceManualRef.current = false;
 
@@ -284,7 +274,11 @@ export function LiquidPullRefresh({
     if (p.dragging) {
       p.dragging = false;
       if (dragPointerIdRef.current !== null && containerRef.current) {
-        releasePointer(containerRef.current, dragPointerIdRef.current);
+        try {
+          if (containerRef.current.hasPointerCapture(dragPointerIdRef.current)) {
+            containerRef.current.releasePointerCapture(dragPointerIdRef.current);
+          }
+        } catch {}
       }
       dragPointerIdRef.current = null;
 
@@ -295,9 +289,8 @@ export function LiquidPullRefresh({
       }
       wakeRef.current();
     }
-  }, [interactive]);
+  }, [disabled]);
 
-  // Unified demand-driven 2nd-order spring + liquid phase machine
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -308,13 +301,13 @@ export function LiquidPullRefresh({
       lastTs = now;
       const p = phys.current;
 
-      if (reducedRef.current) {
+      if (isReducedMotion()) {
         p.feedY = p.phase === "refreshing" ? REFRESH_HOLD_Y : 0;
         p.dropY = p.phase === "refreshing" || p.phase === "done" ? DROP_REST_Y : -18;
         p.dropScale = p.phase === "refreshing" || p.phase === "done" ? 1 : 0;
         p.dropSquash = p.recoilY = 0;
         p.feedVel = p.dropYVel = p.dropScaleVel = p.dropSquashVel = p.recoilVel = 0;
-        if (p.phase === "refreshing" && now - p.phaseTs >= 550) {
+        if (p.phase === "refreshing" && refreshReadyRef.current && now - p.phaseTs >= Math.min(550, minRefreshMs)) {
           completeRefresh(now, false);
         } else if (p.phase === "done" && now - p.phaseTs >= 360) {
           p.phase = "idle";
@@ -329,14 +322,11 @@ export function LiquidPullRefresh({
 
       let anyMoving = false;
 
-      // Guided synthetic pull (for click/keyboard activation & gallery auto-demo)
       if (p.guidedPull) {
         const u = clamp((now - p.guidedStartTs) / 560, 0, 1);
         const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
         p.feedY = eased * (SNAP_THRESHOLD + 8);
-        if (p.phase === "pulling" && p.feedY >= SNAP_THRESHOLD) {
-          triggerDetach();
-        }
+        if (p.phase === "pulling" && p.feedY >= SNAP_THRESHOLD) triggerDetach();
         if (u >= 1) {
           p.guidedPull = false;
           enterRefreshing();
@@ -344,11 +334,10 @@ export function LiquidPullRefresh({
         anyMoving = true;
       }
 
-      // Phase timers
       if (p.phase === "refreshing") {
         p.spinAngle = (p.spinAngle + dt * 430) % 360;
         anyMoving = true;
-        if (now - p.phaseTs >= REFRESH_MS) {
+        if (refreshReadyRef.current && now - p.phaseTs >= minRefreshMs) {
           completeRefresh(now, true);
         }
       } else if (p.phase === "done") {
@@ -363,7 +352,6 @@ export function LiquidPullRefresh({
         anyMoving = true;
       }
 
-      // 1. Feed spring
       if (!p.dragging && !p.guidedPull) {
         const targetFeedY = p.phase === "refreshing" || p.phase === "done" ? REFRESH_HOLD_Y : 0;
         p.feedVel += ((targetFeedY - p.feedY) * FEED_K - p.feedVel * FEED_DAMP) * dt;
@@ -373,11 +361,14 @@ export function LiquidPullRefresh({
           p.feedVel = 0;
         }
         const feedDone = Math.abs(targetFeedY - p.feedY) < 0.08 && Math.abs(p.feedVel) < 0.4;
-        if (feedDone) { p.feedY = targetFeedY; p.feedVel = 0; }
-        else anyMoving = true;
+        if (feedDone) {
+          p.feedY = targetFeedY;
+          p.feedVel = 0;
+        } else {
+          anyMoving = true;
+        }
       }
 
-      // 2. Floating droplet position, scale & jelly squash springs
       if (p.phase !== "pulling") {
         const targetDropY =
           p.phase === "detached"
@@ -392,7 +383,10 @@ export function LiquidPullRefresh({
 
         p.dropScaleVel += ((targetDropScale - p.dropScale) * DROP_K - p.dropScaleVel * DROP_DAMP) * dt;
         p.dropScale += p.dropScaleVel * dt;
-        if (p.dropScale < 0) { p.dropScale = 0; p.dropScaleVel = 0; }
+        if (p.dropScale < 0) {
+          p.dropScale = 0;
+          p.dropScaleVel = 0;
+        }
 
         p.dropSquashVel += (-p.dropSquash * DROP_K - p.dropSquashVel * DROP_DAMP) * dt;
         p.dropSquash += p.dropSquashVel * dt;
@@ -400,13 +394,21 @@ export function LiquidPullRefresh({
         const yDone = Math.abs(targetDropY - p.dropY) < 0.1 && Math.abs(p.dropYVel) < 0.4;
         const sDone = Math.abs(targetDropScale - p.dropScale) < 0.004 && Math.abs(p.dropScaleVel) < 0.02;
         const qDone = Math.abs(p.dropSquash) < 0.004 && Math.abs(p.dropSquashVel) < 0.02;
-        if (yDone) { p.dropY = targetDropY; p.dropYVel = 0; }
-        if (sDone) { p.dropScale = targetDropScale; p.dropScaleVel = 0; }
-        if (qDone) { p.dropSquash = 0; p.dropSquashVel = 0; }
+        if (yDone) {
+          p.dropY = targetDropY;
+          p.dropYVel = 0;
+        }
+        if (sDone) {
+          p.dropScale = targetDropScale;
+          p.dropScaleVel = 0;
+        }
+        if (qDone) {
+          p.dropSquash = 0;
+          p.dropSquashVel = 0;
+        }
         if (!yDone || !sDone || !qDone) anyMoving = true;
       }
 
-      // 3. Ceiling stub recoil spring
       if (Math.abs(p.recoilY) > 0.05 || Math.abs(p.recoilVel) > 0.3) {
         p.recoilVel += (-p.recoilY * RECOIL_K - p.recoilVel * RECOIL_DAMP) * dt;
         p.recoilY += p.recoilVel * dt;
@@ -434,32 +436,38 @@ export function LiquidPullRefresh({
       wakeRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [completeRefresh, enterRefreshing, paintVisuals, triggerDetach]);
+  }, [completeRefresh, enterRefreshing, minRefreshMs, paintVisuals, triggerDetach]);
 
-  const launchGuidedPull = useCallback((manual = false) => {
-    const p = phys.current;
-    if (p.phase === "refreshing" || p.phase === "done" || p.dragging || p.guidedPull) return;
-    announceManualRef.current = manual;
-    if (reducedRef.current) {
-      enterRefreshing();
+  const launchGuidedPull = useCallback(
+    (manual = true) => {
+      const p = phys.current;
+      if (p.phase === "refreshing" || p.phase === "done" || p.dragging || p.guidedPull) return;
+      announceManualRef.current = manual;
+      if (isReducedMotion()) {
+        enterRefreshing();
+        wakeRef.current();
+        return;
+      }
+      p.phase = "pulling";
+      p.phaseTs = performance.now();
+      p.guidedPull = true;
+      p.guidedStartTs = performance.now();
+      p.feedY = 0;
+      p.feedVel = 0;
+      p.dropScale = 0;
+      setPhaseLabel("pulling");
       wakeRef.current();
-      return;
-    }
-    p.phase = "pulling";
-    p.phaseTs = performance.now();
-    p.guidedPull = true;
-    p.guidedStartTs = performance.now();
-    p.feedY = 0;
-    p.feedVel = 0;
-    p.dropScale = 0;
-    setPhaseLabel("pulling");
-    wakeRef.current();
-  }, [enterRefreshing]);
+    },
+    [enterRefreshing]
+  );
 
-  // Autonomous gallery choreography: full pull -> detach -> spin -> checkmark -> spring back
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
+  useImperativeHandle(
+    ref,
+    () => ({
+      refresh: (announce = false) => {
+        launchGuidedPull(announce);
+      },
+      reset: () => {
         const p = phys.current;
         p.guidedPull = false;
         p.dragging = false;
@@ -468,31 +476,22 @@ export function LiquidPullRefresh({
         announceManualRef.current = false;
         setPhaseLabel("idle");
         paintVisuals(performance.now());
-      }
-      return;
-    }
-
-    let timerId: number | null = null;
-    const schedule = (delayMs: number) => {
-      timerId = window.setTimeout(() => {
-        if (!document.hidden) launchGuidedPull(false);
-        schedule(3900);
-      }, delayMs);
-    };
-    schedule(700);
-    return () => {
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, [runAutoDemo, userTookControl, launchGuidedPull, paintVisuals]);
+      },
+    }),
+    [launchGuidedPull, paintVisuals]
+  );
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     const p = phys.current;
     if (!p.dragging) return;
     p.dragging = false;
     dragPointerIdRef.current = null;
-    releasePointer(e.currentTarget, e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
 
-    // Quick click/tap (< 6px drag) triggers a full guided pull-to-refresh preview
     if (p.movedPx < 6) {
       launchGuidedPull(true);
       return;
@@ -503,7 +502,9 @@ export function LiquidPullRefresh({
       enterRefreshing();
       wakeRef.current();
     } else if (p.phase === "pulling") {
-      setPhase("idle");
+      p.phase = "idle";
+      p.phaseTs = performance.now();
+      setPhaseLabel("idle");
       wakeRef.current();
     }
   };
@@ -511,109 +512,101 @@ export function LiquidPullRefresh({
   const rows = FEED_PRESETS[presetIdx];
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
-      <div
-        ref={containerRef}
-        role="button"
-        tabIndex={interactive ? 0 : -1}
-        data-testid="liquid-pull-refresh"
-        data-phase={phaseLabel}
-        aria-label="Pull down or press to refresh"
-        aria-busy={phaseLabel === "refreshing"}
-        onPointerDown={(e) => {
-          if (!interactive || (e.pointerType === "mouse" && e.button !== 0)) return;
-          e.stopPropagation();
-          stopAutoDemo();
-          const p = phys.current;
-          if (p.phase === "refreshing" || p.phase === "done") return;
-
-          capturePointer(e.currentTarget, e.pointerId);
-          dragPointerIdRef.current = e.pointerId;
-          p.guidedPull = false;
-          p.dragging = true;
-          p.startY = e.clientY;
-          p.movedPx = 0;
-          p.feedVel = 0;
-          if (p.phase === "idle") {
-            p.phase = "pulling";
-            p.dropScale = 0;
-            setPhaseLabel("pulling");
-          }
-        }}
-        onPointerMove={(e) => {
-          const p = phys.current;
-          if (!p.dragging) return;
-          const rawDy = Math.max(0, e.clientY - p.startY);
-          p.movedPx = Math.max(p.movedPx, rawDy);
-          // Progressive rubber resistance as user pulls further down
-          const resisted = (rawDy * 108) / (rawDy + 92);
-          p.feedY = resisted;
-
-          if (p.phase === "pulling" && resisted >= SNAP_THRESHOLD) {
-            triggerDetach();
-            wakeRef.current();
-          } else {
-            paintVisuals(performance.now());
-          }
-        }}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onKeyDown={(e) => {
-          if (!interactive) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            stopAutoDemo();
-            launchGuidedPull(true);
-          }
-        }}
-        className={`relative h-[clamp(192px,58cqi,236px)] w-[clamp(216px,64cqi,256px)] max-w-full overflow-hidden rounded-[20px] bg-[#222222] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
-          interactive ? "cursor-grab active:cursor-grabbing" : "pointer-events-none"
-        }`}
-        style={{ touchAction: "none" }}
+    <div
+      ref={containerRef}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      data-testid="liquid-pull-refresh"
+      data-phase={phaseLabel}
+      aria-label="Pull down or press to refresh"
+      aria-busy={phaseLabel === "refreshing"}
+      onPointerDown={(e) => {
+        if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+        e.stopPropagation();
+        const p = phys.current;
+        if (p.phase === "refreshing" || p.phase === "done") return;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+        dragPointerIdRef.current = e.pointerId;
+        p.guidedPull = false;
+        p.dragging = true;
+        p.startY = e.clientY;
+        p.movedPx = 0;
+        p.feedVel = 0;
+        if (p.phase === "idle") {
+          p.phase = "pulling";
+          p.dropScale = 0;
+          setPhaseLabel("pulling");
+        }
+      }}
+      onPointerMove={(e) => {
+        const p = phys.current;
+        if (!p.dragging) return;
+        const rawDy = Math.max(0, e.clientY - p.startY);
+        p.movedPx = Math.max(p.movedPx, rawDy);
+        const resisted = (rawDy * 108) / (rawDy + 92);
+        p.feedY = resisted;
+        if (p.phase === "pulling" && resisted >= SNAP_THRESHOLD) {
+          triggerDetach();
+          wakeRef.current();
+        } else {
+          paintVisuals(performance.now());
+        }
+      }}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onKeyDown={(e) => {
+        if (disabled) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          launchGuidedPull(true);
+        }
+      }}
+      className={`relative max-w-full overflow-hidden rounded-[20px] bg-[#222222] select-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+        disabled ? "pointer-events-none" : "cursor-grab active:cursor-grabbing"
+      } ${className}`}
+      style={{ touchAction: "none" }}
+    >
+      <svg
+        viewBox="0 0 240 96"
+        preserveAspectRatio="xMidYMin meet"
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 z-10 w-full overflow-visible"
       >
-        {/* Analytical Liquid Teardrop + Snapped Recoil Ceiling SVG */}
-        <svg
-          viewBox="0 0 240 96"
-          preserveAspectRatio="xMidYMin meet"
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 z-10 w-full overflow-visible"
-        >
-          {/* Attached meniscus teardrop path */}
-          <path ref={attachedPathRef} fill="#FAFAFA" />
-          {/* Recoiling top rim liquid stub after snap */}
-          <path ref={stubPathRef} fill="#FAFAFA" />
-          {/* Detached floating droplet + inner spinner arc / checkmark */}
-          <g ref={detachedGroupRef}>
-            <circle ref={dropCircleRef} cx="0" cy="0" r={DROP_R} fill="#FAFAFA" />
-            <circle
-              ref={spinnerArcRef}
-              cx="0"
-              cy="0"
-              r="6.2"
-              fill="none"
-              stroke="#141414"
-              strokeWidth="1.95"
-              strokeLinecap="round"
-            />
-            <path
-              ref={checkPathRef}
-              d="M -4.2 0.2 L -1.2 3.2 L 4.5 -2.8"
-              fill="none"
-              stroke="#141414"
-              strokeWidth="2.05"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={CHECK_LENGTH}
-            />
-          </g>
-        </svg>
+        <path ref={attachedPathRef} fill="#FAFAFA" />
+        <path ref={stubPathRef} fill="#FAFAFA" />
+        <g ref={detachedGroupRef}>
+          <circle ref={dropCircleRef} cx="0" cy="0" r={DROP_R} fill="#FAFAFA" />
+          <circle
+            ref={spinnerArcRef}
+            cx="0"
+            cy="0"
+            r="6.2"
+            fill="none"
+            stroke="#141414"
+            strokeWidth="1.95"
+            strokeLinecap="round"
+          />
+          <path
+            ref={checkPathRef}
+            d="M -4.2 0.2 L -1.2 3.2 L 4.5 -2.8"
+            fill="none"
+            stroke="#141414"
+            strokeWidth="2.05"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={CHECK_LENGTH}
+          />
+        </g>
+      </svg>
 
-        {/* Pullable Borderless Minimal Feed Stack */}
-        <div
-          ref={feedRef}
-          className="relative z-20 flex h-full w-full flex-col gap-[9px] px-[14px] pt-[16px] pb-[14px] will-change-transform"
-        >
-          {rows.map((row, idx) => (
+      <div
+        ref={feedRef}
+        className="relative z-20 flex h-full w-full flex-col gap-[9px] px-[14px] pt-[16px] pb-[14px] will-change-transform"
+      >
+        {children ??
+          rows.map((row, idx) => (
             <div
               key={idx}
               className="flex items-center gap-[10px] rounded-[12px] bg-[#2B2B2B] px-[12px] py-[11px]"
@@ -631,7 +624,6 @@ export function LiquidPullRefresh({
               </div>
             </div>
           ))}
-        </div>
       </div>
 
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">

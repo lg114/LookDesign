@@ -16,18 +16,15 @@ import {
   Snowflake,
   Sun,
 } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, lerp, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
 
-type WeatherId = "clear" | "cloudy" | "rain" | "snow" | "fog" | "storm";
+export type WeatherId = "clear" | "cloudy" | "rain" | "snow" | "fog" | "storm";
 
 /**
- * Orthogonal atmospheric layer parameters.
- * Any real-world weather condition (sleet, heavy rain, windy clear, etc.) can be
- * composed simply by tuning these normalized layer weights (0..1).
+ * Orthogonal atmospheric layer weights (0..1).
+ * Combine any subset via customAtmosphere to represent sleet, drizzle,
+ * windy clear, haze, or heavy storm without adding new visual assets.
  */
-interface AtmosphereRecipe {
+export interface WeatherAtmosphereRecipe {
   bgRgb: readonly [number, number, number];
   glowRgb: readonly [number, number, number];
   glowOpacity: number;
@@ -44,23 +41,23 @@ interface AtmosphereRecipe {
   lightning: number;
 }
 
-interface WeatherPreset {
+export interface WeatherPreset {
   id: WeatherId;
   label: string;
   temp: number;
   metric: string;
-  recipe: AtmosphereRecipe;
+  recipe: WeatherAtmosphereRecipe;
 }
 
-const PRESETS: readonly WeatherPreset[] = [
+export const WEATHER_PRESETS: readonly WeatherPreset[] = [
   {
     id: "clear",
     label: "Clear",
     temp: 24,
     metric: "Feels 23°",
     recipe: {
-      bgRgb: [35, 30, 25], // Warm deep charcoal
-      glowRgb: [245, 185, 81], // Warm sun ambience
+      bgRgb: [35, 30, 25],
+      glowRgb: [245, 185, 81],
       glowOpacity: 0.11,
       sun: 1,
       sunX: 212,
@@ -81,8 +78,8 @@ const PRESETS: readonly WeatherPreset[] = [
     temp: 19,
     metric: "Clouds 68%",
     recipe: {
-      bgRgb: [29, 33, 39], // Cool slate charcoal
-      glowRgb: [148, 163, 184], // Soft overcast sheen
+      bgRgb: [29, 33, 39],
+      glowRgb: [148, 163, 184],
       glowOpacity: 0.08,
       sun: 0.62,
       sunX: 192,
@@ -103,8 +100,8 @@ const PRESETS: readonly WeatherPreset[] = [
     temp: 14,
     metric: "Rain 4 mm",
     recipe: {
-      bgRgb: [23, 31, 41], // Deep marine slate
-      glowRgb: [96, 165, 250], // Cool rain mist
+      bgRgb: [23, 31, 41],
+      glowRgb: [96, 165, 250],
       glowOpacity: 0.09,
       sun: 0,
       sunX: 186,
@@ -125,8 +122,8 @@ const PRESETS: readonly WeatherPreset[] = [
     temp: -1,
     metric: "Snow 2 cm",
     recipe: {
-      bgRgb: [27, 34, 44], // Crisp frost ink
-      glowRgb: [224, 242, 254], // Arctic frost bloom
+      bgRgb: [27, 34, 44],
+      glowRgb: [224, 242, 254],
       glowOpacity: 0.1,
       sun: 0,
       sunX: 186,
@@ -147,8 +144,8 @@ const PRESETS: readonly WeatherPreset[] = [
     temp: 13,
     metric: "Vis 0.8 km",
     recipe: {
-      bgRgb: [28, 32, 37], // Cool deep mist slate
-      glowRgb: [216, 224, 234], // Diffused misty daylight
+      bgRgb: [28, 32, 37],
+      glowRgb: [216, 224, 234],
       glowOpacity: 0.14,
       sun: 0.08,
       sunX: 206,
@@ -169,8 +166,8 @@ const PRESETS: readonly WeatherPreset[] = [
     temp: 12,
     metric: "Gust 48 km/h",
     recipe: {
-      bgRgb: [21, 24, 36], // Deep storm indigo
-      glowRgb: [165, 180, 252], // Charged storm sky
+      bgRgb: [21, 24, 36],
+      glowRgb: [165, 180, 252],
       glowOpacity: 0.1,
       sun: 0,
       sunX: 186,
@@ -187,30 +184,32 @@ const PRESETS: readonly WeatherPreset[] = [
   },
 ];
 
+export interface AmbientWeatherCardProps {
+  /** Controlled weather preset id (uncontrolled when omitted). */
+  weather?: WeatherId;
+  /** Default preset when uncontrolled. */
+  defaultWeather?: WeatherId;
+  /** Optional partial overrides for custom weather combinations (e.g. sleet). */
+  customAtmosphere?: Partial<WeatherAtmosphereRecipe>;
+  /** Optional temperature override. */
+  temperature?: number;
+  /** Optional condition label override. */
+  label?: string;
+  /** Optional secondary metric override. */
+  metric?: string;
+  /** Show the bottom 6-preset switcher bar (default: true). */
+  showControls?: boolean;
+  disabled?: boolean;
+  onWeatherChange?: (next: WeatherId) => void;
+  onInteract?: () => void;
+  className?: string;
+}
+
 const RAIN_COUNT = 16;
 const SNOW_COUNT = 16;
 
-interface RainSeed {
-  x: number;
-  yOffset: number;
-  speed: number;
-  len: number;
-  alpha: number;
-}
-
-interface SnowSeed {
-  x: number;
-  yOffset: number;
-  speed: number;
-  radius: number;
-  swayAmp: number;
-  swayFreq: number;
-  phase: number;
-  alpha: number;
-}
-
 // Deterministic particle seeds aligned strictly beneath the cloud canopy (x ~ 142..252)
-const RAIN_SEEDS: readonly RainSeed[] = Array.from({ length: RAIN_COUNT }, (_, i) => {
+const RAIN_SEEDS = Array.from({ length: RAIN_COUNT }, (_, i) => {
   const depth = i % 2 === 0 ? 1 : 0.68;
   return {
     x: 146 + ((i * 29) % 104),
@@ -221,7 +220,7 @@ const RAIN_SEEDS: readonly RainSeed[] = Array.from({ length: RAIN_COUNT }, (_, i
   };
 });
 
-const SNOW_SEEDS: readonly SnowSeed[] = Array.from({ length: SNOW_COUNT }, (_, i) => {
+const SNOW_SEEDS = Array.from({ length: SNOW_COUNT }, (_, i) => {
   const near = i % 2 === 0;
   return {
     x: 142 + ((i * 31) % 110),
@@ -236,11 +235,11 @@ const SNOW_SEEDS: readonly SnowSeed[] = Array.from({ length: SNOW_COUNT }, (_, i
 });
 
 // 3 alternating branched storm lightning paths emerging cleanly beneath the front cloud belly
-const LIGHTNING_BOLTS: readonly string[] = [
+const LIGHTNING_BOLTS = [
   "M 206 58 L 195 79 L 204 79 L 191 105 M 199 79 L 208 92",
   "M 176 59 L 167 77 L 175 77 L 164 100 M 172 77 L 180 89",
   "M 226 57 L 217 77 L 225 77 L 213 102 M 221 77 L 230 89",
-];
+] as const;
 
 // Restrained semantic highlight tint for the active bottom preset icon
 const ACTIVE_ICON_TINT: Record<WeatherId, string> = {
@@ -252,23 +251,12 @@ const ACTIVE_ICON_TINT: Record<WeatherId, string> = {
   storm: "text-[#C7D2FE]",
 };
 
-interface FogPlumeSeed {
-  x0: number;
-  y: number;
-  rx: number;
-  ry: number;
-  speed: number;
-  dir: 1 | -1;
-  alpha: number;
-  bobPhase: number;
-}
-
-const FOG_PLUMES: readonly FogPlumeSeed[] = [
+const FOG_PLUMES = [
   { x0: 44, y: 66, rx: 102, ry: 30, speed: 12.5, dir: -1, alpha: 0.78, bobPhase: 0.2 },
   { x0: 214, y: 84, rx: 112, ry: 34, speed: 9.2, dir: 1, alpha: 0.92, bobPhase: 1.9 },
   { x0: 122, y: 108, rx: 94, ry: 27, speed: 15.0, dir: -1, alpha: 0.85, bobPhase: 3.4 },
   { x0: 290, y: 54, rx: 86, ry: 25, speed: 7.4, dir: 1, alpha: 0.62, bobPhase: 4.8 },
-];
+] as const;
 
 // NumberFlow Odometer temperature wheel constants (hundreds, tens, ones)
 const TEMP_PLACES = [100, 10, 1] as const;
@@ -325,6 +313,31 @@ function createInitialDigitSlots(temp: number, digitW: number): DigitSlotPhysics
   }));
 }
 
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function stepSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
+}
+
+function presetIndexOf(id: WeatherId): number {
+  const idx = WEATHER_PRESETS.findIndex((p) => p.id === id);
+  return idx >= 0 ? idx : 0;
+}
+
 function WeatherIcon({ id }: { id: WeatherId }) {
   if (id === "clear") return <Sun className="h-[13.5px] w-[13.5px]" strokeWidth={2.1} aria-hidden="true" />;
   if (id === "cloudy") return <Cloud className="h-[13.5px] w-[13.5px]" strokeWidth={2.1} aria-hidden="true" />;
@@ -335,9 +348,18 @@ function WeatherIcon({ id }: { id: WeatherId }) {
 }
 
 export function AmbientWeatherCard({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
+  weather,
+  defaultWeather = "clear",
+  customAtmosphere,
+  temperature,
+  label,
+  metric,
+  showControls = true,
+  disabled = false,
+  onWeatherChange,
+  onInteract,
+  className = "",
+}: AmbientWeatherCardProps) {
   const uid = useId();
   const sunCoronaGradId = `${uid}-sun-corona`;
   const sunDiscGradId = `${uid}-sun-disc`;
@@ -349,10 +371,20 @@ export function AmbientWeatherCard({
   const fogWaveFrontGradId = `${uid}-fog-wf`;
   const fogPlumeGradId = `${uid}-fog-plume`;
 
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
+  const [internalIdx, setInternalIdx] = useState(() => presetIndexOf(defaultWeather));
+  const activeIdx = weather !== undefined ? presetIndexOf(weather) : internalIdx;
+
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [liveStatus, setLiveStatus] = useState("");
+
+  const currentPreset = WEATHER_PRESETS[activeIdx];
+  const displayTemp = temperature ?? currentPreset.temp;
+  const displayLabel = label ?? currentPreset.label;
+  const displayMetric = metric ?? currentPreset.metric;
+  const targetRecipe: WeatherAtmosphereRecipe = {
+    ...currentPreset.recipe,
+    ...customAtmosphere,
+  };
 
   // Imperative DOM refs (zero JSX inline style conflict with rAF)
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -389,50 +421,42 @@ export function AmbientWeatherCard({
   const digitStripRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const metaGroupRef = useRef<HTMLDivElement | null>(null);
 
-  const [presetIdx, setPresetIdx] = useState(0);
-  const [liveStatus, setLiveStatus] = useState("");
-
   // React 19 StrictMode-safe refs
-  const interactiveRef = useRef(interactive);
   const reducedRef = useRef(reducedMotion);
-  const presetIdxRef = useRef(presetIdx);
-  const prevInteractiveRef = useRef(interactive);
-
-  const demoTimerRef = useRef<number | null>(null);
-
+  const activeIdxRef = useRef(activeIdx);
+  const targetRecipeRef = useRef<WeatherAtmosphereRecipe>(targetRecipe);
+  const onWeatherChangeRef = useRef(onWeatherChange);
+  const onInteractRef = useRef(onInteract);
   const glyphMetricsRef = useRef({
     digitW: DEFAULT_DIGIT_W,
     signW: DEFAULT_SIGN_W,
   });
 
-  // Continuous 60fps atmospheric + NumberFlow Odometer physics state
-  const initialRecipe = PRESETS[0].recipe;
-  const initialTemp = PRESETS[0].temp;
+  const initPreset = WEATHER_PRESETS[presetIndexOf(weather ?? defaultWeather)];
+  const init = initPreset.recipe;
+  const initTemp = temperature ?? initPreset.temp;
   const animRef = useRef({
     rafId: 0,
     lastTime: 0,
     clock: 0,
-    // Interpolated background RGB & ambient sky glow
-    r: initialRecipe.bgRgb[0],
-    g: initialRecipe.bgRgb[1],
-    b: initialRecipe.bgRgb[2],
-    glowR: initialRecipe.glowRgb[0],
-    glowG: initialRecipe.glowRgb[1],
-    glowB: initialRecipe.glowRgb[2],
-    glowOp: initialRecipe.glowOpacity,
-    // Interpolated orthogonal layer weights
-    sun: initialRecipe.sun,
-    sunX: initialRecipe.sunX,
-    sunY: initialRecipe.sunY,
-    sunScale: initialRecipe.sunScale,
-    clouds: initialRecipe.clouds,
-    cloudDarkness: initialRecipe.cloudDarkness,
-    rain: initialRecipe.rain,
-    snow: initialRecipe.snow,
-    wind: initialRecipe.wind,
-    fog: initialRecipe.fog,
-    lightning: initialRecipe.lightning,
-    // Cloud drift accumulator, multi-bolt storm state & subtle pointer depth parallax
+    r: init.bgRgb[0],
+    g: init.bgRgb[1],
+    b: init.bgRgb[2],
+    glowR: init.glowRgb[0],
+    glowG: init.glowRgb[1],
+    glowB: init.glowRgb[2],
+    glowOp: init.glowOpacity,
+    sun: init.sun,
+    sunX: init.sunX,
+    sunY: init.sunY,
+    sunScale: init.sunScale,
+    clouds: init.clouds,
+    cloudDarkness: init.cloudDarkness,
+    rain: init.rain,
+    snow: init.snow,
+    wind: init.wind,
+    fog: init.fog,
+    lightning: init.lightning,
     cloudDrift: 0,
     windPhase: 0,
     rainPos: RAIN_SEEDS.map((s) => s.yOffset),
@@ -441,27 +465,23 @@ export function AmbientWeatherCard({
     lightningPulse: 0,
     boltVariant: 0,
     isReturnStroke: false,
-    // Pointer depth parallax spring (normalized -1..1)
     parX: 0,
     parXVel: 0,
     targetParX: 0,
     parY: 0,
     parYVel: 0,
     targetParY: 0,
-    // NumberFlow Odometer per-digit wheels + minus sign physics
-    tempValue: initialTemp,
-    digitSlots: createInitialDigitSlots(initialTemp, DEFAULT_DIGIT_W),
-    signWidth: initialTemp < 0 ? DEFAULT_SIGN_W : 0,
+    tempValue: initTemp,
+    digitSlots: createInitialDigitSlots(initTemp, DEFAULT_DIGIT_W),
+    signWidth: initTemp < 0 ? DEFAULT_SIGN_W : 0,
     signWidthVel: 0,
-    targetSignWidth: initialTemp < 0 ? DEFAULT_SIGN_W : 0,
-    signOpacity: initialTemp < 0 ? 1 : 0,
+    targetSignWidth: initTemp < 0 ? DEFAULT_SIGN_W : 0,
+    signOpacity: initTemp < 0 ? 1 : 0,
     signOpacityVel: 0,
-    targetSignOpacity: initialTemp < 0 ? 1 : 0,
-    // Subtle label/metric spring settle
+    targetSignOpacity: initTemp < 0 ? 1 : 0,
     metaRoll: 1,
     metaRollVel: 0,
     metaDir: 1 as 1 | -1,
-    // Active bottom selector pill spring
     pillX: 3,
     pillXVel: 0,
     targetPillX: 3,
@@ -471,16 +491,24 @@ export function AmbientWeatherCard({
   });
 
   useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
+    onWeatherChangeRef.current = onWeatherChange;
+  }, [onWeatherChange]);
+
+  useEffect(() => {
+    onInteractRef.current = onInteract;
+  }, [onInteract]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     reducedRef.current = reducedMotion;
   }, [reducedMotion]);
-
-  useEffect(() => {
-    presetIdxRef.current = presetIdx;
-  }, [presetIdx]);
 
   const paintAll = useCallback(() => {
     const a = animRef.current;
@@ -588,9 +616,8 @@ export function AmbientWeatherCard({
         continue;
       }
       const s = RAIN_SEEDS[i];
-      const y = 54 + a.rainPos[i]; // falls cleanly from cloud belly (54) down to 142
-      const edgeFade =
-        clamp((y - 54) / 14, 0, 1) * clamp((142 - y) / 22, 0, 1);
+      const y = 54 + a.rainPos[i];
+      const edgeFade = clamp((y - 54) / 14, 0, 1) * clamp((142 - y) / 22, 0, 1);
       const x1 = s.x;
       const y1 = y;
       const x2 = x1 + slantDx * (s.len / 10);
@@ -619,12 +646,9 @@ export function AmbientWeatherCard({
         continue;
       }
       const s = SNOW_SEEDS[i];
-      const y = 50 + a.snowPos[i]; // drifts from cloud belly (50) down to 138
-      const sway = reducedRef.current
-        ? 0
-        : Math.sin(a.clock * s.swayFreq + s.phase) * s.swayAmp;
-      const edgeFade =
-        clamp((y - 50) / 14, 0, 1) * clamp((138 - y) / 22, 0, 1);
+      const y = 50 + a.snowPos[i];
+      const sway = reducedRef.current ? 0 : Math.sin(a.clock * s.swayFreq + s.phase) * s.swayAmp;
+      const edgeFade = clamp((y - 50) / 14, 0, 1) * clamp((138 - y) / 22, 0, 1);
 
       dot.setAttribute("cx", (s.x + sway).toFixed(1));
       dot.setAttribute("cy", y.toFixed(1));
@@ -747,10 +771,10 @@ export function AmbientWeatherCard({
     a.lastTime = 0;
 
     const tick = (now: number) => {
-      const dt = stepDt(now, a.lastTime);
+      const dt = a.lastTime === 0 ? 1 / 60 : Math.min((now - a.lastTime) / 1000, 0.032);
       a.lastTime = now;
 
-      const target = PRESETS[presetIdxRef.current].recipe;
+      const target = targetRecipeRef.current;
 
       if (reducedRef.current) {
         a.r = target.bgRgb[0];
@@ -861,53 +885,38 @@ export function AmbientWeatherCard({
       a.lightningPulse = Math.max(0, a.lightningPulse - dt * 5.6);
 
       // Subtle 2nd-order spring pointer depth parallax
-      const prx = stepSpring(a.parX, a.parXVel, a.targetParX, 140, 20, dt);
-      a.parX = prx[0];
-      a.parXVel = prx[1];
-      const pry = stepSpring(a.parY, a.parYVel, a.targetParY, 140, 20, dt);
-      a.parY = pry[0];
-      a.parYVel = pry[1];
+      [a.parX, a.parXVel] = stepSpring(a.parX, a.parXVel, a.targetParX, 140, 20, dt);
+      [a.parY, a.parYVel] = stepSpring(a.parY, a.parYVel, a.targetParY, 140, 20, dt);
 
       // NumberFlow Odometer per-digit springs (ones snappier, tens/hundreds weightier)
       for (let i = 0; i < TEMP_SLOT_COUNT; i++) {
         const s = a.digitSlots[i];
-        const k = 160 + i * 24;
-        const c = 22 + i * 1.2;
-        const nw = stepSpring(s.wheel, s.wheelVel, s.targetWheel, k, c, dt);
-        s.wheel = nw[0];
-        s.wheelVel = nw[1];
-        const wd = stepSpring(s.width, s.widthVel, s.targetWidth, 270, 26, dt);
-        s.width = wd[0];
-        s.widthVel = wd[1];
-        const op = stepSpring(s.opacity, s.opacityVel, s.targetOpacity, 280, 26, dt);
-        s.opacity = op[0];
-        s.opacityVel = op[1];
+        [s.wheel, s.wheelVel] = stepSpring(s.wheel, s.wheelVel, s.targetWheel, 160 + i * 24, 22 + i * 1.2, dt);
+        [s.width, s.widthVel] = stepSpring(s.width, s.widthVel, s.targetWidth, 270, 26, dt);
+        [s.opacity, s.opacityVel] = stepSpring(s.opacity, s.opacityVel, s.targetOpacity, 280, 26, dt);
       }
 
-      const sw = stepSpring(a.signWidth, a.signWidthVel, a.targetSignWidth, 270, 26, dt);
-      a.signWidth = sw[0];
-      a.signWidthVel = sw[1];
-      const so = stepSpring(a.signOpacity, a.signOpacityVel, a.targetSignOpacity, 280, 26, dt);
-      a.signOpacity = so[0];
-      a.signOpacityVel = so[1];
+      [a.signWidth, a.signWidthVel] = stepSpring(a.signWidth, a.signWidthVel, a.targetSignWidth, 270, 26, dt);
+      [a.signOpacity, a.signOpacityVel] = stepSpring(
+        a.signOpacity,
+        a.signOpacityVel,
+        a.targetSignOpacity,
+        280,
+        26,
+        dt
+      );
 
       // Subtle spring settle for condition label & metric
       if (Math.abs(1 - a.metaRoll) > 0.001 || Math.abs(a.metaRollVel) > 0.001) {
-        const mr = stepSpring(a.metaRoll, a.metaRollVel, 1, 300, 28, dt);
-        a.metaRoll = mr[0];
-        a.metaRollVel = mr[1];
+        [a.metaRoll, a.metaRollVel] = stepSpring(a.metaRoll, a.metaRollVel, 1, 300, 28, dt);
       } else {
         a.metaRoll = 1;
         a.metaRollVel = 0;
       }
 
       // 2nd-order spring for active bottom tab pill
-      const px = stepSpring(a.pillX, a.pillXVel, a.targetPillX, 380, 28, dt);
-      a.pillX = px[0];
-      a.pillXVel = px[1];
-      const pw = stepSpring(a.pillW, a.pillWVel, a.targetPillW, 380, 28, dt);
-      a.pillW = pw[0];
-      a.pillWVel = pw[1];
+      [a.pillX, a.pillXVel] = stepSpring(a.pillX, a.pillXVel, a.targetPillX, 380, 28, dt);
+      [a.pillW, a.pillWVel] = stepSpring(a.pillW, a.pillWVel, a.targetPillW, 380, 28, dt);
 
       paintAll();
 
@@ -916,12 +925,30 @@ export function AmbientWeatherCard({
         a.rafId = 0;
         return;
       }
-
       a.rafId = window.requestAnimationFrame(tick);
     };
 
     a.rafId = window.requestAnimationFrame(tick);
   }, [paintAll]);
+
+  useEffect(() => {
+    activeIdxRef.current = activeIdx;
+    targetRecipeRef.current = {
+      ...WEATHER_PRESETS[activeIdx].recipe,
+      ...customAtmosphere,
+    };
+  }, [activeIdx, customAtmosphere]);
+
+  useEffect(() => {
+    if (reducedMotion) kickLoop();
+  }, [reducedMotion, kickLoop]);
+
+  useEffect(() => {
+    if (!disabled) return;
+    setLiveStatus("");
+    animRef.current.targetParX = 0;
+    animRef.current.targetParY = 0;
+  }, [disabled]);
 
   // Measure font-exact glyph widths + initial active pill geometry & keep locked on resize
   useLayoutEffect(() => {
@@ -945,7 +972,7 @@ export function AmbientWeatherCard({
     }
 
     const syncPill = (snap: boolean) => {
-      const btn = tabBtnRefs.current[presetIdxRef.current];
+      const btn = tabBtnRefs.current[activeIdxRef.current];
       if (!btn) return;
       a.targetPillX = btn.offsetLeft;
       a.targetPillW = btn.offsetWidth;
@@ -970,43 +997,19 @@ export function AmbientWeatherCard({
     return () => ro.disconnect();
   }, [paintAll, kickLoop]);
 
-  // Resume ambient rAF loop cleanly when returning to the browser tab
-  useEffect(() => {
-    const onVisibility = () => {
-      if (!document.hidden) kickLoop();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [kickLoop]);
-
-  useEffect(() => {
+  // Trigger per-digit NumberFlow Odometer roll & pill spring whenever weather/temperature changes
+  useLayoutEffect(() => {
     const a = animRef.current;
-    return () => {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-      if (a.rafId !== 0) {
-        window.cancelAnimationFrame(a.rafId);
-        a.rafId = 0;
-      }
-    };
-  }, []);
-
-  const selectWeather = useCallback(
-    (nextIdx: number, announce = false) => {
-      const clamped = ((nextIdx % PRESETS.length) + PRESETS.length) % PRESETS.length;
-      const curIdx = presetIdxRef.current;
-      if (clamped === curIdx) return;
-
-      const a = animRef.current;
-      const prevTemp = a.tempValue;
-      const nextTemp = PRESETS[clamped].temp;
-      const dir: 1 | -1 = nextTemp >= prevTemp ? 1 : -1;
-      const { negative, digits } = decomposeTemp(nextTemp);
+    const btn = tabBtnRefs.current[activeIdx];
+    if (btn) {
+      a.targetPillX = btn.offsetLeft;
+      a.targetPillW = btn.offsetWidth;
+    }
+    if (a.tempValue !== displayTemp) {
+      const dir: 1 | -1 = displayTemp >= a.tempValue ? 1 : -1;
+      const { negative, digits } = decomposeTemp(displayTemp);
       const { digitW, signW } = glyphMetricsRef.current;
 
-      // Update each place-value odometer wheel independently (unchanged digits stay stationary)
       for (let i = 0; i < TEMP_SLOT_COUNT; i++) {
         const s = a.digitSlots[i];
         const next = digits[i];
@@ -1038,88 +1041,69 @@ export function AmbientWeatherCard({
 
       a.targetSignWidth = negative ? signW : 0;
       a.targetSignOpacity = negative ? 1 : 0;
-      a.tempValue = nextTemp;
+      a.tempValue = displayTemp;
       a.metaDir = dir;
       a.metaRoll = reducedRef.current ? 1 : 0;
       a.metaRollVel = 0;
+    }
+    if (WEATHER_PRESETS[activeIdx].id === "storm") {
+      a.lightningCooldown = 0.42;
+    }
+    paintAll();
+    kickLoop();
+  }, [activeIdx, displayTemp, paintAll, kickLoop]);
 
-      presetIdxRef.current = clamped;
-      setPresetIdx(clamped);
+  // Resume ambient rAF loop cleanly when returning to the browser tab
+  useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden) kickLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [kickLoop]);
 
-      const btn = tabBtnRefs.current[clamped];
-      if (btn) {
-        a.targetPillX = btn.offsetLeft;
-        a.targetPillW = btn.offsetWidth;
+  useEffect(() => {
+    const a = animRef.current;
+    return () => {
+      if (a.rafId !== 0) {
+        window.cancelAnimationFrame(a.rafId);
+        a.rafId = 0;
       }
-      // Give storm an immediate subtle bolt greeting ~0.4s after switching in
-      if (PRESETS[clamped].id === "storm") {
-        a.lightningCooldown = 0.42;
-      }
+    };
+  }, []);
 
-      if (announce) {
-        const p = PRESETS[clamped];
-        setLiveStatus(`${p.label}, ${p.temp} degrees, ${p.metric}`);
+  const selectIndex = useCallback(
+    (nextIdx: number) => {
+      const clamped = ((nextIdx % WEATHER_PRESETS.length) + WEATHER_PRESETS.length) % WEATHER_PRESETS.length;
+      if (clamped === activeIdxRef.current) return;
+      const nextPreset = WEATHER_PRESETS[clamped];
+      if (weather === undefined) {
+        setInternalIdx(clamped);
       }
-      paintAll();
-      kickLoop();
+      setLiveStatus(`${nextPreset.label}, ${nextPreset.temp} degrees, ${nextPreset.metric}`);
+      onWeatherChangeRef.current?.(nextPreset.id);
     },
-    [kickLoop, paintAll]
+    [weather]
   );
 
-  // Reset cleanly when interactivity disables
-  useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
-      setLiveStatus("");
-      animRef.current.targetParX = 0;
-      animRef.current.targetParY = 0;
-      selectWeather(0, false);
-    }
-  }, [interactive, selectWeather]);
-
-  // Autonomous showcase: smoothly tours all 6 weather states
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-      if (!userTookControl) {
-        selectWeather(0, false);
-      }
-      return;
-    }
-
-    let active = true;
-    const schedule = (waitMs: number) => {
-      demoTimerRef.current = window.setTimeout(() => {
-        demoTimerRef.current = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-        selectWeather((presetIdxRef.current + 1) % PRESETS.length, false);
-        schedule(2250);
-      }, waitMs);
-    };
-
-    schedule(1250);
-
-    return () => {
-      active = false;
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-    };
-  }, [runAutoDemo, userTookControl, selectWeather]);
-
-  const current = PRESETS[presetIdx];
-
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
+    <div
+      ref={cardRef}
+      role="region"
+      aria-label={`Weather atmosphere card showing ${displayLabel}, ${displayTemp} degrees`}
+      onPointerMove={(e) => {
+        if (disabled || reducedRef.current || e.pointerType === "touch") return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        animRef.current.targetParX = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+        animRef.current.targetParY = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
+      }}
+      onPointerLeave={() => {
+        animRef.current.targetParX = 0;
+        animRef.current.targetParY = 0;
+      }}
+      className={`relative flex h-[178px] w-[266px] max-w-full flex-col justify-between overflow-hidden rounded-[20px] bg-[#231E19] p-[14px] select-none ${className}`}
+    >
       {/* Hidden font-exact glyph width probes for the temperature odometer */}
       <span
         ref={measureDigitRef}
@@ -1135,304 +1119,269 @@ export function AmbientWeatherCard({
       >
         −
       </span>
-      <div
-        ref={cardRef}
-        role="region"
-        aria-label={`Weather atmosphere card showing ${current.label}, ${current.temp} degrees`}
-        onPointerMove={(e) => {
-          if (!interactive || reducedRef.current || e.pointerType === "touch") return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          if (rect.width <= 0 || rect.height <= 0) return;
-          const nx = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
-          const ny = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
-          animRef.current.targetParX = nx;
-          animRef.current.targetParY = ny;
-        }}
-        onPointerLeave={() => {
-          animRef.current.targetParX = 0;
-          animRef.current.targetParY = 0;
-        }}
-        className="relative flex h-[178px] w-[266px] max-w-full flex-col justify-between overflow-hidden rounded-[20px] bg-[#231E19] p-[14px]"
+
+      {/* Composable 60fps Atmospheric SVG Stage */}
+      <svg
+        viewBox="0 0 266 178"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
       >
-        {/* Composable 60fps Atmospheric SVG Stage */}
-        <svg
-          viewBox="0 0 266 178"
-          preserveAspectRatio="xMidYMid slice"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        >
-          <defs>
-            {/* Soft radial solar corona + warm disc */}
-            <radialGradient id={sunCoronaGradId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FCD34D" stopOpacity="0.34" />
-              <stop offset="42%" stopColor="#F5B951" stopOpacity="0.14" />
-              <stop offset="76%" stopColor="#F5B951" stopOpacity="0.03" />
-              <stop offset="100%" stopColor="#F5B951" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id={sunDiscGradId} cx="38%" cy="34%" r="68%">
-              <stop offset="0%" stopColor="#FDE68A" />
-              <stop offset="68%" stopColor="#F5BC58" />
-              <stop offset="100%" stopColor="#E5A23A" />
-            </radialGradient>
-            {/* Top-lit, bottom-shaded cloud gradients (lightning brightens bottom stop) */}
-            <linearGradient id={backCloudGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop ref={backCloudTopStopRef} offset="0%" stopColor="rgb(96, 106, 120)" />
-              <stop ref={backCloudBotStopRef} offset="100%" stopColor="rgb(68, 76, 90)" />
-            </linearGradient>
-            <linearGradient id={frontCloudGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop ref={frontCloudTopStopRef} offset="0%" stopColor="rgb(124, 134, 148)" />
-              <stop ref={frontCloudBotStopRef} offset="100%" stopColor="rgb(82, 91, 106)" />
-            </linearGradient>
-            {/* Full-bleed atmospheric mist veil */}
-            <linearGradient id={fogVeilGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#DCE4EE" stopOpacity="0.03" />
-              <stop offset="36%" stopColor="#D6E0EB" stopOpacity="0.18" />
-              <stop offset="72%" stopColor="#CBD5E1" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#94A3B8" stopOpacity="0.08" />
-            </linearGradient>
-            {/* Veiled sunlight diffusing through thick morning fog */}
-            <radialGradient id={fogSunGradId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.34" />
-              <stop offset="46%" stopColor="#CBD5E1" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
-            </radialGradient>
-            {/* Soft-topped undulating horizon mist banks */}
-            <linearGradient id={fogWaveBackGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.24" />
-              <stop offset="56%" stopColor="#CBD5E1" stopOpacity="0.11" />
-              <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id={fogWaveFrontGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.32" />
-              <stop offset="52%" stopColor="#CBD5E1" stopOpacity="0.15" />
-              <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
-            </linearGradient>
-            {/* Feathered volumetric mist plume (zero hard edges) */}
-            <radialGradient id={fogPlumeGradId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.34" />
-              <stop offset="44%" stopColor="#CBD5E1" stopOpacity="0.15" />
-              <stop offset="76%" stopColor="#CBD5E1" stopOpacity="0.04" />
-              <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
-            </radialGradient>
-          </defs>
+        <defs>
+          {/* Soft radial solar corona + warm disc */}
+          <radialGradient id={sunCoronaGradId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FCD34D" stopOpacity="0.34" />
+            <stop offset="42%" stopColor="#F5B951" stopOpacity="0.14" />
+            <stop offset="76%" stopColor="#F5B951" stopOpacity="0.03" />
+            <stop offset="100%" stopColor="#F5B951" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={sunDiscGradId} cx="38%" cy="34%" r="68%">
+            <stop offset="0%" stopColor="#FDE68A" />
+            <stop offset="68%" stopColor="#F5BC58" />
+            <stop offset="100%" stopColor="#E5A23A" />
+          </radialGradient>
+          {/* Top-lit, bottom-shaded cloud gradients (lightning brightens bottom stop) */}
+          <linearGradient id={backCloudGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop ref={backCloudTopStopRef} offset="0%" stopColor="rgb(96, 106, 120)" />
+            <stop ref={backCloudBotStopRef} offset="100%" stopColor="rgb(68, 76, 90)" />
+          </linearGradient>
+          <linearGradient id={frontCloudGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop ref={frontCloudTopStopRef} offset="0%" stopColor="rgb(124, 134, 148)" />
+            <stop ref={frontCloudBotStopRef} offset="100%" stopColor="rgb(82, 91, 106)" />
+          </linearGradient>
+          {/* Full-bleed atmospheric mist veil */}
+          <linearGradient id={fogVeilGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#DCE4EE" stopOpacity="0.03" />
+            <stop offset="36%" stopColor="#D6E0EB" stopOpacity="0.18" />
+            <stop offset="72%" stopColor="#CBD5E1" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#94A3B8" stopOpacity="0.08" />
+          </linearGradient>
+          {/* Veiled sunlight diffusing through thick morning fog */}
+          <radialGradient id={fogSunGradId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.34" />
+            <stop offset="46%" stopColor="#CBD5E1" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
+          </radialGradient>
+          {/* Soft-topped undulating horizon mist banks */}
+          <linearGradient id={fogWaveBackGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.24" />
+            <stop offset="56%" stopColor="#CBD5E1" stopOpacity="0.11" />
+            <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={fogWaveFrontGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.32" />
+            <stop offset="52%" stopColor="#CBD5E1" stopOpacity="0.15" />
+            <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
+          </linearGradient>
+          {/* Feathered volumetric mist plume (zero hard edges) */}
+          <radialGradient id={fogPlumeGradId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.34" />
+            <stop offset="44%" stopColor="#CBD5E1" stopOpacity="0.15" />
+            <stop offset="76%" stopColor="#CBD5E1" stopOpacity="0.04" />
+            <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0" />
+          </radialGradient>
+        </defs>
 
-          {/* Subtle Semantic Sky Ambience Disc */}
-          <circle
-            ref={skyGlowRef}
-            cx="214"
-            cy="42"
-            r="88"
-            fill="rgb(245, 185, 81)"
-            fillOpacity="0.11"
+        <circle ref={skyGlowRef} cx="214" cy="42" r="88" fill="rgb(245, 185, 81)" fillOpacity="0.11" />
+
+        <g ref={sunGroupRef} transform="translate(212 46) scale(1)" opacity="1">
+          <circle ref={sunCoronaRef} cx="0" cy="0" r="44" fill={`url(#${sunCoronaGradId})`} />
+          <circle cx="0" cy="0" r="14.5" fill={`url(#${sunDiscGradId})`} />
+        </g>
+
+        <g ref={windGroupRef} fill="none" stroke="#CBD5E1" strokeWidth="1.25" strokeLinecap="round">
+          <path
+            ref={(el) => {
+              windPathRefs.current[0] = el;
+            }}
+            d="M 108 62 Q 148 58 196 62 Q 214 63 218 55"
+            strokeDasharray="56 220"
+            strokeDashoffset="140"
+            strokeOpacity="0"
           />
+          <path
+            ref={(el) => {
+              windPathRefs.current[1] = el;
+            }}
+            d="M 92 86 Q 146 82 212 86 Q 232 87 236 94"
+            strokeDasharray="68 220"
+            strokeDashoffset="140"
+            strokeOpacity="0"
+          />
+          <path
+            ref={(el) => {
+              windPathRefs.current[2] = el;
+            }}
+            d="M 122 108 Q 166 104 224 108"
+            strokeDasharray="48 220"
+            strokeDashoffset="140"
+            strokeOpacity="0"
+          />
+        </g>
 
-          {/* Celestial Sun Layer (radial breathing corona + warm disc) */}
-          <g ref={sunGroupRef} transform="translate(212 46) scale(1)" opacity="1">
-            <circle ref={sunCoronaRef} cx="0" cy="0" r="44" fill={`url(#${sunCoronaGradId})`} />
-            <circle cx="0" cy="0" r="14.5" fill={`url(#${sunDiscGradId})`} />
-          </g>
-
-          {/* Wind Gust Ribbons Layer */}
-          <g ref={windGroupRef} fill="none" stroke="#CBD5E1" strokeWidth="1.25" strokeLinecap="round">
-            <path
+        <g ref={rainGroupRef} stroke="#93C5FD" strokeWidth="1.2" strokeLinecap="round">
+          {RAIN_SEEDS.map((_, idx) => (
+            <line
+              key={`rain-${idx}`}
               ref={(el) => {
-                windPathRefs.current[0] = el;
+                rainLineRefs.current[idx] = el;
               }}
-              d="M 108 62 Q 148 58 196 62 Q 214 63 218 55"
-              strokeDasharray="56 220"
-              strokeDashoffset="140"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="0"
               strokeOpacity="0"
             />
-            <path
+          ))}
+        </g>
+
+        <g ref={snowGroupRef} fill="#F1F5F9">
+          {SNOW_SEEDS.map((seed, idx) => (
+            <circle
+              key={`snow-${idx}`}
               ref={(el) => {
-                windPathRefs.current[1] = el;
+                snowDotRefs.current[idx] = el;
               }}
-              d="M 92 86 Q 146 82 212 86 Q 232 87 236 94"
-              strokeDasharray="68 220"
-              strokeDashoffset="140"
-              strokeOpacity="0"
+              cx={seed.x}
+              cy={50 + seed.yOffset}
+              r={seed.radius}
+              fillOpacity="0"
             />
-            <path
+          ))}
+        </g>
+
+        <g ref={boltGroupRef} fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path
+            ref={boltGlowRef}
+            d={LIGHTNING_BOLTS[0]}
+            stroke="#A5B4FC"
+            strokeWidth="5.5"
+            opacity="0"
+          />
+          <path
+            ref={boltCoreRef}
+            d={LIGHTNING_BOLTS[0]}
+            stroke="#F8FAFC"
+            strokeWidth="1.9"
+            opacity="0"
+          />
+        </g>
+
+        <g ref={backCloudRef} transform="translate(160 20)" opacity="0">
+          <path
+            d="M 14 30 H 78 A 11.5 11.5 0 0 0 77 8 A 16 16 0 0 0 47 2 A 14 14 0 0 0 21 10 A 11 11 0 0 0 14 30 Z"
+            fill={`url(#${backCloudGradId})`}
+          />
+        </g>
+        <g ref={frontCloudRef} transform="translate(174 29)" opacity="0">
+          <path
+            d="M 14 34 H 92 A 13 13 0 0 0 91 9 A 18 18 0 0 0 58 2 A 16 16 0 0 0 28 11 A 14 14 0 0 0 14 34 Z"
+            fill={`url(#${frontCloudGradId})`}
+          />
+        </g>
+
+        <g ref={fogLayerRef} opacity="0">
+          <rect x="0" y="0" width="266" height="178" fill={`url(#${fogVeilGradId})`} />
+          <circle ref={fogSunRef} cx="206" cy="42" r="56" fill={`url(#${fogSunGradId})`} />
+          <path
+            ref={fogWaveBackRef}
+            d="M 0 76 C 66 56 133 90 200 70 C 233 60 250 70 266 76 C 332 56 399 90 466 70 C 499 60 516 70 532 76 L 532 178 L 0 178 Z"
+            fill={`url(#${fogWaveBackGradId})`}
+          />
+          {FOG_PLUMES.map((plume, idx) => (
+            <ellipse
+              key={`plume-${idx}`}
               ref={(el) => {
-                windPathRefs.current[2] = el;
+                fogPlumeRefs.current[idx] = el;
               }}
-              d="M 122 108 Q 166 104 224 108"
-              strokeDasharray="48 220"
-              strokeDashoffset="140"
-              strokeOpacity="0"
+              cx={plume.x0}
+              cy={plume.y}
+              rx={plume.rx}
+              ry={plume.ry}
+              fill={`url(#${fogPlumeGradId})`}
+              fillOpacity={plume.alpha}
             />
-          </g>
+          ))}
+          <path
+            ref={fogWaveFrontRef}
+            d="M 0 104 C 72 86 142 118 210 96 C 238 87 252 96 266 104 C 338 86 408 118 476 96 C 504 87 518 96 532 104 L 532 178 L 0 178 Z"
+            fill={`url(#${fogWaveFrontGradId})`}
+          />
+        </g>
+      </svg>
 
-          {/* Precipitation: Rain Streaks (aligned beneath cloud deck) */}
-          <g ref={rainGroupRef} stroke="#93C5FD" strokeWidth="1.2" strokeLinecap="round">
-            {RAIN_SEEDS.map((_, idx) => (
-              <line
-                key={`rain-${idx}`}
-                ref={(el) => {
-                  rainLineRefs.current[idx] = el;
-                }}
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="0"
-                strokeOpacity="0"
-              />
-            ))}
-          </g>
-
-          {/* Precipitation: Drifting Snow Flakes (aligned beneath cloud deck) */}
-          <g ref={snowGroupRef} fill="#F1F5F9">
-            {SNOW_SEEDS.map((seed, idx) => (
-              <circle
-                key={`snow-${idx}`}
-                ref={(el) => {
-                  snowDotRefs.current[idx] = el;
-                }}
-                cx={seed.x}
-                cy={50 + seed.yOffset}
-                r={seed.radius}
-                fillOpacity="0"
-              />
-            ))}
-          </g>
-
-          {/* Storm Multi-Path Lightning Bolt + Soft Electric Halo */}
-          <g ref={boltGroupRef} fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <path
-              ref={boltGlowRef}
-              d={LIGHTNING_BOLTS[0]}
-              stroke="#A5B4FC"
-              strokeWidth="5.5"
-              opacity="0"
-            />
-            <path
-              ref={boltCoreRef}
-              d={LIGHTNING_BOLTS[0]}
-              stroke="#F8FAFC"
-              strokeWidth="1.9"
-              opacity="0"
-            />
-          </g>
-
-          {/* Dual-Depth Top-Lit Cloud Canopy (wide enough to cover precipitation deck) */}
-          <g ref={backCloudRef} transform="translate(160 20)" opacity="0">
-            <path
-              d="M 14 30 H 78 A 11.5 11.5 0 0 0 77 8 A 16 16 0 0 0 47 2 A 14 14 0 0 0 21 10 A 11 11 0 0 0 14 30 Z"
-              fill={`url(#${backCloudGradId})`}
-            />
-          </g>
-          <g ref={frontCloudRef} transform="translate(174 29)" opacity="0">
-            <path
-              d="M 14 34 H 92 A 13 13 0 0 0 91 9 A 18 18 0 0 0 58 2 A 16 16 0 0 0 28 11 A 14 14 0 0 0 14 34 Z"
-              fill={`url(#${frontCloudGradId})`}
-            />
-          </g>
-
-          {/* Volumetric Drifting Mist Veil (zero hard bars; soft gradients + seamless horizon banks) */}
-          <g ref={fogLayerRef} opacity="0">
-            <rect x="0" y="0" width="266" height="178" fill={`url(#${fogVeilGradId})`} />
-            <circle ref={fogSunRef} cx="206" cy="42" r="56" fill={`url(#${fogSunGradId})`} />
-            <path
-              ref={fogWaveBackRef}
-              d="M 0 76 C 66 56 133 90 200 70 C 233 60 250 70 266 76 C 332 56 399 90 466 70 C 499 60 516 70 532 76 L 532 178 L 0 178 Z"
-              fill={`url(#${fogWaveBackGradId})`}
-            />
-            {FOG_PLUMES.map((plume, idx) => (
-              <ellipse
-                key={`plume-${idx}`}
-                ref={(el) => {
-                  fogPlumeRefs.current[idx] = el;
-                }}
-                cx={plume.x0}
-                cy={plume.y}
-                rx={plume.rx}
-                ry={plume.ry}
-                fill={`url(#${fogPlumeGradId})`}
-                fillOpacity={plume.alpha}
-              />
-            ))}
-            <path
-              ref={fogWaveFrontRef}
-              d="M 0 104 C 72 86 142 118 210 96 C 238 87 252 96 266 104 C 338 86 408 118 476 96 C 504 87 518 96 532 104 L 532 178 L 0 178 Z"
-              fill={`url(#${fogWaveFrontGradId})`}
-            />
-          </g>
-        </svg>
-
-        {/* Top-Left Editorial Readout (NumberFlow Odometer Temperature + Condition + Metric) */}
-        <div className="relative z-10 flex flex-col items-start">
-          <div
-            aria-label={`${current.temp} degrees`}
-            className="flex h-[44px] items-center text-[38px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums [mask-image:linear-gradient(180deg,transparent_0%,black_16%,black_84%,transparent_100%)]"
+      {/* Top-Left Editorial Readout (NumberFlow Odometer Temperature + Condition + Metric) */}
+      <div className="relative z-10 flex flex-col items-start">
+        <div
+          aria-label={`${displayTemp} degrees`}
+          className="flex h-[44px] items-center text-[38px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums [mask-image:linear-gradient(180deg,transparent_0%,black_16%,black_84%,transparent_100%)]"
+        >
+          <span
+            ref={signSlotRef}
+            aria-hidden="true"
+            className="inline-flex h-[44px] items-center justify-center overflow-hidden will-change-[width,opacity]"
           >
-            {/* Collapsible minus sign slot */}
+            −
+          </span>
+
+          {TEMP_PLACES.map((place, slotIdx) => (
             <span
-              ref={signSlotRef}
+              key={place}
+              ref={(el) => {
+                digitSlotRefs.current[slotIdx] = el;
+              }}
               aria-hidden="true"
-              className="inline-flex h-[44px] items-center justify-center overflow-hidden will-change-[width,opacity]"
+              className="relative inline-block h-[44px] overflow-hidden will-change-[width,opacity]"
             >
-              −
-            </span>
-
-            {/* Place-value rolling digit wheels (hundreds, tens, ones) */}
-            {TEMP_PLACES.map((place, slotIdx) => (
               <span
-                key={place}
                 ref={(el) => {
-                  digitSlotRefs.current[slotIdx] = el;
+                  digitStripRefs.current[slotIdx] = el;
                 }}
-                aria-hidden="true"
-                className="relative inline-block h-[44px] overflow-hidden will-change-[width,opacity]"
+                className="flex flex-col items-center will-change-transform"
               >
-                <span
-                  ref={(el) => {
-                    digitStripRefs.current[slotIdx] = el;
-                  }}
-                  className="flex flex-col items-center will-change-transform"
-                >
-                  {WHEEL_DIGITS.map((digit, i) => (
-                    <span
-                      key={i}
-                      className="flex h-[44px] w-full shrink-0 items-center justify-center leading-none"
-                    >
-                      {digit}
-                    </span>
-                  ))}
-                </span>
+                {WHEEL_DIGITS.map((digit, i) => (
+                  <span
+                    key={i}
+                    className="flex h-[44px] w-full shrink-0 items-center justify-center leading-none"
+                  >
+                    {digit}
+                  </span>
+                ))}
               </span>
-            ))}
-
-            {/* Stationary degree symbol gliding naturally with digit widths */}
-            <span aria-hidden="true" className="inline-flex h-[44px] items-center">
-              °
             </span>
-          </div>
+          ))}
 
-          <div ref={metaGroupRef} className="will-change-transform">
-            <div className="mt-[4px] text-[13px] leading-[1.25] font-semibold tracking-[-0.01em] text-[#F2F2F2]">
-              {current.label}
-            </div>
-            <div className="mt-[2px] text-[11px] leading-none font-medium tracking-[-0.005em] text-[#A2ACB8] tabular-nums">
-              {current.metric}
-            </div>
-          </div>
+          <span aria-hidden="true" className="inline-flex h-[44px] items-center">
+            °
+          </span>
         </div>
 
-        {/* Bottom 6-Preset Pure-Flat Selector Bar */}
+        <div ref={metaGroupRef} className="will-change-transform">
+          <div className="mt-[4px] text-[13px] leading-[1.25] font-semibold tracking-[-0.01em] text-[#F2F2F2]">
+            {displayLabel}
+          </div>
+          <div className="mt-[2px] text-[11px] leading-none font-medium tracking-[-0.005em] text-[#A2ACB8] tabular-nums">
+            {displayMetric}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom 6-Preset Pure-Flat Selector Bar */}
+      {showControls ? (
         <div
           ref={tabListRef}
           role="tablist"
           aria-label="Weather atmosphere presets"
           onKeyDown={(e) => {
-            if (!interactive) return;
+            if (disabled) return;
             if (e.key === "ArrowRight") {
               e.preventDefault();
-              stopAutoDemo();
-              selectWeather((presetIdxRef.current + 1) % PRESETS.length, true);
+              onInteractRef.current?.();
+              selectIndex(activeIdxRef.current + 1);
             } else if (e.key === "ArrowLeft") {
               e.preventDefault();
-              stopAutoDemo();
-              selectWeather((presetIdxRef.current - 1 + PRESETS.length) % PRESETS.length, true);
+              onInteractRef.current?.();
+              selectIndex(activeIdxRef.current - 1);
             }
           }}
           className="relative z-10 grid h-[32px] w-full grid-cols-6 items-center rounded-full bg-black/30 p-[3px]"
@@ -1442,8 +1391,8 @@ export function AmbientWeatherCard({
             aria-hidden="true"
             className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-white/[0.16] will-change-transform"
           />
-          {PRESETS.map((preset, idx) => {
-            const isActive = idx === presetIdx;
+          {WEATHER_PRESETS.map((preset, idx) => {
+            const isActive = idx === activeIdx;
             return (
               <button
                 key={preset.id}
@@ -1455,15 +1404,15 @@ export function AmbientWeatherCard({
                 aria-selected={isActive}
                 aria-label={preset.label}
                 title={preset.label}
-                disabled={!interactive}
+                disabled={disabled}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (!interactive) return;
-                  stopAutoDemo();
-                  selectWeather(idx, true);
+                  if (disabled) return;
+                  onInteractRef.current?.();
+                  selectIndex(idx);
                 }}
                 className={`relative z-10 flex h-full items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/80 motion-reduce:transition-none ${
-                  interactive ? "cursor-pointer" : "pointer-events-none"
+                  disabled ? "pointer-events-none" : "cursor-pointer"
                 } ${
                   isActive
                     ? ACTIVE_ICON_TINT[preset.id]
@@ -1475,11 +1424,11 @@ export function AmbientWeatherCard({
             );
           })}
         </div>
+      ) : null}
 
-        <span role="status" aria-live="polite" className="sr-only">
-          {liveStatus}
-        </span>
-      </div>
+      <span role="status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </span>
     </div>
   );
 }

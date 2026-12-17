@@ -79,6 +79,12 @@ const SpecimenCard = memo(function SpecimenCard({
     };
   }, []);
 
+  const prefetchDocs = useCallback(() => {
+    if (specimen.hasDocs && !getCachedSpecimenDocs(specimen.slug)) {
+      void loadSpecimenDocs(specimen);
+    }
+  }, [specimen]);
+
   const handleQuickCopy = useCallback(
     async (which: "prompt" | "code", e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
@@ -162,6 +168,8 @@ const SpecimenCard = memo(function SpecimenCard({
                   type="button"
                   data-testid={`card-copy-${which}-${specimen.slug}`}
                   disabled={isLoading}
+                  onPointerEnter={prefetchDocs}
+                  onFocus={prefetchDocs}
                   onClick={(e) => void handleQuickCopy(which, e)}
                   className={`group/btn inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 text-[0.75rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
                     isCopied

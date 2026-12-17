@@ -1,73 +1,122 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Flame, Footprints, HeartPulse, Moon, type LucideIcon } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, springDamp, stepDt } from "@/lib/motion";
+import { Flame, Footprints, HeartPulse, Moon } from "lucide-react";
 
-interface BentoCell {
+export interface BentoCellItem {
   id: string;
   label: string;
-  metric: string;
-  Icon: LucideIcon;
-  row: 0 | 1;
-  col: 0 | 1;
+  metric?: string;
+  icon?: React.ReactNode;
 }
 
-const CELLS: readonly BentoCell[] = [
-  { id: "grid", label: "Daily Steps", metric: "8,420", Icon: Footprints, row: 0, col: 0 },
-  { id: "scale", label: "Deep Sleep", metric: "7h 42m", Icon: Moon, row: 0, col: 1 },
-  { id: "flow", label: "Resting Rate", metric: "62 bpm", Icon: HeartPulse, row: 1, col: 0 },
-  { id: "depth", label: "Active Burn", metric: "420 kcal", Icon: Flame, row: 1, col: 1 },
-] as const;
+export interface DynamicBentoGridProps {
+  /** Exactly 4 cells rendered in a 2×2 matrix */
+  items?: readonly [BentoCellItem, BentoCellItem, BentoCellItem, BentoCellItem];
+  value?: number;
+  defaultIndex?: number;
+  onChange?: (index: number) => void;
+  ariaLabel?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+const DEFAULT_ITEMS: readonly [BentoCellItem, BentoCellItem, BentoCellItem, BentoCellItem] = [
+  {
+    id: "grid",
+    label: "Daily Steps",
+    metric: "8,420",
+    icon: <Footprints className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
+  {
+    id: "scale",
+    label: "Deep Sleep",
+    metric: "7h 42m",
+    icon: <Moon className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
+  {
+    id: "flow",
+    label: "Resting Rate",
+    metric: "62 bpm",
+    icon: <HeartPulse className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
+  {
+    id: "depth",
+    label: "Active Burn",
+    metric: "420 kcal",
+    icon: <Flame className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />,
+  },
+];
 
 const ACTIVE_RATIO = 0.65;
 const HOVER_NUDGE = 0.045;
 const GRID_GAP_PX = 8;
-const CELL_INSET_X_PX = 28; // left-3.5 (14px) + right-3.5 (14px)
-const CONTENT_WIDTH = `min(130px, max(0px, calc((100cqi - ${GRID_GAP_PX}px) * ${ACTIVE_RATIO} - ${CELL_INSET_X_PX}px)))`;
+const CELL_INSET_X_PX = 28;
+const RAW_CONTENT_WIDTH = `max(0px, calc((100cqi - ${GRID_GAP_PX}px) * ${ACTIVE_RATIO} - ${CELL_INSET_X_PX}px))`;
 
 const BENTO_K = 360;
-const BENTO_DAMP = springDamp(BENTO_K, 0.78);
+const BENTO_DAMP = 2 * Math.sqrt(BENTO_K) * 0.78;
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
 function getTargets(activeIdx: number, hoveredIdx: number | null) {
-  const active = CELLS[activeIdx] ?? CELLS[0];
-  let col1 = active.col === 0 ? ACTIVE_RATIO : 1 - ACTIVE_RATIO;
-  let row1 = active.row === 0 ? ACTIVE_RATIO : 1 - ACTIVE_RATIO;
+  const activeCol = activeIdx % 2;
+  const activeRow = Math.floor(activeIdx / 2);
+  let col1 = activeCol === 0 ? ACTIVE_RATIO : 1 - ACTIVE_RATIO;
+  let row1 = activeRow === 0 ? ACTIVE_RATIO : 1 - ACTIVE_RATIO;
 
   if (hoveredIdx !== null && hoveredIdx !== activeIdx) {
-    const h = CELLS[hoveredIdx];
-    if (h) {
-      if (h.col !== active.col) col1 += h.col === 0 ? HOVER_NUDGE : -HOVER_NUDGE;
-      if (h.row !== active.row) row1 += h.row === 0 ? HOVER_NUDGE : -HOVER_NUDGE;
-    }
+    const hCol = hoveredIdx % 2;
+    const hRow = Math.floor(hoveredIdx / 2);
+    if (hCol !== activeCol) col1 += hCol === 0 ? HOVER_NUDGE : -HOVER_NUDGE;
+    if (hRow !== activeRow) row1 += hRow === 0 ? HOVER_NUDGE : -HOVER_NUDGE;
   }
   return { col1, row1 };
 }
 
 export function DynamicBentoGrid({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
-
-  const [activeIndex, setActiveIndex] = useState(0);
+  items,
+  value: controlledValue,
+  defaultIndex = 0,
+  onChange,
+  ariaLabel = "Dynamic bento grid",
+  disabled = false,
+  className = "",
+}: DynamicBentoGridProps) {
+  const resolvedItems = items ?? DEFAULT_ITEMS;
+  const [internalIndex, setInternalIndex] = useState(clamp(defaultIndex, 0, 3));
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  const activeIndex = clamp(controlledValue !== undefined ? controlledValue : internalIndex, 0, 3);
+  const contentWidth = items ? RAW_CONTENT_WIDTH : `min(130px, ${RAW_CONTENT_WIDTH})`;
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const cellBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const reducedRef = useRef(reducedMotion);
+  const reducedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
-
+  const initTargets = getTargets(activeIndex, null);
   const phys = useRef({
-    col1: ACTIVE_RATIO,
+    col1: initTargets.col1,
     colVel: 0,
-    targetCol1: ACTIVE_RATIO,
-    row1: ACTIVE_RATIO,
+    targetCol1: initTargets.col1,
+    row1: initTargets.row1,
     rowVel: 0,
-    targetRow1: ACTIVE_RATIO,
+    targetRow1: initTargets.row1,
   });
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (disabled) setHoveredIndex(null);
+  }, [disabled]);
 
   const applyTracks = useCallback(() => {
     const el = gridRef.current;
@@ -79,35 +128,22 @@ export function DynamicBentoGrid({
   }, []);
 
   const snapTracksToTargets = useCallback(() => {
-    const p = phys.current;
-    p.col1 = p.targetCol1;
-    p.row1 = p.targetRow1;
-    p.colVel = 0;
-    p.rowVel = 0;
+    phys.current.col1 = phys.current.targetCol1;
+    phys.current.row1 = phys.current.targetRow1;
+    phys.current.colVel = 0;
+    phys.current.rowVel = 0;
     applyTracks();
   }, [applyTracks]);
 
-  // Initialize grid track fractions imperatively before first paint so React never overwrites live rAF values
   useLayoutEffect(() => {
     applyTracks();
   }, [applyTracks]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and snap tracks immediately when enabled
   useEffect(() => {
     reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      snapTracksToTargets();
-    }
+    if (reducedMotion) snapTracksToTargets();
   }, [reducedMotion, snapTracksToTargets]);
 
-  // Reset hover state cleanly whenever interactivity turns off
-  useEffect(() => {
-    if (!interactive) {
-      setHoveredIndex(null);
-    }
-  }, [interactive]);
-
-  // Synchronized 2D spring tracks (outer 252×196 box stays 100% locked with zero edge wobble)
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -135,8 +171,14 @@ export function DynamicBentoGrid({
 
       const cDone = Math.abs(p.targetCol1 - p.col1) < 0.0008 && Math.abs(p.colVel) < 0.005;
       const rDone = Math.abs(p.targetRow1 - p.row1) < 0.0008 && Math.abs(p.rowVel) < 0.005;
-      if (cDone) { p.col1 = p.targetCol1; p.colVel = 0; }
-      if (rDone) { p.row1 = p.targetRow1; p.rowVel = 0; }
+      if (cDone) {
+        p.col1 = p.targetCol1;
+        p.colVel = 0;
+      }
+      if (rDone) {
+        p.row1 = p.targetRow1;
+        p.rowVel = 0;
+      }
 
       applyTracks();
       if (!cDone || !rDone) rafId = requestAnimationFrame(tick);
@@ -157,145 +199,124 @@ export function DynamicBentoGrid({
   }, [applyTracks]);
 
   useEffect(() => {
-    const { col1, row1 } = getTargets(activeIndex, interactive ? hoveredIndex : null);
-    const p = phys.current;
-    p.targetCol1 = col1;
-    p.targetRow1 = row1;
+    const { col1, row1 } = getTargets(activeIndex, disabled ? null : hoveredIndex);
+    phys.current.targetCol1 = col1;
+    phys.current.targetRow1 = row1;
 
     if (reducedMotion) {
       snapTracksToTargets();
       return;
     }
     wakeRef.current();
-  }, [activeIndex, hoveredIndex, interactive, reducedMotion, snapTracksToTargets]);
-
-  // Autonomous gallery choreography: clockwise sweep Daily Steps -> Deep Sleep -> Active Burn -> Resting Rate -> Daily Steps
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) setActiveIndex(0);
-      return;
-    }
-    const order = [0, 1, 3, 2] as const;
-    let step = 0;
-    let intervalId: number | null = null;
-    const startTimer = window.setTimeout(() => {
-      if (!document.hidden) {
-        step = 1;
-        setActiveIndex(order[step]);
-      }
-      intervalId = window.setInterval(() => {
-        if (!document.hidden) {
-          step = (step + 1) % order.length;
-          setActiveIndex(order[step]);
-        }
-      }, 1750);
-    }, 600);
-
-    return () => {
-      window.clearTimeout(startTimer);
-      if (intervalId !== null) window.clearInterval(intervalId);
-    };
-  }, [runAutoDemo, userTookControl]);
+  }, [activeIndex, hoveredIndex, disabled, reducedMotion, snapTracksToTargets]);
 
   const selectCell = (idx: number, focus = false) => {
-    const clamped = clamp(idx, 0, CELLS.length - 1);
-    setActiveIndex(clamped);
+    if (disabled) return;
+    const clamped = clamp(idx, 0, 3);
+    if (controlledValue === undefined) setInternalIndex(clamped);
+    onChange?.(clamped);
     if (focus) cellBtnRefs.current[clamped]?.focus();
   };
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
-      <div
-        ref={gridRef}
-        role="radiogroup"
-        aria-label="Dynamic bento grid"
-        data-testid="dynamic-bento-grid"
-        data-active-index={activeIndex}
-        onPointerLeave={(e) => {
-          if (e.pointerType !== "touch") setHoveredIndex(null);
-        }}
-        className="grid h-[196px] w-[252px] max-w-full grid-cols-[0.65fr_0.35fr] grid-rows-[0.65fr_0.35fr] gap-[8px]"
-        style={{ containerType: "inline-size" }}
-      >
-        {CELLS.map((cell, idx) => {
-          const isActive = idx === activeIndex;
-          const isHovered = interactive && hoveredIndex === idx && !isActive;
-          const Icon = cell.Icon;
+    <div
+      ref={gridRef}
+      role="radiogroup"
+      aria-label={ariaLabel}
+      data-testid="dynamic-bento-grid"
+      data-active-index={activeIndex}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "touch") setHoveredIndex(null);
+      }}
+      className={`grid h-[196px] w-[252px] max-w-full grid-cols-[0.65fr_0.35fr] grid-rows-[0.65fr_0.35fr] gap-[8px] select-none ${className}`}
+      style={{ containerType: "inline-size" }}
+    >
+      {resolvedItems.map((cell, idx) => {
+        const isActive = idx === activeIndex;
+        const isHovered = !disabled && hoveredIndex === idx && !isActive;
+        const row = Math.floor(idx / 2);
+        const col = idx % 2;
 
-          return (
-            <button
-              key={cell.id}
-              ref={(el) => {
-                cellBtnRefs.current[idx] = el;
-              }}
-              type="button"
-              role="radio"
-              data-testid={`bento-cell-${cell.id}`}
-              aria-checked={isActive}
-              aria-label={`${cell.label}, ${cell.metric}`}
-              disabled={!interactive}
-              tabIndex={interactive ? (isActive ? 0 : -1) : -1}
-              onPointerEnter={(e) => {
-                if (interactive && e.pointerType !== "touch") setHoveredIndex(idx);
-              }}
-              onClick={(e) => {
-                if (!interactive) return;
-                e.stopPropagation();
-                stopAutoDemo();
-                selectCell(idx);
-              }}
-              onKeyDown={(e) => {
-                if (!interactive) return;
-                let next: number | null = null;
-                if (e.key === "ArrowRight" || e.key === "ArrowLeft") next = cell.row * 2 + ((cell.col + 1) % 2);
-                else if (e.key === "ArrowDown" || e.key === "ArrowUp") next = ((cell.row + 1) % 2) * 2 + cell.col;
-                else if (e.key === "Home") next = 0;
-                else if (e.key === "End") next = CELLS.length - 1;
-                if (next !== null) {
-                  e.preventDefault();
-                  stopAutoDemo();
-                  selectCell(next, true);
-                }
-              }}
-              className={`relative min-h-0 min-w-0 overflow-hidden rounded-[14px] text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
-                interactive ? "cursor-pointer" : "pointer-events-none"
-              }`}
-              style={{
-                backgroundColor: isActive ? "#282828" : isHovered ? "#222222" : "#1C1C1C",
-              }}
-            >
+        return (
+          <button
+            key={cell.id}
+            ref={(el) => {
+              cellBtnRefs.current[idx] = el;
+            }}
+            type="button"
+            role="radio"
+            data-testid={`bento-cell-${cell.id}`}
+            aria-checked={isActive}
+            aria-label={cell.metric ? `${cell.label}, ${cell.metric}` : cell.label}
+            disabled={disabled}
+            tabIndex={disabled ? -1 : isActive ? 0 : -1}
+            onPointerEnter={(e) => {
+              if (!disabled && e.pointerType !== "touch") setHoveredIndex(idx);
+            }}
+            onClick={(e) => {
+              if (disabled) return;
+              e.stopPropagation();
+              selectCell(idx);
+            }}
+            onKeyDown={(e) => {
+              if (disabled) return;
+              let next: number | null = null;
+              if (e.key === "ArrowRight" || e.key === "ArrowLeft") next = row * 2 + ((col + 1) % 2);
+              else if (e.key === "ArrowDown" || e.key === "ArrowUp") next = ((row + 1) % 2) * 2 + col;
+              else if (e.key === "Home") next = 0;
+              else if (e.key === "End") next = 3;
+              if (next !== null) {
+                e.preventDefault();
+                selectCell(next, true);
+              }
+            }}
+            className={`relative min-h-0 min-w-0 overflow-hidden rounded-[14px] text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+              disabled ? "pointer-events-none" : "cursor-pointer"
+            }`}
+            style={{
+              backgroundColor: isActive ? "#282828" : isHovered ? "#222222" : "#1C1C1C",
+            }}
+          >
+            {cell.icon ? (
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-3.5 left-3.5 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none"
                 style={{ color: isActive ? "#E5E5E5" : isHovered ? "#A3A3A3" : "#8E8E8E" }}
               >
-                <Icon className="h-[14px] w-[14px]" strokeWidth={1.8} aria-hidden="true" />
+                {cell.icon}
               </span>
+            ) : null}
 
-              {/* Grid-relative width stays constant while cell springs (zero reflow) and adapts cleanly under 252px so truncate ellipses appear instead of hard clipping */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-3.5 left-3.5 motion-reduce:!transition-none"
-                style={{
-                  width: CONTENT_WIDTH,
-                  opacity: isActive ? 1 : 0,
-                  transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 5px, 0)",
-                  transition: isActive
-                    ? "opacity 210ms cubic-bezier(0.22, 1, 0.36, 1) 75ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 55ms"
-                    : "opacity 95ms ease-out 0ms, transform 125ms ease-out 0ms",
-                }}
-              >
-                <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums">
-                  {cell.metric}
-                </div>
-                <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#949494]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-3.5 left-3.5 motion-reduce:!transition-none"
+              style={{
+                width: contentWidth,
+                opacity: isActive ? 1 : 0,
+                transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 5px, 0)",
+                transition: isActive
+                  ? "opacity 210ms cubic-bezier(0.22, 1, 0.36, 1) 75ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 55ms"
+                  : "opacity 95ms ease-out 0ms, transform 125ms ease-out 0ms",
+              }}
+            >
+              {cell.metric ? (
+                <>
+                  <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums">
+                    {cell.metric}
+                  </div>
+                  <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#949494]">
+                    {cell.label}
+                  </div>
+                </>
+              ) : (
+                <div className="truncate text-[14px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA]">
                   {cell.label}
                 </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+              )}
+            </div>
+          </button>
+        );
+      })}
     </div>
   );
 }

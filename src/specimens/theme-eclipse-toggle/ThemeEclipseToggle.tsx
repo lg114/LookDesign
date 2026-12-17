@@ -1,199 +1,91 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, easeOutExpo } from "@/lib/motion";
+import React, { useCallback, useEffect, useId, useState } from "react";
 
 const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
-const WAVE_START_R = 6.2; // Starts right at the 56px button edge — zero hidden dead-zone delay
-const WAVE_END_R = 76;    // Clears 70.71 corner diagonal of 100×100 viewBox cleanly
-const WAVE_DURATION_MS = 520;
-const MAX_CONCURRENT_WAVES = 4;
-
-interface RadialWave {
-  id: number;
-  toLight: boolean;
-  startTs: number;
-}
-
-interface SurfaceState {
-  baseLight: boolean;
-  waves: RadialWave[];
-}
-
-function computeWaveRadius(startTs: number, now: number): number {
-  const t = clamp((now - startTs) / WAVE_DURATION_MS, 0, 1);
-  return WAVE_START_R + (WAVE_END_R - WAVE_START_R) * easeOutExpo(t);
+export interface ThemeEclipseToggleProps {
+  /** Controlled light/dark state (true = light mode, false = dark mode) */
+  isLight?: boolean;
+  defaultLight?: boolean;
+  /** Enable full-page View Transitions circular reveal starting from the button edge */
+  viewTransition?: boolean;
+  onChange?: (nextIsLight: boolean) => void;
+  disabled?: boolean;
+  className?: string;
 }
 
 export function ThemeEclipseToggle({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
-  const maskId = useId();
-  const revealMaskId = useId();
-
-  const [isLight, setIsLight] = useState(false);
-  const [surface, setSurface] = useState<SurfaceState>({ baseLight: false, waves: [] });
+  isLight: controlledLight,
+  defaultLight = false,
+  viewTransition = false,
+  onChange,
+  disabled = false,
+  className = "",
+}: ThemeEclipseToggleProps) {
+  const [internalLight, setInternalLight] = useState(defaultLight);
   const [isHovered, setIsHovered] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
-
-  const isLightRef = useRef(false);
-  const reducedRef = useRef(false);
-  const nextWaveIdRef = useRef(1);
-  const wavesRef = useRef<RadialWave[]>([]);
-  const rafIdRef = useRef(0);
-  const circleRefs = useRef(new Map<number, SVGCircleElement>());
+  const isLight = controlledLight !== undefined ? controlledLight : internalLight;
+  const maskId = useId();
 
   useEffect(() => {
-    isLightRef.current = isLight;
-  }, [isLight]);
-
-  useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      setSurface((prev) =>
-        prev.waves.length === 0
-          ? prev
-          : { baseLight: isLightRef.current, waves: [] }
-      );
-    }
-  }, [reducedMotion]);
-
-  useEffect(() => {
-    if (!interactive) {
+    if (disabled) {
       setIsHovered(false);
       setIsPressed(false);
     }
-  }, [interactive]);
+  }, [disabled]);
 
-  const launchTransition = useCallback((nextLight: boolean) => {
-    if (nextLight === isLightRef.current) return;
-    isLightRef.current = nextLight;
-    setIsLight(nextLight);
-
-    if (reducedRef.current) {
-      setSurface({ baseLight: nextLight, waves: [] });
-      return;
-    }
-
-    const wave: RadialWave = {
-      id: nextWaveIdRef.current++,
-      toLight: nextLight,
-      startTs: performance.now(),
-    };
-    setSurface((prev) => {
-      const nextWaves = [...prev.waves, wave];
-      if (nextWaves.length > MAX_CONCURRENT_WAVES) {
-        const dropCount = nextWaves.length - MAX_CONCURRENT_WAVES;
-        const evicted = nextWaves[dropCount - 1];
-        return {
-          baseLight: evicted.toLight,
-          waves: nextWaves.slice(dropCount),
-        };
-      }
-      return {
-        baseLight: prev.baseLight,
-        waves: nextWaves,
+  const handleToggle = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (disabled) return;
+      e.stopPropagation();
+      const next = !isLight;
+      const commit = () => {
+        if (controlledLight === undefined) setInternalLight(next);
+        onChange?.(next);
       };
-    });
-  }, []);
 
-  const toggle = useCallback(() => {
-    launchTransition(!isLightRef.current);
-  }, [launchTransition]);
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+      };
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Single demand-driven rAF concentric wave loop (never torn down when appending rapid-click waves)
-  const runWaveLoop = useCallback(() => {
-    if (rafIdRef.current !== 0) return;
-
-    const tick = (now: number) => {
-      const current = wavesRef.current;
-      if (current.length === 0) {
-        rafIdRef.current = 0;
+      if (!viewTransition || reduced || typeof doc.startViewTransition !== "function") {
+        commit();
         return;
       }
 
-      let latestDone: RadialWave | null = null;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const startR = rect.width / 2;
+      const maxR = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
 
-      for (const wave of current) {
-        const t = clamp((now - wave.startTs) / WAVE_DURATION_MS, 0, 1);
-        const r = WAVE_START_R + (WAVE_END_R - WAVE_START_R) * easeOutExpo(t);
-        const el = circleRefs.current.get(wave.id);
-        if (el) el.setAttribute("r", r.toFixed(2));
-        if (t >= 1) latestDone = wave;
-      }
+      const transition = doc.startViewTransition(commit);
+      transition.ready
+        .then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [`circle(${startR}px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`],
+            },
+            {
+              duration: 560,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)",
+            }
+          );
+        })
+        .catch(() => {});
+    },
+    [disabled, controlledLight, isLight, onChange, viewTransition]
+  );
 
-      if (latestDone) {
-        const doneId = latestDone.id;
-        const doneLight = latestDone.toLight;
-        const remaining = current.filter((w) => w.id > doneId);
-        wavesRef.current = remaining;
-        setSurface((prev) => {
-          const hasOlder = prev.waves.some((w) => w.id <= doneId);
-          return hasOlder
-            ? { baseLight: doneLight, waves: prev.waves.filter((w) => w.id > doneId) }
-            : prev;
-        });
-        if (remaining.length === 0) {
-          rafIdRef.current = 0;
-          return;
-        }
-      }
-
-      rafIdRef.current = requestAnimationFrame(tick);
-    };
-
-    rafIdRef.current = requestAnimationFrame(tick);
-  }, []);
-
-  useEffect(() => {
-    wavesRef.current = surface.waves;
-    if (surface.waves.length > 0) {
-      runWaveLoop();
-    } else if (rafIdRef.current !== 0) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = 0;
-    }
-  }, [surface.waves, runWaveLoop]);
-
-  useEffect(() => {
-    return () => {
-      if (rafIdRef.current !== 0) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = 0;
-      }
-    };
-  }, []);
-
-  // Autonomous showcase loop when idle
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) launchTransition(false);
-      return;
-    }
-
-    let intervalId: number | null = null;
-    const startTimer = window.setTimeout(() => {
-      if (!document.hidden) launchTransition(true);
-      intervalId = window.setInterval(() => {
-        if (!document.hidden) toggle();
-      }, 2200);
-    }, 360);
-
-    return () => {
-      window.clearTimeout(startTimer);
-      if (intervalId !== null) window.clearInterval(intervalId);
-    };
-  }, [runAutoDemo, userTookControl, launchTransition, toggle]);
-
-  const { baseLight, waves } = surface;
-  const showLightLayer = baseLight || waves.length > 0;
-  const hoverActive = interactive && isHovered;
-  const pressActive = interactive && isPressed;
+  const hoverActive = !disabled && isHovered;
+  const pressActive = !disabled && isPressed;
 
   const svgRotate = isLight
     ? hoverActive ? 15 : 0
@@ -210,158 +102,108 @@ export function ThemeEclipseToggle({
     : pressActive ? 0.94 : 1;
 
   return (
-    <div className="relative isolate flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] select-none">
-      {/* Single-Mask Concentric Outward Radial Surface (edge-start, rapid-click interruptible, zero dark-corner white bleed) */}
-      {showLightLayer ? (
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid slice"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        >
-          {waves.length > 0 ? (
-            <>
-              <defs>
-                <mask id={revealMaskId}>
-                  <rect x="0" y="0" width="100" height="100" fill={baseLight ? "white" : "black"} />
-                  {waves.map((wave) => (
-                    <circle
-                      key={wave.id}
-                      ref={(el) => {
-                        if (el) {
-                          if (!el.hasAttribute("r")) {
-                            el.setAttribute("r", computeWaveRadius(wave.startTs, performance.now()).toFixed(2));
-                          }
-                          circleRefs.current.set(wave.id, el);
-                        } else {
-                          circleRefs.current.delete(wave.id);
-                        }
-                      }}
-                      cx="50"
-                      cy="50"
-                      fill={wave.toLight ? "white" : "black"}
-                    />
-                  ))}
-                </mask>
-              </defs>
-              <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" mask={`url(#${revealMaskId})`} />
-            </>
-          ) : (
-            <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" />
-          )}
-        </svg>
-      ) : null}
-
-      {/* Flat Borderless Monochrome Eclipse Toggle Button */}
-      <button
-        type="button"
-        data-testid="theme-eclipse-toggle"
-        disabled={!interactive}
-        aria-pressed={isLight}
-        aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
-        onPointerEnter={(e) => {
-          if (!interactive || e.pointerType === "touch") return;
-          setIsHovered(true);
-        }}
-        onPointerLeave={(e) => {
-          if (e.pointerType === "touch") return;
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={isLight}
+      aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
+      onPointerEnter={(e) => {
+        if (!disabled && e.pointerType !== "touch") setIsHovered(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "touch") {
           setIsHovered(false);
           setIsPressed(false);
+        }
+      }}
+      onPointerDown={(e) => {
+        if (disabled) return;
+        e.stopPropagation();
+        setIsPressed(true);
+      }}
+      onPointerUp={() => setIsPressed(false)}
+      onPointerCancel={() => setIsPressed(false)}
+      onClick={(e) => {
+        setIsPressed(false);
+        handleToggle(e);
+      }}
+      className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full select-none transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        isLight
+          ? "bg-[#FFFFFF] text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
+          : "bg-[#222222] text-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+      } ${
+        disabled
+          ? "pointer-events-none"
+          : isLight
+            ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#F5F5F5] active:scale-[0.91]"
+            : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] active:scale-[0.91]"
+      } ${className}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="h-[22px] w-[22px] overflow-visible motion-reduce:!transition-none"
+        style={{
+          transform: `rotate(${svgRotate}deg)`,
+          transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
-        onPointerDown={(e) => {
-          if (!interactive) return;
-          e.stopPropagation();
-          setIsPressed(true);
-        }}
-        onPointerUp={() => setIsPressed(false)}
-        onPointerCancel={() => setIsPressed(false)}
-        onClick={(e) => {
-          if (!interactive) return;
-          e.stopPropagation();
-          stopAutoDemo();
-          setIsPressed(false);
-          toggle();
-        }}
-        className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-          isLight
-            ? "bg-[#FFFFFF] text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
-            : "bg-[#222222] text-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
-        } ${
-          interactive
-            ? isLight
-              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#F5F5F5] active:scale-[0.91]"
-              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] active:scale-[0.91]"
-            : "pointer-events-none"
-        }`}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          className="h-[22px] w-[22px] overflow-visible motion-reduce:!transition-none"
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="24" height="24" fill="white" />
+            <circle
+              cx="16.8"
+              cy="7.2"
+              r="6.2"
+              fill="black"
+              className="motion-reduce:!transition-none"
+              style={{
+                transform: maskTranslate,
+                transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            />
+          </mask>
+        </defs>
+
+        <circle
+          cx="12"
+          cy="12"
+          r="7.4"
+          fill="currentColor"
+          mask={`url(#${maskId})`}
+          className="motion-reduce:!transition-none"
           style={{
-            transform: `rotate(${svgRotate}deg)`,
-            transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+            transformOrigin: "12px 12px",
+            transform: `scale(${discScale})`,
+            transition: "transform 460ms cubic-bezier(0.22, 1, 0.36, 1)",
           }}
-        >
-          <defs>
-            <mask id={maskId}>
-              <rect x="0" y="0" width="24" height="24" fill="white" />
-              <circle
-                cx="16.8"
-                cy="7.2"
-                r="6.2"
-                fill="black"
+        />
+
+        <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+          {RAY_ANGLES.map((deg, idx) => (
+            <g key={deg} transform={`rotate(${deg} 12 12)`}>
+              <line
+                x1="12"
+                y1="2.2"
+                x2="12"
+                y2="4.1"
                 className="motion-reduce:!transition-none"
                 style={{
-                  transform: maskTranslate,
-                  transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  transformOrigin: "12px 3.15px",
+                  opacity: isLight ? 1 : 0,
+                  transform: isLight
+                    ? `translateY(${hoverActive ? "-0.55px" : "0px"}) scaleY(1)`
+                    : "translateY(4.2px) scaleY(0.35)",
+                  transition: isLight
+                    ? `opacity 240ms cubic-bezier(0.22, 1, 0.36, 1) ${55 + idx * 14}ms, transform 380ms cubic-bezier(0.22, 1, 0.36, 1) ${45 + idx * 14}ms`
+                    : "opacity 150ms ease-out 0ms, transform 260ms cubic-bezier(0.32, 0.72, 0, 1) 0ms",
                 }}
               />
-            </mask>
-          </defs>
-
-          {/* Central Eclipse Disc */}
-          <circle
-            cx="12"
-            cy="12"
-            r="7.4"
-            fill="currentColor"
-            mask={`url(#${maskId})`}
-            className="motion-reduce:!transition-none"
-            style={{
-              transformOrigin: "12px 12px",
-              transform: `scale(${discScale})`,
-              transition: "transform 460ms cubic-bezier(0.22, 1, 0.36, 1)",
-            }}
-          />
-
-          {/* 8 Staggered Radial Sun Rays */}
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-            {RAY_ANGLES.map((deg, idx) => (
-              <g key={deg} transform={`rotate(${deg} 12 12)`}>
-                <line
-                  x1="12"
-                  y1="2.2"
-                  x2="12"
-                  y2="4.1"
-                  className="motion-reduce:!transition-none"
-                  style={{
-                    transformOrigin: "12px 3.15px",
-                    opacity: isLight ? 1 : 0,
-                    transform: isLight
-                      ? `translateY(${hoverActive ? "-0.55px" : "0px"}) scaleY(1)`
-                      : "translateY(4.2px) scaleY(0.35)",
-                    transition: isLight
-                      ? `opacity 240ms cubic-bezier(0.22, 1, 0.36, 1) ${55 + idx * 14}ms, transform 380ms cubic-bezier(0.22, 1, 0.36, 1) ${45 + idx * 14}ms`
-                      : "opacity 150ms ease-out 0ms, transform 260ms cubic-bezier(0.32, 0.72, 0, 1) 0ms",
-                  }}
-                />
-              </g>
-            ))}
-          </g>
-        </svg>
-      </button>
-    </div>
+            </g>
+          ))}
+        </g>
+      </svg>
+    </button>
   );
 }

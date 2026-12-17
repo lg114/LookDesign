@@ -1,0 +1,21 @@
+Build a flat borderless dark View Mode Morph layout component where 4 items smoothly transform across three spatial formations — List (4 horizontal rows), Grid (2×2 tiles), and Focus (1 large left hero card + 3 compact stacked right cards) — driving both outer card bounds (x, y, width, height, radius) and inner shared elements (icon badge, title/subtitle block, and hero-only detail rows) via synchronized 2nd-order rAF springs with zero numeric clutter, zero text distortion, and zero parent reflow. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+
+0. Start from what exists
+- Inspect my project's stack (framework, styling setup, card/collection data, icon library, and reduced-motion utilities) and summarize briefly what you found.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the 3 built-in formations (List, 2×2 Grid, and 1+3 Focus) or limit to List ↔ Grid, and (b) whether view mode and focused item should be controlled (mode/onModeChange) or managed internally. Wait for my go-ahead.
+
+1. Three Spatial Formations inside a Fixed Stage (260×162px) with Narrow-Container Scaling
+- Top header bar (h-[28px] mb-[8px]): left live mode · focused-item indicator (e.g. List · Tokens, Grid · Motion, Focus · Layout — no numeric count), right flat borderless segmented switcher (bg-[#1A1A1A], p-[3px], rounded-[9px], no borders or shadows) with 3 icon buttons (w-[26px] h-[22px], lightweight title tooltips "List view" / "Grid view" / "Focus view") and a spring-animated flat active pill thumb (bg-[#2D2D2D], rounded-[6px], stiffness 430, dampingRatio 0.82).
+- Fixed-bounds stage (relative h-[162px] w-[260px]) with 4 absolute-positioned card buttons so cards never trigger parent reflow or stretch text/radii during aspect-ratio changes, wrapped in a ResizeObserver proportional scaling fallback (scale clamped 0.6..1 only when container width < 260px, staying crisp 1:1 at normal card widths):
+  - List (4×1): x=0, y=slot*42, w=260, h=36, r=11; icon 22×22 at (8, 7), text at (39, 5).
+  - Grid (2×2): x=(slot%2)*134, y=floor(slot/2)*85, w=126, h=77, r=13; icon 24×24 at (11, 10), text at (11, 41).
+  - Focus (1+3): promoted hero (slot 0) takes x=0, y=0, w=132, h=162, r=14 with icon 28×28 at (12, 12), text at (12, 52), and detail spec footer fading in; slots 1..3 stack at x=140, y=(slot-1)*56, w=120, h=50, r=11 with icon 22×22 at (9, 14), text at (38, 12).
+- Pure flat borderless tonal surfaces (strictly R = G = B, zero borders, zero inset highlights, zero inner rings, zero box-shadows): unselected cards sit recessed at #1A1A1A (#212121 on hover) with #232323/#2B2B2B icon badges, while the focused card lifts purely via tonal surface steps to #282828 (#2D2D2D on hover) and #2B2B2B (#303030 on hover) in Focus hero, paired with brighter icon badges (#373737/#3B3B3B) and elevated title/subtitle contrast (WCAG AA >= 4.5:1 text, >= 3:1 icons).
+
+2. Cascaded 2nd-Order Spring Engine & Shared-Element Choreography
+- Drive outer card bounds (x, y, w, h) with per-slot cascaded stiffness [370, 342, 318, 296] (dampingRatio 0.81) so cards peel out and settle organically, while radius and inner shared elements (ix, iy, isize, tx, ty, heroOp) track at stiffness 400 (dampingRatio 0.84) inside one demand-driven rAF loop (dt clamped <= 32ms; stops completely when settled). Initialize card transforms inside useLayoutEffect before first paint so absolute cards never flash stacked at (0, 0).
+- Clicking any card sets focus and updates the header status immediately; in Focus mode, clicking a right-column compact card swaps it into the left hero slot via live shared-element morphing.
+- Use role="group" + native <button type="button" aria-pressed={isActive} title="..."> on the segmented mode switcher (since it rearranges the same collection rather than switching tabpanels), and listbox/option with roving tabIndex + arrow keys on cards. Snap immediately under prefers-reduced-motion: reduce.
+
+3. Check
+- Switching between List, Grid, and Focus continuously glides every card and its internal icon and title/subtitle along smooth spring trajectories with clear selection feedback, zero text stretching or clipping (even in narrow containers), and zero layout jitter.

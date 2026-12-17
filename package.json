@@ -10,7 +10,6 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "docs:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-docs.mjs",
-    "docs:sync": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-docs.mjs --write",
     "verify": "npm run typecheck && npm run lint && npm run docs:check"
   },
   "dependencies": {

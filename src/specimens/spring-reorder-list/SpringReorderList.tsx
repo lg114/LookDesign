@@ -3,22 +3,36 @@
 import React, {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { GripVertical } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
 
-interface ReorderItem {
+export interface SpringReorderItem {
   id: string;
   label: string;
-  tag: string;
+  tag?: string;
 }
 
-const ITEMS: readonly ReorderItem[] = [
+export interface SpringReorderListHandle {
+  liftSlot: (fromSlot: number) => number;
+  glideItem: (itemIdx: number, y: number, rotate: number, desiredSlot: number) => void;
+  dropItem: (itemIdx: number) => void;
+  stepSlot: (fromSlot: number, toSlot: number) => void;
+  reset: () => void;
+}
+
+export interface SpringReorderListProps {
+  items?: readonly SpringReorderItem[];
+  onReorder?: (orderedItems: SpringReorderItem[]) => void;
+  disabled?: boolean;
+  className?: string;
+  ref?: React.Ref<SpringReorderListHandle>;
+}
+
+const DEFAULT_ITEMS: readonly SpringReorderItem[] = [
   { id: "spring", label: "Spring physics", tag: "Motion" },
   { id: "type", label: "Type hierarchy", tag: "Type" },
   { id: "surface", label: "Surface tokens", tag: "Color" },
@@ -27,8 +41,7 @@ const ITEMS: readonly ReorderItem[] = [
 
 const ROW_H = 42;
 const ROW_GAP = 6;
-const ROW_STEP = ROW_H + ROW_GAP; // 48px
-const MAX_SLOT_Y = (ITEMS.length - 1) * ROW_STEP;
+const ROW_STEP = ROW_H + ROW_GAP;
 
 interface ItemPhysics {
   y: number;
@@ -40,7 +53,7 @@ interface ItemPhysics {
   rotate: number;
   rotateVel: number;
   targetRotate: number;
-  lift: number; // 0 resting <-> 1 lifted (drives pure-flat tonal elevation & z-index)
+  lift: number;
   liftVel: number;
   targetLift: number;
   dragging: boolean;
@@ -64,30 +77,42 @@ function createInitialPhysics(idx: number): ItemPhysics {
   };
 }
 
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+
+function stepSpring(value: number, velocity: number, target: number, stiffness: number, damping: number, dt: number): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
+}
+
 function mixCardTone(lift: number): string {
-  // Pure-flat elevation: #1E1E1E (30) resting -> #2D2D2D (45) lifted
   const t = clamp(lift, 0, 1);
   const v = Math.round(30 + 15 * t);
   return `rgb(${v}, ${v}, ${v})`;
 }
 
 export function SpringReorderList({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
+  items = DEFAULT_ITEMS,
+  onReorder,
+  disabled = false,
+  className = "",
+  ref,
+}: SpringReorderListProps) {
+  const count = items.length;
+  const maxSlotY = Math.max(0, (count - 1) * ROW_STEP);
+  const listHeight = count > 0 ? count * ROW_H + (count - 1) * ROW_GAP : 0;
 
-  // Imperative DOM refs (zero JSX inline style conflict with rAF)
   const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
   const gripRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const slotGhostRef = useRef<HTMLDivElement | null>(null);
 
-  // Logical order mapping: order[slotIndex] = itemIndex
-  const orderRef = useRef<number[]>(ITEMS.map((_, i) => i));
-  const physicsRef = useRef<ItemPhysics[]>(ITEMS.map((_, i) => createInitialPhysics(i)));
+  const itemsRef = useRef(items);
+  const onReorderRef = useRef(onReorder);
+  const disabledRef = useRef(disabled);
+  const prevDisabledRef = useRef(disabled);
+
+  const orderRef = useRef<number[]>(items.map((_, i) => i));
+  const physicsRef = useRef<ItemPhysics[]>(items.map((_, i) => createInitialPhysics(i)));
   const ghostRef = useRef({
     y: 0,
     yVel: 0,
@@ -99,17 +124,11 @@ export function SpringReorderList({
 
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const elevatedIdxRef = useRef<number>(-1);
+  const elevatedIdxRef = useRef(-1);
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState("");
 
-  // React 19 StrictMode-safe refs
-  const interactiveRef = useRef(interactive);
-  const reducedRef = useRef(reducedMotion);
-  const prevInteractiveRef = useRef(interactive);
-
-  // Pointer drag state
   const dragRef = useRef({
     active: false,
     itemIdx: -1,
@@ -121,29 +140,22 @@ export function SpringReorderList({
     velY: 0,
   });
 
-  // Autonomous demo scripted choreography state
-  const demoRef = useRef({
-    timerId: null as number | null,
-    dragRafId: 0,
-    step: 0,
-  });
-
   useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
+    itemsRef.current = items;
+    onReorderRef.current = onReorder;
+    disabledRef.current = disabled;
+  }, [items, onReorder, disabled]);
 
-  useEffect(() => {
-    reducedRef.current = reducedMotion;
-  }, [reducedMotion]);
+  const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const syncTargetsFromOrder = useCallback(() => {
     const order = orderRef.current;
     for (let slot = 0; slot < order.length; slot++) {
       const itemIdx = order[slot];
       const p = physicsRef.current[itemIdx];
-      if (p) {
-        p.targetY = slot * ROW_STEP;
-      }
+      if (p) p.targetY = slot * ROW_STEP;
     }
   }, []);
 
@@ -154,14 +166,14 @@ export function SpringReorderList({
       slotGhostRef.current.style.opacity = clamp(g.opacity, 0, 1).toFixed(3);
     }
 
-    for (let i = 0; i < ITEMS.length; i++) {
+    const total = itemsRef.current.length;
+    for (let i = 0; i < total; i++) {
       const p = physicsRef.current[i];
       const el = itemRefs.current[i];
       const grip = gripRefs.current[i];
       if (!el || !p) continue;
 
       el.style.transform = `translate3d(0, ${p.y.toFixed(2)}px, 0) scale(${p.scale.toFixed(4)}) rotate(${p.rotate.toFixed(3)}deg)`;
-      // Only override background when actively lifted so Tailwind hover stays crisp at rest
       el.style.backgroundColor = p.lift > 0.01 ? mixCardTone(p.lift) : "";
       el.style.zIndex = i === elevatedIdxRef.current ? "20" : "10";
 
@@ -181,15 +193,17 @@ export function SpringReorderList({
 
       let anyMoving = false;
       const g = ghostRef.current;
+      const total = itemsRef.current.length;
 
-      if (reducedRef.current) {
+      if (isReducedMotion()) {
         g.y = g.targetY;
         g.yVel = 0;
         g.opacity = g.targetOpacity;
         g.opacityVel = 0;
 
-        for (let i = 0; i < ITEMS.length; i++) {
+        for (let i = 0; i < total; i++) {
           const p = physicsRef.current[i];
+          if (!p) continue;
           if (!p.dragging) {
             p.y = p.targetY;
             p.yVel = 0;
@@ -201,10 +215,7 @@ export function SpringReorderList({
           p.lift = p.targetLift;
           p.liftVel = 0;
         }
-        if (
-          elevatedIdxRef.current >= 0 &&
-          !physicsRef.current[elevatedIdxRef.current]?.dragging
-        ) {
+        if (elevatedIdxRef.current >= 0 && !physicsRef.current[elevatedIdxRef.current]?.dragging) {
           elevatedIdxRef.current = -1;
         }
         paintAll();
@@ -212,13 +223,8 @@ export function SpringReorderList({
         return;
       }
 
-      // Target slot ghost indicator spring
-      const gy = stepSpring(g.y, g.yVel, g.targetY, 440, 30, dt);
-      g.y = gy[0];
-      g.yVel = gy[1];
-      const go = stepSpring(g.opacity, g.opacityVel, g.targetOpacity, 360, 28, dt);
-      g.opacity = go[0];
-      g.opacityVel = go[1];
+      [g.y, g.yVel] = stepSpring(g.y, g.yVel, g.targetY, 440, 30, dt);
+      [g.opacity, g.opacityVel] = stepSpring(g.opacity, g.opacityVel, g.targetOpacity, 360, 28, dt);
 
       if (
         Math.abs(g.y - g.targetY) > 0.1 ||
@@ -234,26 +240,17 @@ export function SpringReorderList({
         g.opacityVel = 0;
       }
 
-      for (let i = 0; i < ITEMS.length; i++) {
+      for (let i = 0; i < total; i++) {
         const p = physicsRef.current[i];
+        if (!p) continue;
 
         if (!p.dragging) {
-          const ny = stepSpring(p.y, p.yVel, p.targetY, 420, 29, dt);
-          p.y = ny[0];
-          p.yVel = ny[1];
+          [p.y, p.yVel] = stepSpring(p.y, p.yVel, p.targetY, 420, 29, dt);
         }
 
-        const sc = stepSpring(p.scale, p.scaleVel, p.targetScale, 460, 27, dt);
-        p.scale = sc[0];
-        p.scaleVel = sc[1];
-
-        const rt = stepSpring(p.rotate, p.rotateVel, p.targetRotate, 340, 24, dt);
-        p.rotate = rt[0];
-        p.rotateVel = rt[1];
-
-        const lf = stepSpring(p.lift, p.liftVel, p.targetLift, 380, 28, dt);
-        p.lift = lf[0];
-        p.liftVel = lf[1];
+        [p.scale, p.scaleVel] = stepSpring(p.scale, p.scaleVel, p.targetScale, 460, 27, dt);
+        [p.rotate, p.rotateVel] = stepSpring(p.rotate, p.rotateVel, p.targetRotate, 340, 24, dt);
+        [p.lift, p.liftVel] = stepSpring(p.lift, p.liftVel, p.targetLift, 380, 28, dt);
 
         const itemSettled =
           !p.dragging &&
@@ -296,34 +293,33 @@ export function SpringReorderList({
     rafRef.current = window.requestAnimationFrame(tick);
   }, [paintAll]);
 
+  useEffect(() => {
+    if (physicsRef.current.length !== items.length) {
+      orderRef.current = items.map((_, i) => i);
+      physicsRef.current = items.map((_, i) => createInitialPhysics(i));
+      elevatedIdxRef.current = -1;
+      ghostRef.current.targetOpacity = 0;
+      paintAll();
+    }
+  }, [items, paintAll]);
+
   useLayoutEffect(() => {
     paintAll();
   }, [paintAll]);
 
-  const stopDemoTimers = useCallback(() => {
-    if (demoRef.current.timerId !== null) {
-      window.clearTimeout(demoRef.current.timerId);
-      demoRef.current.timerId = null;
-    }
-    if (demoRef.current.dragRafId !== 0) {
-      window.cancelAnimationFrame(demoRef.current.dragRafId);
-      demoRef.current.dragRafId = 0;
-    }
-  }, []);
-
   useEffect(() => {
     return () => {
-      stopDemoTimers();
       if (rafRef.current !== 0) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
       }
     };
-  }, [stopDemoTimers]);
+  }, []);
 
   const moveItemToSlot = useCallback(
     (itemIdx: number, desiredSlot: number) => {
-      const clampedSlot = clamp(desiredSlot, 0, ITEMS.length - 1);
+      const total = itemsRef.current.length;
+      const clampedSlot = clamp(desiredSlot, 0, total - 1);
       const order = orderRef.current;
       const currentSlot = order.indexOf(itemIdx);
       if (currentSlot === -1 || currentSlot === clampedSlot) return false;
@@ -340,175 +336,99 @@ export function SpringReorderList({
     [syncTargetsFromOrder]
   );
 
-  // Clean up drags & reset state when interactivity disables
+  const resetList = useCallback(() => {
+    dragRef.current.active = false;
+    dragRef.current.itemIdx = -1;
+    setDraggingId(null);
+    setLiveStatus("");
+    const total = itemsRef.current.length;
+    orderRef.current = Array.from({ length: total }, (_, i) => i);
+    ghostRef.current.targetOpacity = 0;
+    for (let i = 0; i < total; i++) {
+      const p = physicsRef.current[i];
+      if (!p) continue;
+      p.dragging = false;
+      p.targetY = i * ROW_STEP;
+      p.targetScale = 1;
+      p.targetRotate = 0;
+      p.targetLift = 0;
+    }
+    elevatedIdxRef.current = -1;
+    kickLoop();
+  }, [kickLoop]);
+
   useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
-      dragRef.current.active = false;
-      dragRef.current.itemIdx = -1;
-      setDraggingId(null);
-      setLiveStatus("");
-      orderRef.current = ITEMS.map((_, i) => i);
-      ghostRef.current.targetOpacity = 0;
-      for (let i = 0; i < ITEMS.length; i++) {
-        const p = physicsRef.current[i];
+    const wasDisabled = prevDisabledRef.current;
+    prevDisabledRef.current = disabled;
+    if (!wasDisabled && disabled) {
+      resetList();
+    }
+  }, [disabled, resetList]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      liftSlot: (fromSlot: number) => {
+        const itemIdx = orderRef.current[fromSlot] ?? -1;
+        const p = physicsRef.current[itemIdx];
+        if (!p) return -1;
+        elevatedIdxRef.current = itemIdx;
+        p.dragging = true;
+        p.targetScale = 1.032;
+        p.targetLift = 1;
+        ghostRef.current.y = fromSlot * ROW_STEP;
+        ghostRef.current.targetY = fromSlot * ROW_STEP;
+        ghostRef.current.targetOpacity = 1;
+        kickLoop();
+        return itemIdx;
+      },
+      glideItem: (itemIdx: number, y: number, rotate: number, desiredSlot: number) => {
+        const p = physicsRef.current[itemIdx];
+        if (!p || !p.dragging) return;
+        p.y = y;
+        p.targetRotate = rotate;
+        if (moveItemToSlot(itemIdx, desiredSlot)) {
+          kickLoop();
+        }
+        paintAll();
+      },
+      dropItem: (itemIdx: number) => {
+        const p = physicsRef.current[itemIdx];
+        if (!p) return;
         p.dragging = false;
-        p.targetY = i * ROW_STEP;
         p.targetScale = 1;
         p.targetRotate = 0;
         p.targetLift = 0;
-      }
-      kickLoop();
-    }
-  }, [interactive, kickLoop]);
-
-  // Autonomous showcase: gently lifts a card, glides it across neighbors watching them spring aside, drops cleanly
-  useEffect(() => {
-    if (!runAutoDemo) {
-      stopDemoTimers();
-      if (!userTookControl) {
-        orderRef.current = ITEMS.map((_, i) => i);
         ghostRef.current.targetOpacity = 0;
-        for (let i = 0; i < ITEMS.length; i++) {
-          const p = physicsRef.current[i];
-          p.dragging = false;
-          p.targetY = i * ROW_STEP;
-          p.targetScale = 1;
-          p.targetRotate = 0;
-          p.targetLift = 0;
-        }
-        elevatedIdxRef.current = -1;
-        setDraggingId(null);
+        syncTargetsFromOrder();
         kickLoop();
-      }
-      return;
-    }
-
-    let active = true;
-
-    const schedule = (fn: () => void, ms: number) => {
-      demoRef.current.timerId = window.setTimeout(() => {
-        demoRef.current.timerId = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(fn, 900);
-          return;
-        }
-        fn();
-      }, ms);
-    };
-
-    // Choreographed moves: (fromSlot -> toSlot) alternating down and up so list flows organically
-    const MOVES: ReadonlyArray<readonly [number, number]> = [
-      [0, 2],
-      [3, 1],
-      [2, 0],
-      [1, 3],
-    ];
-
-    const runMove = () => {
-      if (!active) return;
-      const [fromSlot, toSlot] = MOVES[demoRef.current.step % MOVES.length];
-      demoRef.current.step += 1;
-
-      const itemIdx = orderRef.current[fromSlot];
-      const p = physicsRef.current[itemIdx];
-      if (!p) return;
-
-      if (reducedRef.current) {
+      },
+      stepSlot: (fromSlot: number, toSlot: number) => {
+        const itemIdx = orderRef.current[fromSlot];
+        if (itemIdx === undefined) return;
         moveItemToSlot(itemIdx, toSlot);
         kickLoop();
-        schedule(runMove, 1600);
-        return;
-      }
+      },
+      reset: resetList,
+    }),
+    [kickLoop, moveItemToSlot, paintAll, resetList, syncTargetsFromOrder]
+  );
 
-      // Lift phase
-      elevatedIdxRef.current = itemIdx;
-      p.dragging = true;
-      p.targetScale = 1.032;
-      p.targetLift = 1;
-      ghostRef.current.y = fromSlot * ROW_STEP;
-      ghostRef.current.targetY = fromSlot * ROW_STEP;
-      ghostRef.current.targetOpacity = 1;
-      kickLoop();
+  const emitOrder = useCallback(() => {
+    if (!onReorderRef.current) return;
+    onReorderRef.current(orderRef.current.map((idx) => itemsRef.current[idx]));
+  }, []);
 
-      const startY = fromSlot * ROW_STEP;
-      const endY = toSlot * ROW_STEP;
-      const direction = endY > startY ? 1 : -1;
-
-      schedule(() => {
-        if (!active || !p.dragging) return;
-        const startTs = performance.now();
-        const glideDuration = 820;
-
-        const animateGlide = (now: number) => {
-          if (!active || !p.dragging) return;
-          const t = clamp((now - startTs) / glideDuration, 0, 1);
-          const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-          p.y = startY + (endY - startY) * eased;
-          // Subtle velocity-shaped micro-tilt while gliding
-          const bell = Math.sin(t * Math.PI);
-          p.targetRotate = direction * bell * 0.9;
-
-          const desiredSlot = clamp(Math.round(p.y / ROW_STEP), 0, ITEMS.length - 1);
-          if (moveItemToSlot(itemIdx, desiredSlot)) {
-            kickLoop();
-          }
-          paintAll();
-
-          if (t < 1) {
-            demoRef.current.dragRafId = window.requestAnimationFrame(animateGlide);
-          } else {
-            demoRef.current.dragRafId = 0;
-            // Drop cleanly into target slot
-            schedule(() => {
-              if (!active) return;
-              p.dragging = false;
-              p.targetScale = 1;
-              p.targetRotate = 0;
-              p.targetLift = 0;
-              ghostRef.current.targetOpacity = 0;
-              syncTargetsFromOrder();
-              kickLoop();
-              schedule(runMove, 1300);
-            }, 140);
-          }
-        };
-
-        demoRef.current.dragRafId = window.requestAnimationFrame(animateGlide);
-      }, 150);
-    };
-
-    schedule(runMove, 720);
-
-    return () => {
-      active = false;
-      stopDemoTimers();
-    };
-  }, [
-    runAutoDemo,
-    userTookControl,
-    kickLoop,
-    moveItemToSlot,
-    paintAll,
-    stopDemoTimers,
-    syncTargetsFromOrder,
-  ]);
-
-  // Pointer handlers for direct vertical drag-to-reorder
   const handlePointerDown = useCallback(
     (itemIdx: number, e: React.PointerEvent<HTMLDivElement>) => {
-      if (!interactiveRef.current) return;
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-
+      if (disabledRef.current || (e.pointerType === "mouse" && e.button !== 0)) return;
       e.stopPropagation();
-      stopAutoDemo();
-      stopDemoTimers();
-      capturePointer(e.currentTarget, e.pointerId);
 
-      // Clear any previous demo drag flag cleanly
-      for (let i = 0; i < ITEMS.length; i++) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+
+      for (let i = 0; i < physicsRef.current.length; i++) {
         physicsRef.current[i].dragging = false;
         physicsRef.current[i].targetScale = 1;
         physicsRef.current[i].targetRotate = 0;
@@ -516,10 +436,11 @@ export function SpringReorderList({
       }
 
       const p = physicsRef.current[itemIdx];
+      if (!p) return;
       const slot = orderRef.current.indexOf(itemIdx);
       elevatedIdxRef.current = itemIdx;
       p.dragging = true;
-      p.targetScale = reducedRef.current ? 1 : 1.032;
+      p.targetScale = isReducedMotion() ? 1 : 1.032;
       p.targetLift = 1;
 
       ghostRef.current.y = slot * ROW_STEP;
@@ -537,10 +458,10 @@ export function SpringReorderList({
         velY: 0,
       };
 
-      setDraggingId(ITEMS[itemIdx].id);
+      setDraggingId(itemsRef.current[itemIdx]?.id ?? null);
       kickLoop();
     },
-    [stopAutoDemo, stopDemoTimers, kickLoop]
+    [kickLoop]
   );
 
   const handlePointerMove = useCallback(
@@ -549,6 +470,7 @@ export function SpringReorderList({
       if (!d.active || d.itemIdx !== itemIdx || d.pointerId !== e.pointerId) return;
 
       const p = physicsRef.current[itemIdx];
+      if (!p) return;
       const now = performance.now();
       const dtMs = Math.max(4, now - d.lastTs);
       const instantVel = ((e.clientY - d.lastY) / dtMs) * 1000;
@@ -556,25 +478,21 @@ export function SpringReorderList({
       d.lastY = e.clientY;
       d.lastTs = now;
 
-      // Rubber-band vertical drag outside list bounds
       let nextY = d.baseY + (e.clientY - d.startY);
-      if (nextY < 0) {
-        nextY = nextY * 0.28;
-      } else if (nextY > MAX_SLOT_Y) {
-        nextY = MAX_SLOT_Y + (nextY - MAX_SLOT_Y) * 0.28;
-      }
+      if (nextY < 0) nextY = nextY * 0.28;
+      else if (nextY > maxSlotY) nextY = maxSlotY + (nextY - maxSlotY) * 0.28;
 
       p.y = nextY;
       p.yVel = 0;
       p.targetRotate = clamp(d.velY * 0.0014, -1.35, 1.35);
 
-      const desiredSlot = clamp(Math.round(nextY / ROW_STEP), 0, ITEMS.length - 1);
+      const desiredSlot = clamp(Math.round(nextY / ROW_STEP), 0, count - 1);
       if (moveItemToSlot(itemIdx, desiredSlot)) {
         kickLoop();
       }
       paintAll();
     },
-    [kickLoop, moveItemToSlot, paintAll]
+    [count, kickLoop, maxSlotY, moveItemToSlot, paintAll]
   );
 
   const endPointerDrag = useCallback(
@@ -582,12 +500,17 @@ export function SpringReorderList({
       const d = dragRef.current;
       if (!d.active || d.itemIdx !== itemIdx || d.pointerId !== e.pointerId) return;
 
-      releasePointer(e.currentTarget, e.pointerId);
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
       d.active = false;
       d.itemIdx = -1;
       d.pointerId = -1;
 
       const p = physicsRef.current[itemIdx];
+      if (!p) return;
       p.dragging = false;
       p.yVel = clamp(d.velY * 0.4, -460, 460);
       p.targetScale = 1;
@@ -599,103 +522,97 @@ export function SpringReorderList({
       setDraggingId(null);
 
       const finalSlot = orderRef.current.indexOf(itemIdx);
-      setLiveStatus(`Moved ${ITEMS[itemIdx].label} to position ${finalSlot + 1} of ${ITEMS.length}`);
+      setLiveStatus(`Moved ${itemsRef.current[itemIdx]?.label} to position ${finalSlot + 1} of ${count}`);
+      emitOrder();
       kickLoop();
     },
-    [kickLoop, syncTargetsFromOrder]
+    [count, emitOrder, kickLoop, syncTargetsFromOrder]
   );
 
-  // Keyboard reordering via ArrowUp / ArrowDown (or Alt + Arrow) when row is focused
   const handleKeyDown = useCallback(
     (itemIdx: number, e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (!interactiveRef.current) return;
+      if (disabledRef.current) return;
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-
       e.preventDefault();
-      stopAutoDemo();
-      stopDemoTimers();
 
       const currentSlot = orderRef.current.indexOf(itemIdx);
-      const nextSlot = clamp(
-        currentSlot + (e.key === "ArrowUp" ? -1 : 1),
-        0,
-        ITEMS.length - 1
-      );
+      const nextSlot = clamp(currentSlot + (e.key === "ArrowUp" ? -1 : 1), 0, count - 1);
       if (nextSlot === currentSlot) return;
 
       elevatedIdxRef.current = itemIdx;
       const p = physicsRef.current[itemIdx];
-      p.scaleVel = 1.1; // Crisp tactile nudge on keyboard step
+      if (p) p.scaleVel = 1.1;
       moveItemToSlot(itemIdx, nextSlot);
-      setLiveStatus(`Moved ${ITEMS[itemIdx].label} to position ${nextSlot + 1} of ${ITEMS.length}`);
+      setLiveStatus(`Moved ${itemsRef.current[itemIdx]?.label} to position ${nextSlot + 1} of ${count}`);
+      emitOrder();
       kickLoop();
     },
-    [kickLoop, moveItemToSlot, stopAutoDemo, stopDemoTimers]
+    [count, emitOrder, kickLoop, moveItemToSlot]
   );
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
+    <div
+      role="list"
+      aria-label="Reorderable task list. Drag or use Up and Down arrow keys to reorder."
+      className={`relative w-[262px] max-w-full select-none ${className}`}
+      style={{ height: `${listHeight}px` }}
+    >
       <div
-        role="list"
-        aria-label="Reorderable task list. Drag or use Up and Down arrow keys to reorder."
-        className="relative h-[186px] w-[262px] max-w-full"
-      >
-        {/* Whisper-quiet target slot placeholder that springs beneath the active card */}
-        <div
-          ref={slotGhostRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 right-0 left-0 z-0 h-[42px] rounded-[12px] bg-[#181818] opacity-0 will-change-transform"
-        />
+        ref={slotGhostRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-0 left-0 z-0 h-[42px] rounded-[12px] bg-[#181818] opacity-0 will-change-transform"
+      />
 
-        {ITEMS.map((item, idx) => {
-          const isDragging = draggingId === item.id;
-          return (
-            <div
-              key={item.id}
-              role="listitem"
+      {items.map((item, idx) => {
+        const isDragging = draggingId === item.id;
+        return (
+          <div
+            key={item.id}
+            role="listitem"
+            ref={(el) => {
+              itemRefs.current[idx] = el;
+            }}
+            tabIndex={disabled ? -1 : 0}
+            aria-label={`${item.label}${item.tag ? `, ${item.tag}` : ""}. Press Up or Down arrow to reorder.`}
+            onPointerDown={(e) => handlePointerDown(idx, e)}
+            onPointerMove={(e) => handlePointerMove(idx, e)}
+            onPointerUp={(e) => endPointerDrag(idx, e)}
+            onPointerCancel={(e) => endPointerDrag(idx, e)}
+            onKeyDown={(e) => handleKeyDown(idx, e)}
+            className={`group absolute top-0 right-0 left-0 z-10 flex h-[42px] items-center gap-[9px] rounded-[12px] bg-[#1E1E1E] px-[11px] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
+              disabled
+                ? "pointer-events-none"
+                : isDragging
+                  ? "cursor-grabbing touch-none"
+                  : "cursor-grab touch-none [@media(hover:hover)]:hover:bg-[#242424]"
+            }`}
+          >
+            <span
               ref={(el) => {
-                itemRefs.current[idx] = el;
+                gripRefs.current[idx] = el;
               }}
-              tabIndex={interactive ? 0 : -1}
-              aria-label={`${item.label}, ${item.tag}. Press Up or Down arrow to reorder.`}
-              onPointerDown={(e) => handlePointerDown(idx, e)}
-              onPointerMove={(e) => handlePointerMove(idx, e)}
-              onPointerUp={(e) => endPointerDrag(idx, e)}
-              onPointerCancel={(e) => endPointerDrag(idx, e)}
-              onKeyDown={(e) => handleKeyDown(idx, e)}
-              className={`group absolute top-0 right-0 left-0 z-10 flex h-[42px] items-center gap-[9px] rounded-[12px] bg-[#1E1E1E] px-[11px] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
-                interactive
-                  ? isDragging
-                    ? "cursor-grabbing touch-none"
-                    : "cursor-grab touch-none [@media(hover:hover)]:hover:bg-[#242424]"
-                  : "pointer-events-none"
-              }`}
+              aria-hidden="true"
+              className="inline-flex h-[16px] w-[14px] shrink-0 items-center justify-center text-[#A3A3A3] opacity-50 transition-opacity duration-150 [@media(hover:hover)]:group-hover:opacity-90"
             >
-              <span
-                ref={(el) => {
-                  gripRefs.current[idx] = el;
-                }}
-                aria-hidden="true"
-                className="inline-flex h-[16px] w-[14px] shrink-0 items-center justify-center text-[#A3A3A3] opacity-50 transition-opacity duration-150 [@media(hover:hover)]:group-hover:opacity-90"
-              >
-                <GripVertical className="h-[13.5px] w-[13.5px]" strokeWidth={2} />
-              </span>
+              <GripVertical className="h-[13.5px] w-[13.5px]" strokeWidth={2} />
+            </span>
 
-              <span className="min-w-0 flex-1 truncate text-[12.5px] leading-none font-medium tracking-[-0.01em] text-[#F0F0F0]">
-                {item.label}
-              </span>
+            <span className="min-w-0 flex-1 truncate text-[12.5px] leading-none font-medium tracking-[-0.01em] text-[#F0F0F0]">
+              {item.label}
+            </span>
 
+            {item.tag ? (
               <span className="shrink-0 rounded-full bg-[#272727] px-[8px] py-[3.5px] text-[10.5px] leading-none font-medium tracking-[-0.005em] text-[#9A9A9A]">
                 {item.tag}
               </span>
-            </div>
-          );
-        })}
+            ) : null}
+          </div>
+        );
+      })}
 
-        <span role="status" aria-live="polite" className="sr-only">
-          {liveStatus}
-        </span>
-      </div>
+      <span role="status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </span>
     </div>
   );
 }

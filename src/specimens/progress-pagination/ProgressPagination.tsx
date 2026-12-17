@@ -1,42 +1,112 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { capturePointer, clamp, releasePointer, springDamp, stepDt } from "@/lib/motion";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-interface SlideItem {
+export interface CarouselSlide {
   id: string;
   label: string;
-  src: string;
+  imageUrl?: string;
+  /** Fallback CSS background if no imageUrl is provided. */
+  background?: string;
 }
 
-const SLIDES: readonly SlideItem[] = [
-  { id: "tokyo", label: "Tokyo", src: "/slides/tokyo.jpg" },
-  { id: "paris", label: "Paris", src: "/slides/paris.jpg" },
-  { id: "new-york", label: "New York", src: "/slides/new-york.jpg" },
-  { id: "seoul", label: "Seoul", src: "/slides/seoul.jpg" },
-  { id: "london", label: "London", src: "/slides/london.jpg" },
-] as const;
+export interface ProgressPaginationHandle {
+  goTo: (index: number, instant?: boolean) => void;
+  getTargetIndex: () => number;
+  isDragging: () => boolean;
+}
 
-const INITIAL_INDEX = 1; // Opens on "Paris" (2nd dot active)
+export interface ProgressPaginationProps {
+  slides?: readonly CarouselSlide[];
+  defaultIndex?: number;
+  onChange?: (nextIndex: number) => void;
+  onInteract?: () => void;
+  ariaLabel?: string;
+  disabled?: boolean;
+  className?: string;
+  ref?: React.Ref<ProgressPaginationHandle>;
+}
+
+const DEFAULT_SLIDES: readonly CarouselSlide[] = [
+  {
+    id: "tokyo",
+    label: "Tokyo",
+    background: "linear-gradient(160deg, #C7C9C4 0%, #8E8C84 52%, #474642 100%)",
+  },
+  {
+    id: "paris",
+    label: "Paris",
+    background: "linear-gradient(165deg, #B9CDE0 0%, #8C9BA8 45%, #B8AC96 100%)",
+  },
+  {
+    id: "new-york",
+    label: "New York",
+    background: "linear-gradient(160deg, #D9C3A8 0%, #9E866D 52%, #4A3E33 100%)",
+  },
+  {
+    id: "seoul",
+    label: "Seoul",
+    background: "linear-gradient(160deg, #7C8CA8 0%, #4A5A70 52%, #242E3D 100%)",
+  },
+  {
+    id: "london",
+    label: "London",
+    background: "linear-gradient(160deg, #272E3D 0%, #1B202C 55%, #11141C 100%)",
+  },
+];
+
 const DOT_IDLE_W = 7;
 const DOT_ACTIVE_W = 22;
-const DOT_IDLE_LUM = 104;   // #686868
+const DOT_IDLE_LUM = 104; // #686868
 const DOT_ACTIVE_LUM = 250; // #FAFAFA
 
 // Silky iOS-style spring: crisp takeoff, zero overshoot wobble, velvety settle
 const TRACK_STIFFNESS = 250;
-const TRACK_DAMP = springDamp(TRACK_STIFFNESS, 0.92);
+const TRACK_DAMP = 2 * Math.sqrt(TRACK_STIFFNESS) * 0.92;
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+
+function capturePointer(el: Element, pointerId: number) {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch {
+    // Unsupported or already released pointer id
+  }
+}
+
+function releasePointer(el: Element, pointerId: number) {
+  try {
+    if (el.hasPointerCapture(pointerId)) {
+      el.releasePointerCapture(pointerId);
+    }
+  } catch {
+    // Unsupported or already released pointer id
+  }
+}
 
 export function ProgressPagination({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+  slides = DEFAULT_SLIDES,
+  defaultIndex = 1,
+  onChange,
+  onInteract,
+  ariaLabel = "Image carousel",
+  disabled = false,
+  className = "w-[268px]",
+  ref,
+}: ProgressPaginationProps) {
+  const safeSlides = slides.length > 0 ? slides : DEFAULT_SLIDES;
+  const initialIdx = clamp(defaultIndex, 0, safeSlides.length - 1);
   const baseId = useId();
 
-  const [activeIndex, setActiveIndex] = useState(INITIAL_INDEX);
+  const [activeIndex, setActiveIndex] = useState(initialIdx);
   const [isDragging, setIsDragging] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -44,53 +114,61 @@ export function ProgressPagination({
   const dotPillRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const dotBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const activeIndexRef = useRef(INITIAL_INDEX);
-  const reducedRef = useRef(reducedMotion);
+  const activeIndexRef = useRef(initialIdx);
+  const onChangeRef = useRef(onChange);
+  const onInteractRef = useRef(onInteract);
+  const disabledRef = useRef(disabled);
+  const reducedRef = useRef(false);
   const wheelTimerRef = useRef<number | null>(null);
   const dragPointerIdRef = useRef<number | null>(null);
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
     slideW: 268,
-    pos: INITIAL_INDEX * 268,
+    pos: initialIdx * 268,
     vel: 0,
-    targetIndex: INITIAL_INDEX,
+    targetIndex: initialIdx,
     dragging: false,
     startX: 0,
     startPos: 0,
     lastX: 0,
     lastTs: 0,
-    emaVx: 0, // smoothed pointer velocity (px/s)
+    emaVx: 0,
   });
 
   // Paint GPU track translate3d + smoothstep-morphed dots in the exact same frame
-  const paintFrame = useCallback((pos: number, slideW: number) => {
-    if (trackRef.current) {
-      trackRef.current.style.transform = `translate3d(${(-pos).toFixed(3)}px, 0, 0)`;
-    }
-    if (slideW <= 0) return;
+  const paintFrame = useCallback(
+    (pos: number, slideW: number) => {
+      if (trackRef.current) {
+        trackRef.current.style.transform = `translate3d(${(-pos).toFixed(3)}px, 0, 0)`;
+      }
+      if (slideW <= 0) return;
 
-    const progress = clamp(pos / slideW, 0, SLIDES.length - 1);
-    for (let i = 0; i < SLIDES.length; i++) {
-      const dot = dotPillRefs.current[i];
-      if (!dot) continue;
-      const lin = clamp(1 - Math.abs(progress - i), 0, 1);
-      // Smoothstep softens dot expansion entry/exit without lag
-      const t = lin * lin * (3 - 2 * lin);
-      const w = DOT_IDLE_W + (DOT_ACTIVE_W - DOT_IDLE_W) * t;
-      const lum = Math.round(DOT_IDLE_LUM + (DOT_ACTIVE_LUM - DOT_IDLE_LUM) * t);
-      dot.style.width = `${w.toFixed(2)}px`;
-      dot.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
-    }
-  }, []);
+      const progress = clamp(pos / slideW, 0, safeSlides.length - 1);
+      for (let i = 0; i < safeSlides.length; i++) {
+        const dot = dotPillRefs.current[i];
+        if (!dot) continue;
+        const lin = clamp(1 - Math.abs(progress - i), 0, 1);
+        const t = lin * lin * (3 - 2 * lin);
+        const w = DOT_IDLE_W + (DOT_ACTIVE_W - DOT_IDLE_W) * t;
+        const lum = Math.round(DOT_IDLE_LUM + (DOT_ACTIVE_LUM - DOT_IDLE_LUM) * t);
+        dot.style.width = `${w.toFixed(2)}px`;
+        dot.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
+      }
+    },
+    [safeSlides.length]
+  );
 
   const goToSlide = useCallback(
-    (index: number, instant = false) => {
-      const clamped = clamp(index, 0, SLIDES.length - 1);
+    (index: number, instant = false, notify = true) => {
+      const clamped = clamp(index, 0, safeSlides.length - 1);
       const p = phys.current;
       p.targetIndex = clamped;
-      activeIndexRef.current = clamped;
-      setActiveIndex(clamped);
+      if (clamped !== activeIndexRef.current) {
+        activeIndexRef.current = clamped;
+        setActiveIndex(clamped);
+        if (notify) onChangeRef.current?.(clamped);
+      }
 
       if (instant || reducedRef.current) {
         p.pos = clamped * p.slideW;
@@ -100,7 +178,7 @@ export function ProgressPagination({
       }
       wakeRef.current();
     },
-    [paintFrame]
+    [paintFrame, safeSlides.length]
   );
 
   // Measure viewport & paint initial track/dot styles imperatively before first paint
@@ -128,30 +206,47 @@ export function ProgressPagination({
     return () => ro.disconnect();
   }, [paintFrame]);
 
-  // Sync refs inside effects for React 19 StrictMode safety; snap immediately when reduced motion activates
   useEffect(() => {
     activeIndexRef.current = activeIndex;
   }, [activeIndex]);
 
   useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      if (wheelTimerRef.current !== null) {
-        window.clearTimeout(wheelTimerRef.current);
-        wheelTimerRef.current = null;
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    onInteractRef.current = onInteract;
+  }, [onInteract]);
+
+  useEffect(() => {
+    disabledRef.current = disabled;
+  }, [disabled]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      reducedRef.current = mq.matches;
+      if (mq.matches) {
+        if (wheelTimerRef.current !== null) {
+          window.clearTimeout(wheelTimerRef.current);
+          wheelTimerRef.current = null;
+        }
+        const p = phys.current;
+        if (!p.dragging) {
+          p.pos = p.targetIndex * p.slideW;
+          p.vel = 0;
+          paintFrame(p.pos, p.slideW);
+        }
       }
-      const p = phys.current;
-      if (!p.dragging) {
-        p.pos = p.targetIndex * p.slideW;
-        p.vel = 0;
-        paintFrame(p.pos, p.slideW);
-      }
-    }
-  }, [reducedMotion, paintFrame]);
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [paintFrame]);
 
   // Clean up active drag or pending wheel settle whenever interactivity turns off
   useEffect(() => {
-    if (interactive) return;
+    if (!disabled) return;
 
     const hadWheelTimer = wheelTimerRef.current !== null;
     if (wheelTimerRef.current !== null) {
@@ -173,18 +268,18 @@ export function ProgressPagination({
 
     if (wasDragging || hadWheelTimer) {
       p.vel = 0;
-      goToSlide(p.targetIndex);
+      goToSlide(p.targetIndex, false, false);
     }
-  }, [interactive, goToSlide]);
+  }, [disabled, goToSlide]);
 
-  // Unified demand-driven 120fps GPU spring loop
+  // Unified demand-driven GPU spring loop
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = stepDt(now, lastTs);
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
       const p = phys.current;
 
@@ -206,7 +301,7 @@ export function ProgressPagination({
       p.vel += ((targetPos - p.pos) * TRACK_STIFFNESS - p.vel * TRACK_DAMP) * dt;
       p.pos += p.vel * dt;
 
-      const maxPos = (SLIDES.length - 1) * p.slideW;
+      const maxPos = (safeSlides.length - 1) * p.slideW;
       if (p.pos < 0) {
         p.pos = 0;
         p.vel = 0;
@@ -222,12 +317,8 @@ export function ProgressPagination({
       }
 
       paintFrame(p.pos, p.slideW);
-
-      if (!settled) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (!settled) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -245,33 +336,32 @@ export function ProgressPagination({
         wheelTimerRef.current = null;
       }
     };
-  }, [paintFrame]);
+  }, [paintFrame, safeSlides.length]);
 
   // Native non-passive horizontal wheel listener (avoids passive preventDefault warning)
   useEffect(() => {
     const vp = viewportRef.current;
-    if (!vp || !interactive) return;
+    if (!vp || disabled) return;
 
     const onWheel = (e: WheelEvent) => {
       const dx = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
       if (Math.abs(dx) < 1) return;
-
       const p = phys.current;
-      const maxPos = (SLIDES.length - 1) * p.slideW;
+      const maxPos = (safeSlides.length - 1) * p.slideW;
       if ((p.pos <= 0 && dx < 0) || (p.pos >= maxPos && dx > 0)) return;
-
       e.preventDefault();
       e.stopPropagation();
-      stopAutoDemo();
+      onInteractRef.current?.();
 
       p.pos = clamp(p.pos + dx * 0.85, 0, maxPos);
       p.vel = 0;
       paintFrame(p.pos, p.slideW);
 
-      const nearest = clamp(Math.round(p.pos / p.slideW), 0, SLIDES.length - 1);
+      const nearest = clamp(Math.round(p.pos / p.slideW), 0, safeSlides.length - 1);
       if (nearest !== activeIndexRef.current) {
         activeIndexRef.current = nearest;
         setActiveIndex(nearest);
+        onChangeRef.current?.(nearest);
       }
 
       if (wheelTimerRef.current !== null) {
@@ -280,36 +370,25 @@ export function ProgressPagination({
       }
       wheelTimerRef.current = window.setTimeout(() => {
         wheelTimerRef.current = null;
-        goToSlide(clamp(Math.round(phys.current.pos / phys.current.slideW), 0, SLIDES.length - 1));
+        goToSlide(clamp(Math.round(phys.current.pos / phys.current.slideW), 0, safeSlides.length - 1));
       }, 110);
     };
 
     vp.addEventListener("wheel", onWheel, { passive: false });
     return () => vp.removeEventListener("wheel", onWheel);
-  }, [interactive, stopAutoDemo, paintFrame, goToSlide]);
+  }, [disabled, paintFrame, goToSlide, safeSlides.length]);
 
-  // Autonomous gallery choreography: glide serenely through cities when idle
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) goToSlide(INITIAL_INDEX, true);
-      return;
-    }
-
-    let timerId: number | null = null;
-    const schedule = (delayMs: number) => {
-      timerId = window.setTimeout(() => {
-        if (!document.hidden && !phys.current.dragging) {
-          goToSlide((phys.current.targetIndex + 1) % SLIDES.length);
-        }
-        schedule(2400);
-      }, delayMs);
-    };
-
-    schedule(950);
-    return () => {
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, [runAutoDemo, userTookControl, goToSlide]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      goTo: (index: number, instant = false) => {
+        goToSlide(index, instant, false);
+      },
+      getTargetIndex: () => phys.current.targetIndex,
+      isDragging: () => phys.current.dragging,
+    }),
+    [goToSlide]
+  );
 
   const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     const p = phys.current;
@@ -320,201 +399,194 @@ export function ProgressPagination({
     releasePointer(e.currentTarget, e.pointerId);
 
     const w = p.slideW || 1;
-    // Inherit real finger/mouse release velocity straight into the 2nd-order spring (zero hitch!)
     const releaseVel = clamp(-p.emaVx, -2600, 2600);
     const projectedPos = p.pos + releaseVel * 0.14;
-    let nextIdx = clamp(Math.round(projectedPos / w), 0, SLIDES.length - 1);
-
-    // Light quick flick always advances cleanly by 1 slide
+    let nextIdx = clamp(Math.round(projectedPos / w), 0, safeSlides.length - 1);
     if (nextIdx === p.targetIndex && Math.abs(releaseVel) > 220) {
-      nextIdx = clamp(p.targetIndex + (releaseVel > 0 ? 1 : -1), 0, SLIDES.length - 1);
+      nextIdx = clamp(p.targetIndex + (releaseVel > 0 ? 1 : -1), 0, safeSlides.length - 1);
     }
-
     p.vel = releaseVel;
     goToSlide(nextIdx);
   };
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
-      <div className="flex w-[clamp(216px,66cqi,268px)] max-w-full flex-col items-center gap-[14px]">
-        {/* Pure GPU Spring Carousel Viewport */}
-        <div
-          ref={viewportRef}
-          role="region"
-          aria-roledescription="carousel"
-          aria-label="City photography carousel"
-          data-testid="pagination-carousel"
-          tabIndex={interactive ? 0 : -1}
-          onPointerDown={(e) => {
-            if (!interactive || (e.pointerType === "mouse" && e.button !== 0)) return;
-            e.stopPropagation();
-            stopAutoDemo();
-            capturePointer(e.currentTarget, e.pointerId);
-            dragPointerIdRef.current = e.pointerId;
-            if (wheelTimerRef.current !== null) {
-              window.clearTimeout(wheelTimerRef.current);
-              wheelTimerRef.current = null;
-            }
+    <div className={`flex max-w-full flex-col items-center gap-[14px] select-none ${className}`}>
+      <div
+        ref={viewportRef}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label={ariaLabel}
+        data-testid="pagination-carousel"
+        tabIndex={disabled ? -1 : 0}
+        onPointerDown={(e) => {
+          if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+          e.stopPropagation();
+          onInteractRef.current?.();
+          capturePointer(e.currentTarget, e.pointerId);
+          dragPointerIdRef.current = e.pointerId;
+          if (wheelTimerRef.current !== null) {
+            window.clearTimeout(wheelTimerRef.current);
+            wheelTimerRef.current = null;
+          }
+          const p = phys.current;
+          p.dragging = true;
+          p.startX = e.clientX;
+          p.startPos = p.pos;
+          p.lastX = e.clientX;
+          p.lastTs = performance.now();
+          p.emaVx = 0;
+          p.vel = 0;
+          setIsDragging(true);
+        }}
+        onPointerMove={(e) => {
+          const p = phys.current;
+          if (!p.dragging) return;
+          const now = performance.now();
+          const dtSec = Math.max(0.004, (now - p.lastTs) / 1000);
+          const instVx = (e.clientX - p.lastX) / dtSec;
+          p.emaVx = p.emaVx * 0.55 + instVx * 0.45;
+          p.lastX = e.clientX;
+          p.lastTs = now;
+          const maxPos = (safeSlides.length - 1) * p.slideW;
+          const rawPos = p.startPos - (e.clientX - p.startX);
+          const clampedPos = clamp(rawPos, 0, maxPos);
+          if (clampedPos !== rawPos) p.emaVx = 0;
+          p.pos = clampedPos;
+          paintFrame(p.pos, p.slideW);
 
-            const p = phys.current;
-            p.dragging = true;
-            p.startX = e.clientX;
-            p.startPos = p.pos;
-            p.lastX = e.clientX;
-            p.lastTs = performance.now();
-            p.emaVx = 0;
-            p.vel = 0;
-            setIsDragging(true);
-          }}
-          onPointerMove={(e) => {
-            const p = phys.current;
-            if (!p.dragging) return;
-            const now = performance.now();
-            const dtSec = Math.max(0.004, (now - p.lastTs) / 1000);
-            const instVx = (e.clientX - p.lastX) / dtSec;
-            p.emaVx = p.emaVx * 0.55 + instVx * 0.45;
-            p.lastX = e.clientX;
-            p.lastTs = now;
-
-            const maxPos = (SLIDES.length - 1) * p.slideW;
-            const rawPos = p.startPos - (e.clientX - p.startX);
-            const clampedPos = clamp(rawPos, 0, maxPos);
-            if (clampedPos !== rawPos) p.emaVx = 0;
-            p.pos = clampedPos;
-            paintFrame(p.pos, p.slideW);
-
-            const nearest = clamp(Math.round(p.pos / p.slideW), 0, SLIDES.length - 1);
-            if (nearest !== activeIndexRef.current) {
-              activeIndexRef.current = nearest;
-              setActiveIndex(nearest);
-            }
-          }}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          onKeyDown={(e) => {
-            if (!interactive) return;
-            if (e.key === "ArrowRight") {
-              e.preventDefault();
-              stopAutoDemo();
-              goToSlide(phys.current.targetIndex + 1);
-            } else if (e.key === "ArrowLeft") {
-              e.preventDefault();
-              stopAutoDemo();
-              goToSlide(phys.current.targetIndex - 1);
-            } else if (e.key === "Home") {
-              e.preventDefault();
-              stopAutoDemo();
-              goToSlide(0);
-            } else if (e.key === "End") {
-              e.preventDefault();
-              stopAutoDemo();
-              goToSlide(SLIDES.length - 1);
-            }
-          }}
-          className={`relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#1C1C1C] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
-            interactive ? (isDragging ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
-          }`}
-          style={{ touchAction: "pan-y" }}
-        >
-          <div
-            ref={trackRef}
-            className="flex h-full w-full will-change-transform"
-          >
-            {SLIDES.map((slide, i) => (
-              <div
-                key={slide.id}
-                id={`${baseId}-panel-${slide.id}`}
-                role="tabpanel"
-                aria-roledescription="slide"
-                aria-labelledby={`${baseId}-tab-${slide.id}`}
-                aria-hidden={i !== activeIndex ? true : undefined}
-                data-testid={`carousel-slide-${slide.id}`}
-                className="relative h-full w-full shrink-0 overflow-hidden"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+          const nearest = clamp(Math.round(p.pos / p.slideW), 0, safeSlides.length - 1);
+          if (nearest !== activeIndexRef.current) {
+            activeIndexRef.current = nearest;
+            setActiveIndex(nearest);
+            onChangeRef.current?.(nearest);
+          }
+        }}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onKeyDown={(e) => {
+          if (disabled) return;
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            onInteractRef.current?.();
+            goToSlide(phys.current.targetIndex + 1);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            onInteractRef.current?.();
+            goToSlide(phys.current.targetIndex - 1);
+          } else if (e.key === "Home") {
+            e.preventDefault();
+            onInteractRef.current?.();
+            goToSlide(0);
+          } else if (e.key === "End") {
+            e.preventDefault();
+            onInteractRef.current?.();
+            goToSlide(safeSlides.length - 1);
+          }
+        }}
+        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#1C1C1C] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+          disabled ? "pointer-events-none" : isDragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
+        style={{ touchAction: "pan-y" }}
+      >
+        <div ref={trackRef} className="flex h-full w-full will-change-transform">
+          {safeSlides.map((slide, i) => (
+            <div
+              key={slide.id}
+              id={`${baseId}-panel-${slide.id}`}
+              role="tabpanel"
+              aria-roledescription="slide"
+              aria-labelledby={`${baseId}-tab-${slide.id}`}
+              aria-hidden={i !== activeIndex ? true : undefined}
+              data-testid={`carousel-slide-${slide.id}`}
+              className="relative h-full w-full shrink-0 overflow-hidden"
+              style={!slide.imageUrl ? { background: slide.background } : undefined}
+            >
+              {slide.imageUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={slide.src}
+                  src={slide.imageUrl}
                   alt={slide.label}
                   draggable={false}
                   decoding="async"
-                  loading={Math.abs(i - INITIAL_INDEX) <= 1 ? "eager" : "lazy"}
+                  loading={Math.abs(i - initialIdx) <= 1 ? "eager" : "lazy"}
                   className="pointer-events-none h-full w-full object-cover select-none"
                 />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%]"
-                  style={{
-                    background: "linear-gradient(to top, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.12) 45%, transparent 100%)",
-                  }}
-                />
-                <span className="pointer-events-none absolute bottom-[13px] left-[15px] text-[15px] leading-none font-semibold tracking-[-0.02em] text-white">
-                  {slide.label}
-                </span>
-              </div>
-            ))}
-          </div>
+              ) : null}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%]"
+                style={{
+                  background:
+                    "linear-gradient(to top, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.12) 45%, transparent 100%)",
+                }}
+              />
+              <span className="pointer-events-none absolute bottom-[13px] left-[15px] text-[15px] leading-none font-semibold tracking-[-0.02em] text-white">
+                {slide.label}
+              </span>
+            </div>
+          ))}
         </div>
+      </div>
 
-        {/* Bare Same-Frame Spring-Linked Morphing Pagination Dots */}
-        <div
-          role="tablist"
-          aria-label="Slide pagination"
-          data-testid="progress-pagination-dots"
-          data-active-index={activeIndex}
-          className="inline-flex items-center gap-[3px]"
-        >
-          {SLIDES.map((slide, i) => {
-            const isSelected = i === activeIndex;
-            return (
-              <button
-                key={slide.id}
+      <div
+        role="tablist"
+        aria-label="Slide pagination"
+        data-testid="progress-pagination-dots"
+        data-active-index={activeIndex}
+        className="inline-flex items-center gap-[3px]"
+      >
+        {safeSlides.map((slide, i) => {
+          const isSelected = i === activeIndex;
+          return (
+            <button
+              key={slide.id}
+              ref={(el) => {
+                dotBtnRefs.current[i] = el;
+              }}
+              type="button"
+              id={`${baseId}-tab-${slide.id}`}
+              role="tab"
+              data-testid={`pagination-dot-${i}`}
+              aria-selected={isSelected}
+              aria-controls={`${baseId}-panel-${slide.id}`}
+              aria-label={`Go to ${slide.label} (slide ${i + 1} of ${safeSlides.length})`}
+              tabIndex={disabled ? -1 : isSelected ? 0 : -1}
+              disabled={disabled}
+              onClick={(e) => {
+                if (disabled) return;
+                e.stopPropagation();
+                onInteractRef.current?.();
+                goToSlide(i);
+              }}
+              onKeyDown={(e) => {
+                if (disabled) return;
+                let next: number | null = null;
+                if (e.key === "ArrowRight") next = (activeIndex + 1) % safeSlides.length;
+                else if (e.key === "ArrowLeft")
+                  next = (activeIndex - 1 + safeSlides.length) % safeSlides.length;
+                else if (e.key === "Home") next = 0;
+                else if (e.key === "End") next = safeSlides.length - 1;
+                if (next !== null) {
+                  e.preventDefault();
+                  onInteractRef.current?.();
+                  dotBtnRefs.current[next]?.focus();
+                  goToSlide(next);
+                }
+              }}
+              className={`inline-flex h-[22px] items-center justify-center rounded-full px-[2.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/45 ${
+                disabled ? "pointer-events-none" : "cursor-pointer"
+              }`}
+            >
+              <span
                 ref={(el) => {
-                  dotBtnRefs.current[i] = el;
+                  dotPillRefs.current[i] = el;
                 }}
-                type="button"
-                id={`${baseId}-tab-${slide.id}`}
-                role="tab"
-                data-testid={`pagination-dot-${i}`}
-                aria-selected={isSelected}
-                aria-controls={`${baseId}-panel-${slide.id}`}
-                aria-label={`Go to ${slide.label} (slide ${i + 1} of ${SLIDES.length})`}
-                tabIndex={interactive ? (isSelected ? 0 : -1) : -1}
-                disabled={!interactive}
-                onClick={(e) => {
-                  if (!interactive) return;
-                  e.stopPropagation();
-                  stopAutoDemo();
-                  goToSlide(i);
-                }}
-                onKeyDown={(e) => {
-                  if (!interactive) return;
-                  let next: number | null = null;
-                  if (e.key === "ArrowRight") next = (activeIndex + 1) % SLIDES.length;
-                  else if (e.key === "ArrowLeft") next = (activeIndex - 1 + SLIDES.length) % SLIDES.length;
-                  else if (e.key === "Home") next = 0;
-                  else if (e.key === "End") next = SLIDES.length - 1;
-                  if (next !== null) {
-                    e.preventDefault();
-                    stopAutoDemo();
-                    dotBtnRefs.current[next]?.focus();
-                    goToSlide(next);
-                  }
-                }}
-                className={`inline-flex h-[22px] items-center justify-center rounded-full px-[2.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/45 ${
-                  interactive ? "cursor-pointer" : "pointer-events-none"
-                }`}
-              >
-                <span
-                  ref={(el) => {
-                    dotPillRefs.current[i] = el;
-                  }}
-                  aria-hidden="true"
-                  className="block h-[7px] rounded-full will-change-[width]"
-                />
-              </button>
-            );
-          })}
-        </div>
+                aria-hidden="true"
+                className="block h-[7px] rounded-full will-change-[width]"
+              />
+            </button>
+          );
+        })}
       </div>
     </div>
   );

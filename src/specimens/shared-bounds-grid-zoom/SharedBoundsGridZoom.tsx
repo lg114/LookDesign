@@ -1,32 +1,36 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Aperture, Compass, Layers, Waves, X, type LucideIcon } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, springDamp, stepDt } from "@/lib/motion";
+import { Aperture, Compass, Layers, Waves, X } from "lucide-react";
 
-interface GridCardItem {
+export interface GridZoomItem {
   id: string;
   title: string;
   subtitle: string;
   body: string;
-  tags: readonly [string, string];
-  Icon: LucideIcon;
-  row: 0 | 1;
-  col: 0 | 1;
+  tags?: readonly string[];
+  icon?: React.ReactNode;
 }
 
-const ITEMS: readonly GridCardItem[] = [
+export interface SharedBoundsGridZoomProps {
+  /** Four items arranged in a 2×2 zoomable grid. */
+  items?: readonly GridZoomItem[];
+  /** Controlled expanded card index (null = grid overview). */
+  expandedIndex?: number | null;
+  /** Fired when a card expands or collapses. */
+  onExpandedChange?: (index: number | null) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+const DEFAULT_ITEMS: readonly GridZoomItem[] = [
   {
     id: "optics",
     title: "Optics",
     subtitle: "Focal depth",
     body: "Balance contrast and scale so primary surfaces step forward cleanly without hard outlines.",
     tags: ["Surface", "Tonal"],
-    Icon: Aperture,
-    row: 0,
-    col: 0,
+    icon: <Aperture className="h-[13.5px] w-[13.5px]" strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     id: "rhythm",
@@ -34,9 +38,7 @@ const ITEMS: readonly GridCardItem[] = [
     subtitle: "Spatial pace",
     body: "Keep margins and anchors consistent so overview and detail read as one continuous space.",
     tags: ["Grid", "Continuity"],
-    Icon: Compass,
-    row: 0,
-    col: 1,
+    icon: <Compass className="h-[13.5px] w-[13.5px]" strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     id: "inertia",
@@ -44,9 +46,7 @@ const ITEMS: readonly GridCardItem[] = [
     subtitle: "Spring decay",
     body: "Carry momentum across interruptions so opening or closing responds immediately mid-flight.",
     tags: ["Motion", "Damped"],
-    Icon: Waves,
-    row: 1,
-    col: 0,
+    icon: <Waves className="h-[13.5px] w-[13.5px]" strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     id: "hierarchy",
@@ -54,22 +54,24 @@ const ITEMS: readonly GridCardItem[] = [
     subtitle: "Quiet focus",
     body: "Recede surrounding peers gently in scale and luminance while the chosen card claims space.",
     tags: ["Depth", "Shared"],
-    Icon: Layers,
-    row: 1,
-    col: 1,
+    icon: <Layers className="h-[13.5px] w-[13.5px]" strokeWidth={1.85} aria-hidden="true" />,
   },
-] as const;
+];
 
 const STAGE_W = 256;
 const STAGE_H = 196;
 const GRID_GAP = 8;
-const CELL_W = (STAGE_W - GRID_GAP) / 2; // 124
-const CELL_H = (STAGE_H - GRID_GAP) / 2; // 94
+const CELL_W = (STAGE_W - GRID_GAP) / 2;
+const CELL_H = (STAGE_H - GRID_GAP) / 2;
 
 const ZOOM_K = 320;
-const ZOOM_DAMP = springDamp(ZOOM_K, 0.84);
+const ZOOM_DAMP = 2 * Math.sqrt(ZOOM_K) * 0.84;
 const PEER_K = 280;
-const PEER_DAMP = springDamp(PEER_K, 0.86);
+const PEER_DAMP = 2 * Math.sqrt(PEER_K) * 0.86;
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
 interface CardSpring {
   expand: number;
@@ -80,21 +82,21 @@ interface CardSpring {
   dimTarget: number;
 }
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
 export function SharedBoundsGridZoom({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
+  items = DEFAULT_ITEMS,
+  expandedIndex: controlledExpanded,
+  onExpandedChange,
+  disabled = false,
+  className = "",
+}: SharedBoundsGridZoomProps) {
+  const safeItems = (items.length >= 4 ? items : DEFAULT_ITEMS).slice(0, 4);
+  const [internalExpanded, setInternalExpanded] = useState<number | null>(null);
+  const expandedIndex = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
 
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [topCardIndex, setTopCardIndex] = useState<number>(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [stageScale, setStageScale] = useState(1);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -105,20 +107,27 @@ export function SharedBoundsGridZoom({
   const headerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const detailRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const reducedRef = useRef(reducedMotion);
+  const reducedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
   const springsRef = useRef<CardSpring[]>(
-    ITEMS.map(() => ({
-      expand: 0,
+    safeItems.map((_, idx) => ({
+      expand: expandedIndex === idx ? 1 : 0,
       expandVel: 0,
-      expandTarget: 0,
-      dim: 0,
+      expandTarget: expandedIndex === idx ? 1 : 0,
+      dim: expandedIndex !== null && expandedIndex !== idx ? 1 : 0,
       dimVel: 0,
-      dimTarget: 0,
+      dimTarget: expandedIndex !== null && expandedIndex !== idx ? 1 : 0,
     }))
   );
 
-  // Proportional scaling fallback for ultra-narrow or short cards; stays crisp 1:1 at normal card widths
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -137,15 +146,18 @@ export function SharedBoundsGridZoom({
 
   const paintAll = useCallback(() => {
     const springs = springsRef.current;
-    for (let i = 0; i < ITEMS.length; i++) {
-      const item = ITEMS[i];
+    for (let i = 0; i < safeItems.length; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
       const s = springs[i];
+      if (!s) continue;
+
       const ex = clamp(s.expand, 0, 1.02);
       const exClamped = clamp(s.expand, 0, 1);
       const dm = clamp(s.dim, 0, 1);
 
-      const gridX = item.col * (CELL_W + GRID_GAP);
-      const gridY = item.row * (CELL_H + GRID_GAP);
+      const gridX = col * (CELL_W + GRID_GAP);
+      const gridY = row * (CELL_H + GRID_GAP);
 
       const x = lerp(gridX, 0, exClamped);
       const y = lerp(gridY, 0, exClamped);
@@ -196,11 +208,11 @@ export function SharedBoundsGridZoom({
         closeEl.style.transform = `scale(${(0.84 + 0.16 * closeVis).toFixed(3)})`;
       }
     }
-  }, []);
+  }, [safeItems.length]);
 
   const snapAllToTargets = useCallback(() => {
     const springs = springsRef.current;
-    for (let i = 0; i < ITEMS.length; i++) {
+    for (let i = 0; i < springs.length; i++) {
       springs[i].expand = springs[i].expandTarget;
       springs[i].expandVel = 0;
       springs[i].dim = springs[i].dimTarget;
@@ -209,28 +221,28 @@ export function SharedBoundsGridZoom({
     paintAll();
   }, [paintAll]);
 
-  // Initialize quadrant bounds imperatively before first paint so cards never flash stacked at (0, 0)
   useLayoutEffect(() => {
     paintAll();
   }, [paintAll]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle active springs immediately when enabled
   useEffect(() => {
     reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      snapAllToTargets();
-    }
+    if (reducedMotion) snapAllToTargets();
   }, [reducedMotion, snapAllToTargets]);
 
-  // Reset hover and manual screen-reader announcements when interactivity turns off
   useEffect(() => {
-    if (!interactive) {
+    if (disabled) {
       setHoveredIndex(null);
       setLiveMessage("");
     }
-  }, [interactive]);
+  }, [disabled]);
 
-  // Demand-driven 2nd-order rAF spring loop for shared-bounds expansion and sibling depth recession
+  useEffect(() => {
+    if (expandedIndex !== null) {
+      setTopCardIndex(expandedIndex);
+    }
+  }, [expandedIndex]);
+
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
@@ -249,7 +261,7 @@ export function SharedBoundsGridZoom({
       let allSettled = true;
       const springs = springsRef.current;
 
-      for (let i = 0; i < ITEMS.length; i++) {
+      for (let i = 0; i < springs.length; i++) {
         const s = springs[i];
 
         s.expandVel += ((s.expandTarget - s.expand) * ZOOM_K - s.expandVel * ZOOM_DAMP) * dt;
@@ -272,11 +284,8 @@ export function SharedBoundsGridZoom({
       }
 
       paintAll();
-      if (!allSettled) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (!allSettled) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -292,14 +301,11 @@ export function SharedBoundsGridZoom({
     };
   }, [paintAll, snapAllToTargets]);
 
-  // Sync spring targets whenever expandedIndex changes
   useEffect(() => {
     const springs = springsRef.current;
-    for (let i = 0; i < ITEMS.length; i++) {
-      const isExpanded = expandedIndex === i;
-      const isDimmed = expandedIndex !== null && expandedIndex !== i;
-      springs[i].expandTarget = isExpanded ? 1 : 0;
-      springs[i].dimTarget = isDimmed ? 1 : 0;
+    for (let i = 0; i < springs.length; i++) {
+      springs[i].expandTarget = expandedIndex === i ? 1 : 0;
+      springs[i].dimTarget = expandedIndex !== null && expandedIndex !== i ? 1 : 0;
     }
 
     if (reducedMotion) {
@@ -309,59 +315,25 @@ export function SharedBoundsGridZoom({
     wakeRef.current();
   }, [expandedIndex, reducedMotion, snapAllToTargets]);
 
-  // Autonomous gallery choreography: zoom diagonal quadrants in and out to showcase spatial origin continuity
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
-        setExpandedIndex(null);
-      }
-      return;
-    }
+  const setExpanded = (next: number | null) => {
+    if (controlledExpanded === undefined) setInternalExpanded(next);
+    onExpandedChange?.(next);
+  };
 
-    const order = [0, 3, 1, 2] as const;
-    let step = 0;
-    let openPhase = true;
-    let timerId: number | null = null;
-
-    const schedule = (delayMs: number) => {
-      timerId = window.setTimeout(() => {
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-        if (openPhase) {
-          const nextIdx = order[step % order.length];
-          setTopCardIndex(nextIdx);
-          setExpandedIndex(nextIdx);
-          openPhase = false;
-          schedule(1750);
-        } else {
-          setExpandedIndex(null);
-          openPhase = true;
-          step += 1;
-          schedule(850);
-        }
-      }, delayMs);
-    };
-
-    schedule(680);
-    return () => {
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, [runAutoDemo, userTookControl]);
-
-  const openCard = (idx: number, { focusClose = false, announce = false } = {}) => {
+  const openCard = (idx: number, { focusClose = false, announce = true } = {}) => {
+    if (disabled) return;
     setTopCardIndex(idx);
-    setExpandedIndex(idx);
+    setExpanded(idx);
     setHoveredIndex(null);
-    if (announce) setLiveMessage(`Opened ${ITEMS[idx].title}`);
+    if (announce) setLiveMessage(`Opened ${safeItems[idx].title}`);
     if (focusClose) {
       requestAnimationFrame(() => closeBtnRefs.current[idx]?.focus());
     }
   };
 
-  const closeCard = (restoreIdx: number, { restoreFocus = false, announce = false } = {}) => {
-    setExpandedIndex(null);
+  const closeCard = (restoreIdx: number, { restoreFocus = false, announce = true } = {}) => {
+    if (disabled) return;
+    setExpanded(null);
     if (announce) setLiveMessage("Closed detail");
     if (restoreFocus) {
       requestAnimationFrame(() => openBtnRefs.current[restoreIdx]?.focus());
@@ -371,7 +343,7 @@ export function SharedBoundsGridZoom({
   return (
     <div
       ref={containerRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none"
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none ${className}`}
     >
       <div
         className="relative shrink-0"
@@ -387,29 +359,26 @@ export function SharedBoundsGridZoom({
             if (e.pointerType !== "touch") setHoveredIndex(null);
           }}
           onKeyDown={(e) => {
-            if (!interactive || expandedIndex === null) return;
+            if (disabled || expandedIndex === null) return;
             if (e.key === "Escape") {
               e.preventDefault();
-              stopAutoDemo();
               closeCard(expandedIndex, { restoreFocus: true, announce: true });
             }
           }}
           className="relative h-[196px] w-[256px]"
           style={
             stageScale < 1
-              ? {
-                  transform: `scale(${stageScale.toFixed(4)})`,
-                  transformOrigin: "top left",
-                }
+              ? { transform: `scale(${stageScale.toFixed(4)})`, transformOrigin: "top left" }
               : undefined
           }
         >
-          {ITEMS.map((item, idx) => {
+          {safeItems.map((item, idx) => {
+            const col = idx % 2;
+            const row = Math.floor(idx / 2);
             const isExpanded = expandedIndex === idx;
             const isPeerHidden = expandedIndex !== null && !isExpanded;
-            const isHovered = interactive && hoveredIndex === idx && expandedIndex === null;
+            const isHovered = !disabled && hoveredIndex === idx && expandedIndex === null;
             const isTop = topCardIndex === idx;
-            const Icon = item.Icon;
 
             const bgColor = isExpanded ? "#262626" : isHovered ? "#232323" : "#1C1C1C";
             const iconBg = isExpanded ? "#343434" : isHovered ? "#2E2E2E" : "#252525";
@@ -424,20 +393,19 @@ export function SharedBoundsGridZoom({
                 data-testid={`zoom-card-${item.id}`}
                 aria-hidden={isPeerHidden || undefined}
                 onPointerEnter={(e) => {
-                  if (interactive && expandedIndex === null && e.pointerType !== "touch") {
+                  if (!disabled && expandedIndex === null && e.pointerType !== "touch") {
                     setHoveredIndex(idx);
                   }
                 }}
                 onClick={(e) => {
-                  if (!interactive || !isExpanded) return;
+                  if (disabled || !isExpanded) return;
                   e.stopPropagation();
-                  stopAutoDemo();
                   closeCard(idx, { announce: true });
                 }}
                 className={`absolute top-0 left-0 overflow-hidden transition-[background-color] duration-200 will-change-transform ${
                   isPeerHidden
                     ? "pointer-events-none"
-                    : interactive && isExpanded
+                    : !disabled && isExpanded
                       ? "cursor-pointer"
                       : ""
                 }`}
@@ -446,7 +414,6 @@ export function SharedBoundsGridZoom({
                   backgroundColor: bgColor,
                 }}
               >
-                {/* Full-card button active in 2×2 grid state (no nested button inside expanded state) */}
                 <button
                   ref={(el) => {
                     openBtnRefs.current[idx] = el;
@@ -455,47 +422,43 @@ export function SharedBoundsGridZoom({
                   data-testid={`zoom-open-${item.id}`}
                   aria-expanded={isExpanded}
                   aria-label={`${item.title}, ${item.subtitle}. Expand detail.`}
-                  disabled={!interactive || expandedIndex !== null}
-                  tabIndex={interactive && expandedIndex === null ? 0 : -1}
+                  disabled={disabled || expandedIndex !== null}
+                  tabIndex={!disabled && expandedIndex === null ? 0 : -1}
                   onClick={(e) => {
-                    if (!interactive || expandedIndex !== null) return;
+                    if (disabled || expandedIndex !== null) return;
                     e.stopPropagation();
-                    stopAutoDemo();
                     openCard(idx, { focusClose: e.detail === 0, announce: true });
                   }}
                   onKeyDown={(e) => {
-                    if (!interactive || expandedIndex !== null) return;
+                    if (disabled || expandedIndex !== null) return;
                     let next: number | null = null;
-                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                      next = item.row * 2 + ((item.col + 1) % 2);
-                    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                      next = ((item.row + 1) % 2) * 2 + item.col;
-                    } else if (e.key === "Home") next = 0;
-                    else if (e.key === "End") next = ITEMS.length - 1;
+                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") next = row * 2 + ((col + 1) % 2);
+                    else if (e.key === "ArrowDown" || e.key === "ArrowUp") next = ((row + 1) % 2) * 2 + col;
+                    else if (e.key === "Home") next = 0;
+                    else if (e.key === "End") next = safeItems.length - 1;
                     if (next !== null) {
                       e.preventDefault();
-                      stopAutoDemo();
                       openBtnRefs.current[next]?.focus();
                     }
                   }}
                   className={`absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
-                    interactive && expandedIndex === null ? "cursor-pointer" : "pointer-events-none"
+                    !disabled && expandedIndex === null ? "cursor-pointer" : "pointer-events-none"
                   }`}
                 />
 
-                {/* Shared Icon Badge */}
-                <span
-                  ref={(el) => {
-                    iconRefs.current[idx] = el;
-                  }}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0 z-20 inline-flex items-center justify-center transition-colors duration-200"
-                  style={{ backgroundColor: iconBg, color: iconInk }}
-                >
-                  <Icon className="h-[13.5px] w-[13.5px]" strokeWidth={1.85} aria-hidden="true" />
-                </span>
+                {item.icon ? (
+                  <span
+                    ref={(el) => {
+                      iconRefs.current[idx] = el;
+                    }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-0 z-20 inline-flex items-center justify-center transition-colors duration-200"
+                    style={{ backgroundColor: iconBg, color: iconInk }}
+                  >
+                    {item.icon}
+                  </span>
+                ) : null}
 
-                {/* Expanded-only Close button (independent sibling of open button — valid HTML) */}
                 <button
                   ref={(el) => {
                     closeBtnRefs.current[idx] = el;
@@ -504,16 +467,15 @@ export function SharedBoundsGridZoom({
                   data-testid={`zoom-close-${item.id}`}
                   aria-label={`Close ${item.title} detail`}
                   title="Close"
-                  disabled={!interactive || !isExpanded}
-                  tabIndex={interactive && isExpanded ? 0 : -1}
+                  disabled={disabled || !isExpanded}
+                  tabIndex={!disabled && isExpanded ? 0 : -1}
                   onClick={(e) => {
-                    if (!interactive || !isExpanded) return;
+                    if (disabled || !isExpanded) return;
                     e.stopPropagation();
-                    stopAutoDemo();
                     closeCard(idx, { restoreFocus: e.detail === 0, announce: true });
                   }}
                   className={`absolute top-4 right-4 z-30 inline-flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#333333] text-[#E5E5E5] opacity-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
-                    interactive && isExpanded
+                    !disabled && isExpanded
                       ? "pointer-events-auto cursor-pointer [@media(hover:hover)]:hover:bg-[#3F3F3F] [@media(hover:hover)]:hover:text-white"
                       : "pointer-events-none"
                   }`}
@@ -521,7 +483,6 @@ export function SharedBoundsGridZoom({
                   <X className="h-[13px] w-[13px]" strokeWidth={2.1} aria-hidden="true" />
                 </button>
 
-                {/* Shared Title + Subtitle */}
                 <div
                   ref={(el) => {
                     headerRefs.current[idx] = el;
@@ -537,7 +498,6 @@ export function SharedBoundsGridZoom({
                   </span>
                 </div>
 
-                {/* Expanded detail body & tags: fixed 224px inner width prevents line-wrap reflow while zooming */}
                 <div
                   ref={(el) => {
                     detailRefs.current[idx] = el;
@@ -548,16 +508,18 @@ export function SharedBoundsGridZoom({
                   <p className="m-0 text-[11.5px] leading-[1.52] font-normal tracking-[-0.01em] text-[#C8C8C8]">
                     {item.body}
                   </p>
-                  <div className="flex items-center gap-1.5">
-                    {item.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex h-[20px] items-center rounded-[6px] bg-[#323232] px-2 text-[10.5px] leading-none font-medium text-[#BDBDBD]"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
+                  {item.tags && item.tags.length > 0 ? (
+                    <div className="flex items-center gap-1.5">
+                      {item.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-flex h-[20px] items-center rounded-[6px] bg-[#323232] px-2 text-[10.5px] leading-none font-medium text-[#BDBDBD]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );

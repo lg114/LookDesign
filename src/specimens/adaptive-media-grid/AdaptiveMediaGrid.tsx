@@ -3,15 +3,27 @@
 import React, {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
 
-type MediaCount = 1 | 2 | 3 | 4;
+export type MediaGridCount = 1 | 2 | 3 | 4;
+
+export interface AdaptiveMediaGridHandle {
+  changeCount: (next: MediaGridCount, announce?: boolean) => void;
+  promoteSlotToHero: (slotIndex: number, announce?: boolean) => void;
+  reset: () => void;
+}
+
+export interface AdaptiveMediaGridProps {
+  defaultCount?: MediaGridCount;
+  onCountChange?: (count: MediaGridCount) => void;
+  disabled?: boolean;
+  className?: string;
+  ref?: React.Ref<AdaptiveMediaGridHandle>;
+}
 
 interface MediaTile {
   id: string;
@@ -51,52 +63,31 @@ interface TilePhysics {
 }
 
 const TILES: readonly MediaTile[] = [
-  {
-    id: "studio",
-    label: "Studio",
-    surface: "#232323",
-    accent: "#E5E5E5",
-    shape: "horizon",
-  },
-  {
-    id: "light",
-    label: "Light",
-    surface: "#1E242B",
-    accent: "#60A5FA",
-    shape: "planes",
-  },
-  {
-    id: "form",
-    label: "Form",
-    surface: "#1D2621",
-    accent: "#34D399",
-    shape: "arch",
-  },
-  {
-    id: "depth",
-    label: "Depth",
-    surface: "#272220",
-    accent: "#E2C9B0",
-    shape: "rings",
-  },
+  { id: "studio", label: "Studio", surface: "#232323", accent: "#E5E5E5", shape: "horizon" },
+  { id: "light", label: "Light", surface: "#1E242B", accent: "#60A5FA", shape: "planes" },
+  { id: "form", label: "Form", surface: "#1D2621", accent: "#34D399", shape: "arch" },
+  { id: "depth", label: "Depth", surface: "#272220", accent: "#E2C9B0", shape: "rings" },
 ];
 
 const DEFAULT_W = 256;
 const STAGE_H = 148;
 const GRID_GAP = 6;
-const COUNTS: readonly MediaCount[] = [1, 2, 3, 4];
+const COUNTS: readonly MediaGridCount[] = [1, 2, 3, 4];
 
-/**
- * Computes exact pixel geometry for 1 / 2 / 3 (golden asymmetric hero + stacked pair) / 4 (2×2 quad) grids.
- */
-function getLayoutRects(count: MediaCount, width: number, height: number): TileRect[] {
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+
+function stepSpring(value: number, velocity: number, target: number, stiffness: number, damping: number, dt: number): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
+}
+
+function getLayoutRects(count: MediaGridCount, width: number, height: number): TileRect[] {
   const w = Math.max(120, width);
   const h = height;
   const g = GRID_GAP;
 
-  if (count === 1) {
-    return [{ x: 0, y: 0, w, h }];
-  }
+  if (count === 1) return [{ x: 0, y: 0, w, h }];
   if (count === 2) {
     const halfW = (w - g) * 0.5;
     return [
@@ -124,7 +115,7 @@ function getLayoutRects(count: MediaCount, width: number, height: number): TileR
   ];
 }
 
-function createInitialPhysics(count: MediaCount, width: number): TilePhysics[] {
+function createInitialPhysics(count: MediaGridCount, width: number): TilePhysics[] {
   const rects = getLayoutRects(count, width, STAGE_H);
   const fallback = getLayoutRects(4, width, STAGE_H);
 
@@ -158,12 +149,7 @@ function createInitialPhysics(count: MediaCount, width: number): TilePhysics[] {
 function TileArtwork({ shape, accent }: { shape: MediaTile["shape"]; accent: string }) {
   if (shape === "horizon") {
     return (
-      <svg
-        viewBox="0 0 160 110"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
-      >
+      <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
         <circle cx="112" cy="36" r="14" fill={accent} fillOpacity="0.16" />
         <path d="M -10 86 Q 54 52 170 78 L 170 120 L -10 120 Z" fill="#FFFFFF" fillOpacity="0.06" />
         <path d="M -10 98 Q 92 68 170 92 L 170 120 L -10 120 Z" fill="#FFFFFF" fillOpacity="0.045" />
@@ -172,12 +158,7 @@ function TileArtwork({ shape, accent }: { shape: MediaTile["shape"]; accent: str
   }
   if (shape === "planes") {
     return (
-      <svg
-        viewBox="0 0 160 110"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
-      >
+      <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
         <path d="M 88 -10 L 170 -10 L 170 120 L 42 120 Z" fill={accent} fillOpacity="0.08" />
         <path d="M 118 -10 L 170 -10 L 170 120 L 82 120 Z" fill={accent} fillOpacity="0.07" />
         <circle cx="44" cy="34" r="6" fill={accent} fillOpacity="0.35" />
@@ -186,24 +167,14 @@ function TileArtwork({ shape, accent }: { shape: MediaTile["shape"]; accent: str
   }
   if (shape === "arch") {
     return (
-      <svg
-        viewBox="0 0 160 110"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
-      >
+      <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
         <path d="M 38 115 V 54 A 42 42 0 0 1 122 54 V 115 Z" fill={accent} fillOpacity="0.1" />
         <path d="M 56 115 V 62 A 24 24 0 0 1 104 62 V 115 Z" fill={accent} fillOpacity="0.09" />
       </svg>
     );
   }
   return (
-    <svg
-      viewBox="0 0 160 110"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
-    >
+    <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
       <circle cx="106" cy="58" r="44" fill={accent} fillOpacity="0.075" />
       <circle cx="106" cy="58" r="24" fill={accent} fillOpacity="0.1" />
       <circle cx="106" cy="58" r="7" fill={accent} fillOpacity="0.28" />
@@ -212,59 +183,42 @@ function TileArtwork({ shape, accent }: { shape: MediaTile["shape"]; accent: str
 }
 
 export function AdaptiveMediaGrid({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
-
-  // Imperative DOM refs (zero JSX inline style conflict with rAF)
+  defaultCount = 3,
+  onCountChange,
+  disabled = false,
+  className = "",
+  ref,
+}: AdaptiveMediaGridProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const countBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const countPillRef = useRef<HTMLSpanElement | null>(null);
 
-  // Logical order of tile indices (slot 0 is always the Hero / primary slot)
   const [order, setOrder] = useState<number[]>([0, 1, 2, 3]);
   const orderRef = useRef<number[]>(order);
-  const [count, setCount] = useState<MediaCount>(3);
+  const [count, setCount] = useState<MediaGridCount>(defaultCount);
   const [liveStatus, setLiveStatus] = useState("");
 
-  // React 19 StrictMode-safe refs
-  const interactiveRef = useRef(interactive);
-  const reducedRef = useRef(reducedMotion);
-  const countRef = useRef<MediaCount>(count);
-  const prevInteractiveRef = useRef(interactive);
-  const promotedIdxRef = useRef<number>(-1);
+  const countRef = useRef<MediaGridCount>(count);
+  const onCountChangeRef = useRef(onCountChange);
+  const prevDisabledRef = useRef(disabled);
+  const promotedIdxRef = useRef(-1);
   const stageWidthRef = useRef(DEFAULT_W);
 
-  const physicsRef = useRef<TilePhysics[]>(createInitialPhysics(3, DEFAULT_W));
-  const pillRef = useRef({
-    x: 0,
-    xVel: 0,
-    targetX: 0,
-    w: 28,
-    wVel: 0,
-    targetW: 28,
-  });
+  const physicsRef = useRef<TilePhysics[]>(createInitialPhysics(defaultCount, DEFAULT_W));
+  const pillRef = useRef({ x: 0, xVel: 0, targetX: 0, w: 28, wVel: 0, targetW: 28 });
 
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const demoTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
-
-  useEffect(() => {
-    reducedRef.current = reducedMotion;
-  }, [reducedMotion]);
 
   useEffect(() => {
     countRef.current = count;
-  }, [count]);
+    onCountChangeRef.current = onCountChange;
+  }, [count, onCountChange]);
+
+  const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const paintAll = useCallback(() => {
     const tiles = physicsRef.current;
@@ -277,8 +231,7 @@ export function AdaptiveMediaGrid({
       el.style.width = `${Math.max(1, p.w).toFixed(2)}px`;
       el.style.height = `${Math.max(1, p.h).toFixed(2)}px`;
       el.style.opacity = clamp(p.opacity, 0, 1).toFixed(3);
-      el.style.zIndex =
-        i === promotedIdxRef.current ? "30" : p.visible ? "15" : "5";
+      el.style.zIndex = i === promotedIdxRef.current ? "30" : p.visible ? "15" : "5";
     }
 
     const pl = pillRef.current;
@@ -299,7 +252,7 @@ export function AdaptiveMediaGrid({
       const tiles = physicsRef.current;
       const pl = pillRef.current;
 
-      if (reducedRef.current) {
+      if (isReducedMotion()) {
         for (let i = 0; i < TILES.length; i++) {
           const p = tiles[i];
           p.x = p.targetX;
@@ -329,32 +282,12 @@ export function AdaptiveMediaGrid({
 
       for (let i = 0; i < TILES.length; i++) {
         const p = tiles[i];
-        const k = 330;
-        const c = 27;
-
-        const nx = stepSpring(p.x, p.xVel, p.targetX, k, c, dt);
-        p.x = nx[0];
-        p.xVel = nx[1];
-
-        const ny = stepSpring(p.y, p.yVel, p.targetY, k, c, dt);
-        p.y = ny[0];
-        p.yVel = ny[1];
-
-        const nw = stepSpring(p.w, p.wVel, p.targetW, k, c, dt);
-        p.w = nw[0];
-        p.wVel = nw[1];
-
-        const nh = stepSpring(p.h, p.hVel, p.targetH, k, c, dt);
-        p.h = nh[0];
-        p.hVel = nh[1];
-
-        const ns = stepSpring(p.scale, p.scaleVel, p.targetScale, 360, 26, dt);
-        p.scale = ns[0];
-        p.scaleVel = ns[1];
-
-        const no = stepSpring(p.opacity, p.opacityVel, p.targetOpacity, 310, 26, dt);
-        p.opacity = no[0];
-        p.opacityVel = no[1];
+        [p.x, p.xVel] = stepSpring(p.x, p.xVel, p.targetX, 330, 27, dt);
+        [p.y, p.yVel] = stepSpring(p.y, p.yVel, p.targetY, 330, 27, dt);
+        [p.w, p.wVel] = stepSpring(p.w, p.wVel, p.targetW, 330, 27, dt);
+        [p.h, p.hVel] = stepSpring(p.h, p.hVel, p.targetH, 330, 27, dt);
+        [p.scale, p.scaleVel] = stepSpring(p.scale, p.scaleVel, p.targetScale, 360, 26, dt);
+        [p.opacity, p.opacityVel] = stepSpring(p.opacity, p.opacityVel, p.targetOpacity, 310, 26, dt);
 
         const settled =
           Math.abs(p.x - p.targetX) < 0.12 &&
@@ -391,12 +324,8 @@ export function AdaptiveMediaGrid({
         }
       }
 
-      const px = stepSpring(pl.x, pl.xVel, pl.targetX, 380, 28, dt);
-      pl.x = px[0];
-      pl.xVel = px[1];
-      const pw = stepSpring(pl.w, pl.wVel, pl.targetW, 380, 28, dt);
-      pl.w = pw[0];
-      pl.wVel = pw[1];
+      [pl.x, pl.xVel] = stepSpring(pl.x, pl.xVel, pl.targetX, 380, 28, dt);
+      [pl.w, pl.wVel] = stepSpring(pl.w, pl.wVel, pl.targetW, 380, 28, dt);
 
       if (
         Math.abs(pl.x - pl.targetX) > 0.1 ||
@@ -425,69 +354,64 @@ export function AdaptiveMediaGrid({
     rafRef.current = window.requestAnimationFrame(tick);
   }, [paintAll]);
 
-  const applyLayoutTargets = useCallback(
-    (nextCount: MediaCount, snapEntering = true) => {
-      const w = stageWidthRef.current;
-      const rects = getLayoutRects(nextCount, w, STAGE_H);
-      const order = orderRef.current;
-      const tiles = physicsRef.current;
+  const applyLayoutTargets = useCallback((nextCount: MediaGridCount, snapEntering = true) => {
+    const w = stageWidthRef.current;
+    const rects = getLayoutRects(nextCount, w, STAGE_H);
+    const currentOrder = orderRef.current;
+    const tiles = physicsRef.current;
+    const reduced = isReducedMotion();
 
-      for (let slot = 0; slot < TILES.length; slot++) {
-        const tileIdx = order[slot];
-        const p = tiles[tileIdx];
-        if (!p) continue;
+    for (let slot = 0; slot < TILES.length; slot++) {
+      const tileIdx = currentOrder[slot];
+      const p = tiles[tileIdx];
+      if (!p) continue;
 
-        const willBeVisible = slot < nextCount;
-        if (willBeVisible) {
-          const r = rects[slot];
-          // Newly entering tiles spawn cleanly at their destination bounds scaled slightly down
-          if (!p.visible && snapEntering) {
-            p.x = r.x;
-            p.xVel = 0;
-            p.y = r.y;
-            p.yVel = 0;
-            p.w = r.w;
-            p.wVel = 0;
-            p.h = r.h;
-            p.hVel = 0;
-            p.scale = reducedRef.current ? 1 : 0.86;
-            p.scaleVel = 0;
-            p.opacity = reducedRef.current ? 1 : 0;
-            p.opacityVel = 0;
-          }
-          p.visible = true;
-          p.targetX = r.x;
-          p.targetY = r.y;
-          p.targetW = r.w;
-          p.targetH = r.h;
-          p.targetScale = 1;
-          p.targetOpacity = 1;
-        } else {
-          p.visible = false;
-          p.targetScale = 0.86;
-          p.targetOpacity = 0;
+      if (slot < nextCount) {
+        const r = rects[slot];
+        if (!p.visible && snapEntering) {
+          p.x = r.x;
+          p.xVel = 0;
+          p.y = r.y;
+          p.yVel = 0;
+          p.w = r.w;
+          p.wVel = 0;
+          p.h = r.h;
+          p.hVel = 0;
+          p.scale = reduced ? 1 : 0.86;
+          p.scaleVel = 0;
+          p.opacity = reduced ? 1 : 0;
+          p.opacityVel = 0;
         }
+        p.visible = true;
+        p.targetX = r.x;
+        p.targetY = r.y;
+        p.targetW = r.w;
+        p.targetH = r.h;
+        p.targetScale = 1;
+        p.targetOpacity = 1;
+      } else {
+        p.visible = false;
+        p.targetScale = 0.86;
+        p.targetOpacity = 0;
       }
+    }
 
-      const btn = countBtnRefs.current[nextCount - 1];
-      if (btn) {
-        pillRef.current.targetX = btn.offsetLeft;
-        pillRef.current.targetW = btn.offsetWidth;
-      }
-    },
-    []
-  );
+    const btn = countBtnRefs.current[nextCount - 1];
+    if (btn) {
+      pillRef.current.targetX = btn.offsetLeft;
+      pillRef.current.targetW = btn.offsetWidth;
+    }
+  }, []);
 
-  // Measure real stage width & count pill synchronously before first frame
   useLayoutEffect(() => {
     const el = stageRef.current;
     if (el && el.clientWidth > 0) {
       stageWidthRef.current = el.clientWidth;
     }
     const rects = getLayoutRects(countRef.current, stageWidthRef.current, STAGE_H);
-    const order = orderRef.current;
+    const currentOrder = orderRef.current;
     for (let slot = 0; slot < countRef.current; slot++) {
-      const p = physicsRef.current[order[slot]];
+      const p = physicsRef.current[currentOrder[slot]];
       const r = rects[slot];
       if (p && r) {
         p.x = r.x;
@@ -510,7 +434,6 @@ export function AdaptiveMediaGrid({
     paintAll();
   }, [paintAll]);
 
-  // Keep layout responsive when stage width changes
   useEffect(() => {
     const el = stageRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -528,10 +451,6 @@ export function AdaptiveMediaGrid({
 
   useEffect(() => {
     return () => {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
       if (rafRef.current !== 0) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
@@ -540,25 +459,24 @@ export function AdaptiveMediaGrid({
   }, []);
 
   const changeCount = useCallback(
-    (next: MediaCount, announce = false) => {
+    (next: MediaGridCount, announce = true) => {
       countRef.current = next;
       setCount(next);
       applyLayoutTargets(next, true);
-      if (announce) {
-        setLiveStatus(`${next} ${next === 1 ? "tile" : "tiles"} layout`);
-      }
+      if (announce) setLiveStatus(`${next} ${next === 1 ? "tile" : "tiles"} layout`);
+      onCountChangeRef.current?.(next);
       kickLoop();
     },
     [applyLayoutTargets, kickLoop]
   );
 
   const promoteTileToHero = useCallback(
-    (tileIdx: number, announce = false) => {
-      const order = orderRef.current;
-      const slot = order.indexOf(tileIdx);
+    (tileIdx: number, announce = true) => {
+      const currentOrder = orderRef.current;
+      const slot = currentOrder.indexOf(tileIdx);
       if (slot <= 0 || slot >= countRef.current) return;
 
-      const nextOrder = [...order];
+      const nextOrder = [...currentOrder];
       const prevHero = nextOrder[0];
       nextOrder[0] = tileIdx;
       nextOrder[slot] = prevHero;
@@ -567,107 +485,54 @@ export function AdaptiveMediaGrid({
 
       promotedIdxRef.current = tileIdx;
       applyLayoutTargets(countRef.current, false);
-      if (announce) {
-        setLiveStatus(`Focused ${TILES[tileIdx].label}`);
-      }
+      if (announce) setLiveStatus(`Focused ${TILES[tileIdx].label}`);
       kickLoop();
     },
     [applyLayoutTargets, kickLoop]
   );
 
-  // Reset cleanly when interactivity disables
+  const resetGrid = useCallback(() => {
+    setLiveStatus("");
+    const resetOrder = [0, 1, 2, 3];
+    orderRef.current = resetOrder;
+    setOrder(resetOrder);
+    changeCount(defaultCount, false);
+  }, [changeCount, defaultCount]);
+
   useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
-      setLiveStatus("");
-      const resetOrder = [0, 1, 2, 3];
-      orderRef.current = resetOrder;
-      setOrder(resetOrder);
-      changeCount(3, false);
+    const wasDisabled = prevDisabledRef.current;
+    prevDisabledRef.current = disabled;
+    if (!wasDisabled && disabled) {
+      resetGrid();
     }
-  }, [interactive, changeCount]);
+  }, [disabled, resetGrid]);
 
-  // Autonomous showcase: 1 -> 2 -> 3 -> promote tile to hero -> 4 -> 1
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-      if (!userTookControl) {
-        const resetOrder = [0, 1, 2, 3];
-        orderRef.current = resetOrder;
-        setOrder(resetOrder);
-        changeCount(3, false);
-      }
-      return;
-    }
-
-    let active = true;
-    let step = 0;
-
-    const schedule = (waitMs: number) => {
-      demoTimerRef.current = window.setTimeout(() => {
-        demoTimerRef.current = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-
-        const beat = step % 6;
-        step += 1;
-
-        if (beat === 0) {
-          changeCount(1, false);
-          schedule(1050);
-        } else if (beat === 1) {
-          changeCount(2, false);
-          schedule(1150);
-        } else if (beat === 2) {
-          changeCount(3, false);
-          schedule(1150);
-        } else if (beat === 3) {
-          // Promote bottom-right tile straight into the tall left hero slot!
-          const swapTarget = orderRef.current[2];
-          promoteTileToHero(swapTarget, false);
-          schedule(1250);
-        } else if (beat === 4) {
-          changeCount(4, false);
-          schedule(1350);
-        } else {
-          changeCount(3, false);
-          schedule(1200);
-        }
-      }, waitMs);
-    };
-
-    schedule(860);
-
-    return () => {
-      active = false;
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-    };
-  }, [runAutoDemo, userTookControl, changeCount, promoteTileToHero]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      changeCount: (next, announce = false) => changeCount(next, announce),
+      promoteSlotToHero: (slotIndex: number, announce = false) => {
+        const targetIdx = orderRef.current[slotIndex];
+        if (targetIdx !== undefined) promoteTileToHero(targetIdx, announce);
+      },
+      reset: resetGrid,
+    }),
+    [changeCount, promoteTileToHero, resetGrid]
+  );
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 select-none">
-      {/* Shared-Coordinate Adaptive Media Stage */}
+    <div className={`relative flex w-[256px] max-w-full flex-col items-center select-none ${className}`}>
       <div
         ref={stageRef}
         role="region"
         aria-label={`Adaptive media grid with ${count} ${count === 1 ? "tile" : "tiles"}. Click any secondary tile to swap it into the primary slot.`}
-        className="relative h-[148px] w-[256px] max-w-full"
+        className="relative h-[148px] w-full"
       >
         {TILES.map((tile, idx) => {
           const slot = order.indexOf(idx);
           const isVisible = slot < count;
           const isHero = idx === order[0];
-          const canSwap = interactive && isVisible && count >= 2 && !isHero;
+          const canSwap = !disabled && isVisible && count >= 2 && !isHero;
 
           return (
             <button
@@ -676,28 +541,22 @@ export function AdaptiveMediaGrid({
                 tileRefs.current[idx] = el;
               }}
               type="button"
-              disabled={!interactive || !isVisible}
-              tabIndex={interactive && isVisible ? 0 : -1}
+              disabled={disabled || !isVisible}
+              tabIndex={!disabled && isVisible ? 0 : -1}
               aria-hidden={!isVisible || undefined}
               aria-label={
-                isHero
-                  ? `${tile.label}, primary frame`
-                  : `Promote ${tile.label} to primary frame`
+                isHero ? `${tile.label}, primary frame` : `Promote ${tile.label} to primary frame`
               }
               onClick={(e) => {
                 e.stopPropagation();
-                if (!interactive || !isVisible) return;
-                stopAutoDemo();
-                if (count >= 2 && !isHero) {
-                  promoteTileToHero(idx, true);
-                } else if (count < 4) {
-                  changeCount((count + 1) as MediaCount, true);
-                }
+                if (disabled || !isVisible) return;
+                if (count >= 2 && !isHero) promoteTileToHero(idx, true);
+                else if (count < 4) changeCount((count + 1) as MediaGridCount, true);
               }}
               className={`group absolute top-0 left-0 overflow-hidden rounded-[13px] text-left transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/80 motion-reduce:transition-none ${
                 canSwap
                   ? "cursor-pointer"
-                  : interactive && isVisible
+                  : !disabled && isVisible
                     ? "cursor-default"
                     : "pointer-events-none"
               }`}
@@ -705,7 +564,6 @@ export function AdaptiveMediaGrid({
             >
               <TileArtwork shape={tile.shape} accent={tile.accent} />
 
-              {/* Subtle pure-flat hover brighten for swappable secondary tiles */}
               {canSwap ? (
                 <span
                   aria-hidden="true"
@@ -713,12 +571,8 @@ export function AdaptiveMediaGrid({
                 />
               ) : null}
 
-              {/* Minimal bottom-left label + accent dot */}
               <span className="pointer-events-none absolute bottom-[8px] left-[9px] inline-flex items-center gap-[5px]">
-                <span
-                  className="h-[5px] w-[5px] shrink-0 rounded-full"
-                  style={{ backgroundColor: tile.accent }}
-                />
+                <span className="h-[5px] w-[5px] shrink-0 rounded-full" style={{ backgroundColor: tile.accent }} />
                 <span className="text-[10.5px] leading-none font-medium tracking-[-0.01em] text-[#E8E8E8]">
                   {tile.label}
                 </span>
@@ -728,7 +582,6 @@ export function AdaptiveMediaGrid({
         })}
       </div>
 
-      {/* Compact Pure-Flat Count Selector (1 / 2 / 3 / 4) */}
       <div
         role="tablist"
         aria-label="Number of media frames"
@@ -751,20 +604,15 @@ export function AdaptiveMediaGrid({
               role="tab"
               aria-selected={isActive}
               aria-label={`${n} ${n === 1 ? "frame" : "frames"}`}
-              disabled={!interactive}
+              disabled={disabled}
               onClick={(e) => {
                 e.stopPropagation();
-                if (!interactive) return;
-                stopAutoDemo();
+                if (disabled) return;
                 changeCount(n, true);
               }}
               className={`relative z-10 h-[24px] w-[30px] rounded-full text-[11px] leading-none font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-                interactive ? "cursor-pointer" : "pointer-events-none"
-              } ${
-                isActive
-                  ? "text-[#FAFAFA]"
-                  : "text-[#8A8A8A] [@media(hover:hover)]:hover:text-[#D4D4D4]"
-              }`}
+                disabled ? "pointer-events-none" : "cursor-pointer"
+              } ${isActive ? "text-[#FAFAFA]" : "text-[#8A8A8A] [@media(hover:hover)]:hover:text-[#D4D4D4]"}`}
             >
               {n}
             </button>

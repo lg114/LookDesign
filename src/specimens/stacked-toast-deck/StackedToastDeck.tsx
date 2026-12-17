@@ -3,6 +3,7 @@
 import React, {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,20 +17,35 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
 
-type ToastKind = "success" | "neutral" | "info" | "warning";
+export type StackedToastKind = "success" | "neutral" | "info" | "warning";
 
-interface ToastTemplate {
+export interface StackedToastTemplate {
   title: string;
   detail: string;
-  kind: ToastKind;
+  kind: StackedToastKind;
   icon: "check" | "link" | "shield" | "download" | "alert";
 }
 
-interface ToastItem extends ToastTemplate {
+export interface StackedToastDeckHandle {
+  expand: () => void;
+  collapse: () => void;
+  dismissFront: (announce?: boolean) => void;
+  push: (announce?: boolean) => void;
+  reset: () => void;
+}
+
+export interface StackedToastDeckProps {
+  templates?: readonly StackedToastTemplate[];
+  showTrigger?: boolean;
+  disabled?: boolean;
+  onDismiss?: (toast: StackedToastTemplate) => void;
+  onPush?: (toast: StackedToastTemplate) => void;
+  className?: string;
+  ref?: React.Ref<StackedToastDeckHandle>;
+}
+
+interface ToastItem extends StackedToastTemplate {
   uid: number;
   dismissing?: boolean;
 }
@@ -50,54 +66,37 @@ interface ToastPhysics {
   opacity: number;
   opacityVel: number;
   targetOpacity: number;
-  tone: number; // 0 dark back (#181818) -> 1 crisp front (#262626)
+  tone: number;
   toneVel: number;
   targetTone: number;
   dragging: boolean;
   dismissing: boolean;
 }
 
-const TEMPLATES: readonly ToastTemplate[] = [
-  {
-    title: "Deploy succeeded",
-    detail: "Production is live",
-    kind: "success",
-    icon: "check",
-  },
-  {
-    title: "Link copied",
-    detail: "Share URL ready",
-    kind: "neutral",
-    icon: "link",
-  },
-  {
-    title: "Token rotated",
-    detail: "Previous key expires soon",
-    kind: "info",
-    icon: "shield",
-  },
-  {
-    title: "Export ready",
-    detail: "Design tokens saved",
-    kind: "neutral",
-    icon: "download",
-  },
-  {
-    title: "Sync paused",
-    detail: "Reconnecting shortly",
-    kind: "warning",
-    icon: "alert",
-  },
+const DEFAULT_TEMPLATES: readonly StackedToastTemplate[] = [
+  { title: "Deploy succeeded", detail: "Production is live", kind: "success", icon: "check" },
+  { title: "Link copied", detail: "Share URL ready", kind: "neutral", icon: "link" },
+  { title: "Token rotated", detail: "Previous key expires soon", kind: "info", icon: "shield" },
+  { title: "Export ready", detail: "Design tokens saved", kind: "neutral", icon: "download" },
+  { title: "Sync paused", detail: "Reconnecting shortly", kind: "warning", icon: "alert" },
 ];
 
 const CARD_H = 46;
 const EXPAND_GAP = 7;
-const EXPAND_STEP = CARD_H + EXPAND_GAP; // 53px
-const STACK_BASE_Y = 82; // Vertically centered 3-card stack (y = 64..128)
+const EXPAND_STEP = CARD_H + EXPAND_GAP;
+const STACK_BASE_Y = 82;
 const STACK_PEEK = 9;
 const MAX_VISIBLE = 3;
 const DISMISS_DRAG_PX = 72;
 const FLICK_VEL_X = 480;
+
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+
+function stepSpring(pos: number, vel: number, target: number, k: number, c: number, dt: number): [number, number] {
+  const nextVel = vel + ((target - pos) * k - vel * c) * dt;
+  return [pos + nextVel * dt, nextVel];
+}
 
 function getSlotTargets(depth: number, expanded: boolean) {
   if (depth >= MAX_VISIBLE) {
@@ -109,7 +108,6 @@ function getSlotTargets(depth: number, expanded: boolean) {
     };
   }
   if (expanded) {
-    // depth 0 (newest) sits at bottom (106), depth 1 at 53, depth 2 at 0
     return {
       y: (MAX_VISIBLE - 1 - depth) * EXPAND_STEP,
       scale: 1,
@@ -126,12 +124,11 @@ function getSlotTargets(depth: number, expanded: boolean) {
 }
 
 function surfaceColorFromTone(tone: number): string {
-  // #181818 (24) -> #262626 (38)
   const v = Math.round(24 + clamp(tone, 0, 1) * 14);
   return `rgb(${v}, ${v}, ${v})`;
 }
 
-function ToastBadge({ icon, kind }: { icon: ToastTemplate["icon"]; kind: ToastKind }) {
+function ToastBadge({ icon, kind }: { icon: StackedToastTemplate["icon"]; kind: StackedToastKind }) {
   const toneClass =
     kind === "success"
       ? "bg-[#1C3327] text-[#34D399]"
@@ -161,13 +158,8 @@ function ToastBadge({ icon, kind }: { icon: ToastTemplate["icon"]; kind: ToastKi
   );
 }
 
-function createInitialToasts(): ToastItem[] {
-  // index 0 is newest (front of stack)
-  return [
-    { ...TEMPLATES[0], uid: 3 },
-    { ...TEMPLATES[1], uid: 2 },
-    { ...TEMPLATES[2], uid: 1 },
-  ];
+function createInitialToasts(templates: readonly StackedToastTemplate[]): ToastItem[] {
+  return [0, 1, 2].map((i) => ({ ...templates[i % templates.length], uid: 3 - i }));
 }
 
 function createInitialPhysicsMap(list: ToastItem[]): Map<number, ToastPhysics> {
@@ -201,35 +193,33 @@ function createInitialPhysicsMap(list: ToastItem[]): Map<number, ToastPhysics> {
 }
 
 export function StackedToastDeck({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
-
-  const [toasts, setToasts] = useState<ToastItem[]>(() => createInitialToasts());
+  templates = DEFAULT_TEMPLATES,
+  showTrigger = true,
+  disabled = false,
+  onDismiss,
+  onPush,
+  className = "",
+  ref,
+}: StackedToastDeckProps) {
+  const safeTemplates = templates.length > 0 ? templates : DEFAULT_TEMPLATES;
+  const [toasts, setToasts] = useState<ToastItem[]>(() => createInitialToasts(safeTemplates));
   const [expanded, setExpanded] = useState(false);
   const [liveStatus, setLiveStatus] = useState("");
 
-  // Imperative DOM refs keyed by toast uid (zero JSX inline style conflict with rAF)
   const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const physicsRef = useRef<Map<number, ToastPhysics>>(
-    createInitialPhysicsMap(createInitialToasts())
-  );
+  const physicsRef = useRef<Map<number, ToastPhysics>>(createInitialPhysicsMap(createInitialToasts(safeTemplates)));
   const toastsRef = useRef<ToastItem[]>(toasts);
   const expandedRef = useRef(expanded);
+  const templatesRef = useRef(safeTemplates);
+  const onDismissRef = useRef(onDismiss);
+  const onPushRef = useRef(onPush);
+  const disabledRef = useRef(disabled);
+  const prevDisabledRef = useRef(disabled);
   const nextUidRef = useRef(4);
   const templateCursorRef = useRef(3);
 
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
-
-  // React 19 StrictMode-safe refs
-  const interactiveRef = useRef(interactive);
-  const reducedRef = useRef(reducedMotion);
-  const prevInteractiveRef = useRef(interactive);
 
   const dragRef = useRef({
     active: false,
@@ -244,15 +234,12 @@ export function StackedToastDeck({
     moved: false,
   });
 
-  const demoTimerRef = useRef<number | null>(null);
-
   useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
-
-  useEffect(() => {
-    reducedRef.current = reducedMotion;
-  }, [reducedMotion]);
+    templatesRef.current = safeTemplates;
+    onDismissRef.current = onDismiss;
+    onPushRef.current = onPush;
+    disabledRef.current = disabled;
+  }, [safeTemplates, onDismiss, onPush, disabled]);
 
   useEffect(() => {
     toastsRef.current = toasts;
@@ -262,12 +249,15 @@ export function StackedToastDeck({
     expandedRef.current = expanded;
   }, [expanded]);
 
+  const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   const syncTargets = useCallback((list: ToastItem[], isExpanded: boolean) => {
     let activeDepth = 0;
     for (const item of list) {
       const p = physicsRef.current.get(item.uid);
-      if (!p) continue;
-      if (p.dismissing) continue;
+      if (!p || p.dismissing) continue;
 
       const t = getSlotTargets(activeDepth, isExpanded);
       p.targetY = t.y;
@@ -313,13 +303,14 @@ export function StackedToastDeck({
       const list = toastsRef.current;
       let anyMoving = false;
       const toPrune: number[] = [];
+      const reduced = isReducedMotion();
 
       for (let i = 0; i < list.length; i++) {
         const uid = list[i].uid;
         const p = physicsRef.current.get(uid);
         if (!p) continue;
 
-        if (reducedRef.current) {
+        if (reduced) {
           if (!p.dragging) {
             p.x = p.targetX;
             p.xVel = 0;
@@ -344,30 +335,14 @@ export function StackedToastDeck({
         if (!p.dragging) {
           const xK = p.dismissing ? 240 : 380;
           const xC = p.dismissing ? 26 : 28;
-          const nx = stepSpring(p.x, p.xVel, p.targetX, xK, xC, dt);
-          p.x = nx[0];
-          p.xVel = nx[1];
-
-          const nr = stepSpring(p.rotate, p.rotateVel, p.targetRotate, 340, 26, dt);
-          p.rotate = nr[0];
-          p.rotateVel = nr[1];
+          [p.x, p.xVel] = stepSpring(p.x, p.xVel, p.targetX, xK, xC, dt);
+          [p.rotate, p.rotateVel] = stepSpring(p.rotate, p.rotateVel, p.targetRotate, 340, 26, dt);
         }
 
-        const ny = stepSpring(p.y, p.yVel, p.targetY, 360, 28, dt);
-        p.y = ny[0];
-        p.yVel = ny[1];
-
-        const ns = stepSpring(p.scale, p.scaleVel, p.targetScale, 380, 28, dt);
-        p.scale = ns[0];
-        p.scaleVel = ns[1];
-
-        const no = stepSpring(p.opacity, p.opacityVel, p.targetOpacity, 300, 26, dt);
-        p.opacity = no[0];
-        p.opacityVel = no[1];
-
-        const nt = stepSpring(p.tone, p.toneVel, p.targetTone, 320, 27, dt);
-        p.tone = nt[0];
-        p.toneVel = nt[1];
+        [p.y, p.yVel] = stepSpring(p.y, p.yVel, p.targetY, 360, 28, dt);
+        [p.scale, p.scaleVel] = stepSpring(p.scale, p.scaleVel, p.targetScale, 380, 28, dt);
+        [p.opacity, p.opacityVel] = stepSpring(p.opacity, p.opacityVel, p.targetOpacity, 300, 26, dt);
+        [p.tone, p.toneVel] = stepSpring(p.tone, p.toneVel, p.targetTone, 320, 27, dt);
 
         const settled =
           !p.dragging &&
@@ -429,17 +404,12 @@ export function StackedToastDeck({
     rafRef.current = window.requestAnimationFrame(tick);
   }, [paintAll]);
 
-  // Synchronously apply positions whenever React mounts/unmounts a toast node
   useLayoutEffect(() => {
     paintAll();
   }, [toasts, paintAll]);
 
   useEffect(() => {
     return () => {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
       if (rafRef.current !== 0) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
@@ -459,27 +429,29 @@ export function StackedToastDeck({
   );
 
   const pushToast = useCallback(
-    (announce = false) => {
-      const tpl = TEMPLATES[templateCursorRef.current % TEMPLATES.length];
+    (announce = true) => {
+      const pool = templatesRef.current;
+      const tpl = pool[templateCursorRef.current % pool.length];
       templateCursorRef.current += 1;
       const uid = nextUidRef.current++;
       const newItem: ToastItem = { ...tpl, uid };
+      const reduced = isReducedMotion();
 
       const target = getSlotTargets(0, expandedRef.current);
       physicsRef.current.set(uid, {
         x: 0,
         xVel: 0,
         targetX: 0,
-        y: reducedRef.current ? target.y : target.y + 28,
+        y: reduced ? target.y : target.y + 28,
         yVel: 0,
         targetY: target.y,
-        scale: reducedRef.current ? target.scale : 0.92,
+        scale: reduced ? target.scale : 0.92,
         scaleVel: 0,
         targetScale: target.scale,
         rotate: 0,
         rotateVel: 0,
         targetRotate: 0,
-        opacity: reducedRef.current ? target.opacity : 0,
+        opacity: reduced ? target.opacity : 0,
         opacityVel: 0,
         targetOpacity: target.opacity,
         tone: target.tone,
@@ -494,13 +466,14 @@ export function StackedToastDeck({
       setToasts(nextList);
       syncTargets(nextList, expandedRef.current);
       if (announce) setLiveStatus(`Notification: ${tpl.title}`);
+      onPushRef.current?.(tpl);
       kickLoop();
     },
     [kickLoop, syncTargets]
   );
 
   const dismissToast = useCallback(
-    (uid: number, direction: 1 | -1 = 1, initialVelX = 0, announce = false) => {
+    (uid: number, direction: 1 | -1 = 1, initialVelX = 0, announce = true) => {
       const p = physicsRef.current.get(uid);
       if (!p || p.dismissing) return;
 
@@ -518,7 +491,6 @@ export function StackedToastDeck({
       toastsRef.current = updatedList;
       setToasts(updatedList);
 
-      // Collapse smoothly if no active toasts remain
       const remainingActive = updatedList.filter((t) => !t.dismissing);
       if (remainingActive.length === 0 && expandedRef.current) {
         expandedRef.current = false;
@@ -526,119 +498,75 @@ export function StackedToastDeck({
       }
 
       syncTargets(updatedList, expandedRef.current);
-      if (announce && item) setLiveStatus(`Dismissed ${item.title}`);
+      if (item) {
+        if (announce) setLiveStatus(`Dismissed ${item.title}`);
+        onDismissRef.current?.(item);
+      }
       kickLoop();
     },
     [kickLoop, syncTargets]
   );
 
-  // Clean up drags & reset state when interactivity disables
+  const resetDeck = useCallback(() => {
+    dragRef.current.active = false;
+    dragRef.current.uid = -1;
+    setLiveStatus("");
+    const fresh = createInitialToasts(templatesRef.current);
+    physicsRef.current = createInitialPhysicsMap(fresh);
+    toastsRef.current = fresh;
+    expandedRef.current = false;
+    setExpanded(false);
+    setToasts(fresh);
+    kickLoop();
+  }, [kickLoop]);
+
   useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
-      dragRef.current.active = false;
-      dragRef.current.uid = -1;
-      setLiveStatus("");
-      const fresh = createInitialToasts();
-      physicsRef.current = createInitialPhysicsMap(fresh);
-      toastsRef.current = fresh;
-      expandedRef.current = false;
-      setExpanded(false);
-      setToasts(fresh);
-      kickLoop();
+    const wasDisabled = prevDisabledRef.current;
+    prevDisabledRef.current = disabled;
+    if (!wasDisabled && disabled) {
+      resetDeck();
     }
-  }, [interactive, kickLoop]);
+  }, [disabled, resetDeck]);
 
-  // Autonomous showcase: stacked -> expand -> fling front toast -> push fresh toast -> collapse -> loop
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-      if (!userTookControl) {
-        const fresh = createInitialToasts();
-        physicsRef.current = createInitialPhysicsMap(fresh);
-        toastsRef.current = fresh;
-        expandedRef.current = false;
-        setExpanded(false);
-        setToasts(fresh);
-        kickLoop();
-      }
-      return;
-    }
-
-    let active = true;
-    const schedule = (fn: () => void, ms: number) => {
-      demoTimerRef.current = window.setTimeout(() => {
-        demoTimerRef.current = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(fn, 900);
-          return;
-        }
-        fn();
-      }, ms);
-    };
-
-    const runStep = (stage: number) => {
-      if (!active) return;
-      if (stage === 0) {
-        setDeckExpanded(true);
-        schedule(() => runStep(1), 1150);
-      } else if (stage === 1) {
+  useImperativeHandle(
+    ref,
+    () => ({
+      expand: () => setDeckExpanded(true),
+      collapse: () => setDeckExpanded(false),
+      dismissFront: (announce = false) => {
         const front = toastsRef.current.find((t) => !t.dismissing);
-        if (front) dismissToast(front.uid, 1, 420, false);
-        schedule(() => runStep(2), 950);
-      } else if (stage === 2) {
-        pushToast(false);
-        schedule(() => runStep(3), 1050);
-      } else {
-        setDeckExpanded(false);
-        schedule(() => runStep(0), 1350);
-      }
-    };
-
-    schedule(() => runStep(0), 820);
-
-    return () => {
-      active = false;
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-    };
-  }, [runAutoDemo, userTookControl, dismissToast, kickLoop, pushToast, setDeckExpanded]);
-
-  // Pointer handlers on individual toast cards: horizontal fling-to-dismiss OR tap-to-expand
-  const handleCardPointerDown = useCallback(
-    (uid: number, e: React.PointerEvent<HTMLDivElement>) => {
-      if (!interactiveRef.current) return;
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-
-      const p = physicsRef.current.get(uid);
-      if (!p || p.dismissing) return;
-
-      e.stopPropagation();
-      stopAutoDemo();
-      capturePointer(e.currentTarget, e.pointerId);
-
-      dragRef.current = {
-        active: true,
-        uid,
-        pointerId: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        lastX: e.clientX,
-        lastTs: performance.now(),
-        velX: 0,
-        lockedAxis: "",
-        moved: false,
-      };
-    },
-    [stopAutoDemo]
+        if (front) dismissToast(front.uid, 1, 420, announce);
+      },
+      push: (announce = false) => pushToast(announce),
+      reset: resetDeck,
+    }),
+    [dismissToast, pushToast, resetDeck, setDeckExpanded]
   );
+
+  const handleCardPointerDown = useCallback((uid: number, e: React.PointerEvent<HTMLDivElement>) => {
+    if (disabledRef.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+
+    const p = physicsRef.current.get(uid);
+    if (!p || p.dismissing) return;
+
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+
+    dragRef.current = {
+      active: true,
+      uid,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastTs: performance.now(),
+      velX: 0,
+      lockedAxis: "",
+      moved: false,
+    };
+  }, []);
 
   const handleCardPointerMove = useCallback(
     (uid: number, e: React.PointerEvent<HTMLDivElement>) => {
@@ -682,7 +610,11 @@ export function StackedToastDeck({
       const d = dragRef.current;
       if (!d.active || d.uid !== uid || d.pointerId !== e.pointerId) return;
 
-      releasePointer(e.currentTarget, e.pointerId);
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
       d.active = false;
       d.uid = -1;
       d.pointerId = -1;
@@ -692,11 +624,8 @@ export function StackedToastDeck({
 
       p.dragging = false;
 
-      // Tap without drag toggles expanded stack cleanly (great for touch & click)
       if (!d.moved) {
-        if (!expandedRef.current) {
-          setDeckExpanded(true);
-        }
+        if (!expandedRef.current) setDeckExpanded(true);
         return;
       }
 
@@ -726,130 +655,121 @@ export function StackedToastDeck({
   const activeCount = toasts.filter((t) => !t.dismissing).length;
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 select-none">
-      <div className="relative flex w-[264px] max-w-full flex-col items-center">
-        {/* Stacked / Expanded Toast Deck Arena */}
-        <div
-          role="region"
-          aria-label="Notifications deck. Hover or click to expand, drag any card horizontally to dismiss."
-          onPointerEnter={(e) => {
-            if (!interactive || e.pointerType !== "mouse") return;
-            stopAutoDemo();
-            if (activeCount > 1) setDeckExpanded(true);
-          }}
-          onPointerLeave={(e) => {
-            if (!interactive || e.pointerType !== "mouse") return;
-            if (dragRef.current.active) return;
-            setDeckExpanded(false);
-          }}
-          className="relative h-[152px] w-full"
-        >
-          {activeCount === 0 ? (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-[12px] font-medium tracking-[-0.01em] text-[#808080]">
-                All caught up
-              </span>
-            </div>
-          ) : null}
+    <div className={`relative flex w-[264px] max-w-full flex-col items-center select-none ${className}`}>
+      <div
+        role="region"
+        aria-label="Notifications deck. Hover or click to expand, drag any card horizontally to dismiss."
+        onPointerEnter={(e) => {
+          if (disabled || e.pointerType !== "mouse") return;
+          if (activeCount > 1) setDeckExpanded(true);
+        }}
+        onPointerLeave={(e) => {
+          if (disabled || e.pointerType !== "mouse" || dragRef.current.active) return;
+          setDeckExpanded(false);
+        }}
+        className="relative h-[152px] w-full"
+      >
+        {activeCount === 0 ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="text-[12px] font-medium tracking-[-0.01em] text-[#808080]">
+              All caught up
+            </span>
+          </div>
+        ) : null}
 
-          {toasts.map((item, idx) => {
-            const isTopInteractive = expanded || idx === 0;
-            return (
-              <div
-                key={item.uid}
-                ref={(el) => {
-                  if (el) cardRefs.current.set(item.uid, el);
-                  else cardRefs.current.delete(item.uid);
-                }}
-                tabIndex={interactive && isTopInteractive ? 0 : -1}
-                aria-hidden={!isTopInteractive || undefined}
-                onPointerDown={(e) => handleCardPointerDown(item.uid, e)}
-                onPointerMove={(e) => handleCardPointerMove(item.uid, e)}
-                onPointerUp={(e) => endCardDrag(item.uid, e, false)}
-                onPointerCancel={(e) => endCardDrag(item.uid, e, true)}
-                onFocus={() => {
-                  if (!interactive) return;
-                  stopAutoDemo();
-                  if (activeCount > 1) setDeckExpanded(true);
-                }}
-                onKeyDown={(e) => {
-                  if (!interactive) return;
-                  if (e.key === "Delete" || e.key === "Backspace") {
-                    e.preventDefault();
-                    stopAutoDemo();
-                    dismissToast(item.uid, 1, 360, true);
-                  } else if (e.key === "Escape" && expanded) {
-                    e.preventDefault();
-                    setDeckExpanded(false);
-                  }
-                }}
-                className={`group absolute top-0 right-0 left-0 flex h-[46px] origin-bottom items-center gap-[10px] rounded-[13px] bg-[#252525] px-[11px] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
-                  interactive && isTopInteractive
-                    ? "cursor-grab touch-pan-y active:cursor-grabbing"
-                    : "pointer-events-none"
-                }`}
-              >
-                <ToastBadge icon={item.icon} kind={item.kind} />
+        {toasts.map((item, idx) => {
+          const isTopInteractive = expanded || idx === 0;
+          return (
+            <div
+              key={item.uid}
+              ref={(el) => {
+                if (el) cardRefs.current.set(item.uid, el);
+                else cardRefs.current.delete(item.uid);
+              }}
+              tabIndex={!disabled && isTopInteractive ? 0 : -1}
+              aria-hidden={!isTopInteractive || undefined}
+              onPointerDown={(e) => handleCardPointerDown(item.uid, e)}
+              onPointerMove={(e) => handleCardPointerMove(item.uid, e)}
+              onPointerUp={(e) => endCardDrag(item.uid, e, false)}
+              onPointerCancel={(e) => endCardDrag(item.uid, e, true)}
+              onFocus={() => {
+                if (disabled) return;
+                if (activeCount > 1) setDeckExpanded(true);
+              }}
+              onKeyDown={(e) => {
+                if (disabled) return;
+                if (e.key === "Delete" || e.key === "Backspace") {
+                  e.preventDefault();
+                  dismissToast(item.uid, 1, 360, true);
+                } else if (e.key === "Escape" && expanded) {
+                  e.preventDefault();
+                  setDeckExpanded(false);
+                }
+              }}
+              className={`group absolute top-0 right-0 left-0 flex h-[46px] origin-bottom items-center gap-[10px] rounded-[13px] bg-[#252525] px-[11px] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
+                !disabled && isTopInteractive
+                  ? "cursor-grab touch-pan-y active:cursor-grabbing"
+                  : "pointer-events-none"
+              }`}
+            >
+              <ToastBadge icon={item.icon} kind={item.kind} />
 
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#F2F2F2]">
-                    {item.title}
-                  </div>
-                  <div className="mt-[1px] truncate text-[11px] leading-[1.25] tracking-[-0.005em] text-[#919191]">
-                    {item.detail}
-                  </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#F2F2F2]">
+                  {item.title}
                 </div>
-
-                {/* Subtle quick-dismiss button visible on hover when expanded */}
-                <button
-                  type="button"
-                  disabled={!interactive || !expanded}
-                  tabIndex={interactive && expanded ? 0 : -1}
-                  aria-label={`Dismiss ${item.title}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!interactive) return;
-                    stopAutoDemo();
-                    dismissToast(item.uid, 1, 380, true);
-                  }}
-                  className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[#8C8C8C] transition-[opacity,background-color,color] duration-150 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-                    expanded
-                      ? "opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:hover:bg-[#343434] [@media(hover:hover)]:hover:text-[#FAFAFA]"
-                      : "pointer-events-none opacity-0"
-                  } ${interactive && expanded ? "cursor-pointer" : "pointer-events-none"}`}
-                >
-                  <X className="h-[12px] w-[12px]" strokeWidth={2.2} aria-hidden="true" />
-                </button>
+                <div className="mt-[1px] truncate text-[11px] leading-[1.25] tracking-[-0.005em] text-[#919191]">
+                  {item.detail}
+                </div>
               </div>
-            );
-          })}
-        </div>
 
-        {/* Compact trigger pill to push fresh notifications */}
+              <button
+                type="button"
+                disabled={disabled || !expanded}
+                tabIndex={!disabled && expanded ? 0 : -1}
+                aria-label={`Dismiss ${item.title}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (disabled) return;
+                  dismissToast(item.uid, 1, 380, true);
+                }}
+                className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[#8C8C8C] transition-[opacity,background-color,color] duration-150 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+                  expanded
+                    ? "opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:hover:bg-[#343434] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    : "pointer-events-none opacity-0"
+                } ${!disabled && expanded ? "cursor-pointer" : "pointer-events-none"}`}
+              >
+                <X className="h-[12px] w-[12px]" strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {showTrigger ? (
         <button
           type="button"
-          disabled={!interactive}
+          disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();
-            if (!interactive) return;
-            stopAutoDemo();
+            if (disabled) return;
             pushToast(true);
           }}
           className={`mt-[12px] inline-flex h-[28px] items-center gap-[5px] rounded-full bg-[#242424] px-[12px] text-[11.5px] font-medium tracking-[-0.01em] text-[#E5E5E5] transition-[background-color,color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-            interactive
-              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#2F2F2F] [@media(hover:hover)]:hover:text-[#FAFAFA] active:scale-[0.96]"
-              : "pointer-events-none"
+            disabled
+              ? "pointer-events-none"
+              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2F2F2F] [@media(hover:hover)]:hover:text-[#FAFAFA] active:scale-[0.96]"
           }`}
         >
           <Plus className="h-[12px] w-[12px]" strokeWidth={2.3} aria-hidden="true" />
           Push toast
         </button>
+      ) : null}
 
-        <span role="status" aria-live="polite" className="sr-only">
-          {liveStatus}
-        </span>
-      </div>
+      <span role="status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </span>
     </div>
   );
 }

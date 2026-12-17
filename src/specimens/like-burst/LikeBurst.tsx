@@ -2,54 +2,85 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Heart } from "lucide-react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, easeOutCubic, easeOutExpo, formatCompactCount, springDamp, stepDt } from "@/lib/motion";
-import { HeartBurstLayer, type BurstInstance, type HeartBurstConfig } from "@/components/HeartBurstLayer";
 
-const INITIAL_COUNT = 999;
+const RAY_COUNT = 6;
+const RAY_INDICES = [0, 1, 2, 3, 4, 5] as const;
+const DEG_TO_RAD = Math.PI / 180;
+
+const RING_DURATION_MS = 340;
+const BURST_DURATION_MS = 480;
 const FILL_LIKE_MS = 200;
 const FILL_UNLIKE_MS = 150;
+
 const HEART_STIFFNESS = 500;
-const HEART_DAMP_LIKE = springDamp(HEART_STIFFNESS, 0.5);
-const HEART_DAMP_UNLIKE = springDamp(HEART_STIFFNESS, 0.82);
+const HEART_DAMP_LIKE = 2 * Math.sqrt(HEART_STIFFNESS) * 0.5;
+const HEART_DAMP_UNLIKE = 2 * Math.sqrt(HEART_STIFFNESS) * 0.82;
 
-const HERO_BURST_CONFIG: HeartBurstConfig = {
-  size: 116,
-  ringDur: 340,
-  burstDur: 480,
-  ringStart: 9,
-  ringSpan: 17,
-  ringStroke: 2.2,
-  rayStart: 13,
-  rayEndEven: 34,
-  rayEndOdd: 30,
-  rayStrokeEven: 1.4,
-  rayStrokeOdd: 1.15,
-  dotStart: 14,
-  dotSpanEven: 22,
-  dotSpanOdd: 18,
-  dotRadEven: 1.9,
-  dotRadOdd: 1.55,
-  subStart: 13,
-  subSpanEven: 16,
-  subSpanOdd: 13,
-  subRad: 1.1,
-  primaryStroke: "#FB5B7E",
-};
+interface BurstInstance {
+  id: number;
+  startTs: number;
+  rotationOffset: number;
+}
 
-const charSlotWidth = (ch: string) => (ch === "." ? 4.5 : ch === "M" ? 12.5 : ch === "K" ? 9.6 : 8.8);
+interface BurstDomRefs {
+  ring: SVGCircleElement | null;
+  rays: (SVGLineElement | null)[];
+  mainDots: (SVGCircleElement | null)[];
+  subDots: (SVGCircleElement | null)[];
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function stepDt(now: number, lastTs: number): number {
+  return lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
+}
+
+function easeOutExpo(t: number): number {
+  return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+}
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function easeOutQuad(t: number): number {
+  return 1 - (1 - t) * (1 - t);
+}
+
+export function formatCompactCount(count: number): string {
+  if (count <= 0) return "";
+  if (count < 1000) return String(count);
+  if (count < 100_000) {
+    const tenths = Math.floor(count / 100);
+    return tenths % 10 === 0 ? `${tenths / 10}K` : `${(tenths / 10).toFixed(1)}K`;
+  }
+  if (count < 1_000_000) {
+    return `${Math.floor(count / 1000)}K`;
+  }
+  if (count < 100_000_000) {
+    const tenths = Math.floor(count / 100_000);
+    return tenths % 10 === 0 ? `${tenths / 10}M` : `${(tenths / 10).toFixed(1)}M`;
+  }
+  return `${Math.floor(count / 1_000_000)}M`;
+}
+
+function charSlotWidth(ch: string): number {
+  if (ch === ".") return 4.5;
+  if (ch === "M") return 12.5;
+  if (ch === "K") return 9.6;
+  return 8.8;
+}
 
 function RollingChar({
   char,
   dir,
   delayMs,
-  reducedMotion,
 }: {
   char: string;
   dir: 1 | -1;
   delayMs: number;
-  reducedMotion: boolean;
 }) {
   const [slot, setSlot] = useState<{
     char: string;
@@ -59,26 +90,17 @@ function RollingChar({
   }>({ char, previous: null, dir, version: 0 });
 
   if (slot.char !== char) {
-    setSlot({
-      char,
-      previous: reducedMotion ? null : slot.char,
-      dir,
-      version: reducedMotion ? slot.version : slot.version + 1,
-    });
-  } else if (reducedMotion && slot.previous !== null) {
-    setSlot({
-      char: slot.char,
-      previous: null,
-      dir: slot.dir,
-      version: slot.version,
-    });
+    setSlot({ char, previous: slot.char, dir, version: slot.version + 1 });
   }
 
   const inRef = useRef<HTMLSpanElement | null>(null);
   const outRef = useRef<HTMLSpanElement | null>(null);
 
   useLayoutEffect(() => {
-    if (slot.version === 0 || slot.previous === null || reducedMotion) return;
+    if (slot.version === 0 || slot.previous === null) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
     const inStart = slot.dir === 1 ? "72%" : "-72%";
     const outEnd = slot.dir === 1 ? "-72%" : "72%";
@@ -101,7 +123,7 @@ function RollingChar({
       inAnim?.cancel();
       outAnim?.cancel();
     };
-  }, [slot.version, slot.previous, slot.dir, delayMs, reducedMotion]);
+  }, [slot.version, slot.previous, slot.dir, delayMs]);
 
   return (
     <span
@@ -112,12 +134,12 @@ function RollingChar({
         WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
       }}
     >
-      {slot.previous !== null && !reducedMotion ? (
+      {slot.previous !== null ? (
         <span
           key={`o-${slot.version}`}
           ref={outRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none motion-reduce:hidden"
         >
           {slot.previous}
         </span>
@@ -133,77 +155,98 @@ function RollingChar({
   );
 }
 
-export function LikeBurst({ interactive = false, playing = false }: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
+export interface LikeBurstProps {
+  liked?: boolean;
+  defaultLiked?: boolean;
+  count?: number;
+  defaultCount?: number;
+  onChange?: (nextLiked: boolean, nextCount: number) => void;
+  disabled?: boolean;
+  className?: string;
+}
 
-  const [liked, setLiked] = useState(false);
-  const [count, setCount] = useState(INITIAL_COUNT);
-  const [rollDir, setRollDir] = useState<1 | -1>(1);
+export function LikeBurst({
+  liked: controlledLiked,
+  defaultLiked = false,
+  count: controlledCount,
+  defaultCount = 999,
+  onChange,
+  disabled = false,
+  className = "",
+}: LikeBurstProps) {
+  const [internalLiked, setInternalLiked] = useState(defaultLiked);
+  const [internalCount, setInternalCount] = useState(defaultCount);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
   const [isHovered, setIsHovered] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
 
-  const likedRef = useRef(false);
-  const reducedRef = useRef(reducedMotion);
+  const liked = controlledLiked !== undefined ? controlledLiked : internalLiked;
+  const count = controlledCount !== undefined ? controlledCount : internalCount;
+  const initialFillPct = liked ? 75 : 0;
+
+  const [rollState, setRollState] = useState<{ count: number; dir: 1 | -1 }>({
+    count,
+    dir: 1,
+  });
+  if (rollState.count !== count) {
+    setRollState({ count, dir: count >= rollState.count ? 1 : -1 });
+  }
+  const rollDir = rollState.dir;
+
+  const prevStateRef = useRef({ liked, count });
   const nextBurstIdRef = useRef(1);
+  const burstsRef = useRef<BurstInstance[]>([]);
 
   const heartWrapRef = useRef<HTMLSpanElement | null>(null);
   const fillWrapRef = useRef<HTMLSpanElement | null>(null);
+  const counterWrapRef = useRef<HTMLSpanElement | null>(null);
+  const burstDomMapRef = useRef(new Map<number, BurstDomRefs>());
+
   const wakeHeartRef = useRef<() => void>(() => {});
-  const phys = useRef({
+  const heartPhys = useRef({
     scale: 1,
     vel: 0,
     damp: HEART_DAMP_LIKE,
-    fillPct: 0,
-    fillFrom: 0,
-    fillTo: 0,
+    fillPct: initialFillPct,
+    fillFrom: initialFillPct,
+    fillTo: initialFillPct,
     fillStartTs: 0,
     fillDur: FILL_LIKE_MS,
   });
 
-  const applyHeart = useCallback((scale: number, fillPct: number) => {
-    if (heartWrapRef.current) heartWrapRef.current.style.transform = `scale(${scale.toFixed(4)})`;
+  const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const applyHeartVisuals = useCallback((scale: number, fillPct: number) => {
+    if (heartWrapRef.current) {
+      heartWrapRef.current.style.transform = `scale(${scale.toFixed(4)})`;
+    }
     if (fillWrapRef.current) {
       fillWrapRef.current.style.clipPath = `circle(${Math.max(0, fillPct).toFixed(2)}% at 50% 48%)`;
     }
   }, []);
 
-  // Initialize transform & clip-path imperatively before first paint so re-renders never overwrite fill state
   useLayoutEffect(() => {
-    const p = phys.current;
-    applyHeart(p.scale, p.fillPct);
-  }, [applyHeart]);
-
-  // Sync mirror refs in effects (StrictMode-safe; never mutate refs during render)
-  useEffect(() => {
-    likedRef.current = liked;
-  }, [liked]);
+    const p = heartPhys.current;
+    applyHeartVisuals(p.scale, p.fillPct);
+  }, [applyHeartVisuals]);
 
   useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      const p = phys.current;
-      p.scale = 1;
-      p.vel = 0;
-      p.fillPct = p.fillFrom = p.fillTo = likedRef.current ? 75 : 0;
-      applyHeart(1, p.fillPct);
-      setBursts([]);
-    }
-  }, [reducedMotion, applyHeart]);
+    burstsRef.current = bursts;
+  }, [bursts]);
 
   const clearPress = useCallback(() => {
     setIsPressed(false);
   }, []);
 
-  // Reset hover and press cleanly whenever interactivity turns off
   useEffect(() => {
-    if (!interactive) {
+    if (disabled) {
       setIsHovered(false);
       setIsPressed(false);
     }
-  }, [interactive]);
+  }, [disabled]);
 
-  // Guarantee press state resets if pointer is released or cancelled outside the button (e.g. touch drag-off)
   useEffect(() => {
     if (!isPressed) return;
     window.addEventListener("pointerup", clearPress);
@@ -224,13 +267,13 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
       rafId = 0;
       const dt = stepDt(now, lastTs);
       lastTs = now;
-      const p = phys.current;
+      const p = heartPhys.current;
 
-      if (reducedRef.current) {
+      if (isReducedMotion()) {
         p.scale = 1;
         p.vel = 0;
         p.fillPct = p.fillTo;
-        applyHeart(1, p.fillPct);
+        applyHeartVisuals(1, p.fillPct);
         lastTs = 0;
         return;
       }
@@ -239,17 +282,27 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
       p.scale += p.vel * dt;
 
       const fillT = p.fillDur > 0 ? clamp((now - p.fillStartTs) / p.fillDur, 0, 1) : 1;
-      const ease = p.fillTo > p.fillFrom ? easeOutExpo(fillT) : easeOutCubic(fillT);
-      p.fillPct = p.fillFrom + (p.fillTo - p.fillFrom) * ease;
+      const fillEase = p.fillTo > p.fillFrom ? easeOutExpo(fillT) : easeOutCubic(fillT);
+      p.fillPct = p.fillFrom + (p.fillTo - p.fillFrom) * fillEase;
 
       const scaleDone = Math.abs(1 - p.scale) < 0.0015 && Math.abs(p.vel) < 0.015;
       const fillDone = fillT >= 1;
-      if (scaleDone) { p.scale = 1; p.vel = 0; }
-      if (fillDone) { p.fillPct = p.fillTo; }
 
-      applyHeart(p.scale, p.fillPct);
-      if (!scaleDone || !fillDone) rafId = requestAnimationFrame(tick);
-      else lastTs = 0;
+      if (scaleDone) {
+        p.scale = 1;
+        p.vel = 0;
+      }
+      if (fillDone) {
+        p.fillPct = p.fillTo;
+      }
+
+      applyHeartVisuals(p.scale, p.fillPct);
+
+      if (!scaleDone || !fillDone) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        lastTs = 0;
+      }
     };
 
     wakeHeartRef.current = () => {
@@ -258,181 +311,368 @@ export function LikeBurst({ interactive = false, playing = false }: SpecimenComp
         rafId = requestAnimationFrame(tick);
       }
     };
+
     return () => {
       wakeHeartRef.current = () => {};
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [applyHeart]);
+  }, [applyHeartVisuals]);
 
-  const setLikedState = useCallback(
-    (next: boolean) => {
-      if (next === likedRef.current) return;
-      const nextCount = next ? INITIAL_COUNT + 1 : INITIAL_COUNT;
-      const dir: 1 | -1 = next ? 1 : -1;
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    if (prev.liked === liked && prev.count === count) return;
 
-      likedRef.current = next;
-      setLiked(next);
-      setRollDir(dir);
-      setCount(nextCount);
+    const prevFormatted = formatCompactCount(prev.count);
+    const nextFormatted = formatCompactCount(count);
+    const dir: 1 | -1 = count >= prev.count ? 1 : -1;
+    const likedChanged = prev.liked !== liked;
+    prevStateRef.current = { liked, count };
 
-      const p = phys.current;
-      const now = performance.now();
+    const p = heartPhys.current;
+    const now = performance.now();
 
-      if (reducedRef.current) {
-        p.scale = 1;
-        p.vel = 0;
-        p.fillPct = p.fillFrom = p.fillTo = next ? 75 : 0;
-        applyHeart(1, p.fillPct);
-        setBursts([]);
-        return;
-      }
+    if (isReducedMotion()) {
+      p.scale = 1;
+      p.vel = 0;
+      p.fillPct = p.fillFrom = p.fillTo = liked ? 75 : 0;
+      applyHeartVisuals(1, p.fillPct);
+      setBursts([]);
+      return;
+    }
 
+    if (prevFormatted === nextFormatted && nextFormatted.length > 0 && prev.count !== count) {
+      counterWrapRef.current?.animate(
+        [
+          { transform: "translateY(0px)" },
+          { transform: `translateY(${dir > 0 ? -2.2 : 2.2}px)`, offset: 0.35 },
+          { transform: "translateY(0px)" },
+        ],
+        { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+    }
+
+    if (likedChanged) {
       p.fillFrom = p.fillPct;
-      p.fillTo = next ? 75 : 0;
+      p.fillTo = liked ? 75 : 0;
       p.fillStartTs = now;
-      p.fillDur = next ? FILL_LIKE_MS : FILL_UNLIKE_MS;
+      p.fillDur = liked ? FILL_LIKE_MS : FILL_UNLIKE_MS;
 
-      if (next) {
+      if (liked) {
         p.scale = 0.74;
         p.vel = 14.2;
         p.damp = HEART_DAMP_LIKE;
         const id = nextBurstIdRef.current++;
-        setBursts((prev) => [...prev.slice(-3), { id, startTs: now, rotationOffset: ((id * 37) % 36) - 18 }]);
+        const rotationOffset = ((id * 37) % 36) - 18;
+        setBursts((list) => [...list.slice(-3), { id, startTs: now, rotationOffset }]);
       } else {
         p.scale = 0.88;
         p.vel = 2.0;
         p.damp = HEART_DAMP_UNLIKE;
       }
+
       wakeHeartRef.current();
-    },
-    [applyHeart]
-  );
+    }
+  }, [liked, count, applyHeartVisuals]);
 
   useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) setLikedState(false);
-      return;
+    const alive = new Set(bursts.map((b) => b.id));
+    for (const id of burstDomMapRef.current.keys()) {
+      if (!alive.has(id)) burstDomMapRef.current.delete(id);
     }
-    let timerId: number | null = null;
-    let phase = 0;
-    const scheduleNext = (delayMs: number) => {
-      timerId = window.setTimeout(() => {
-        if (!document.hidden) {
-          const nextLiked = phase % 2 === 0;
-          setLikedState(nextLiked);
-          phase += 1;
-          scheduleNext(nextLiked ? 1750 : 1150);
-        } else {
-          scheduleNext(1000);
+    if (bursts.length === 0) return;
+
+    let rafId = 0;
+    const tick = (now: number) => {
+      const current = burstsRef.current;
+      let hasExpired = false;
+
+      for (const burst of current) {
+        const elapsed = now - burst.startTs;
+        const dom = burstDomMapRef.current.get(burst.id);
+        if (elapsed >= BURST_DURATION_MS) {
+          hasExpired = true;
+          continue;
         }
-      }, delayMs);
-    };
-    scheduleNext(520);
-    return () => {
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, [runAutoDemo, userTookControl, setLikedState]);
+        if (!dom) continue;
 
-  const pruneBursts = useCallback((cutoff: number) => {
-    setBursts((prev) => prev.filter((b) => b.startTs > cutoff));
-  }, []);
+        if (dom.ring) {
+          const rt = clamp(elapsed / RING_DURATION_MS, 0, 1);
+          if (rt >= 1) {
+            dom.ring.setAttribute("opacity", "0");
+            dom.ring.setAttribute("stroke-width", "0");
+          } else {
+            const r = 9 + 17 * easeOutCubic(rt);
+            const sw = 2.2 * (1 - easeOutQuad(rt));
+            const op = rt < 0.4 ? 0.78 : 0.78 * (1 - (rt - 0.4) / 0.6);
+            dom.ring.setAttribute("r", r.toFixed(2));
+            dom.ring.setAttribute("stroke-width", Math.max(0, sw).toFixed(2));
+            dom.ring.setAttribute("opacity", Math.max(0, op).toFixed(3));
+          }
+        }
 
-  const hoverActive = interactive && isHovered;
-  const pressActive = interactive && isPressed;
-  const formattedCount = formatCompactCount(count, true);
+        const bt = clamp(elapsed / BURST_DURATION_MS, 0, 1);
+        const cx = 58;
+        const cy = 58;
+
+        for (let i = 0; i < RAY_COUNT; i++) {
+          const isEven = i % 2 === 0;
+          const baseDeg = i * (360 / RAY_COUNT) + burst.rotationOffset;
+          const rad = baseDeg * DEG_TO_RAD;
+          const cos = Math.cos(rad);
+          const sin = Math.sin(rad);
+
+          const rayEl = dom.rays[i];
+          if (rayEl) {
+            const delay = isEven ? 0.02 : 0.05;
+            const localT = clamp((bt - delay) / (0.72 - delay), 0, 1);
+            if (localT <= 0 || localT >= 1) {
+              rayEl.setAttribute("opacity", "0");
+            } else {
+              const headEase = easeOutExpo(localT);
+              const tailEase = easeOutCubic(Math.max(0, (localT - 0.18) / 0.82));
+              const startR = 13;
+              const endR = isEven ? 34 : 30;
+              const rHead = startR + (endR - startR) * headEase;
+              const rTail = startR + (endR - startR) * tailEase;
+              const sw = (isEven ? 1.4 : 1.15) * (1 - localT * 0.72);
+              const op = localT < 0.68 ? 0.92 : 0.92 * (1 - (localT - 0.68) / 0.32);
+
+              rayEl.setAttribute("x1", (cx + cos * rTail).toFixed(2));
+              rayEl.setAttribute("y1", (cy + sin * rTail).toFixed(2));
+              rayEl.setAttribute("x2", (cx + cos * rHead).toFixed(2));
+              rayEl.setAttribute("y2", (cy + sin * rHead).toFixed(2));
+              rayEl.setAttribute("stroke-width", Math.max(0.2, sw).toFixed(2));
+              rayEl.setAttribute("opacity", Math.max(0, op).toFixed(3));
+            }
+          }
+
+          const dotDeg = baseDeg + 30 + (isEven ? 3 : -3) * bt;
+          const dotRad = dotDeg * DEG_TO_RAD;
+          const dCos = Math.cos(dotRad);
+          const dSin = Math.sin(dotRad);
+
+          const mainDot = dom.mainDots[i];
+          if (mainDot) {
+            const delay = isEven ? 0.05 : 0.08;
+            const dtDot = clamp((bt - delay) / (0.92 - delay), 0, 1);
+            if (dtDot <= 0 || dtDot >= 1) {
+              mainDot.setAttribute("opacity", "0");
+              mainDot.setAttribute("r", "0");
+            } else {
+              const dist = 14 + (isEven ? 22 : 18) * easeOutCubic(dtDot);
+              const radius = (isEven ? 1.9 : 1.55) * (1 - easeOutQuad(dtDot));
+              const op = dtDot < 0.55 ? 0.92 : 0.92 * (1 - (dtDot - 0.55) / 0.45);
+              mainDot.setAttribute("cx", (cx + dCos * dist).toFixed(2));
+              mainDot.setAttribute("cy", (cy + dSin * dist).toFixed(2));
+              mainDot.setAttribute("r", Math.max(0, radius).toFixed(2));
+              mainDot.setAttribute("opacity", Math.max(0, op).toFixed(3));
+            }
+          }
+
+          const subDot = dom.subDots[i];
+          if (subDot) {
+            const delay = isEven ? 0.1 : 0.13;
+            const dtSub = clamp((bt - delay) / (1 - delay), 0, 1);
+            if (dtSub <= 0 || dtSub >= 1) {
+              subDot.setAttribute("opacity", "0");
+              subDot.setAttribute("r", "0");
+            } else {
+              const subRad = (dotDeg + (isEven ? -8 : 8)) * DEG_TO_RAD;
+              const dist = 13 + (isEven ? 16 : 13) * easeOutCubic(dtSub);
+              const radius = 1.1 * (1 - easeOutQuad(dtSub));
+              const op = dtSub < 0.5 ? 0.72 : 0.72 * (1 - (dtSub - 0.5) / 0.5);
+              subDot.setAttribute("cx", (cx + Math.cos(subRad) * dist).toFixed(2));
+              subDot.setAttribute("cy", (cy + Math.sin(subRad) * dist).toFixed(2));
+              subDot.setAttribute("r", Math.max(0, radius).toFixed(2));
+              subDot.setAttribute("opacity", Math.max(0, op).toFixed(3));
+            }
+          }
+        }
+      }
+
+      if (hasExpired) {
+        const cutoff = now - BURST_DURATION_MS;
+        setBursts((prev) => prev.filter((b) => b.startTs > cutoff));
+        return;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [bursts]);
+
+  const setBurstDom = (id: number, assign: (entry: BurstDomRefs) => void, mounting: boolean) => {
+    let entry = burstDomMapRef.current.get(id);
+    if (!entry) {
+      if (!mounting) return;
+      entry = { ring: null, rays: [], mainDots: [], subDots: [] };
+      burstDomMapRef.current.set(id, entry);
+    }
+    assign(entry);
+  };
+
+  const hoverActive = !disabled && isHovered;
+  const pressActive = !disabled && isPressed;
+  const formattedCount = formatCompactCount(count);
   const chars = formattedCount ? formattedCount.split("") : [];
   const countWidth = chars.reduce((sum, ch) => sum + charSlotWidth(ch), 0);
   const exactCountLabel = `${count.toLocaleString("en-US")} ${count === 1 ? "like" : "likes"}`;
 
-  return (
-    <div className="relative isolate flex h-full w-full items-center justify-center overflow-hidden select-none">
-      <button
-        type="button"
-        data-testid="like-burst-button"
-        disabled={!interactive}
-        aria-pressed={liked}
-        aria-label={`${liked ? "Unlike" : "Like"}, ${exactCountLabel}`}
-        title={exactCountLabel}
-        onPointerEnter={(e) => { if (interactive && e.pointerType !== "touch") setIsHovered(true); }}
-        onPointerLeave={(e) => {
-          setIsPressed(false);
-          if (e.pointerType !== "touch") setIsHovered(false);
-        }}
-        onPointerDown={(e) => {
-          if (!interactive || (e.pointerType === "mouse" && e.button !== 0)) return;
-          e.stopPropagation();
-          setIsPressed(true);
-        }}
-        onPointerUp={clearPress}
-        onPointerCancel={clearPress}
-        onBlur={clearPress}
-        onClick={(e) => {
-          if (!interactive) return;
-          e.stopPropagation();
-          stopAutoDemo();
-          setIsPressed(false);
-          setLikedState(!likedRef.current);
-        }}
-        className={`relative z-10 inline-flex h-[46px] shrink-0 items-center justify-center rounded-full bg-[#222222] transition-[background-color,padding,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
-          chars.length > 0 ? "pl-[15px] pr-[17px]" : "px-[12px]"
-        } ${interactive ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#2A2A2A] active:scale-[0.95]" : "pointer-events-none"}`}
-      >
-        <span className="relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center">
-          <HeartBurstLayer bursts={bursts} config={HERO_BURST_CONFIG} onPrune={pruneBursts} />
+  const handleToggle = () => {
+    const nextLiked = !liked;
+    const nextCount = Math.max(0, count + (nextLiked ? 1 : -1));
+    if (controlledLiked === undefined) setInternalLiked(nextLiked);
+    if (controlledCount === undefined) setInternalCount(nextCount);
+    onChange?.(nextLiked, nextCount);
+  };
 
-          <span
+  return (
+    <button
+      type="button"
+      data-testid="like-burst-button"
+      disabled={disabled}
+      aria-pressed={liked}
+      aria-label={`${liked ? "Unlike" : "Like"}, ${exactCountLabel}`}
+      title={exactCountLabel}
+      onPointerEnter={(e) => {
+        if (!disabled && e.pointerType !== "touch") setIsHovered(true);
+      }}
+      onPointerLeave={(e) => {
+        setIsPressed(false);
+        if (e.pointerType !== "touch") setIsHovered(false);
+      }}
+      onPointerDown={(e) => {
+        if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+        e.stopPropagation();
+        setIsPressed(true);
+      }}
+      onPointerUp={clearPress}
+      onPointerCancel={clearPress}
+      onBlur={clearPress}
+      onClick={(e) => {
+        if (disabled) return;
+        e.stopPropagation();
+        setIsPressed(false);
+        handleToggle();
+      }}
+      className={`relative z-10 inline-flex h-[46px] shrink-0 items-center justify-center rounded-full bg-[#222222] select-none transition-[background-color,padding,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+        chars.length > 0 ? "pl-[15px] pr-[17px]" : "px-[12px]"
+      } ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2A2A2A] active:scale-[0.95]"} ${className}`}
+    >
+      <span className="relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center">
+        {bursts.length > 0 ? (
+          <svg
+            viewBox="0 0 116 116"
+            fill="none"
             aria-hidden="true"
-            className={`relative z-10 inline-flex h-[19.5px] w-[19.5px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none ${
-              liked ? "text-[#FB5B7E]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
-            }`}
-            style={{
-              transform: pressActive
-                ? "scale(0.9)"
-                : hoverActive
-                  ? liked ? "scale(1.07)" : "scale(1.07) rotate(-4deg)"
-                  : "scale(1)",
-              transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease",
-            }}
+            className="pointer-events-none absolute top-1/2 left-1/2 h-[116px] w-[116px] -translate-x-1/2 -translate-y-1/2 overflow-visible"
           >
-            <span ref={heartWrapRef} className="relative inline-flex h-full w-full items-center justify-center will-change-transform">
-              <Heart
-                className="h-full w-full"
-                strokeWidth={1.75}
-                style={{ opacity: liked ? 0 : 1, transition: "opacity 180ms ease" }}
-              />
-              <span
-                ref={fillWrapRef}
-                className="pointer-events-none absolute inset-0 inline-flex items-center justify-center [clip-path:circle(0%_at_50%_48%)]"
-              >
-                <Heart className="h-full w-full text-[#FB5B7E]" fill="currentColor" strokeWidth={1.5} />
-              </span>
+            {bursts.map((burst) => (
+              <g key={burst.id}>
+                <circle
+                  ref={(el) => setBurstDom(burst.id, (e) => { e.ring = el; }, Boolean(el))}
+                  cx="58"
+                  cy="58"
+                  r="9"
+                  stroke="#FB5B7E"
+                  strokeWidth="2.2"
+                  opacity="0"
+                />
+                {RAY_INDICES.map((i) => (
+                  <line
+                    key={`ray-${i}`}
+                    ref={(el) => setBurstDom(burst.id, (e) => { e.rays[i] = el; }, Boolean(el))}
+                    x1="58"
+                    y1="58"
+                    x2="58"
+                    y2="58"
+                    stroke={i % 2 === 0 ? "#FB5B7E" : "#FDA4B8"}
+                    strokeLinecap="round"
+                    strokeWidth="1.35"
+                    opacity="0"
+                  />
+                ))}
+                {RAY_INDICES.map((i) => (
+                  <React.Fragment key={`dots-${i}`}>
+                    <circle
+                      ref={(el) => setBurstDom(burst.id, (e) => { e.mainDots[i] = el; }, Boolean(el))}
+                      cx="58"
+                      cy="58"
+                      r="0"
+                      fill={i % 2 === 0 ? "#FB5B7E" : "#FDA4B8"}
+                      opacity="0"
+                    />
+                    <circle
+                      ref={(el) => setBurstDom(burst.id, (e) => { e.subDots[i] = el; }, Boolean(el))}
+                      cx="58"
+                      cy="58"
+                      r="0"
+                      fill="#FFE4EA"
+                      opacity="0"
+                    />
+                  </React.Fragment>
+                ))}
+              </g>
+            ))}
+          </svg>
+        ) : null}
+
+        <span
+          aria-hidden="true"
+          className={`relative z-10 inline-flex h-[19.5px] w-[19.5px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none ${
+            liked ? "text-[#FB5B7E]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
+          }`}
+          style={{
+            transform: pressActive
+              ? "scale(0.9)"
+              : hoverActive
+                ? liked
+                  ? "scale(1.07)"
+                  : "scale(1.07) rotate(-4deg)"
+                : "scale(1)",
+            transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease",
+          }}
+        >
+          <span ref={heartWrapRef} className="relative inline-flex h-full w-full items-center justify-center will-change-transform">
+            <Heart
+              className="h-full w-full"
+              strokeWidth={1.75}
+              style={{ opacity: liked ? 0 : 1, transition: "opacity 180ms ease" }}
+            />
+            <span
+              ref={fillWrapRef}
+              className="pointer-events-none absolute inset-0 inline-flex items-center justify-center [clip-path:circle(0%_at_50%_48%)]"
+            >
+              <Heart className="h-full w-full text-[#FB5B7E]" fill="currentColor" strokeWidth={1.5} />
             </span>
           </span>
         </span>
+      </span>
 
-        <span
-          data-testid="like-burst-count"
-          aria-hidden="true"
-          className={`inline-flex items-center justify-center overflow-hidden text-[14.5px] font-medium leading-none tracking-[-0.015em] tabular-nums transition-[width,margin,opacity,color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-            liked ? "text-[#FAFAFA]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
-          }`}
-          style={{
-            width: `${countWidth}px`,
-            marginLeft: chars.length > 0 ? "7px" : "0px",
-            opacity: chars.length > 0 ? 1 : 0,
-          }}
-        >
-          {chars.map((ch, idx) => (
-            <RollingChar
-              key={`slot-${chars.length - 1 - idx}`}
-              char={ch}
-              dir={rollDir}
-              delayMs={(chars.length - 1 - idx) * 20}
-              reducedMotion={reducedMotion}
-            />
-          ))}
-        </span>
-      </button>
-    </div>
+      <span
+        ref={counterWrapRef}
+        data-testid="like-burst-count"
+        aria-hidden="true"
+        className={`inline-flex items-center justify-center overflow-hidden text-[14.5px] font-medium leading-none tracking-[-0.015em] tabular-nums transition-[width,margin,opacity,color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          liked ? "text-[#FAFAFA]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
+        }`}
+        style={{
+          width: `${countWidth}px`,
+          marginLeft: chars.length > 0 ? "7px" : "0px",
+          opacity: chars.length > 0 ? 1 : 0,
+        }}
+      >
+        {chars.map((ch, idx) => (
+          <RollingChar
+            key={`slot-${chars.length - 1 - idx}`}
+            char={ch}
+            dir={rollDir}
+            delayMs={(chars.length - 1 - idx) * 20}
+          />
+        ))}
+      </span>
+    </button>
   );
 }

@@ -1,74 +1,110 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import type { SpecimenComponentProps } from "@/data/specimens";
-import { clamp, springDamp, stepDt } from "@/lib/motion";
 
-interface HighlightKeyword {
-  id: string;
-  word: string;
+export interface InkHighlightSegment {
+  text: string;
+  /** Mark a segment as an interactive highlightable keyword. */
+  highlight?: boolean;
 }
 
-const KEYWORDS: readonly HighlightKeyword[] = [
-  { id: "honest", word: "honest" },
-  { id: "tactile", word: "tactile" },
-  { id: "restraint", word: "restraint" },
-] as const;
+export interface InkHighlightSweepProps {
+  /** Prose segments alternating plain text and highlightable keywords. */
+  segments?: readonly InkHighlightSegment[];
+  /** Controlled active keyword index (0-based among highlight segments). */
+  activeIndex?: number;
+  /** Initial active keyword index in uncontrolled mode. Default: 0. */
+  defaultIndex?: number;
+  /** Fired when the active highlighted keyword changes. */
+  onSelect?: (keywordIndex: number, word: string) => void;
+  disabled?: boolean;
+  style?: React.CSSProperties;
+  className?: string;
+}
+
+const DEFAULT_SEGMENTS: readonly InkHighlightSegment[] = [
+  { text: "Good design feels " },
+  { text: "honest", highlight: true },
+  { text: ", stays " },
+  { text: "tactile", highlight: true },
+  { text: ", and moves with quiet " },
+  { text: "restraint", highlight: true },
+  { text: "." },
+];
 
 type SweepDirection = "in" | "out";
 
 interface KeywordSpring {
-  progress: number; // 0 = resting muted pill, 1 = full inverted highlight
+  progress: number;
   vel: number;
   target: number;
   dir: SweepDirection;
 }
 
 const SWEEP_K = 260;
-const SWEEP_DAMP = springDamp(SWEEP_K, 0.88);
-const AUTO_ADVANCE_MS = 1850;
+const SWEEP_DAMP = 2 * Math.sqrt(SWEEP_K) * 0.88;
+const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
 
 function formatClipPath(progress: number, dir: SweepDirection): string {
   const p = clamp(progress, 0, 1);
   if (dir === "in") {
-    const rightPct = (1 - p) * 100;
-    return `inset(0 ${rightPct.toFixed(2)}% 0 0 round 6px)`;
+    return `inset(0 ${((1 - p) * 100).toFixed(2)}% 0 0 round 6px)`;
   }
-  const leftPct = (1 - p) * 100;
-  return `inset(0 0 0 ${leftPct.toFixed(2)}% round 6px)`;
+  return `inset(0 0 0 ${((1 - p) * 100).toFixed(2)}% round 6px)`;
 }
 
 export function InkHighlightSweep({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
+  segments = DEFAULT_SEGMENTS,
+  activeIndex: controlledIndex,
+  defaultIndex = 0,
+  onSelect,
+  disabled = false,
+  style,
+  className = "",
+}: InkHighlightSweepProps) {
+  const keywords = segments.filter((s) => s.highlight);
+  const keywordCount = keywords.length;
+  const initialIdx = keywordCount > 0 ? clamp(controlledIndex ?? defaultIndex, 0, keywordCount - 1) : 0;
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [internalIndex, setInternalIndex] = useState(initialIdx);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [liveWord, setLiveWord] = useState("");
+
+  const activeIndex =
+    keywordCount > 0 ? clamp(controlledIndex !== undefined ? controlledIndex : internalIndex, 0, keywordCount - 1) : 0;
 
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const overlayRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const reducedRef = useRef(reducedMotion);
+  const reducedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
-
   const springsRef = useRef<KeywordSpring[]>(
-    KEYWORDS.map((_, idx) => ({
-      progress: idx === 0 ? 1 : 0,
+    Array.from({ length: Math.max(keywordCount, 1) }, (_, idx) => ({
+      progress: idx === initialIdx ? 1 : 0,
       vel: 0,
-      target: idx === 0 ? 1 : 0,
-      dir: idx === 0 ? "in" : "out",
+      target: idx === initialIdx ? 1 : 0,
+      dir: idx === initialIdx ? "in" : "out",
     }))
   );
 
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (disabled) {
+      setHoveredIndex(null);
+      setLiveWord("");
+    }
+  }, [disabled]);
+
   const paintAll = useCallback(() => {
     const springs = springsRef.current;
-    for (let i = 0; i < KEYWORDS.length; i++) {
+    for (let i = 0; i < springs.length; i++) {
       const el = overlayRefs.current[i];
       if (!el) continue;
       el.style.clipPath = formatClipPath(springs[i].progress, springs[i].dir);
@@ -77,42 +113,37 @@ export function InkHighlightSweep({
 
   const snapAllToTargets = useCallback(() => {
     const springs = springsRef.current;
-    for (let i = 0; i < KEYWORDS.length; i++) {
+    for (let i = 0; i < springs.length; i++) {
       springs[i].progress = springs[i].target;
       springs[i].vel = 0;
     }
     paintAll();
   }, [paintAll]);
 
-  // Initialize clip-path imperatively before first paint so React re-renders never flash live rAF sweeps
   useLayoutEffect(() => {
+    if (springsRef.current.length !== keywordCount) {
+      springsRef.current = Array.from({ length: keywordCount }, (_, idx) => ({
+        progress: idx === activeIndex ? 1 : 0,
+        vel: 0,
+        target: idx === activeIndex ? 1 : 0,
+        dir: idx === activeIndex ? "in" : "out",
+      }));
+    }
     paintAll();
-  }, [paintAll]);
+  }, [keywordCount, activeIndex, paintAll]);
 
-  // Sync reduced-motion ref in an effect (StrictMode-safe) and settle active sweeps immediately when enabled
   useEffect(() => {
     reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      snapAllToTargets();
-    }
+    if (reducedMotion) snapAllToTargets();
   }, [reducedMotion, snapAllToTargets]);
 
-  // Reset hover and manual screen-reader announcements when interactivity turns off
-  useEffect(() => {
-    if (!interactive) {
-      setHoveredIndex(null);
-      setLiveWord("");
-    }
-  }, [interactive]);
-
-  // Demand-driven 2nd-order rAF spring loop sweeping split-contrast highlight masks
   useEffect(() => {
     let rafId = 0;
     let lastTs = 0;
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = stepDt(now, lastTs);
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
 
       if (reducedRef.current) {
@@ -124,11 +155,10 @@ export function InkHighlightSweep({
       let allSettled = true;
       const springs = springsRef.current;
 
-      for (let i = 0; i < KEYWORDS.length; i++) {
+      for (let i = 0; i < springs.length; i++) {
         const s = springs[i];
         s.vel += ((s.target - s.progress) * SWEEP_K - s.vel * SWEEP_DAMP) * dt;
         s.progress += s.vel * dt;
-
         if (Math.abs(s.target - s.progress) < 0.002 && Math.abs(s.vel) < 0.01) {
           s.progress = s.target;
           s.vel = 0;
@@ -138,11 +168,8 @@ export function InkHighlightSweep({
       }
 
       paintAll();
-      if (!allSettled) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (!allSettled) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
     wakeRef.current = () => {
@@ -158,10 +185,9 @@ export function InkHighlightSweep({
     };
   }, [paintAll, snapAllToTargets]);
 
-  // Update per-keyword spring targets & sweep directions whenever activeIndex changes
   useEffect(() => {
     const springs = springsRef.current;
-    for (let i = 0; i < KEYWORDS.length; i++) {
+    for (let i = 0; i < springs.length; i++) {
       const isTarget = i === activeIndex;
       const nextTarget = isTarget ? 1 : 0;
       if (springs[i].target !== nextTarget) {
@@ -169,7 +195,6 @@ export function InkHighlightSweep({
         springs[i].dir = isTarget ? "in" : "out";
       }
     }
-
     if (reducedMotion) {
       snapAllToTargets();
       return;
@@ -177,140 +202,99 @@ export function InkHighlightSweep({
     wakeRef.current();
   }, [activeIndex, reducedMotion, snapAllToTargets]);
 
-  // Autonomous gallery choreography: sweep sequentially through honest -> tactile -> restraint
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (!userTookControl) {
-        setActiveIndex(0);
-      }
-      return;
-    }
-
-    let step = 0;
-    let intervalId: number | null = null;
-    const startTimer = window.setTimeout(() => {
-      if (!document.hidden) {
-        step = 1;
-        setActiveIndex(step);
-      }
-      intervalId = window.setInterval(() => {
-        if (!document.hidden) {
-          step = (step + 1) % KEYWORDS.length;
-          setActiveIndex(step);
-        }
-      }, AUTO_ADVANCE_MS);
-    }, 650);
-
-    return () => {
-      window.clearTimeout(startTimer);
-      if (intervalId !== null) window.clearInterval(intervalId);
-    };
-  }, [runAutoDemo, userTookControl]);
-
-  const selectKeyword = (idx: number, { focus = false, announce = false } = {}) => {
-    const bounded = clamp(idx, 0, KEYWORDS.length - 1);
-    setActiveIndex(bounded);
-    if (announce) {
-      setLiveWord(`Highlighted: ${KEYWORDS[bounded].word}`);
-    }
-    if (focus) {
-      buttonRefs.current[bounded]?.focus();
-    }
+  const selectKeyword = (idx: number, focus = false) => {
+    if (keywordCount === 0 || disabled) return;
+    const bounded = clamp(idx, 0, keywordCount - 1);
+    if (controlledIndex === undefined) setInternalIndex(bounded);
+    const word = keywords[bounded].text;
+    onSelect?.(bounded, word);
+    setLiveWord(`Highlighted: ${word}`);
+    if (focus) buttonRefs.current[bounded]?.focus();
   };
 
-  const renderKeyword = (idx: number) => {
-    const kw = KEYWORDS[idx];
-    const isActive = idx === activeIndex;
-    const isHovered = interactive && hoveredIndex === idx && !isActive;
-
-    return (
-      <button
-        key={kw.id}
-        ref={(el) => {
-          buttonRefs.current[idx] = el;
-        }}
-        type="button"
-        role="radio"
-        aria-checked={isActive}
-        aria-label={`Highlight "${kw.word}"`}
-        data-testid={`ink-highlight-${kw.id}`}
-        disabled={!interactive}
-        tabIndex={interactive ? (isActive ? 0 : -1) : -1}
-        onPointerEnter={(e) => {
-          if (interactive && e.pointerType !== "touch") setHoveredIndex(idx);
-        }}
-        onPointerLeave={(e) => {
-          if (e.pointerType !== "touch") {
-            setHoveredIndex((prev) => (prev === idx ? null : prev));
-          }
-        }}
-        onClick={(e) => {
-          if (!interactive) return;
-          e.stopPropagation();
-          stopAutoDemo();
-          const nextIdx = isActive ? (idx + 1) % KEYWORDS.length : idx;
-          selectKeyword(nextIdx, { announce: true });
-        }}
-        onKeyDown={(e) => {
-          if (!interactive) return;
-          let next: number | null = null;
-          if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-            next = (idx + 1) % KEYWORDS.length;
-          } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-            next = (idx - 1 + KEYWORDS.length) % KEYWORDS.length;
-          } else if (e.key === "Home") {
-            next = 0;
-          } else if (e.key === "End") {
-            next = KEYWORDS.length - 1;
-          }
-          if (next !== null) {
-            e.preventDefault();
-            stopAutoDemo();
-            selectKeyword(next, { focus: true, announce: true });
-          }
-        }}
-        className={`relative mx-[1px] inline-flex items-center justify-center rounded-[6px] px-[6px] py-[1px] align-baseline font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
-          interactive ? "cursor-pointer" : "pointer-events-none"
-        }`}
-        style={{
-          backgroundColor: isHovered ? "#282828" : "#1E1E1E",
-          color: isHovered ? "#F0F0F0" : "#C4C4C4",
-        }}
-      >
-        <span className="relative z-10">{kw.word}</span>
-        <span
-          ref={(el) => {
-            overlayRefs.current[idx] = el;
-          }}
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[6px] bg-[#FAFAFA] font-medium text-[#141414] ${
-            idx === 0
-              ? "[clip-path:inset(0_0%_0_0_round_6px)]"
-              : "[clip-path:inset(0_100%_0_0_round_6px)]"
-          }`}
-        >
-          {kw.word}
-        </span>
-      </button>
-    );
-  };
+  let kwCursor = -1;
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-5 select-none">
+    <div className={`relative select-none ${className}`}>
       <div
         role="radiogroup"
         aria-label="Highlight keywords"
-        data-testid="ink-highlight-sweep"
         data-active-index={activeIndex}
-        className="w-[248px] max-w-full text-left text-[clamp(14.5px,5.2cqi,16.5px)] leading-[1.78] font-normal tracking-[-0.018em] text-[#7E7E7E]"
+        className="w-[248px] max-w-full text-left text-[16px] leading-[1.78] font-normal tracking-[-0.018em] text-[#7E7E7E]"
+        style={style}
       >
-        <span>Good design feels </span>
-        {renderKeyword(0)}
-        <span>, stays </span>
-        {renderKeyword(1)}
-        <span>, and moves with quiet </span>
-        {renderKeyword(2)}
-        <span>.</span>
+        {segments.map((seg, segIdx) => {
+          if (!seg.highlight) {
+            return <span key={segIdx}>{seg.text}</span>;
+          }
+          kwCursor += 1;
+          const idx = kwCursor;
+          const isActive = idx === activeIndex;
+          const isHovered = !disabled && hoveredIndex === idx && !isActive;
+
+          return (
+            <button
+              key={segIdx}
+              ref={(el) => {
+                buttonRefs.current[idx] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={isActive}
+              aria-label={`Highlight "${seg.text}"`}
+              disabled={disabled}
+              tabIndex={disabled ? -1 : isActive ? 0 : -1}
+              onPointerEnter={(e) => {
+                if (!disabled && e.pointerType !== "touch") setHoveredIndex(idx);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType !== "touch") {
+                  setHoveredIndex((prev) => (prev === idx ? null : prev));
+                }
+              }}
+              onClick={(e) => {
+                if (disabled) return;
+                e.stopPropagation();
+                const nextIdx = isActive ? (idx + 1) % keywordCount : idx;
+                selectKeyword(nextIdx);
+              }}
+              onKeyDown={(e) => {
+                if (disabled) return;
+                let next: number | null = null;
+                if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (idx + 1) % keywordCount;
+                else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (idx - 1 + keywordCount) % keywordCount;
+                else if (e.key === "Home") next = 0;
+                else if (e.key === "End") next = keywordCount - 1;
+                if (next !== null) {
+                  e.preventDefault();
+                  selectKeyword(next, true);
+                }
+              }}
+              className={`relative mx-[1px] inline-flex items-center justify-center rounded-[6px] px-[6px] py-[1px] align-baseline font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
+                disabled ? "pointer-events-none" : "cursor-pointer"
+              }`}
+              style={{
+                backgroundColor: isHovered ? "#282828" : "#1E1E1E",
+                color: isHovered ? "#F0F0F0" : "#C4C4C4",
+              }}
+            >
+              <span className="relative z-10">{seg.text}</span>
+              <span
+                ref={(el) => {
+                  overlayRefs.current[idx] = el;
+                }}
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[6px] bg-[#FAFAFA] font-medium text-[#141414] ${
+                  idx === initialIdx
+                    ? "[clip-path:inset(0_0%_0_0_round_6px)]"
+                    : "[clip-path:inset(0_100%_0_0_round_6px)]"
+                }`}
+              >
+                {seg.text}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">

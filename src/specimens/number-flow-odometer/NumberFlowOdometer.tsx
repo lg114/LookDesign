@@ -7,30 +7,37 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt, stepSpring } from "@/lib/motion";
-import type { SpecimenComponentProps } from "@/data/specimens";
 
-interface PricingTier {
+export interface OdometerTier {
   id: string;
   label: string;
   amount: number;
 }
 
-const TIERS: readonly PricingTier[] = [
+export interface NumberFlowOdometerProps {
+  /** Optional controlled integer amount (0..9999). When provided, hides tier tabs. */
+  value?: number;
+  prefix?: string;
+  suffix?: string;
+  tiers?: readonly OdometerTier[];
+  /** Optional controlled active tier index when rendering tier tabs. */
+  activeTierIndex?: number;
+  onTierChange?: (index: number, tier: OdometerTier) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+const DEFAULT_TIERS: readonly OdometerTier[] = [
   { id: "starter", label: "Starter", amount: 29 },
   { id: "pro", label: "Pro", amount: 129 },
   { id: "scale", label: "Scale", amount: 1024 },
 ];
 
-// Right-aligned place values: index 0 = thousands (10^3), 1 = hundreds (10^2), 2 = tens (10^1), 3 = ones (10^0)
 const PLACES = [1000, 100, 10, 1] as const;
 const SLOT_COUNT = PLACES.length;
 const CELL_H = 52;
 const DEFAULT_DIGIT_W = 26;
 const DEFAULT_COMMA_W = 12;
-
-// 3 consecutive 0..9 cycles (30 glyphs) for seamless infinite wrap across 9 -> 0 and 0 -> 9
 const WHEEL_DIGITS = Array.from({ length: 30 }, (_, i) => i % 10);
 
 interface DigitSlotPhysics {
@@ -45,6 +52,22 @@ interface DigitSlotPhysics {
   opacity: number;
   opacityVel: number;
   targetOpacity: number;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function stepSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): [number, number] {
+  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
+  return [value + nextVel * dt, nextVel];
 }
 
 function decomposeDigits(amount: number): Array<{ active: boolean; digit: number }> {
@@ -74,55 +97,65 @@ function createInitialSlots(amount: number, digitW: number): DigitSlotPhysics[] 
 }
 
 export function NumberFlowOdometer({
-  interactive = false,
-  playing = false,
-}: SpecimenComponentProps) {
-  const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(
-    playing,
-    interactive
-  );
+  value,
+  prefix = "$",
+  suffix = "/mo",
+  tiers = DEFAULT_TIERS,
+  activeTierIndex: controlledTierIndex,
+  onTierChange,
+  disabled = false,
+  className = "",
+}: NumberFlowOdometerProps) {
+  const isControlledValue = typeof value === "number";
+  const safeTiers = tiers.length > 0 ? tiers : DEFAULT_TIERS;
+  const [internalTierIdx, setInternalTierIdx] = useState(0);
+  const tierIdx =
+    controlledTierIndex !== undefined
+      ? ((controlledTierIndex % safeTiers.length) + safeTiers.length) % safeTiers.length
+      : internalTierIdx;
 
-  // Imperative DOM refs (zero JSX inline style conflict with rAF)
+  const initialAmount = isControlledValue ? value : (safeTiers[tierIdx]?.amount ?? 0);
+
   const measureDigitRef = useRef<HTMLSpanElement | null>(null);
   const measureCommaRef = useRef<HTMLSpanElement | null>(null);
   const slotRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const stripRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const commaRef = useRef<HTMLSpanElement | null>(null);
 
-  const [tierIdx, setTierIdx] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [liveStatus, setLiveStatus] = useState("");
 
-  // React 19 StrictMode-safe refs
-  const interactiveRef = useRef(interactive);
-  const reducedRef = useRef(reducedMotion);
+  const reducedRef = useRef(false);
   const tierIdxRef = useRef(tierIdx);
-  const prevInteractiveRef = useRef(interactive);
-  const demoTimerRef = useRef<number | null>(null);
 
   const metricsRef = useRef({
     digitW: DEFAULT_DIGIT_W,
     commaW: DEFAULT_COMMA_W,
   });
 
-  const amountRef = useRef(TIERS[0].amount);
+  const amountRef = useRef(initialAmount);
   const slotsRef = useRef<DigitSlotPhysics[]>(
-    createInitialSlots(TIERS[0].amount, DEFAULT_DIGIT_W)
+    createInitialSlots(initialAmount, DEFAULT_DIGIT_W)
   );
   const commaPhysRef = useRef({
-    width: 0,
+    width: initialAmount >= 1000 ? DEFAULT_COMMA_W : 0,
     widthVel: 0,
-    targetWidth: 0,
-    opacity: 0,
+    targetWidth: initialAmount >= 1000 ? DEFAULT_COMMA_W : 0,
+    opacity: initialAmount >= 1000 ? 1 : 0,
     opacityVel: 0,
-    targetOpacity: 0,
+    targetOpacity: initialAmount >= 1000 ? 1 : 0,
   });
 
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
 
   useEffect(() => {
-    interactiveRef.current = interactive;
-  }, [interactive]);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     reducedRef.current = reducedMotion;
@@ -131,6 +164,10 @@ export function NumberFlowOdometer({
   useEffect(() => {
     tierIdxRef.current = tierIdx;
   }, [tierIdx]);
+
+  useEffect(() => {
+    if (disabled) setLiveStatus("");
+  }, [disabled]);
 
   const paintAll = useCallback(() => {
     const slots = slotsRef.current;
@@ -143,12 +180,9 @@ export function NumberFlowOdometer({
         slotEl.style.width = `${Math.max(0, s.width).toFixed(2)}px`;
         slotEl.style.opacity = clamp(s.opacity, 0, 1).toFixed(3);
       }
-
       if (stripEl) {
-        // Wrap continuously inside the middle 10..20 band of the 30-glyph strip for seamless 9 <-> 0 rolling
         const wrapped = (((s.wheel % 10) + 10) % 10) + 10;
-        const y = -wrapped * CELL_H;
-        stripEl.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+        stripEl.style.transform = `translate3d(0, ${(-wrapped * CELL_H).toFixed(2)}px, 0)`;
       }
     }
 
@@ -164,7 +198,7 @@ export function NumberFlowOdometer({
     lastTimeRef.current = 0;
 
     const tick = (now: number) => {
-      const dt = stepDt(now, lastTimeRef.current);
+      const dt = lastTimeRef.current ? Math.min(0.032, (now - lastTimeRef.current) / 1000) : 0.016;
       lastTimeRef.current = now;
 
       const slots = slotsRef.current;
@@ -191,13 +225,9 @@ export function NumberFlowOdometer({
 
       let anyMoving = false;
 
-      // Subtle mechanical stiffness gradient: ones slightly snappier, thousands slightly weightier
       for (let i = 0; i < SLOT_COUNT; i++) {
         const s = slots[i];
-        const placeStiffness = 148 + i * 22; // 148, 170, 192, 214
-        const placeDamping = 21 + i * 1.1;
-
-        const nw = stepSpring(s.wheel, s.wheelVel, s.targetWheel, placeStiffness, placeDamping, dt);
+        const nw = stepSpring(s.wheel, s.wheelVel, s.targetWheel, 148 + i * 22, 21 + i * 1.1, dt);
         s.wheel = nw[0];
         s.wheelVel = nw[1];
 
@@ -209,7 +239,7 @@ export function NumberFlowOdometer({
         s.opacity = op[0];
         s.opacityVel = op[1];
 
-        const slotSettled =
+        const settled =
           Math.abs(s.wheel - s.targetWheel) < 0.002 &&
           Math.abs(s.wheelVel) < 0.015 &&
           Math.abs(s.width - s.targetWidth) < 0.08 &&
@@ -217,7 +247,7 @@ export function NumberFlowOdometer({
           Math.abs(s.opacity - s.targetOpacity) < 0.008 &&
           Math.abs(s.opacityVel) < 0.04;
 
-        if (!slotSettled) {
+        if (!settled) {
           anyMoving = true;
         } else {
           s.wheel = s.targetWheel;
@@ -264,14 +294,12 @@ export function NumberFlowOdometer({
     rafRef.current = window.requestAnimationFrame(tick);
   }, [paintAll]);
 
-  // Measure real tabular-nums glyph widths synchronously before first paint
   useLayoutEffect(() => {
     const dw = measureDigitRef.current?.getBoundingClientRect().width;
     const cw = measureCommaRef.current?.getBoundingClientRect().width;
     if (dw && dw > 8) metricsRef.current.digitW = Math.ceil(dw * 10) / 10;
     if (cw && cw > 3) metricsRef.current.commaW = Math.ceil(cw * 10) / 10;
 
-    // Align initial active widths to real measured font width
     const slots = slotsRef.current;
     for (let i = 0; i < SLOT_COUNT; i++) {
       if (slots[i].active) {
@@ -279,15 +307,15 @@ export function NumberFlowOdometer({
         slots[i].targetWidth = metricsRef.current.digitW;
       }
     }
+    if (commaPhysRef.current.targetOpacity > 0) {
+      commaPhysRef.current.width = metricsRef.current.commaW;
+      commaPhysRef.current.targetWidth = metricsRef.current.commaW;
+    }
     paintAll();
   }, [paintAll]);
 
   useEffect(() => {
     return () => {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
       if (rafRef.current !== 0) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
@@ -295,14 +323,10 @@ export function NumberFlowOdometer({
     };
   }, []);
 
-  const transitionToTier = useCallback(
-    (nextIdx: number, announce = false) => {
-      const clampedIdx = ((nextIdx % TIERS.length) + TIERS.length) % TIERS.length;
+  const rollToAmount = useCallback(
+    (nextAmount: number, statusLabel?: string) => {
       const prevAmount = amountRef.current;
-      const nextTier = TIERS[clampedIdx];
-      const nextAmount = nextTier.amount;
-
-      if (nextAmount === prevAmount && clampedIdx === tierIdxRef.current) return;
+      if (nextAmount === prevAmount) return;
 
       const dir = nextAmount >= prevAmount ? 1 : -1;
       const nextDigits = decomposeDigits(nextAmount);
@@ -314,7 +338,6 @@ export function NumberFlowOdometer({
         const next = nextDigits[i];
 
         if (!s.active && next.active) {
-          // Newly entering place value: open width & roll cleanly into view along dir
           s.active = true;
           s.digit = next.digit;
           s.wheel = reducedRef.current ? next.digit : next.digit - dir * 1.4;
@@ -323,19 +346,16 @@ export function NumberFlowOdometer({
           s.targetWidth = digitW;
           s.targetOpacity = 1;
         } else if (s.active && !next.active) {
-          // Leaving place value: smoothly collapse width & roll away gently
           s.active = false;
           s.targetWheel = s.wheel + dir * 1.1;
           s.targetWidth = 0;
           s.targetOpacity = 0;
         } else if (s.active && next.active) {
-          // Both active: ONLY roll if digit actually changed! Unchanged digits stay rock-solid.
           if (next.digit !== s.digit) {
             const currentDigit = ((Math.round(s.targetWheel) % 10) + 10) % 10;
             const forwardSteps = ((next.digit - currentDigit) % 10 + 10) % 10;
             const backwardSteps = ((currentDigit - next.digit) % 10 + 10) % 10;
-            const delta = dir > 0 ? forwardSteps : -backwardSteps;
-            s.targetWheel = s.targetWheel + delta;
+            s.targetWheel = s.targetWheel + (dir > 0 ? forwardSteps : -backwardSteps);
             s.digit = next.digit;
           }
           s.targetWidth = digitW;
@@ -344,76 +364,40 @@ export function NumberFlowOdometer({
       }
 
       const showComma = nextAmount >= 1000;
-      const cm = commaPhysRef.current;
-      cm.targetWidth = showComma ? commaW : 0;
-      cm.targetOpacity = showComma ? 1 : 0;
+      commaPhysRef.current.targetWidth = showComma ? commaW : 0;
+      commaPhysRef.current.targetOpacity = showComma ? 1 : 0;
 
       amountRef.current = nextAmount;
-      tierIdxRef.current = clampedIdx;
-      setTierIdx(clampedIdx);
-
-      if (announce) {
-        setLiveStatus(`${nextTier.label} plan, $${nextAmount.toLocaleString()} per month`);
-      }
-
+      if (statusLabel) setLiveStatus(statusLabel);
       kickLoop();
     },
     [kickLoop]
   );
 
-  // Reset manual announcements & cleanly restore default tier when interactivity disables
+  const displayedAmount = isControlledValue ? value : (safeTiers[tierIdx]?.amount ?? 0);
+
   useEffect(() => {
-    const wasInteractive = prevInteractiveRef.current;
-    prevInteractiveRef.current = interactive;
-    if (wasInteractive && !interactive) {
-      setLiveStatus("");
-      transitionToTier(0, false);
-    }
-  }, [interactive, transitionToTier]);
+    rollToAmount(displayedAmount);
+  }, [displayedAmount, rollToAmount]);
 
-  // Autonomous showcase: Starter ($29) -> Pro ($129) -> Scale ($1,024) -> Starter ($29)
-  useEffect(() => {
-    if (!runAutoDemo) {
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
+  const selectTier = useCallback(
+    (nextIdx: number) => {
+      if (disabled || isControlledValue) return;
+      const clamped = ((nextIdx % safeTiers.length) + safeTiers.length) % safeTiers.length;
+      const tier = safeTiers[clamped];
+      if (!tier) return;
+      if (controlledTierIndex === undefined) {
+        tierIdxRef.current = clamped;
+        setInternalTierIdx(clamped);
       }
-      if (!userTookControl) {
-        transitionToTier(0, false);
-      }
-      return;
-    }
-
-    let active = true;
-    const schedule = (ms: number) => {
-      demoTimerRef.current = window.setTimeout(() => {
-        demoTimerRef.current = null;
-        if (!active) return;
-        if (document.hidden) {
-          schedule(900);
-          return;
-        }
-        transitionToTier((tierIdxRef.current + 1) % TIERS.length, false);
-        schedule(1750);
-      }, ms);
-    };
-
-    schedule(950);
-
-    return () => {
-      active = false;
-      if (demoTimerRef.current !== null) {
-        window.clearTimeout(demoTimerRef.current);
-        demoTimerRef.current = null;
-      }
-    };
-  }, [runAutoDemo, userTookControl, transitionToTier]);
-
-  const currentTier = TIERS[tierIdx];
+      rollToAmount(tier.amount, `${tier.label} plan, ${prefix}${tier.amount.toLocaleString()}${suffix}`);
+      onTierChange?.(clamped, tier);
+    },
+    [disabled, isControlledValue, safeTiers, controlledTierIndex, rollToAmount, prefix, suffix, onTierChange]
+  );
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 select-none">
-      {/* Off-screen measurement glyphs for exact font-matched slot widths */}
+    <div className={`relative inline-flex flex-col items-center select-none ${className}`}>
       <span
         aria-hidden="true"
         className="pointer-events-none invisible absolute text-[44px] leading-[52px] font-semibold tracking-[-0.03em] tabular-nums"
@@ -426,29 +410,33 @@ export function NumberFlowOdometer({
         </span>
       </span>
 
-      {/* Clickable Hero Display Odometer */}
       <button
         type="button"
-        disabled={!interactive}
-        aria-label={`Price $${currentTier.amount.toLocaleString()} per month. Click to cycle plans.`}
+        disabled={disabled || isControlledValue}
+        aria-label={
+          isControlledValue
+            ? `${prefix}${displayedAmount.toLocaleString()}${suffix}`
+            : `Price ${prefix}${displayedAmount.toLocaleString()} per month. Click to cycle plans.`
+        }
         onClick={(e) => {
           e.stopPropagation();
-          if (!interactive) return;
-          stopAutoDemo();
-          transitionToTier((tierIdxRef.current + 1) % TIERS.length, true);
+          if (!disabled && !isControlledValue) {
+            selectTier((tierIdxRef.current + 1) % safeTiers.length);
+          }
         }}
         className={`relative inline-flex items-baseline rounded-[14px] px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/75 ${
-          interactive ? "cursor-pointer" : "pointer-events-none"
+          disabled || isControlledValue ? "pointer-events-none" : "cursor-pointer"
         }`}
       >
-        <span
-          aria-hidden="true"
-          className="mr-[3px] self-center text-[26px] leading-none font-medium text-[#858585]"
-        >
-          $
-        </span>
+        {prefix ? (
+          <span
+            aria-hidden="true"
+            className="mr-[3px] self-center text-[26px] leading-none font-medium text-[#858585]"
+          >
+            {prefix}
+          </span>
+        ) : null}
 
-        {/* Clipped rolling digit cluster with soft vertical edge fade */}
         <span
           aria-hidden="true"
           className="inline-flex h-[52px] items-center text-[44px] leading-[52px] font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums [mask-image:linear-gradient(180deg,transparent_0%,black_16%,black_84%,transparent_100%)]"
@@ -478,7 +466,6 @@ export function NumberFlowOdometer({
                 </span>
               </span>
 
-              {/* Adaptive thousands comma between 10^3 and 10^2 */}
               {idx === 0 ? (
                 <span
                   ref={commaRef}
@@ -491,48 +478,49 @@ export function NumberFlowOdometer({
           ))}
         </span>
 
-        <span
-          aria-hidden="true"
-          className="ml-[4px] self-end pb-[10px] text-[13px] leading-none font-medium tracking-[-0.01em] text-[#858585]"
-        >
-          /mo
-        </span>
+        {suffix ? (
+          <span
+            aria-hidden="true"
+            className="ml-[4px] self-end pb-[10px] text-[13px] leading-none font-medium tracking-[-0.01em] text-[#858585]"
+          >
+            {suffix}
+          </span>
+        ) : null}
       </button>
 
-      {/* Pure-flat 3-tier pricing selector */}
-      <div
-        role="tablist"
-        aria-label="Pricing tiers"
-        className="mt-[18px] inline-flex items-center gap-[3px] rounded-full bg-[#1C1C1C] p-[3px]"
-      >
-        {TIERS.map((tier, idx) => {
-          const isActive = idx === tierIdx;
-          return (
-            <button
-              key={tier.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              disabled={!interactive}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!interactive) return;
-                stopAutoDemo();
-                transitionToTier(idx, true);
-              }}
-              className={`h-[26px] rounded-full px-[11px] text-[11.5px] leading-none font-medium tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-                interactive ? "cursor-pointer" : "pointer-events-none"
-              } ${
-                isActive
-                  ? "bg-[#2E2E2E] text-[#FAFAFA]"
-                  : "text-[#8E8E8E] [@media(hover:hover)]:hover:text-[#D4D4D4]"
-              }`}
-            >
-              {tier.label}
-            </button>
-          );
-        })}
-      </div>
+      {!isControlledValue && safeTiers.length > 0 ? (
+        <div
+          role="tablist"
+          aria-label="Pricing tiers"
+          className="mt-[18px] inline-flex items-center gap-[3px] rounded-full bg-[#1C1C1C] p-[3px]"
+        >
+          {safeTiers.map((tier, idx) => {
+            const isActive = idx === tierIdx;
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                disabled={disabled}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  selectTier(idx);
+                }}
+                className={`h-[26px] rounded-full px-[11px] text-[11.5px] leading-none font-medium tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+                  disabled ? "pointer-events-none" : "cursor-pointer"
+                } ${
+                  isActive
+                    ? "bg-[#2E2E2E] text-[#FAFAFA]"
+                    : "text-[#8E8E8E] [@media(hover:hover)]:hover:text-[#D4D4D4]"
+                }`}
+              >
+                {tier.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       <span role="status" aria-live="polite" className="sr-only">
         {liveStatus}
