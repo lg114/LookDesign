@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt } from "@/lib/motion";
+import { clamp, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 interface PricingTier {
@@ -45,19 +45,6 @@ interface DigitSlotPhysics {
   opacity: number;
   opacityVel: number;
   targetOpacity: number;
-}
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
 }
 
 function decomposeDigits(amount: number): Array<{ active: boolean; digit: number }> {

@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt } from "@/lib/motion";
+import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type ToastKind = "success" | "neutral" | "info" | "warning";
@@ -98,19 +98,6 @@ const STACK_PEEK = 9;
 const MAX_VISIBLE = 3;
 const DISMISS_DRAG_PX = 72;
 const FLICK_VEL_X = 480;
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 function getSlotTargets(depth: number, expanded: boolean) {
   if (depth >= MAX_VISIBLE) {

@@ -109,14 +109,17 @@ const SpecimenCard = memo(function SpecimenCard({
     [loadingWhich, specimen, onCopiedNotice]
   );
 
+  const handleToggleLike = useCallback(() => {
+    onToggleLike(specimen.id);
+  }, [onToggleLike, specimen.id]);
+
   return (
     <article
       ref={articleRef}
       data-specimen-slug={specimen.slug}
       onMouseEnter={specimen.autoPlay ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.autoPlay ? () => onCardLeave(specimen.id) : undefined}
-      className="bench-vt-card group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
-      style={{ viewTransitionName: `bench-card-${specimen.id}` }}
+      className="group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
     >
       <div
         data-specimen-media
@@ -139,7 +142,7 @@ const SpecimenCard = memo(function SpecimenCard({
           <CardLikeButton
             liked={liked}
             ariaLabel={`Like ${specimen.title}`}
-            onToggle={() => onToggleLike(specimen.id)}
+            onToggle={handleToggleLike}
           />
         </div>
 
@@ -212,9 +215,12 @@ export function SpecimenBench({
   const [mountedIds, setMountedIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const mountedIdsRef = useRef(mountedIds);
-  mountedIdsRef.current = mountedIds;
   const lazyNodesRef = useRef(new Map<string, HTMLElement>());
   const lazyIoRef = useRef<IntersectionObserver | null>(null);
+
+  useEffect(() => {
+    mountedIdsRef.current = mountedIds;
+  }, [mountedIds]);
 
   useEffect(() => {
     const root = scrollContainerRef?.current ?? null;
@@ -275,8 +281,6 @@ export function SpecimenBench({
     }
   }, []);
 
-  const countMode = specimens.length <= 1 ? "1" : specimens.length === 2 ? "2" : "many";
-
   const handleCopiedNotice = useCallback((msg: string) => {
     setLiveCopyMsg("");
     requestAnimationFrame(() => setLiveCopyMsg(msg));
@@ -287,7 +291,7 @@ export function SpecimenBench({
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {liveCopyMsg}
       </span>
-      <div className="specimen-bento w-full" data-count={countMode}>
+      <div className="specimen-bento w-full">
         {specimens.map((s) => (
           <SpecimenCard
             key={s.id}

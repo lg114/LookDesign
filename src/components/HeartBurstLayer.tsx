@@ -41,6 +41,7 @@ interface BurstDomRefs {
 }
 
 const RAY_INDICES = [0, 1, 2, 3, 4, 5] as const;
+const DEG_TO_RAD = Math.PI / 180;
 
 export function HeartBurstLayer({
   bursts,
@@ -52,13 +53,24 @@ export function HeartBurstLayer({
   onPrune: (cutoffTs: number) => void;
 }) {
   const burstsRef = useRef(bursts);
-  burstsRef.current = bursts;
   const onPruneRef = useRef(onPrune);
-  onPruneRef.current = onPrune;
   const domMapRef = useRef(new Map<number, BurstDomRefs>());
+
+  useEffect(() => {
+    burstsRef.current = bursts;
+  }, [bursts]);
+
+  useEffect(() => {
+    onPruneRef.current = onPrune;
+  }, [onPrune]);
 
   // Clean up orphaned map entries whenever burst IDs are pruned
   useEffect(() => {
+    if (domMapRef.current.size === 0) return;
+    if (bursts.length === 0) {
+      domMapRef.current.clear();
+      return;
+    }
     const alive = new Set(bursts.map((b) => b.id));
     for (const id of domMapRef.current.keys()) {
       if (!alive.has(id)) domMapRef.current.delete(id);
@@ -101,7 +113,7 @@ export function HeartBurstLayer({
         for (let i = 0; i < 6; i++) {
           const even = i % 2 === 0;
           const baseDeg = i * 60 + burst.rotationOffset;
-          const rad = (baseDeg * Math.PI) / 180;
+          const rad = baseDeg * DEG_TO_RAD;
           const cos = Math.cos(rad);
           const sin = Math.sin(rad);
 
@@ -127,7 +139,7 @@ export function HeartBurstLayer({
           }
 
           const dotDeg = baseDeg + 30 + (even ? 3 : -3) * bt;
-          const dotRad = (dotDeg * Math.PI) / 180;
+          const dotRad = dotDeg * DEG_TO_RAD;
 
           const mainDot = dom.mainDots[i];
           if (mainDot) {
@@ -155,7 +167,7 @@ export function HeartBurstLayer({
               subDot.setAttribute("opacity", "0");
               subDot.setAttribute("r", "0");
             } else {
-              const subRad = ((dotDeg + (even ? -8 : 8)) * Math.PI) / 180;
+              const subRad = (dotDeg + (even ? -8 : 8)) * DEG_TO_RAD;
               const dist = config.subStart + (even ? config.subSpanEven : config.subSpanOdd) * easeOutCubic(dtSub);
               const radPx = config.subRad * (1 - easeOutQuad(dtSub));
               const op = dtSub < 0.5 ? 0.72 : 0.72 * (1 - (dtSub - 0.5) / 0.5);

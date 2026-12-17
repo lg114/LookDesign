@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { ChevronDown } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt } from "@/lib/motion";
+import { clamp, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 const EXCERPT =
@@ -19,19 +19,6 @@ const EXCERPT =
 const LINE_H = 21;
 const COLLAPSED_LINES = 2;
 const COLLAPSED_H = LINE_H * COLLAPSED_LINES; // 42px
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 export function FluidTextUnfold({
   interactive = false,

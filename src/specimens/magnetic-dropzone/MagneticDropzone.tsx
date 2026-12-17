@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { Check, FileCode2, FileText, Layers, X } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt } from "@/lib/motion";
+import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type DropPhase = "idle" | "absorbing" | "uploading" | "done";
@@ -29,19 +29,6 @@ const SAMPLE_FILES: readonly SampleFile[] = [
 // Top-center clockwise perimeter path for a 248×126 rounded-[18px] dropzone well (1px inset, r=17)
 const ORBIT_PATH =
   "M 124 1 H 230 A 17 17 0 0 1 247 18 V 108 A 17 17 0 0 1 230 125 H 18 A 17 17 0 0 1 1 108 V 18 A 17 17 0 0 1 18 1 Z";
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

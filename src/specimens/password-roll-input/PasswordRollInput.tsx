@@ -9,7 +9,7 @@ import React, {
   useState,
 } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt } from "@/lib/motion";
+import { clamp, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type RevealMode = "hidden" | "peeking" | "visible";
@@ -34,19 +34,6 @@ function createInitialSlots(): CharSlotPhysics[] {
     target: 0,
     delay: 0,
   }));
-}
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
 }
 
 export function PasswordRollInput({

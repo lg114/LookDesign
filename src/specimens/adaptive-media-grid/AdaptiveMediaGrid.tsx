@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt } from "@/lib/motion";
+import { clamp, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type MediaCount = 1 | 2 | 3 | 4;
@@ -85,19 +85,6 @@ const DEFAULT_W = 256;
 const STAGE_H = 148;
 const GRID_GAP = 6;
 const COUNTS: readonly MediaCount[] = [1, 2, 3, 4];
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 /**
  * Computes exact pixel geometry for 1 / 2 / 3 (golden asymmetric hero + stacked pair) / 4 (2×2 quad) grids.

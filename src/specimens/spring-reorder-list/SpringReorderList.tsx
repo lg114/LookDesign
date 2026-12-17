@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { GripVertical } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt } from "@/lib/motion";
+import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 interface ReorderItem {
@@ -62,19 +62,6 @@ function createInitialPhysics(idx: number): ItemPhysics {
     targetLift: 0,
     dragging: false,
   };
-}
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
 }
 
 function mixCardTone(lift: number): string {

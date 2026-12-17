@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Heart } from "lucide-react";
 import { clamp, easeOutCubic, easeOutExpo, prefersReducedMotion, springDamp, stepDt } from "@/lib/motion";
 import { HeartBurstLayer, type BurstInstance, type HeartBurstConfig } from "@/components/HeartBurstLayer";
@@ -36,7 +36,7 @@ const MINI_BURST_CONFIG: HeartBurstConfig = {
   primaryStroke: "var(--state-liked)",
 };
 
-export function CardLikeButton({
+export const CardLikeButton = memo(function CardLikeButton({
   liked,
   ariaLabel,
   onToggle,
@@ -45,7 +45,6 @@ export function CardLikeButton({
   ariaLabel: string;
   onToggle: () => void;
 }) {
-  const initialFillPctRef = useRef(liked ? 75 : 0);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
 
   const userTriggeredRef = useRef(false);
@@ -72,6 +71,10 @@ export function CardLikeButton({
       fillWrapRef.current.style.clipPath = `circle(${Math.max(0, fillPct).toFixed(2)}% at 50% 48%)`;
     }
   }, []);
+
+  useLayoutEffect(() => {
+    applyHeart(phys.current.scale, phys.current.fillPct);
+  }, [applyHeart]);
 
   useEffect(() => {
     let rafId = 0;
@@ -191,11 +194,10 @@ export function CardLikeButton({
         <span
           ref={fillWrapRef}
           className="pointer-events-none absolute inset-0 inline-flex items-center justify-center"
-          style={{ clipPath: `circle(${initialFillPctRef.current}% at 50% 48%)` }}
         >
           <Heart className="h-full w-full text-liked" fill="currentColor" strokeWidth={1.5} />
         </span>
       </span>
     </button>
   );
-}
+});

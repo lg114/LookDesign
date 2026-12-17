@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { PanelLeftOpen, PanelRightOpen } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt } from "@/lib/motion";
+import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type CollapsedSide = "none" | "left" | "right";
@@ -20,19 +20,6 @@ const COLLAPSED_W = 30;
 const CENTER_MAGNET_BAND = 0.044;
 const EDGE_SNAP_IN = 0.21;
 const EDGE_SNAP_OUT = 0.265;
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 export function MagneticSplitPane({
   interactive = false,

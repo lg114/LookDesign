@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { prefersReducedMotion } from "@/lib/motion";
 
 export function LookDesignLogo({
   interactive = true,
@@ -14,7 +15,7 @@ export function LookDesignLogo({
   const rightPupilRef = useRef<SVGCircleElement | null>(null);
 
   useEffect(() => {
-    if (!blinkTrigger || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!blinkTrigger || prefersReducedMotion()) return;
     const svg = eyesRef.current;
     if (!svg || typeof svg.animate !== "function") return;
     svg.animate(
@@ -28,7 +29,7 @@ export function LookDesignLogo({
   }, [blinkTrigger]);
 
   useEffect(() => {
-    if (!interactive || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!interactive || prefersReducedMotion()) return;
     let rafId = 0, px = 0, py = 0;
 
     const update = () => {

@@ -30,8 +30,7 @@
   --ink-secondary: #a3a3a3;
   --ink-muted: #8a8a8a;
 
-  /* Borders & Focus */
-  --border-popover: rgba(255, 255, 255, 0.14);
+  /* Focus */
   --focus-ring: rgba(255, 255, 255, 0.45);
 
   /* Brand & Semantic States */
@@ -46,14 +45,9 @@
   --radius-control: 10px;
   --radius-nav: 8px;
 
-  /* Shadows */
-  --shadow-popover: 0 20px 48px rgba(0, 0, 0, 0.72);
-
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
-  --dur-base: 200ms;
-  --dur-view: 280ms;
 
   /* Typography */
   --font-sans: "Google Sans Flex Variable", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -87,7 +81,6 @@
 @media (prefers-contrast: more) {
   :root {
     --ink-muted: #d4d4d4;
-    --border-popover: rgba(255, 255, 255, 0.45);
     --focus-ring: #ffffff;
   }
 }
@@ -128,10 +121,6 @@
 
 .overlay-scroll-native::-webkit-scrollbar {
   display: none;
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }
 
 /* Specimen: Tactile Number Stepper rolling digit keyframes */
@@ -396,46 +385,6 @@
   animation: otp-caret-blink 1.05s steps(1, end) infinite;
 }
 
-/* Scoped category view transitions */
-:root {
-  view-transition-name: none;
-}
-
-::view-transition {
-  pointer-events: none;
-}
-
-.bench-vt-card {
-  view-transition-class: bench-card;
-}
-
-::view-transition-group(.bench-card) {
-  animation-duration: var(--dur-view);
-  animation-timing-function: var(--ease-out-expo);
-}
-
-::view-transition-new(.bench-card):only-child {
-  animation: bench-vt-in 240ms var(--ease-out-expo) both;
-}
-
-::view-transition-old(.bench-card):only-child {
-  animation: bench-vt-out 180ms ease-in both;
-}
-
-@keyframes bench-vt-in {
-  from {
-    opacity: 0;
-    scale: 0.97;
-  }
-}
-
-@keyframes bench-vt-out {
-  to {
-    opacity: 0;
-    scale: 0.97;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ratchet-digit-anim,
   .stream-word-anim,
@@ -464,12 +413,6 @@
   }
 
   .bench-settle-anim {
-    animation: none !important;
-  }
-
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
     animation: none !important;
   }
 }

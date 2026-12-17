@@ -14,7 +14,7 @@ import { SPECIMENS, type ViewCategory } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
-import { clamp, stepDt } from "@/lib/motion";
+import { clamp, stepDt, stepSpring } from "@/lib/motion";
 import { SpecimenBench } from "@/components/SpecimenBench";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
@@ -31,19 +31,6 @@ const FILTER_ITEMS: readonly { id: ViewCategory; label: string }[] = [
 
 const supportsPopover = () =>
   typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 export function LookDesignApp() {
   const [category, setCategory] = useState<ViewCategory>(DEFAULT_CATEGORY);

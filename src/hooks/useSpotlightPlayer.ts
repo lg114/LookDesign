@@ -17,7 +17,6 @@ export function useSpotlightPlayer({
 
   const autoPlaySet = useMemo(() => new Set(autoPlayIds), [autoPlayIds]);
   const autoPlaySetRef = useRef(autoPlaySet);
-  autoPlaySetRef.current = autoPlaySet;
 
   const cards = useRef(new Map<string, HTMLElement>());
   const visible = useRef(new Set<string>());
@@ -25,7 +24,14 @@ export function useSpotlightPlayer({
   const graceUntil = useRef(0);
   const scrollTimer = useRef<number | null>(null);
   const idleRef = useRef<string | null>(null);
-  idleRef.current = idleId;
+
+  useEffect(() => {
+    autoPlaySetRef.current = autoPlaySet;
+  }, [autoPlaySet]);
+
+  useEffect(() => {
+    idleRef.current = idleId;
+  }, [idleId]);
 
   useEffect(() => {
     const mq = window.matchMedia("(hover: none), (pointer: coarse)");
@@ -100,9 +106,9 @@ export function useSpotlightPlayer({
   }, [scrollContainerRef, syncIdle]);
 
   useEffect(() => {
-    if (hoveredId && !autoPlaySet.has(hoveredId)) setHoveredId(null);
+    setHoveredId((prev) => (prev && !autoPlaySet.has(prev) ? null : prev));
     setIdleId((p) => (p && autoPlaySet.has(p) ? p : suspended ? null : isTouch ? pickCenter() : pickNext(null)));
-  }, [autoPlaySet, hoveredId, suspended, isTouch, pickCenter, pickNext]);
+  }, [autoPlaySet, suspended, isTouch, pickCenter, pickNext]);
 
   useEffect(() => {
     if (suspended || isTouch || autoPlayIds.length <= 1) return;

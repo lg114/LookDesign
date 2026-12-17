@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { ArrowUp, Check, Mic, Trash2, X } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt } from "@/lib/motion";
+import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type DictationPhase = "idle" | "recording" | "sent";
@@ -45,19 +45,6 @@ const PILL_CANCEL_W = 32;
 
 const CANCEL_DRAG_PX = 54;
 const HOLD_TAP_THRESHOLD_MS = 260;
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 function formatTimer(seconds: number): string {
   const clamped = Math.max(0, Math.floor(seconds));

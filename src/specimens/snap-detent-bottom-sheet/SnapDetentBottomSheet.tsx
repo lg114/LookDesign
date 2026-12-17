@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { Bookmark, Clock, MapPin, Navigation, Share2, Wifi } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { capturePointer, clamp, releasePointer, stepDt } from "@/lib/motion";
+import { capturePointer, clamp, releasePointer, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 type DetentIndex = 0 | 1 | 2;
@@ -17,19 +17,6 @@ type DetentIndex = 0 | 1 | 2;
 const VIEWPORT_H = 192;
 const DETENT_HEIGHTS: readonly [number, number, number] = [54, 116, 174];
 const DETENT_LABELS: readonly [string, string, string] = ["Peek", "Half", "Full"];
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
-}
 
 function nearestDetent(projectedH: number): DetentIndex {
   let best: DetentIndex = 0;

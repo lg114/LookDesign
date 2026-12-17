@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
-import { clamp, stepDt } from "@/lib/motion";
+import { clamp, stepDt, stepSpring } from "@/lib/motion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 
 interface RedactedField {
@@ -30,19 +30,6 @@ interface FieldPhysics {
   revealVel: number;
   targetReveal: number;
   fromLeft: boolean; // true: wipes left->right, false: wipes right->left
-}
-
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const force = (target - value) * stiffness - velocity * damping;
-  const nextVel = velocity + force * dt;
-  return [value + nextVel * dt, nextVel];
 }
 
 export function RedactedInkReveal({
