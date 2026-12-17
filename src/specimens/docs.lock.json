@@ -6,6 +6,11 @@
       "componentHash": "8fef330db56f1a9ddf169c1b5fe30c294675db38dd9d76de2e5936f10f987129",
       "docsHash": "a419f2df3f2ddf41ae3f60453c1901ffe0becf9481978a5e8896fd7f5564932f"
     },
+    "adaptive-media-grid": {
+      "component": "AdaptiveMediaGrid.tsx",
+      "componentHash": "ed16883d84b72cc13ca6f69956d6268f1172840e397dbf9aec7e58951a73f80b",
+      "docsHash": "abaf1ff053f8d40c8a7da21e1db5b0f6e4f1f672930cd0e21455fe1533d5ced4"
+    },
     "collapsible-sidebar": {
       "component": "CollapsibleSidebar.tsx",
       "componentHash": "658692fc5da76b4d80afda53a1e280861a5eaa7ead037dee7f3282dfc315399f",

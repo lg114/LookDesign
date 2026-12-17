@@ -40,6 +40,7 @@ import { meta as snapDetentBottomSheetMeta } from "@/specimens/snap-detent-botto
 import { meta as magneticSplitPaneMeta } from "@/specimens/magnetic-split-pane/meta";
 import { meta as numberFlowOdometerMeta } from "@/specimens/number-flow-odometer/meta";
 import { meta as fluidTextUnfoldMeta } from "@/specimens/fluid-text-unfold/meta";
+import { meta as adaptiveMediaGridMeta } from "@/specimens/adaptive-media-grid/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -325,6 +326,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.FluidTextUnfold
       ),
     docs: () => import("@/specimens/fluid-text-unfold/docs"),
+  },
+  "adaptive-media-grid": {
+    meta: adaptiveMediaGridMeta,
+    component: () =>
+      import("@/specimens/adaptive-media-grid/AdaptiveMediaGrid").then(
+        (m) => m.AdaptiveMediaGrid
+      ),
+    docs: () => import("@/specimens/adaptive-media-grid/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
