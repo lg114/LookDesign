@@ -11,6 +11,11 @@
       "componentHash": "ed16883d84b72cc13ca6f69956d6268f1172840e397dbf9aec7e58951a73f80b",
       "docsHash": "abaf1ff053f8d40c8a7da21e1db5b0f6e4f1f672930cd0e21455fe1533d5ced4"
     },
+    "ambient-weather-card": {
+      "component": "AmbientWeatherCard.tsx",
+      "componentHash": "bc5aac31c5882c8b781d6b76a8ea1e3c7730f1eb0594877edd8f19d6fb91dde0",
+      "docsHash": "21619e180f34092c05a8253273e7d890643c835a02e4be1e91980791771f7b03"
+    },
     "collapsible-sidebar": {
       "component": "CollapsibleSidebar.tsx",
       "componentHash": "658692fc5da76b4d80afda53a1e280861a5eaa7ead037dee7f3282dfc315399f",

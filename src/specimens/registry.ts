@@ -42,6 +42,7 @@ import { meta as numberFlowOdometerMeta } from "@/specimens/number-flow-odometer
 import { meta as fluidTextUnfoldMeta } from "@/specimens/fluid-text-unfold/meta";
 import { meta as adaptiveMediaGridMeta } from "@/specimens/adaptive-media-grid/meta";
 import { meta as redactedInkRevealMeta } from "@/specimens/redacted-ink-reveal/meta";
+import { meta as ambientWeatherCardMeta } from "@/specimens/ambient-weather-card/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -343,6 +344,14 @@ export const SPECIMEN_REGISTRY = {
         (m) => m.RedactedInkReveal
       ),
     docs: () => import("@/specimens/redacted-ink-reveal/docs"),
+  },
+  "ambient-weather-card": {
+    meta: ambientWeatherCardMeta,
+    component: () =>
+      import("@/specimens/ambient-weather-card/AmbientWeatherCard").then(
+        (m) => m.AmbientWeatherCard
+      ),
+    docs: () => import("@/specimens/ambient-weather-card/docs"),
   },
 } satisfies Record<string, SpecimenEntry>;
 
