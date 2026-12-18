@@ -44,6 +44,7 @@ import { meta as adaptiveMediaGridMeta } from "@/specimens/adaptive-media-grid/m
 import { meta as redactedInkRevealMeta } from "@/specimens/redacted-ink-reveal/meta";
 import { meta as ambientWeatherCardMeta } from "@/specimens/ambient-weather-card/meta";
 import { meta as passwordRollInputMeta } from "@/specimens/password-roll-input/meta";
+import { meta as anchoredToolbarPopoverMeta } from "@/specimens/anchored-toolbar-popover/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -231,6 +232,10 @@ export const SPECIMEN_REGISTRY = {
   "password-roll-input": {
     meta: passwordRollInputMeta,
     component: () => import("@/specimens/password-roll-input/Demo").then((m) => m.Demo),
+  },
+  "anchored-toolbar-popover": {
+    meta: anchoredToolbarPopoverMeta,
+    component: () => import("@/specimens/anchored-toolbar-popover/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
