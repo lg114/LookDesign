@@ -7,15 +7,50 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Bookmark, Clock, MapPin, Navigation, Share2, Wifi } from "lucide-react";
 
 export type SheetDetent = 0 | 1 | 2;
 
+export interface SheetSlotContext {
+  detent: SheetDetent;
+  isHalfOrFull: boolean;
+  isFull: boolean;
+  disabled: boolean;
+  snapToDetent: (
+    next: SheetDetent,
+    options?: { announce?: boolean; velH?: number; notify?: boolean }
+  ) => void;
+  announce: (message: string) => void;
+}
+
 export interface SnapDetentBottomSheetProps {
+  /** Controlled active detent (`0` Peek · `1` Half · `2` Full). */
   detent?: SheetDetent;
+  /** Initial uncontrolled detent (default `0`). */
   defaultDetent?: SheetDetent;
   onDetentChange?: (detent: SheetDetent) => void;
+  /** Background viewport canvas behind the sheet; recedes in depth as the sheet rises. */
+  backdrop?: React.ReactNode;
+  /** Optional floating badge rendered top-left inside the receding background layer. */
+  backdropBadge?: React.ReactNode;
+  /** Optional custom Peek header node replacing the default title/subtitle block. */
+  header?: React.ReactNode;
+  /** Title shown in the default Peek header when `header` is omitted. */
+  title?: React.ReactNode;
+  /** Subtitle shown under `title` in the default Peek header when `header` is omitted. */
+  subtitle?: React.ReactNode;
+  /** Content progressively revealed across the Half detent (`h = 68..104px`). */
+  halfContent?: React.ReactNode | ((ctx: SheetSlotContext) => React.ReactNode);
+  /** Content progressively revealed across the Full detent (`h = 126..164px`). */
+  fullContent?: React.ReactNode | ((ctx: SheetSlotContext) => React.ReactNode);
+  /** Show the 3-dot detent indicator in the Peek header (default `true`). */
+  showIndicators?: boolean;
+  /** Accessible label for the outer viewport region. */
+  ariaLabel?: string;
+  /** Accessible label prefix for the draggable sheet surface. */
+  sheetLabel?: string;
   disabled?: boolean;
+  /** Invoked when the sheet resets on transition to `disabled`. */
+  onReset?: () => void;
   className?: string;
 }
 
@@ -26,7 +61,14 @@ const DETENT_LABELS: readonly [string, string, string] = ["Peek", "Half", "Full"
 const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
 const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
-function stepSpring(value: number, velocity: number, target: number, stiffness: number, damping: number, dt: number): [number, number] {
+function stepSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): [number, number] {
   const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
   return [value + nextVel * dt, nextVel];
 }
@@ -48,7 +90,18 @@ export function SnapDetentBottomSheet({
   detent: controlledDetent,
   defaultDetent = 0,
   onDetentChange,
+  backdrop,
+  backdropBadge,
+  header,
+  title = "Details",
+  subtitle,
+  halfContent,
+  fullContent,
+  showIndicators = true,
+  ariaLabel = "Interactive bottom sheet",
+  sheetLabel = "Details sheet",
   disabled = false,
+  onReset,
   className = "",
 }: SnapDetentBottomSheetProps) {
   const bgLayerRef = useRef<HTMLDivElement | null>(null);
@@ -61,7 +114,6 @@ export function SnapDetentBottomSheet({
   const [internalDetent, setInternalDetent] = useState<SheetDetent>(defaultDetent);
   const detent = controlledDetent !== undefined ? controlledDetent : internalDetent;
 
-  const [saved, setSaved] = useState(false);
   const [liveStatus, setLiveStatus] = useState("");
 
   const detentRef = useRef<SheetDetent>(detent);
@@ -69,6 +121,7 @@ export function SnapDetentBottomSheet({
   const disabledRef = useRef(disabled);
   const prevDisabledRef = useRef(disabled);
   const onDetentChangeRef = useRef(onDetentChange);
+  const onResetRef = useRef(onReset);
 
   const dragRef = useRef({
     active: false,
@@ -93,7 +146,8 @@ export function SnapDetentBottomSheet({
   useEffect(() => {
     disabledRef.current = disabled;
     onDetentChangeRef.current = onDetentChange;
-  }, [disabled, onDetentChange]);
+    onResetRef.current = onReset;
+  }, [disabled, onDetentChange, onReset]);
 
   useEffect(() => {
     detentRef.current = detent;
@@ -231,7 +285,7 @@ export function SnapDetentBottomSheet({
     if (!wasDisabled && disabled) {
       dragRef.current.active = false;
       setLiveStatus("");
-      setSaved(false);
+      onResetRef.current?.();
       snapToDetent(defaultDetent, { announce: false, velH: 0, notify: false });
     }
   }, [disabled, defaultDetent, snapToDetent]);
@@ -325,34 +379,37 @@ export function SnapDetentBottomSheet({
   const isHalfOrFull = detent >= 1;
   const isFull = detent === 2;
 
+  const slotCtx: SheetSlotContext = {
+    detent,
+    isHalfOrFull,
+    isFull,
+    disabled,
+    snapToDetent,
+    announce: setLiveStatus,
+  };
+
+  const renderedHalf =
+    typeof halfContent === "function" ? halfContent(slotCtx) : halfContent;
+  const renderedFull =
+    typeof fullContent === "function" ? fullContent(slotCtx) : fullContent;
+
   return (
     <div
       role="region"
-      aria-label="Map place details with snap-detent bottom sheet"
+      aria-label={ariaLabel}
       className={`relative h-[192px] w-[228px] max-w-full overflow-hidden rounded-[22px] bg-[#0D0D0D] select-none ${className}`}
     >
       <div
         ref={bgLayerRef}
         className="absolute inset-0 origin-top overflow-hidden rounded-[22px] bg-[#191919] will-change-transform"
       >
-        <svg viewBox="0 0 228 192" fill="none" aria-hidden="true" className="h-full w-full">
-          <rect x="134" y="16" width="72" height="50" rx="10" fill="#1F2421" />
-          <rect x="18" y="88" width="54" height="44" rx="8" fill="#202020" />
-          <path
-            d="M -10 56 L 238 42 M -10 112 L 238 104 M 78 -8 L 96 198 M 156 -8 L 146 198"
-            stroke="#262626"
-            strokeWidth="4.5"
-            strokeLinecap="round"
-          />
-          <path d="M 16 14 L 220 90" stroke="#222222" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="114" cy="68" r="14" fill="#FAFAFA" fillOpacity="0.1" />
-          <circle cx="114" cy="68" r="5" fill="#FAFAFA" />
-        </svg>
+        {backdrop}
 
-        <div className="pointer-events-none absolute top-[12px] left-[12px] inline-flex items-center gap-[5px] rounded-full bg-[#242424]/95 px-[9px] py-[4px] text-[10.5px] font-medium tracking-[-0.01em] text-[#C8C8C8]">
-          <MapPin className="h-[10.5px] w-[10.5px] text-[#FAFAFA]" strokeWidth={2.3} aria-hidden="true" />
-          <span>SoMa District</span>
-        </div>
+        {backdropBadge ? (
+          <div className="pointer-events-none absolute top-[12px] left-[12px]">
+            {backdropBadge}
+          </div>
+        ) : null}
       </div>
 
       <div
@@ -372,7 +429,7 @@ export function SnapDetentBottomSheet({
         ref={sheetRef}
         tabIndex={disabled ? -1 : 0}
         role="group"
-        aria-label={`Place details sheet, ${DETENT_LABELS[detent]} height. Drag vertically or press Up and Down arrows to resize.`}
+        aria-label={`${sheetLabel}, ${DETENT_LABELS[detent]} height. Drag vertically or press Up and Down arrows to resize.`}
         onPointerDown={handleSheetPointerDown}
         onPointerMove={handleSheetPointerMove}
         onPointerUp={(e) => endSheetDrag(e, false)}
@@ -400,112 +457,51 @@ export function SnapDetentBottomSheet({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="truncate text-[13px] leading-[1.25] font-semibold tracking-[-0.015em] text-[#F5F5F5]">
-              Sightglass Studio
+          {header ?? (
+            <div className="min-w-0">
+              <div className="truncate text-[13px] leading-[1.25] font-semibold tracking-[-0.015em] text-[#F5F5F5]">
+                {title}
+              </div>
+              {subtitle ? (
+                <div className="mt-[2px] flex items-center gap-[5px] text-[10.5px] leading-none text-[#969696]">
+                  {subtitle}
+                </div>
+              ) : null}
             </div>
-            <div className="mt-[2px] flex items-center gap-[5px] text-[10.5px] leading-none text-[#969696]">
-              <span className="h-[5px] w-[5px] rounded-full bg-[#22C55E]" />
-              <span>Open · Coffee &amp; Roastery</span>
-            </div>
-          </div>
+          )}
 
-          <div className="flex shrink-0 items-center gap-[3.5px]" aria-hidden="true">
-            {([0, 1, 2] as const).map((idx) => (
-              <span
-                key={idx}
-                className={`h-[4px] rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${
-                  detent === idx ? "w-[10px] bg-[#FAFAFA]" : "w-[4px] bg-[#4A4A4A]"
-                }`}
-              />
-            ))}
-          </div>
+          {showIndicators ? (
+            <div className="flex shrink-0 items-center gap-[3.5px]" aria-hidden="true">
+              {([0, 1, 2] as const).map((idx) => (
+                <span
+                  key={idx}
+                  className={`h-[4px] rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${
+                    detent === idx ? "w-[10px] bg-[#FAFAFA]" : "w-[4px] bg-[#4A4A4A]"
+                  }`}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div
           ref={halfSectionRef}
           aria-hidden={!isHalfOrFull}
-          className="mt-[12px] grid grid-cols-3 gap-[6px] opacity-0 will-change-transform"
+          className={`mt-[12px] opacity-0 will-change-transform ${
+            !disabled && isHalfOrFull ? "" : "pointer-events-none"
+          }`}
         >
-          <button
-            type="button"
-            disabled={disabled || !isHalfOrFull}
-            tabIndex={!disabled && isHalfOrFull ? 0 : -1}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (disabled) return;
-              snapToDetent(2, { announce: true });
-            }}
-            className={`flex h-[38px] flex-col items-center justify-center gap-[3px] rounded-[11px] bg-[#FAFAFA] text-[#141414] transition-transform duration-150 active:scale-[0.96] ${
-              !disabled && isHalfOrFull ? "cursor-pointer" : "pointer-events-none"
-            }`}
-          >
-            <Navigation className="h-[12px] w-[12px]" strokeWidth={2.3} aria-hidden="true" />
-            <span className="text-[10px] leading-none font-semibold">Route</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={disabled || !isHalfOrFull}
-            tabIndex={!disabled && isHalfOrFull ? 0 : -1}
-            aria-pressed={saved}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (disabled) return;
-              setSaved((s) => {
-                const next = !s;
-                setLiveStatus(next ? "Saved place" : "Removed from saved");
-                return next;
-              });
-            }}
-            className={`flex h-[38px] flex-col items-center justify-center gap-[3px] rounded-[11px] transition-colors duration-150 ${
-              saved
-                ? "bg-[#383838] text-[#FAFAFA]"
-                : "bg-[#2E2E2E] text-[#D8D8D8] [@media(hover:hover)]:hover:bg-[#363636]"
-            } ${!disabled && isHalfOrFull ? "cursor-pointer" : "pointer-events-none"}`}
-          >
-            <Bookmark className={`h-[12px] w-[12px] ${saved ? "fill-current" : ""}`} strokeWidth={2.1} aria-hidden="true" />
-            <span className="text-[10px] leading-none font-medium">{saved ? "Saved" : "Save"}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={disabled || !isHalfOrFull}
-            tabIndex={!disabled && isHalfOrFull ? 0 : -1}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (disabled) return;
-              setLiveStatus("Share link copied");
-            }}
-            className={`flex h-[38px] flex-col items-center justify-center gap-[3px] rounded-[11px] bg-[#2E2E2E] text-[#D8D8D8] transition-colors duration-150 [@media(hover:hover)]:hover:bg-[#363636] ${
-              !disabled && isHalfOrFull ? "cursor-pointer" : "pointer-events-none"
-            }`}
-          >
-            <Share2 className="h-[12px] w-[12px]" strokeWidth={2.1} aria-hidden="true" />
-            <span className="text-[10px] leading-none font-medium">Share</span>
-          </button>
+          {renderedHalf}
         </div>
 
         <div
           ref={fullSectionRef}
           aria-hidden={!isFull}
-          className="mt-[10px] flex flex-col gap-[6px] opacity-0 will-change-transform"
+          className={`mt-[10px] opacity-0 will-change-transform ${
+            !disabled && isFull ? "" : "pointer-events-none"
+          }`}
         >
-          <div className="flex items-center gap-[8px] rounded-[10px] bg-[#2C2C2C] px-[10px] py-[7px]">
-            <Clock className="h-[12px] w-[12px] shrink-0 text-[#9A9A9A]" strokeWidth={2} aria-hidden="true" />
-            <span className="truncate text-[11px] leading-none text-[#DCDCDC]">
-              Open until 6:00 PM · Quiet seating
-            </span>
-          </div>
-          <div className="flex items-center gap-[8px] rounded-[10px] bg-[#2C2C2C] px-[10px] py-[7px]">
-            <Wifi className="h-[12px] w-[12px] shrink-0 text-[#9A9A9A]" strokeWidth={2} aria-hidden="true" />
-            <span className="truncate text-[11px] leading-none text-[#DCDCDC]">
-              Fast Wi-Fi · Power at bar seats
-            </span>
-          </div>
+          {renderedFull}
         </div>
       </div>
 
