@@ -80,24 +80,16 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
   }, [runAutoDemo, userTookControl]);
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
+    <div
+      onPointerDownCapture={stopAutoDemo}
+      onKeyDownCapture={stopAutoDemo}
+      className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none"
+    >
       <div
         data-testid="elastic-pill-switch-row"
         className="flex w-[248px] max-w-full items-center justify-between gap-3 rounded-[16px] bg-[#1C1C1C] px-3.5 py-3"
       >
-        <div
-          onClick={(e) => {
-            if (!interactive) return;
-            e.stopPropagation();
-            stopAutoDemo();
-            const next = !checkedRef.current;
-            checkedRef.current = next;
-            setChecked(next);
-            setLiveStatus(next ? "Auto-save on" : "Auto-save off");
-            switchRef.current?.impulse(next ? 3.4 : -3.4);
-          }}
-          className={`flex min-w-0 items-center gap-2.5 ${interactive ? "cursor-pointer" : ""}`}
-        >
+        <div className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden="true"
             className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-200"
@@ -125,31 +117,19 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
           </div>
         </div>
 
-        <div
-          onPointerDownCapture={(e) => {
-            if (!interactive) return;
-            e.stopPropagation();
+        <ElasticPillSwitch
+          ref={switchRef}
+          checked={checked}
+          disabled={!interactive}
+          ariaLabelledBy={labelId}
+          ariaDescribedBy={descId}
+          onCheckedChange={(next) => {
             stopAutoDemo();
+            checkedRef.current = next;
+            setChecked(next);
+            setLiveStatus(next ? "Auto-save on" : "Auto-save off");
           }}
-          onClickCapture={(e) => {
-            if (!interactive) return;
-            e.stopPropagation();
-          }}
-        >
-          <ElasticPillSwitch
-            ref={switchRef}
-            checked={checked}
-            disabled={!interactive}
-            ariaLabelledBy={labelId}
-            ariaDescribedBy={descId}
-            onCheckedChange={(next) => {
-              stopAutoDemo();
-              checkedRef.current = next;
-              setChecked(next);
-              setLiveStatus(next ? "Auto-save on" : "Auto-save off");
-            }}
-          />
-        </div>
+        />
       </div>
 
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
