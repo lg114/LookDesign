@@ -329,7 +329,7 @@ export function PromptBox({
             {EQUALIZER_BARS.map((bar, idx) => (
               <span
                 key={idx}
-                className="ld-prompt-bar w-[2px] origin-center rounded-full bg-[#E4E4E4]"
+                className={`${effectiveThinking ? "ld-prompt-bar " : ""}w-[2px] origin-center rounded-full bg-[#E4E4E4]`}
                 style={{
                   height: `${bar.height}px`,
                   animationDelay: `${bar.delay}ms`,
@@ -337,7 +337,11 @@ export function PromptBox({
               />
             ))}
           </span>
-          <span className="ld-prompt-shimmer text-[12.5px] leading-none font-medium tracking-[-0.01em]">
+          <span
+            className={`${
+              effectiveThinking ? "ld-prompt-shimmer" : "text-[#9a9a9a]"
+            } text-[12.5px] leading-none font-medium tracking-[-0.01em]`}
+          >
             Thinking…
           </span>
         </div>
@@ -384,7 +388,7 @@ export function PromptBox({
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeDasharray="24 61"
-            className="ld-prompt-orbit origin-center"
+            className={effectiveThinking ? "ld-prompt-orbit origin-center" : "origin-center"}
           />
         </svg>
 

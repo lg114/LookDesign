@@ -874,7 +874,9 @@ export function VoiceTapeDictation({
 
                 <span
                   aria-hidden="true"
-                  className={`ml-[2px] inline-block h-[13px] w-[1.5px] shrink-0 rounded-full animate-pulse motion-reduce:animate-none ${
+                  className={`ml-[2px] inline-block h-[13px] w-[1.5px] shrink-0 rounded-full ${
+                    isRecording ? "animate-pulse motion-reduce:animate-none " : ""
+                  }${
                     cancelArmed ? "bg-[#F87171]" : "bg-[#FAFAFA]/75"
                   }`}
                 />
@@ -1016,7 +1018,11 @@ export function VoiceTapeDictation({
                   : "scale-90 opacity-0"
               }`}
             >
-              <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#DC2626] animate-pulse motion-reduce:animate-none" />
+              <span
+                className={`h-[5px] w-[5px] shrink-0 rounded-full bg-[#DC2626] ${
+                  isRecording && !cancelArmed ? "animate-pulse motion-reduce:animate-none" : ""
+                }`}
+              />
               <span className="text-[11px] leading-none font-semibold tracking-[-0.01em] tabular-nums">
                 {formatTimer(elapsedSec)}
               </span>

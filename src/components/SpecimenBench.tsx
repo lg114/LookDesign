@@ -125,11 +125,11 @@ const SpecimenCard = memo(function SpecimenCard({
       data-specimen-slug={specimen.slug}
       onMouseEnter={specimen.autoPlay ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.autoPlay ? () => onCardLeave(specimen.id) : undefined}
-      className="group isolate flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
+      className="group flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
     >
       <div
         data-specimen-media
-        className="specimen-media-frame relative isolate w-full overflow-hidden rounded-t-card"
+        className="specimen-media-frame relative w-full overflow-hidden rounded-t-card"
       >
         <div className="specimen-stage h-full w-full">
           {shouldMount ? (
@@ -257,7 +257,7 @@ export function SpecimenBench({
           return next;
         });
       },
-      { root, rootMargin: "180px 0px", threshold: 0.01 }
+      { root, rootMargin: "650px 0px", threshold: 0.01 }
     );
 
     lazyIoRef.current = io;
@@ -267,7 +267,57 @@ export function SpecimenBench({
       }
     });
 
+    // Warm remaining below-the-fold chunks softly in idle frames so cold downward scrolling stays stutter-free
+    let idleCancelled = false;
+    let idleHandle = 0;
+    let timerHandle = 0;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    const scheduleIdleBatch = () => {
+      if (idleCancelled) return;
+      const runBatch = () => {
+        idleHandle = 0;
+        timerHandle = 0;
+        if (idleCancelled) return;
+        const pending: string[] = [];
+        lazyNodesRef.current.forEach((_, id) => {
+          if (!mountedIdsRef.current.has(id) && pending.length < 5) {
+            pending.push(id);
+          }
+        });
+        if (pending.length === 0) return;
+
+        setMountedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of pending) {
+            next.add(id);
+            const node = lazyNodesRef.current.get(id);
+            if (node) io.unobserve(node);
+          }
+          return next;
+        });
+        scheduleIdleBatch();
+      };
+
+      if (typeof w.requestIdleCallback === "function") {
+        idleHandle = w.requestIdleCallback(runBatch, { timeout: 600 });
+      } else {
+        timerHandle = window.setTimeout(runBatch, 140);
+      }
+    };
+
+    const bootTimer = window.setTimeout(scheduleIdleBatch, 700);
+
     return () => {
+      idleCancelled = true;
+      window.clearTimeout(bootTimer);
+      if (idleHandle && typeof w.cancelIdleCallback === "function") {
+        w.cancelIdleCallback(idleHandle);
+      }
+      if (timerHandle) window.clearTimeout(timerHandle);
       io.disconnect();
       lazyIoRef.current = null;
     };

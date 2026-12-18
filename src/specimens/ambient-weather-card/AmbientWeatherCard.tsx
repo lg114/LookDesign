@@ -423,6 +423,7 @@ export function AmbientWeatherCard({
 
   // React 19 StrictMode-safe refs
   const reducedRef = useRef(reducedMotion);
+  const inViewRef = useRef(true);
   const activeIdxRef = useRef(activeIdx);
   const targetRecipeRef = useRef<WeatherAtmosphereRecipe>(targetRecipe);
   const onWeatherChangeRef = useRef(onWeatherChange);
@@ -768,6 +769,8 @@ export function AmbientWeatherCard({
   const kickLoop = useCallback(() => {
     const a = animRef.current;
     if (a.rafId !== 0) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (!inViewRef.current && !reducedRef.current) return;
     a.lastTime = 0;
 
     const tick = (now: number) => {
@@ -920,8 +923,8 @@ export function AmbientWeatherCard({
 
       paintAll();
 
-      // Pause automatically if tab is hidden to save battery
-      if (document.hidden) {
+      // Pause automatically if tab is hidden or card is offscreen to save battery
+      if (document.hidden || !inViewRef.current) {
         a.rafId = 0;
         return;
       }
@@ -1053,13 +1056,40 @@ export function AmbientWeatherCard({
     kickLoop();
   }, [activeIdx, displayTemp, paintAll, kickLoop]);
 
-  // Resume ambient rAF loop cleanly when returning to the browser tab
+  // Pause/resume ambient rAF loop cleanly on tab visibility and viewport intersection
   useEffect(() => {
     const onVisibility = () => {
-      if (!document.hidden) kickLoop();
+      if (!document.hidden && inViewRef.current) kickLoop();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+
+    const card = cardRef.current;
+    let io: IntersectionObserver | null = null;
+    if (card && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          inViewRef.current = entry.isIntersecting;
+          if (entry.isIntersecting) {
+            if (!document.hidden) kickLoop();
+          } else {
+            const a = animRef.current;
+            if (a.rafId !== 0) {
+              window.cancelAnimationFrame(a.rafId);
+              a.rafId = 0;
+            }
+          }
+        },
+        { rootMargin: "80px 0px", threshold: 0 }
+      );
+      io.observe(card);
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      io?.disconnect();
+    };
   }, [kickLoop]);
 
   useEffect(() => {

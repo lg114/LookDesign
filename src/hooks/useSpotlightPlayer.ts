@@ -22,6 +22,8 @@ export function useSpotlightPlayer({
   const visible = useRef(new Set<string>());
   const ioRef = useRef<IntersectionObserver | null>(null);
   const graceUntil = useRef(0);
+  const isScrolling = useRef(false);
+  const scrollIdleTimer = useRef<number | null>(null);
   const scrollTimer = useRef<number | null>(null);
   const idleRef = useRef<string | null>(null);
 
@@ -121,16 +123,30 @@ export function useSpotlightPlayer({
   }, [suspended, isTouch, autoPlayIds.length, pickNext]);
 
   useEffect(() => {
-    if (suspended || !isTouch) return;
+    if (suspended) {
+      isScrolling.current = false;
+      return;
+    }
     const scroller = scrollContainerRef?.current ?? window;
     const onScroll = () => {
-      if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
-      scrollTimer.current = window.setTimeout(() => setIdleId(pickCenter()), 300);
+      isScrolling.current = true;
+      graceUntil.current = performance.now() + 1500;
+      if (scrollIdleTimer.current) window.clearTimeout(scrollIdleTimer.current);
+      scrollIdleTimer.current = window.setTimeout(() => {
+        isScrolling.current = false;
+      }, 140);
+
+      if (isTouch) {
+        if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+        scrollTimer.current = window.setTimeout(() => setIdleId(pickCenter()), 300);
+      }
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       scroller.removeEventListener("scroll", onScroll);
+      if (scrollIdleTimer.current) window.clearTimeout(scrollIdleTimer.current);
       if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+      isScrolling.current = false;
     };
   }, [suspended, isTouch, scrollContainerRef, pickCenter]);
 
@@ -149,7 +165,7 @@ export function useSpotlightPlayer({
       }
     }, []),
     onCardEnter: useCallback((id: string) => {
-      if (!isTouch) {
+      if (!isTouch && !isScrolling.current) {
         graceUntil.current = performance.now() + 2000;
         setHoveredId(id);
       }

@@ -330,7 +330,7 @@ export function MorphingActionPill({
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeDasharray="17 38"
-              className="ld-morph-orbit origin-center"
+              className={isLoading ? "ld-morph-orbit origin-center" : "origin-center"}
             />
           </svg>
         </span>
