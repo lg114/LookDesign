@@ -45,6 +45,7 @@ import { meta as redactedInkRevealMeta } from "@/specimens/redacted-ink-reveal/m
 import { meta as ambientWeatherCardMeta } from "@/specimens/ambient-weather-card/meta";
 import { meta as passwordRollInputMeta } from "@/specimens/password-roll-input/meta";
 import { meta as anchoredToolbarPopoverMeta } from "@/specimens/anchored-toolbar-popover/meta";
+import { meta as elasticVolumeSliderMeta } from "@/specimens/elastic-volume-slider/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -236,6 +237,10 @@ export const SPECIMEN_REGISTRY = {
   "anchored-toolbar-popover": {
     meta: anchoredToolbarPopoverMeta,
     component: () => import("@/specimens/anchored-toolbar-popover/Demo").then((m) => m.Demo),
+  },
+  "elastic-volume-slider": {
+    meta: elasticVolumeSliderMeta,
+    component: () => import("@/specimens/elastic-volume-slider/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
