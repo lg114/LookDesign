@@ -49,6 +49,7 @@ import { meta as elasticVolumeSliderMeta } from "@/specimens/elastic-volume-slid
 import { meta as drillDownCommandPaletteMeta } from "@/specimens/drill-down-command-palette/meta";
 import { meta as magneticCompareCurtainMeta } from "@/specimens/magnetic-compare-curtain/meta";
 import { meta as inlineDiffMorphMeta } from "@/specimens/inline-diff-morph/meta";
+import { meta as tactileCheckboxMeta } from "@/specimens/tactile-checkbox/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -256,6 +257,10 @@ export const SPECIMEN_REGISTRY = {
   "inline-diff-morph": {
     meta: inlineDiffMorphMeta,
     component: () => import("@/specimens/inline-diff-morph/Demo").then((m) => m.Demo),
+  },
+  "tactile-checkbox": {
+    meta: tactileCheckboxMeta,
+    component: () => import("@/specimens/tactile-checkbox/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
