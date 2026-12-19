@@ -47,6 +47,7 @@ import { meta as passwordRollInputMeta } from "@/specimens/password-roll-input/m
 import { meta as anchoredToolbarPopoverMeta } from "@/specimens/anchored-toolbar-popover/meta";
 import { meta as elasticVolumeSliderMeta } from "@/specimens/elastic-volume-slider/meta";
 import { meta as drillDownCommandPaletteMeta } from "@/specimens/drill-down-command-palette/meta";
+import { meta as magneticCompareCurtainMeta } from "@/specimens/magnetic-compare-curtain/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -246,6 +247,10 @@ export const SPECIMEN_REGISTRY = {
   "drill-down-command-palette": {
     meta: drillDownCommandPaletteMeta,
     component: () => import("@/specimens/drill-down-command-palette/Demo").then((m) => m.Demo),
+  },
+  "magnetic-compare-curtain": {
+    meta: magneticCompareCurtainMeta,
+    component: () => import("@/specimens/magnetic-compare-curtain/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
