@@ -357,8 +357,9 @@ export function MorphingActionPill({
               strokeDasharray="18"
               style={{
                 strokeDashoffset: isSuccess ? 0 : 18,
-                transition: reducedMotion ? "none" : "stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1)",
-                transitionDelay: isSuccess && !reducedMotion ? "110ms" : "0ms",
+                transition: reducedMotion
+                  ? "none"
+                  : `stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1) ${isSuccess ? "110ms" : "0ms"}`,
               }}
             />
           </svg>
