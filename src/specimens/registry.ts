@@ -46,6 +46,7 @@ import { meta as ambientWeatherCardMeta } from "@/specimens/ambient-weather-card
 import { meta as passwordRollInputMeta } from "@/specimens/password-roll-input/meta";
 import { meta as anchoredToolbarPopoverMeta } from "@/specimens/anchored-toolbar-popover/meta";
 import { meta as elasticVolumeSliderMeta } from "@/specimens/elastic-volume-slider/meta";
+import { meta as drillDownCommandPaletteMeta } from "@/specimens/drill-down-command-palette/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -241,6 +242,10 @@ export const SPECIMEN_REGISTRY = {
   "elastic-volume-slider": {
     meta: elasticVolumeSliderMeta,
     component: () => import("@/specimens/elastic-volume-slider/Demo").then((m) => m.Demo),
+  },
+  "drill-down-command-palette": {
+    meta: drillDownCommandPaletteMeta,
+    component: () => import("@/specimens/drill-down-command-palette/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
