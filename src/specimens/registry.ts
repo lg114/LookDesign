@@ -50,6 +50,7 @@ import { meta as drillDownCommandPaletteMeta } from "@/specimens/drill-down-comm
 import { meta as magneticCompareCurtainMeta } from "@/specimens/magnetic-compare-curtain/meta";
 import { meta as inlineDiffMorphMeta } from "@/specimens/inline-diff-morph/meta";
 import { meta as tactileCheckboxMeta } from "@/specimens/tactile-checkbox/meta";
+import { meta as flipLidTrashMeta } from "@/specimens/flip-lid-trash/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -261,6 +262,10 @@ export const SPECIMEN_REGISTRY = {
   "tactile-checkbox": {
     meta: tactileCheckboxMeta,
     component: () => import("@/specimens/tactile-checkbox/Demo").then((m) => m.Demo),
+  },
+  "flip-lid-trash": {
+    meta: flipLidTrashMeta,
+    component: () => import("@/specimens/flip-lid-trash/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
