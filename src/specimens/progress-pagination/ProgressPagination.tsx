@@ -63,6 +63,7 @@ const DEFAULT_SLIDES: readonly CarouselSlide[] = [
   },
 ];
 
+const SLIDE_GAP = 6;
 const DOT_IDLE_W = 7;
 const DOT_ACTIVE_W = 22;
 const DOT_IDLE_LUM = 104; // #686868
@@ -111,6 +112,7 @@ export function ProgressPagination({
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
   const dotPillRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const dotBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -124,8 +126,8 @@ export function ProgressPagination({
   const wakeRef = useRef<() => void>(() => {});
 
   const phys = useRef({
-    slideW: 268,
-    pos: initialIdx * 268,
+    slideW: 268 + SLIDE_GAP,
+    pos: initialIdx * (268 + SLIDE_GAP),
     vel: 0,
     targetIndex: initialIdx,
     dragging: false,
@@ -136,16 +138,21 @@ export function ProgressPagination({
     emaVx: 0,
   });
 
-  // Paint GPU track translate3d + smoothstep-morphed dots in the exact same frame
+  // Paint GPU track translate3d (%) + gutter + offscreen slide hide + dots in the exact same frame
   const paintFrame = useCallback(
     (pos: number, slideW: number) => {
-      if (trackRef.current) {
-        trackRef.current.style.transform = `translate3d(${(-pos).toFixed(3)}px, 0, 0)`;
-      }
       if (slideW <= 0) return;
 
       const progress = clamp(pos / slideW, 0, safeSlides.length - 1);
+      if (trackRef.current) {
+        // Combine percentage translate with exact gap offset so slides never drift or bleed at fractional DPRs
+        trackRef.current.style.transform = `translate3d(calc(${(-progress * 100).toFixed(4)}% - ${(progress * SLIDE_GAP).toFixed(2)}px), 0, 0)`;
+      }
       for (let i = 0; i < safeSlides.length; i++) {
+        const slideEl = slideRefs.current[i];
+        if (slideEl) {
+          slideEl.style.visibility = Math.abs(progress - i) >= 0.999 ? "hidden" : "visible";
+        }
         const dot = dotPillRefs.current[i];
         if (!dot) continue;
         const lin = clamp(1 - Math.abs(progress - i), 0, 1);
@@ -187,17 +194,18 @@ export function ProgressPagination({
     if (!vp) return;
 
     const syncWidth = () => {
-      const w = vp.clientWidth;
+      const w = vp.getBoundingClientRect().width;
       const p = phys.current;
       if (w <= 0) {
         paintFrame(p.pos, p.slideW);
         return;
       }
+      const step = w + SLIDE_GAP;
       const ratio = p.slideW > 0 ? p.pos / p.slideW : p.targetIndex;
-      p.slideW = w;
-      p.pos = p.dragging ? ratio * w : p.targetIndex * w;
+      p.slideW = step;
+      p.pos = p.dragging ? ratio * step : p.targetIndex * step;
       if (!p.dragging) p.vel = 0;
-      paintFrame(p.pos, w);
+      paintFrame(p.pos, step);
     };
 
     syncWidth();
@@ -483,15 +491,18 @@ export function ProgressPagination({
             goToSlide(safeSlides.length - 1);
           }
         }}
-        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#1C1C1C] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#141414] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
           disabled ? "pointer-events-none" : isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
         style={{ touchAction: "pan-y" }}
       >
-        <div ref={trackRef} className="flex h-full w-full will-change-transform">
+        <div ref={trackRef} className="flex h-full w-full gap-[6px] will-change-transform">
           {safeSlides.map((slide, i) => (
             <div
               key={slide.id}
+              ref={(el) => {
+                slideRefs.current[i] = el;
+              }}
               id={`${baseId}-panel-${slide.id}`}
               role="tabpanel"
               aria-roledescription="slide"
