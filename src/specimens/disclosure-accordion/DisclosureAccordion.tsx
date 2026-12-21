@@ -60,7 +60,7 @@ export function DisclosureAccordion({
   exclusive = false,
   onOpenChange,
   disabled = false,
-  className = "w-[276px]",
+  className = "w-[276px] max-w-full",
 }: DisclosureAccordionProps) {
   const baseId = useId();
   const [initialOpenSet] = useState<Set<string>>(

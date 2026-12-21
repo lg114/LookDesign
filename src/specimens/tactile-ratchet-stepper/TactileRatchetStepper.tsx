@@ -669,7 +669,7 @@ export function TactileRatchetStepper({
         if (!disabled) e.stopPropagation();
       }}
       className={`relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] p-[4px] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
-        compact ? "h-[46px] w-[clamp(156px,45cqi,186px)]" : "h-[52px] w-[208px]"
+        compact ? "h-[46px] w-[clamp(156px,45cqi,186px)] max-w-full" : "h-[52px] w-[208px] max-w-full"
       } ${className}`}
     >
       <style>{`

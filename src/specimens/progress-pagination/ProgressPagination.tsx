@@ -100,7 +100,7 @@ export function ProgressPagination({
   onInteract,
   ariaLabel = "Image carousel",
   disabled = false,
-  className = "w-[268px]",
+  className = "w-[268px] max-w-full",
   ref,
 }: ProgressPaginationProps) {
   const safeSlides = slides.length > 0 ? slides : DEFAULT_SLIDES;
