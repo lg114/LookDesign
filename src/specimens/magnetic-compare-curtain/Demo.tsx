@@ -8,12 +8,16 @@ import {
   type MagneticCompareCurtainHandle,
 } from "./MagneticCompareCurtain";
 
-// Shared 1:1 architectural landscape geometry (viewBox 0 0 256 164)
-const FAR_RIDGE = "M 0 112 Q 44 68 96 92 Q 128 106 160 88 Q 210 62 256 102 L 256 128 L 0 128 Z";
-const MID_RIDGE = "M 0 119 Q 52 88 108 111 Q 146 122 196 97 Q 228 84 256 108 L 256 128 L 0 128 Z";
-const SHORE_BANK = "M 0 125 Q 68 118 128 124 Q 190 130 256 120 L 256 128 L 0 128 Z";
+// Shared widescreen architectural landscape geometry (viewBox -112 0 480 164 so wide hero cards never crop reflections)
+const SCENE_VIEWBOX = "-112 0 480 164";
+const FAR_RIDGE = "M -112 106 Q -56 76 0 112 Q 44 68 96 92 Q 128 106 160 88 Q 210 62 256 102 Q 312 72 368 108 L 368 128 L -112 128 Z";
+const MID_RIDGE = "M -112 114 Q -52 92 0 119 Q 52 88 108 111 Q 146 122 196 97 Q 228 84 256 108 Q 310 88 368 116 L 368 128 L -112 128 Z";
+const SHORE_BANK = "M -112 123 Q -54 117 0 125 Q 68 118 128 124 Q 190 130 256 120 Q 312 115 368 123 L 368 128 L -112 128 Z";
 
 const STARS = [
+  [-86, 26, 0.9, 0.65],
+  [-48, 18, 1.0, 0.72],
+  [-22, 46, 0.75, 0.5],
   [24, 22, 1.0, 0.85],
   [48, 38, 0.8, 0.55],
   [66, 18, 1.2, 0.9],
@@ -26,6 +30,9 @@ const STARS = [
   [186, 16, 1.15, 0.82],
   [214, 34, 0.8, 0.6],
   [236, 20, 1.05, 0.8],
+  [276, 30, 0.9, 0.68],
+  [308, 18, 1.05, 0.74],
+  [342, 42, 0.8, 0.52],
 ] as const;
 
 const WINDOWS = [
@@ -51,7 +58,7 @@ function NightScene({ idPrefix }: { idPrefix: string }) {
   const winGlowId = `${idPrefix}-n-wglow`;
   const winReflId = `${idPrefix}-n-wrefl`;
   return (
-    <svg viewBox="0 0 256 164" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="block h-full w-full">
+    <svg viewBox={SCENE_VIEWBOX} preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="block h-full w-full">
       <defs>
         <linearGradient id={skyId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#0C1120" />
@@ -84,7 +91,7 @@ function NightScene({ idPrefix }: { idPrefix: string }) {
         </linearGradient>
       </defs>
 
-      <rect width="256" height="164" fill={`url(#${skyId})`} />
+      <rect x="-112" y="0" width="480" height="164" fill={`url(#${skyId})`} />
 
       {STARS.map(([cx, cy, r, op], i) => (
         <circle key={i} cx={cx} cy={cy} r={r} fill="#E8EEF8" fillOpacity={op} />
@@ -137,11 +144,11 @@ function NightScene({ idPrefix }: { idPrefix: string }) {
       <rect x={DOOR.x + 2.5} y={DOOR.y + 2} width={5} height={5} rx="0.6" fill="#E8AE5A" fillOpacity="0.62" />
 
       {/* Calm reflective night lake */}
-      <rect x="0" y="128" width="256" height="36" fill={`url(#${lakeId})`} />
+      <rect x="-112" y="128" width="480" height="36" fill={`url(#${lakeId})`} />
       {/* Soft moonlight shimmer pool widening toward the foreground */}
       <ellipse cx="128" cy="158" rx="64" ry="15" fill={`url(#${moonWaterId})`} />
       {/* Soft shoreline ripple edge */}
-      <rect x="0" y="128" width="256" height="0.8" fill="#647DAA" fillOpacity="0.24" />
+      <rect x="-112" y="128" width="480" height="0.8" fill="#647DAA" fillOpacity="0.24" />
 
       {/* True vertically-inverted pavilion reflection directly beneath dock (y=128..145) */}
       <rect x="82" y="128.8" width="92" height="2" fill="#23304C" fillOpacity="0.45" />
@@ -177,7 +184,7 @@ function DayScene({ idPrefix }: { idPrefix: string }) {
   const glassId = `${idPrefix}-d-glass`;
   const facadeReflId = `${idPrefix}-d-frefl`;
   return (
-    <svg viewBox="0 0 256 164" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="block h-full w-full">
+    <svg viewBox={SCENE_VIEWBOX} preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="block h-full w-full">
       <defs>
         <linearGradient id={skyId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#A9C8E4" />
@@ -210,7 +217,7 @@ function DayScene({ idPrefix }: { idPrefix: string }) {
         </linearGradient>
       </defs>
 
-      <rect width="256" height="164" fill={`url(#${skyId})`} />
+      <rect x="-112" y="0" width="480" height="164" fill={`url(#${skyId})`} />
 
       {/* Whisper-soft morning clouds */}
       <path
@@ -269,11 +276,11 @@ function DayScene({ idPrefix }: { idPrefix: string }) {
       <rect x={DOOR.x + 2.5} y={DOOR.y + 2} width={5} height={5} rx="0.6" fill="#A8C6DF" />
 
       {/* Warm sunlit morning lake */}
-      <rect x="0" y="128" width="256" height="36" fill={`url(#${lakeId})`} />
+      <rect x="-112" y="128" width="480" height="36" fill={`url(#${lakeId})`} />
       {/* Warm golden sun sheen widening toward the foreground */}
       <ellipse cx="128" cy="158" rx="68" ry="16" fill={`url(#${sunWaterId})`} />
       {/* Soft shoreline ripple edge */}
-      <rect x="0" y="128" width="256" height="0.8" fill="#FFFFFF" fillOpacity="0.46" />
+      <rect x="-112" y="128" width="480" height="0.8" fill="#FFFFFF" fillOpacity="0.46" />
 
       {/* True vertically-inverted pavilion reflection directly beneath dock (1:1 with Night) */}
       <rect x="82" y="128.8" width="92" height="2" fill="#BDB8AE" fillOpacity="0.34" />
@@ -363,7 +370,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       onPointerDownCapture={stopAutoDemo}
       onKeyDownCapture={stopAutoDemo}
       onDoubleClickCapture={stopAutoDemo}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 py-3 select-none"
     >
       <MagneticCompareCurtain
         ref={curtainRef}
@@ -373,6 +380,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         showLabels={false}
         ariaLabel="Compare night and day landscape"
         disabled={!interactive}
+        className="h-full max-h-[208px] w-full max-w-[600px]"
         onPositionChange={(next) => {
           stopAutoDemo();
           setPos(next);

@@ -17,7 +17,7 @@ Build a minimal, borderless, pure-flat dark Skeleton Reveal card component featu
 - While loading, run a single subtle GPU sheen gradient (`rgba(255,255,255,0) -> 0.065 -> 0`) translating `-110% -> +110%` over `1550ms cubic-bezier(0.4, 0, 0.2, 1)` with subtle per-row stagger delays (`0ms / 40ms / 75ms / 110ms + i*45ms`). Turn `animation: none` as soon as loading completes so idle cards consume 0% GPU.
 - On `loading -> ready`:
   - Skeleton layer fades smoothly out (`opacity 260ms ease-out`).
-  - Content elements reveal top-to-bottom (`0ms`, `45ms`, `85ms`, `125ms + i*45ms`) from `opacity: 0, translate3d(0, 4px, 0), blur(2px)` to `opacity: 1, translate3d(0, 0, 0), blur(0px)` over `340ms–380ms cubic-bezier(0.22, 1, 0.36, 1)` (fold delays into each `transition` shorthand—never mix shorthand `transition` with `transitionDelay`).
+  - Content elements reveal top-to-bottom (`0ms`, `45ms`, `85ms`, `125ms + i*45ms`) from `opacity: 0, translate(0, 4px), blur(2px)` to `opacity: 1, translate(0, 0), blur(0px)` over `340ms–380ms cubic-bezier(0.22, 1, 0.36, 1)` (fold delays into each `transition` shorthand—never mix shorthand `transition` with `transitionDelay`).
 
 3. API, Accessibility & Reduced Motion
 - Support both controlled `loading` prop and uncontrolled click-to-replay (`loadDurationMs = 1350`), plus imperative `replay()` / `setLoading()` handle.

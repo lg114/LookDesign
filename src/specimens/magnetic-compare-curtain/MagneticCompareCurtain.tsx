@@ -129,7 +129,7 @@ export function MagneticCompareCurtain({
   detents = DEFAULT_DETENTS,
   ariaLabel = "Compare before and after",
   disabled = false,
-  className = "",
+  className = "h-[164px] w-[256px] max-w-full",
   ref,
 }: MagneticCompareCurtainProps) {
   const [internalPos, setInternalPos] = useState(() => clamp(defaultPosition, 0, 1));
@@ -223,10 +223,10 @@ export function MagneticCompareCurtain({
     }
 
     if (dividerRef.current) {
-      dividerRef.current.style.transform = `translate3d(${xPx.toFixed(2)}px, 0, 0)`;
+      dividerRef.current.style.transform = `translate(${xPx.toFixed(2)}px, 0)`;
     }
     if (lineWrapRef.current) {
-      lineWrapRef.current.style.transform = `translate3d(${xPx.toFixed(2)}px, 0, 0)`;
+      lineWrapRef.current.style.transform = `translate(${xPx.toFixed(2)}px, 0)`;
     }
 
     const pr = clamp(p.press, 0, 1.25);
@@ -505,7 +505,7 @@ export function MagneticCompareCurtain({
         e.stopPropagation();
         commitPosition(0.5, { notify: true });
       }}
-      className={`relative h-[164px] w-[256px] max-w-full select-none ${
+      className={`relative select-none ${
         disabled ? "pointer-events-none" : "cursor-ew-resize active:cursor-grabbing"
       } ${className}`}
       style={{ touchAction: "none" }}

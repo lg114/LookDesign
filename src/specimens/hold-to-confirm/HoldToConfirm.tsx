@@ -107,7 +107,7 @@ export function HoldToConfirm({
         isCharging && p.progress > 0.74 && !reducedRef.current
           ? Math.sin(now * 0.095) * clamp((p.progress - 0.74) / 0.26, 0, 1) * 0.65
           : 0;
-      buttonRef.current.style.transform = `translate3d(${tremor.toFixed(2)}px, 0, 0) scale(${p.btnScale.toFixed(4)})`;
+      buttonRef.current.style.transform = `translate(${tremor.toFixed(2)}px, 0) scale(${p.btnScale.toFixed(4)})`;
     }
 
     if (haloRingRef.current) {
@@ -349,7 +349,7 @@ export function HoldToConfirm({
         className="inline-flex items-center justify-center gap-[7px] transition-[opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           opacity: isConfirmed ? 0 : 1,
-          transform: isConfirmed ? "translate3d(0, -4px, 0) scale(0.95)" : "translate3d(0, 0, 0) scale(1)",
+          transform: isConfirmed ? "translate(0, -4px) scale(0.95)" : "translate(0, 0) scale(1)",
         }}
       >
         <Trash2
@@ -370,7 +370,7 @@ export function HoldToConfirm({
         className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[6px] text-white transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           opacity: isConfirmed ? 1 : 0,
-          transform: isConfirmed ? "translate3d(0, 0, 0) scale(1)" : "translate3d(0, 4px, 0) scale(0.92)",
+          transform: isConfirmed ? "translate(0, 0) scale(1)" : "translate(0, 4px) scale(0.92)",
         }}
       >
         <Check className="h-[14px] w-[14px] shrink-0" strokeWidth={2.35} aria-hidden="true" />
@@ -384,7 +384,7 @@ export function HoldToConfirm({
       <span
         ref={haloRingRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[11px] border-[1.5px] border-[#E5484D] opacity-0 will-change-transform"
+        className="pointer-events-none absolute inset-0 rounded-[11px] border-[1.5px] border-[#E5484D] opacity-0"
       />
 
       <button

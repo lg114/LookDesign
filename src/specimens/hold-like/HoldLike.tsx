@@ -329,7 +329,7 @@ export function HoldLike({
           blur = 1.5 * u;
         }
 
-        el.style.transform = `translate3d(calc(-50% + ${x.toFixed(2)}px), calc(-50% + ${y.toFixed(2)}px), 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+        el.style.transform = `translate(calc(-50% + ${x.toFixed(2)}px), calc(-50% + ${y.toFixed(2)}px)) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
         el.style.opacity = Math.max(0, opacity).toFixed(3);
         el.style.filter = blur > 0.08 ? `blur(${blur.toFixed(2)}px)` : "none";
       }
@@ -431,7 +431,7 @@ export function HoldLike({
               else floatElMapRef.current.delete(f.id);
             }}
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 z-20 leading-none font-semibold tracking-[-0.02em] tabular-nums opacity-0 will-change-transform"
+            className="pointer-events-none absolute top-1/2 left-1/2 z-20 leading-none font-semibold tracking-[-0.02em] tabular-nums opacity-0"
             style={{ fontSize: `${f.fontSize}px`, color: f.color }}
           >
             +1
@@ -484,7 +484,7 @@ export function HoldLike({
           } ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] [@media(hover:hover)]:hover:text-[#FAFAFA]"}`}
           style={{ touchAction: "none" }}
         >
-          <span ref={iconWrapRef} className="inline-flex items-center justify-center will-change-transform">
+          <span ref={iconWrapRef} className="inline-flex items-center justify-center">
             <ThumbsUp
               className="h-[20px] w-[20px]"
               strokeWidth={1.75}

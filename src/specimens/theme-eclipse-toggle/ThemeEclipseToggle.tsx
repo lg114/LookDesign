@@ -92,10 +92,10 @@ export function ThemeEclipseToggle({
     : hoverActive ? -6 : -16;
 
   const maskTranslate = isLight
-    ? "translate3d(10px, -10px, 0)"
+    ? "translate(10px, -10px)"
     : hoverActive
-      ? "translate3d(0.9px, -0.9px, 0)"
-      : "translate3d(0px, 0px, 0)";
+      ? "translate(0.9px, -0.9px)"
+      : "translate(0px, 0px)";
 
   const discScale = isLight
     ? pressActive ? 0.54 : hoverActive ? 0.61 : 0.58

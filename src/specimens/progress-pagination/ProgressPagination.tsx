@@ -138,7 +138,7 @@ export function ProgressPagination({
     emaVx: 0,
   });
 
-  // Paint GPU track translate3d (%) + gutter + offscreen slide hide + dots in the exact same frame
+  // Paint GPU track translate (%) + gutter + offscreen slide hide + dots in the exact same frame
   const paintFrame = useCallback(
     (pos: number, slideW: number) => {
       if (slideW <= 0) return;
@@ -146,7 +146,7 @@ export function ProgressPagination({
       const progress = clamp(pos / slideW, 0, safeSlides.length - 1);
       if (trackRef.current) {
         // Combine percentage translate with exact gap offset so slides never drift or bleed at fractional DPRs
-        trackRef.current.style.transform = `translate3d(calc(${(-progress * 100).toFixed(4)}% - ${(progress * SLIDE_GAP).toFixed(2)}px), 0, 0)`;
+        trackRef.current.style.transform = `translate(calc(${(-progress * 100).toFixed(4)}% - ${(progress * SLIDE_GAP).toFixed(2)}px), 0)`;
       }
       for (let i = 0; i < safeSlides.length; i++) {
         const slideEl = slideRefs.current[i];
@@ -496,7 +496,7 @@ export function ProgressPagination({
         }`}
         style={{ touchAction: "pan-y" }}
       >
-        <div ref={trackRef} className="flex h-full w-full gap-[6px] will-change-transform">
+        <div ref={trackRef} className="flex h-full w-full gap-[6px]">
           {safeSlides.map((slide, i) => (
             <div
               key={slide.id}
@@ -593,7 +593,7 @@ export function ProgressPagination({
                   dotPillRefs.current[i] = el;
                 }}
                 aria-hidden="true"
-                className="block h-[7px] rounded-full will-change-[width]"
+                className="block h-[7px] rounded-full"
               />
             </button>
           );

@@ -48,7 +48,7 @@ export function MagneticSplitPane({
   rightPane,
   onRatioChange,
   disabled = false,
-  className = "",
+  className = "h-[168px] w-[274px] max-w-full",
   ref,
 }: MagneticSplitPaneProps) {
   const initialRatio = clamp(defaultRatio, 0.25, 0.75);
@@ -389,7 +389,7 @@ export function MagneticSplitPane({
   return (
     <div
       ref={containerRef}
-      className={`relative flex h-[168px] w-[274px] max-w-full items-stretch select-none ${className}`}
+      className={`relative flex items-stretch select-none ${className}`}
     >
       <div
         ref={leftPaneRef}
@@ -398,7 +398,7 @@ export function MagneticSplitPane({
         <div
           ref={leftContentRef}
           aria-hidden={collapsed === "left"}
-          className="flex h-full w-full flex-col p-[12px] will-change-transform"
+          className="flex h-full w-full flex-col p-[12px]"
         >
           {leftPane ?? (
             <>
@@ -496,7 +496,7 @@ export function MagneticSplitPane({
         <span
           ref={handlePillRef}
           aria-hidden="true"
-          className={`block h-[28px] w-[3px] rounded-full transition-colors duration-150 will-change-transform group-focus-visible:bg-[#FAFAFA] ${
+          className={`block h-[28px] w-[3px] rounded-full transition-colors duration-150 group-focus-visible:bg-[#FAFAFA] ${
             isDragging && centerLocked
               ? "bg-[#FAFAFA]"
               : isDragging
@@ -513,7 +513,7 @@ export function MagneticSplitPane({
         <div
           ref={rightContentRef}
           aria-hidden={collapsed === "right"}
-          className="flex h-full w-full flex-col p-[12px] will-change-transform"
+          className="flex h-full w-full flex-col p-[12px]"
         >
           {rightPane ?? (
             <>

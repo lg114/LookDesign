@@ -270,7 +270,7 @@ export function ElasticVolumeSlider({
 
     const dirSign = p.pullAnchor === "right center" ? -1 : 1;
     const nudgeX = clamp(p.stretch * dirSign * 0.16, -1.5, 1.5);
-    const iconTransform = `translate3d(${nudgeX.toFixed(2)}px, 0, 0) scale(${p.iconScale.toFixed(4)})`;
+    const iconTransform = `translate(${nudgeX.toFixed(2)}px, 0) scale(${p.iconScale.toFixed(4)})`;
     if (baseIconWrapRef.current) baseIconWrapRef.current.style.transform = iconTransform;
     if (lightIconWrapRef.current) lightIconWrapRef.current.style.transform = iconTransform;
 
@@ -285,7 +285,7 @@ export function ElasticVolumeSlider({
       const sc = 0.7 + a * 0.3;
       const tx = (1 - Math.min(a, 1)) * -shiftScale;
       el.style.opacity = op.toFixed(3);
-      el.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0) scale(${sc.toFixed(3)})`;
+      el.style.transform = `translate(${tx.toFixed(2)}px, 0) scale(${sc.toFixed(3)})`;
     };
 
     const muteVal = clamp(p.mute, 0, 1.2);

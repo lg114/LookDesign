@@ -8,7 +8,7 @@ Build a standalone Text Scramble Decode typography component that cycles or repl
 - Container button: focusable <button type="button"> with rounded-[12px] px-4 py-2.5, leading-none font-medium tracking-[0.06em] text-[#FAFAFA], fontFamily bound to a clean monospace face (e.g. IBM Plex Mono, JetBrains Mono, ui-monospace) — no border, inner highlight, or background fill.
 - Fixed-width glyph cells & imperative DOM boundary: render each slot as an inline-block span with style={{ width: "1ch" }} and text-align: center (never hardcode color on the per-character JSX style). Render the initial word's characters as static JSX text so the SSR first frame shows the initial word immediately, and initialize settled glyph color/transform imperatively in useLayoutEffect via paintSettled so React re-renders never overwrite in-flight rAF text or color mutations.
 - Three-tone kinetic state:
-  - Unlocked scrambling glyph: #7D7D7D, translate3d(0, 1px, 0) scale(0.985).
+  - Unlocked scrambling glyph: #7D7D7D, translate(0, 1px) scale(0.985).
   - Lock-in flash (150ms cubic ease-out after locking): #FFFFFF → #FAFAFA, scale(1.045) → scale(1).
   - Settled locked glyph: #FAFAFA, scale(1).
 

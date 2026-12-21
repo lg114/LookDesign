@@ -285,7 +285,7 @@ export function StackedToastDeck({
       const dragFade = p.dragging ? clamp(1 - Math.abs(p.x) / 210, 0.2, 1) : 1;
       const finalOpacity = clamp(p.opacity * dragFade, 0, 1);
 
-      el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, 0) scale(${p.scale.toFixed(4)}) rotate(${p.rotate.toFixed(2)}deg)`;
+      el.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) scale(${p.scale.toFixed(4)}) rotate(${p.rotate.toFixed(2)}deg)`;
       el.style.opacity = finalOpacity.toFixed(3);
       el.style.backgroundColor = surfaceColorFromTone(p.tone);
       el.style.zIndex = p.dragging ? "40" : String(Math.max(1, 30 - i));
@@ -706,7 +706,7 @@ export function StackedToastDeck({
                   setDeckExpanded(false);
                 }
               }}
-              className={`group absolute top-0 right-0 left-0 flex h-[46px] origin-bottom items-center gap-[10px] rounded-[13px] bg-[#252525] px-[11px] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
+              className={`group absolute top-0 right-0 left-0 flex h-[46px] origin-bottom items-center gap-[10px] rounded-[13px] bg-[#252525] px-[11px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
                 !disabled && isTopInteractive
                   ? "cursor-grab touch-pan-y active:cursor-grabbing"
                   : "pointer-events-none"

@@ -11,7 +11,7 @@ Build a standalone borderless Collapsible Sidebar component with a top brand hea
   - Chevron toggle button (absolute top-0 right-0 h-[32px] w-[32px] rounded-[10px] bg-[#303030] hover:bg-[#3A3A3A]): anchored to the right edge so it sits at top-right when expanded and glides dead-center inside the 50px collapsed rail (9px + 32px + 9px = 50px). Its ChevronLeft icon rotates 0deg (<) ↔ 180deg (>) over 320ms cubic-bezier(0.22, 1, 0.36, 1).
 - Zero-shift nav rail & sliding active pill:
   - Every nav button is h-[32px] w-full flex items-center overflow-hidden rounded-[10px] with a fixed 32×32px shrink-0 icon slot so icons never shift horizontally.
-  - A shared absolute background pill (bg-[#303030] rounded-[10px] h-[32px]) slides vertically via translate3d(0, activeIndex * 34px, 0) and naturally morphs between a 32×32 square (collapsed) and full-width pill (expanded).
+  - A shared absolute background pill (bg-[#303030] rounded-[10px] h-[32px]) slides vertically via translate(0, activeIndex * 34px) and naturally morphs between a 32×32 square (collapsed) and full-width pill (expanded).
 - Choreographed label reveal:
   - Opening: opacity 0 → 1 (200ms delay 55ms) & translateX -5px → 0 (240ms delay 45ms, cubic-bezier(0.22, 1, 0.36, 1)).
   - Closing: fast fade-out (85ms opacity, 105ms transform, 0ms delay) so labels vanish cleanly before the rail narrows.

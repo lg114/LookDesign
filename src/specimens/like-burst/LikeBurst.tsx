@@ -635,7 +635,7 @@ export function LikeBurst({
             transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease",
           }}
         >
-          <span ref={heartWrapRef} className="relative inline-flex h-full w-full items-center justify-center will-change-transform">
+          <span ref={heartWrapRef} className="relative inline-flex h-full w-full items-center justify-center">
             <Heart
               className="h-full w-full"
               strokeWidth={1.75}

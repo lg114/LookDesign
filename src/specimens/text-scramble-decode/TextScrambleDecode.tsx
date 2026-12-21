@@ -74,7 +74,7 @@ export function TextScrambleDecode({
         if (!el) continue;
         el.textContent = word[i] ?? "\u00A0";
         el.style.color = SETTLED_COLOR;
-        el.style.transform = "translate3d(0px, 0px, 0) scale(1)";
+        el.style.transform = "translate(0px, 0px) scale(1)";
       }
     },
     [slotCount]
@@ -119,14 +119,14 @@ export function TextScrambleDecode({
             const scale = 1 + 0.045 * (1 - easeOut);
             const lum = Math.round(255 - 5 * easeOut);
             el.style.color = `rgb(${lum}, ${lum}, ${lum})`;
-            el.style.transform = `translate3d(0px, 0px, 0) scale(${scale.toFixed(4)})`;
+            el.style.transform = `translate(0px, 0px) scale(${scale.toFixed(4)})`;
           } else {
             if (now - lastSwap[i] >= SCRAMBLE_STEP_MS) {
               lastSwap[i] = now;
               el.textContent = targetChar ? pickGlyph(glyphPool, targetChar) : "\u00A0";
             }
             el.style.color = SCRAMBLE_COLOR;
-            el.style.transform = "translate3d(0px, 1px, 0) scale(0.985)";
+            el.style.transform = "translate(0px, 1px) scale(0.985)";
           }
         }
 
@@ -239,7 +239,7 @@ export function TextScrambleDecode({
               ref={(el) => {
                 charRefs.current[idx] = el;
               }}
-              className="inline-block text-center will-change-transform"
+              className="inline-block text-center"
               style={{ width: "1ch" }}
             >
               {initialWord[idx] ?? "\u00A0"}

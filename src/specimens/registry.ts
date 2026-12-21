@@ -287,10 +287,70 @@ export const SPECIMEN_REGISTRY = {
 /** Registry key union — derived, never hand-maintained. */
 export type SpecimenVisualId = keyof typeof SPECIMEN_REGISTRY;
 
-/** Lightweight catalog shipped in the bench bundle, newest-first (reverse registry order). */
-export const SPECIMENS: Specimen[] = Object.values(SPECIMEN_REGISTRY)
-  .map((entry) => entry.meta)
-  .reverse();
+// Opening standard cards chosen for strong tonal/visual contrast beside featured wide cards
+const CURATED_STANDARD_TOP: readonly SpecimenVisualId[] = [
+  "ambient-weather-card",
+  "inline-diff-morph",
+  "elastic-volume-slider",
+  "minimap-toc-rail",
+  "progress-pagination",
+  "drill-down-command-palette",
+  "copy-button",
+  "skeleton-reveal",
+];
+
+// Featured 2-column cards placed at exact 4-col slots (Rows 1 L, 3 C, 5 R, 7 L, 9 C, 11 R, 13 L).
+// Total grid cells = 53 + 7 = 60, dividing cleanly by 2, 3, 4, and 5 columns with zero orphan gaps.
+const FEATURED_SLOTS: ReadonlyArray<readonly [number, SpecimenVisualId]> = [
+  [0, "magnetic-compare-curtain"],
+  [8, "magnetic-split-pane"],
+  [16, "variable-weight-wave"],
+  [21, "prompt-box"],
+  [29, "depth-focus-rail"],
+  [37, "swipe-to-archive-row"],
+  [42, "adaptive-media-grid"],
+];
+
+/** Lightweight catalog shipped in the bench bundle with full-page editorial bento pacing. */
+export const SPECIMENS: Specimen[] = (() => {
+  const bySlug = new Map(
+    Object.values(SPECIMEN_REGISTRY).map((entry) => [entry.meta.slug, entry.meta])
+  );
+  const featuredSet = new Set<string>(FEATURED_SLOTS.map(([, slug]) => slug));
+  const curatedRank = new Map<string, number>(
+    CURATED_STANDARD_TOP.map((slug, idx) => [slug, idx])
+  );
+
+  const newestFirst = Object.values(SPECIMEN_REGISTRY)
+    .map((entry) => entry.meta)
+    .reverse();
+
+  const curatedStd: Specimen[] = [];
+  const restStd: Specimen[] = [];
+  for (const item of newestFirst) {
+    if (featuredSet.has(item.slug)) continue;
+    if (curatedRank.has(item.slug)) curatedStd.push(item);
+    else restStd.push(item);
+  }
+  curatedStd.sort((a, b) => (curatedRank.get(a.slug) ?? 0) - (curatedRank.get(b.slug) ?? 0));
+
+  const pool = [...curatedStd, ...restStd];
+  const slotMap = new Map<number, SpecimenVisualId>(FEATURED_SLOTS);
+  const total = newestFirst.length;
+  const result: Specimen[] = [];
+  let cursor = 0;
+
+  for (let i = 0; i < total; i++) {
+    const featuredSlug = slotMap.get(i);
+    const featuredMeta = featuredSlug ? bySlug.get(featuredSlug) : undefined;
+    if (featuredMeta) {
+      result.push(featuredMeta);
+    } else if (cursor < pool.length) {
+      result.push(pool[cursor++]);
+    }
+  }
+  return result;
+})();
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
 const docsInFlight = new Map<SpecimenVisualId, Promise<SpecimenDocs | null>>();

@@ -8,5 +8,6 @@ export const meta: Specimen = {
   tags: ["carousel", "rail", "coverflow", "cards", "drag"],
   categories: ["layout"],
   autoPlay: true,
+  featured: true,
   hasDocs: true,
 };

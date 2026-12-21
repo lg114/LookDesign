@@ -10,7 +10,7 @@ Build a borderless, pure-tonal dark 4-digit OTP Verification input backed by a s
 
 2. Visual Tokens & Dual-State Animations
 - Slots row: 4 slots of w-[46px] h-[54px] rounded-[12px] gap-[10px], text-[20px] font-mono tabular-nums.
-- Digit pop-in: from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.84); } to resting over 160ms cubic-bezier(0.22, 1, 0.36, 1).
+- Digit pop-in: from { opacity: 0; transform: translate(0, 5px) scale(0.84); } to resting over 160ms cubic-bezier(0.22, 1, 0.36, 1).
 - Error physics (underdamped horizontal spring, single rAF loop, dt <= 0.032s):
   - Kick row translateX to -8px with initial velocity +370px/s, integrate with stiffness = 980, zeta = 0.22 (~13.8 damping) for crisp physical oscillation, tint slots rgba(248, 113, 113, 0.14) / #F87171, show "Incorrect code", and auto-clear for fast retry after 580ms.
 - Success wave:

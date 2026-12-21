@@ -8,5 +8,6 @@ export const meta: Specimen = {
   tags: ["variable-font", "hover", "ripple", "weight", "headline"],
   categories: ["typography"],
   autoPlay: true,
+  featured: true,
   hasDocs: true,
 };

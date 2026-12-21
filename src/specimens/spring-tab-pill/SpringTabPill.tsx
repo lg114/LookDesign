@@ -132,7 +132,7 @@ export function SpringTabPill<T extends string = string>({
         clipElRef.current.style.clipPath = `inset(${pressY.toFixed(2)}px ${rightInset.toFixed(2)}px ${pressY.toFixed(2)}px ${lx.toFixed(2)}px round 999px)`;
       }
       if (shellElRef.current) {
-        shellElRef.current.style.transform = `translate3d(${shellX.toFixed(2)}px, 0, 0)`;
+        shellElRef.current.style.transform = `translate(${shellX.toFixed(2)}px, 0)`;
       }
     },
     []
@@ -189,13 +189,13 @@ export function SpringTabPill<T extends string = string>({
 
     if (!ghostEngagedRef.current) {
       el.style.transition = "none";
-      el.style.transform = `translate3d(${m.left}px, 0, 0)`;
+      el.style.transform = `translate(${m.left}px, 0)`;
       el.style.width = `${m.width}px`;
       void el.offsetWidth;
       ghostEngagedRef.current = true;
     } else {
       el.style.transition = reducedRef.current ? "none" : GHOST_TRANSITION;
-      el.style.transform = `translate3d(${m.left}px, 0, 0)`;
+      el.style.transform = `translate(${m.left}px, 0)`;
       el.style.width = `${m.width}px`;
     }
 
@@ -235,7 +235,7 @@ export function SpringTabPill<T extends string = string>({
         const gm = tabs[hoveredIndexRef.current];
         if (gm) {
           ghostElRef.current.style.transition = "none";
-          ghostElRef.current.style.transform = `translate3d(${gm.left}px, 0, 0)`;
+          ghostElRef.current.style.transform = `translate(${gm.left}px, 0)`;
           ghostElRef.current.style.width = `${gm.width}px`;
         }
       }

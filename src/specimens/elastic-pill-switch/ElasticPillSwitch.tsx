@@ -155,7 +155,7 @@ export function ElasticPillSwitch({
     }
     if (thumbRef.current) {
       thumbRef.current.style.width = `${width.toFixed(2)}px`;
-      thumbRef.current.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      thumbRef.current.style.transform = `translate(${x.toFixed(2)}px, 0)`;
     }
   }, []);
 
@@ -457,7 +457,7 @@ export function ElasticPillSwitch({
       <span
         ref={thumbRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-[3px] left-0 h-[28px] w-[28px] rounded-full bg-[#FAFAFA] will-change-transform"
+        className="pointer-events-none absolute top-[3px] left-0 h-[28px] w-[28px] rounded-full bg-[#FAFAFA]"
       />
     </button>
   );

@@ -406,7 +406,7 @@ export function DisclosureAccordion({
                   className="m-0 text-[12px] leading-[1.52] text-[#9A9A9A] motion-reduce:!transition-none"
                   style={{
                     opacity: isOpen ? 1 : 0,
-                    transform: isOpen ? "translate3d(0px, 0px, 0)" : "translate3d(0px, -4px, 0)",
+                    transform: isOpen ? "translate(0px, 0px)" : "translate(0px, -4px)",
                     transition: isOpen
                       ? "opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 45ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 35ms"
                       : "opacity 110ms ease-out 0ms, transform 130ms ease-out 0ms",

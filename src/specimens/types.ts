@@ -21,6 +21,8 @@ export interface Specimen {
   categories: FilterCategory[];
   /** Opts this specimen into the single-focus auto-demo scheduler. */
   autoPlay: boolean;
+  /** Spans two columns on wider bento viewports for editorial pacing. */
+  featured?: boolean;
   hasDocs?: boolean;
 }
 

@@ -77,7 +77,7 @@ export function OTPInput({
     reducedRef.current = reducedMotion;
     if (reducedMotion) {
       shakePhys.current = { x: 0, vx: 0 };
-      if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+      if (rowRef.current) rowRef.current.style.transform = "translate(0px, 0)";
     }
   }, [reducedMotion]);
 
@@ -94,7 +94,7 @@ export function OTPInput({
     verifySeqRef.current += 1;
     clearAllTimers();
     shakePhys.current = { x: 0, vx: 0 };
-    if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+    if (rowRef.current) rowRef.current.style.transform = "translate(0px, 0)";
     setStatus("idle");
     setLiveStatus("");
   }, [disabled, clearAllTimers]);
@@ -106,7 +106,7 @@ export function OTPInput({
 
     const applyX = (x: number) => {
       if (rowRef.current) {
-        rowRef.current.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+        rowRef.current.style.transform = `translate(${x.toFixed(2)}px, 0)`;
       }
     };
 
@@ -227,7 +227,7 @@ export function OTPInput({
         verifySeqRef.current += 1;
         clearAllTimers();
         shakePhys.current = { x: 0, vx: 0 };
-        if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+        if (rowRef.current) rowRef.current.style.transform = "translate(0px, 0)";
         setPreviewValue(null);
         setUserValue("");
         setStatus("idle");
@@ -243,7 +243,7 @@ export function OTPInput({
     clearAllTimers();
     if (previewValue !== null) {
       shakePhys.current = { x: 0, vx: 0 };
-      if (rowRef.current) rowRef.current.style.transform = "translate3d(0px, 0, 0)";
+      if (rowRef.current) rowRef.current.style.transform = "translate(0px, 0)";
       setPreviewValue(null);
       setStatus("idle");
     }
@@ -291,12 +291,12 @@ export function OTPInput({
     <div className={`inline-flex flex-col items-center gap-[12px] select-none ${className}`}>
       <style>{`
         @keyframes ld-otp-in {
-          from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.84); }
-          to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+          from { opacity: 0; transform: translate(0, 5px) scale(0.84); }
+          to { opacity: 1; transform: translate(0, 0) scale(1); }
         }
         @keyframes ld-otp-hop {
-          0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-          42% { transform: translate3d(0, -5px, 0) scale(1.045); }
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          42% { transform: translate(0, -5px) scale(1.045); }
         }
         @keyframes ld-otp-caret {
           0%, 45% { opacity: 1; }
@@ -320,7 +320,7 @@ export function OTPInput({
           data-testid="otp-slots-row"
           data-status={status}
           data-value={displayValue}
-          className="relative flex items-center gap-[10px] will-change-transform"
+          className="relative flex items-center gap-[10px]"
         >
           {Array.from({ length }, (_, idx) => {
             const ch = displayValue[idx] ?? "";

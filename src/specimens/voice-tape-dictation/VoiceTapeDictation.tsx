@@ -309,7 +309,7 @@ export function VoiceTapeDictation({
     }
     if (micPillRef.current) {
       micPillRef.current.style.width = `${Math.max(PILL_IDLE_W, a.pillW).toFixed(2)}px`;
-      micPillRef.current.style.transform = `translate3d(${a.pillX.toFixed(2)}px, 0, 0)`;
+      micPillRef.current.style.transform = `translate(${a.pillX.toFixed(2)}px, 0)`;
     }
 
     const env = clamp(a.tapeEnv, 0, 1);
@@ -839,7 +839,7 @@ export function VoiceTapeDictation({
       onSubmit={handleFormSubmit}
       data-testid="voice-tape-form"
       data-phase={phase}
-      className={`relative flex w-[274px] max-w-full flex-col rounded-[22px] p-[8px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform select-none motion-reduce:transition-none ${shellToneClass} ${className}`}
+      className={`relative flex w-[274px] max-w-full flex-col rounded-[22px] p-[8px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none ${shellToneClass} ${className}`}
     >
       {/* Top Row: Live Speech-to-Text Transcript Deck (smoothly unfolds upward while recording) */}
       <div
@@ -990,7 +990,7 @@ export function VoiceTapeDictation({
                 stopRecording({ discard: true, announce: true, notify: true });
               }
             }}
-            className={`relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+            className={`relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
               disabled ? "pointer-events-none" : "cursor-pointer touch-none"
             } ${
               cancelArmed

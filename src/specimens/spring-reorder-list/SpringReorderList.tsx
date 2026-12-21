@@ -162,7 +162,7 @@ export function SpringReorderList({
   const paintAll = useCallback(() => {
     const g = ghostRef.current;
     if (slotGhostRef.current) {
-      slotGhostRef.current.style.transform = `translate3d(0, ${g.y.toFixed(2)}px, 0)`;
+      slotGhostRef.current.style.transform = `translate(0, ${g.y.toFixed(2)}px)`;
       slotGhostRef.current.style.opacity = clamp(g.opacity, 0, 1).toFixed(3);
     }
 
@@ -173,7 +173,7 @@ export function SpringReorderList({
       const grip = gripRefs.current[i];
       if (!el || !p) continue;
 
-      el.style.transform = `translate3d(0, ${p.y.toFixed(2)}px, 0) scale(${p.scale.toFixed(4)}) rotate(${p.rotate.toFixed(3)}deg)`;
+      el.style.transform = `translate(0, ${p.y.toFixed(2)}px) scale(${p.scale.toFixed(4)}) rotate(${p.rotate.toFixed(3)}deg)`;
       el.style.backgroundColor = p.lift > 0.01 ? mixCardTone(p.lift) : "";
       el.style.zIndex = i === elevatedIdxRef.current ? "20" : "10";
 
@@ -560,7 +560,7 @@ export function SpringReorderList({
       <div
         ref={slotGhostRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 left-0 z-0 h-[42px] rounded-[12px] bg-[#181818] opacity-0 will-change-transform"
+        className="pointer-events-none absolute top-0 right-0 left-0 z-0 h-[42px] rounded-[12px] bg-[#181818] opacity-0"
       />
 
       {items.map((item, idx) => {
@@ -579,7 +579,7 @@ export function SpringReorderList({
             onPointerUp={(e) => endPointerDrag(idx, e)}
             onPointerCancel={(e) => endPointerDrag(idx, e)}
             onKeyDown={(e) => handleKeyDown(idx, e)}
-            className={`group absolute top-0 right-0 left-0 z-10 flex h-[42px] items-center gap-[9px] rounded-[12px] bg-[#1E1E1E] px-[11px] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
+            className={`group absolute top-0 right-0 left-0 z-10 flex h-[42px] items-center gap-[9px] rounded-[12px] bg-[#1E1E1E] px-[11px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
               disabled
                 ? "pointer-events-none"
                 : isDragging

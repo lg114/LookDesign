@@ -12,9 +12,9 @@ Build a borderless, pure-tonal flat dark Prompt Box capsule component with tonal
   - Launching / Thinking: bg-[#242424].
 - Auto-growing <textarea>: w-full height-auto resize-none bg-transparent py-[5px] text-[13px] leading-[1.45] text-[#FAFAFA] placeholder:text-[#7D7D7D] min-h-[30px] max-h-[96px] [field-sizing:content]. Explicit w-full guarantees zero horizontal shift while vertical height adapts to multi-line content.
 - Launch into Send (190ms transition on submit):
-  - Keep a single-line ghost copy of the submitted prompt translating up-right toward the send button (translate3d(18px, -6px, 0) scale(0.95), 2px soft blur-fade) as the textarea fades out and the action circle briefly recoils (scale-[0.88]).
+  - Keep a single-line ghost copy of the submitted prompt translating up-right toward the send button (translate(18px, -6px) scale(0.95), 2px soft blur-fade) as the textarea fades out and the action circle briefly recoils (scale-[0.88]).
 - Monochrome Equalizer + Anodized Sheen Thinking State:
-  - Subtle left-to-right surface sheen band (w-[44%], rgba(255,255,255,0.055), 2.1s infinite translate3d sweep) masked inside the rounded capsule.
+  - Subtle left-to-right surface sheen band (w-[44%], rgba(255,255,255,0.055), 2.1s infinite translate sweep) masked inside the rounded capsule.
   - 4 harmonic vertical equalizer hairline bars (w-[2px], heights 9/13/11/8px animating scaleY 0.38->1 with 140ms stagger) + "Thinking…" metallic shimmer (#686868 -> #FAFAFA -> #686868).
 - 3-state Morphing Action / Stop Button (30×30 rounded-full shrink-0):
   - Empty idle: bg-[#292929] text-[#757575] scale-[0.96] with ArrowUp.

@@ -291,7 +291,7 @@ export function AccordionSplitDeck<T extends string = string>({
               style={{
                 width: copyWidth,
                 opacity: isActive ? 1 : 0,
-                transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 6px, 0)",
+                transform: isActive ? "translate(0px, 0px)" : "translate(0px, 6px)",
                 transition: isActive
                   ? "opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 85ms, transform 280ms cubic-bezier(0.22, 1, 0.36, 1) 65ms"
                   : "opacity 100ms ease-out 0ms, transform 140ms ease-out 0ms",

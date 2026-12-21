@@ -185,7 +185,7 @@ export function AdaptiveMediaGrid({
   showControls = true,
   showLabels = true,
   disabled = false,
-  className = "",
+  className = "w-[256px] max-w-full",
   ref,
 }: AdaptiveMediaGridProps) {
   const tiles = useMemo(
@@ -247,7 +247,7 @@ export function AdaptiveMediaGrid({
       const el = tileRefs.current[i];
       if (!el || !p) continue;
 
-      el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, 0) scale(${p.scale.toFixed(4)})`;
+      el.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) scale(${p.scale.toFixed(4)})`;
       el.style.width = `${Math.max(1, p.w).toFixed(2)}px`;
       el.style.height = `${Math.max(1, p.h).toFixed(2)}px`;
       el.style.opacity = clamp(p.opacity, 0, 1).toFixed(3);
@@ -256,7 +256,7 @@ export function AdaptiveMediaGrid({
 
     const pl = pillRef.current;
     if (countPillRef.current) {
-      countPillRef.current.style.transform = `translate3d(${pl.x.toFixed(2)}px, 0, 0)`;
+      countPillRef.current.style.transform = `translate(${pl.x.toFixed(2)}px, 0)`;
       countPillRef.current.style.width = `${Math.max(20, pl.w).toFixed(2)}px`;
     }
   }, []);
@@ -572,7 +572,7 @@ export function AdaptiveMediaGrid({
   const availableCounts = COUNTS.slice(0, maxCount);
 
   return (
-    <div className={`relative flex w-[256px] max-w-full flex-col items-center select-none ${className}`}>
+    <div className={`relative flex flex-col items-center select-none ${className}`}>
       <div
         ref={stageRef}
         role="region"
@@ -606,7 +606,7 @@ export function AdaptiveMediaGrid({
                 if (count >= 2 && !isHero) promoteTileToHero(idx, true);
                 else if (count < maxCount) changeCount((count + 1) as MediaGridCount, true);
               }}
-              className={`group absolute top-0 left-0 overflow-hidden rounded-[13px] text-left transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/80 motion-reduce:transition-none ${
+              className={`group absolute top-0 left-0 overflow-hidden rounded-[13px] text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/80 motion-reduce:transition-none ${
                 canSwap
                   ? "cursor-pointer"
                   : !disabled && isVisible
@@ -664,7 +664,7 @@ export function AdaptiveMediaGrid({
           <span
             ref={countPillRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-[#2E2E2E] will-change-transform"
+            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-[#2E2E2E]"
           />
           {availableCounts.map((n, idx) => {
             const isActive = n === count;

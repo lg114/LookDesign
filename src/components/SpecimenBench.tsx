@@ -34,6 +34,7 @@ const SpecimenCard = memo(function SpecimenCard({
   specimen,
   isPlaying,
   shouldMount,
+  stageVisible,
   liked,
   onToggleLike,
   onCopiedNotice,
@@ -45,6 +46,7 @@ const SpecimenCard = memo(function SpecimenCard({
   specimen: Specimen;
   isPlaying: boolean;
   shouldMount: boolean;
+  stageVisible: boolean;
   liked: boolean;
   onToggleLike: (id: string) => void;
   onCopiedNotice: (msg: string) => void;
@@ -125,15 +127,20 @@ const SpecimenCard = memo(function SpecimenCard({
       data-specimen-slug={specimen.slug}
       onMouseEnter={specimen.autoPlay ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.autoPlay ? () => onCardLeave(specimen.id) : undefined}
-      className="group flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none"
+      className={`group flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none ${
+        specimen.featured ? "specimen-card-featured" : ""
+      }`}
     >
       <div
         data-specimen-media
         className="specimen-media-frame relative w-full overflow-hidden rounded-t-card"
       >
-        <div className="specimen-stage h-full w-full">
+        <div
+          className="specimen-stage h-full w-full"
+          style={stageVisible ? undefined : { display: "none" }}
+        >
           {shouldMount ? (
-            <SpecimenPreview specimen={specimen} playing={isPlaying} interactive />
+            <SpecimenPreview specimen={specimen} playing={isPlaying && stageVisible} interactive />
           ) : (
             <div aria-hidden="true" className="h-full w-full" />
           )}
@@ -221,29 +228,44 @@ export function SpecimenBench({
 }) {
   const [liveCopyMsg, setLiveCopyMsg] = useState("");
   const [mountedIds, setMountedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [stageVisibleIds, setStageVisibleIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  const mountedIdsRef = useRef(mountedIds);
   const lazyNodesRef = useRef(new Map<string, HTMLElement>());
   const lazyIoRef = useRef<IntersectionObserver | null>(null);
-
-  useEffect(() => {
-    mountedIdsRef.current = mountedIds;
-  }, [mountedIds]);
 
   useEffect(() => {
     const root = scrollContainerRef?.current ?? null;
     const io = new IntersectionObserver(
       (entries) => {
         const entered: string[] = [];
+        const exited: string[] = [];
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
           const id = (entry.target as HTMLElement).dataset.lazyId;
-          if (id) entered.push(id);
-          io.unobserve(entry.target);
+          if (!id) continue;
+          if (entry.isIntersecting) entered.push(id);
+          else exited.push(id);
         }
-        if (entered.length === 0) return;
+        if (entered.length === 0 && exited.length === 0) return;
 
-        setMountedIds((prev) => {
+        if (entered.length > 0) {
+          setMountedIds((prev) => {
+            let dirty = false;
+            for (const id of entered) {
+              if (!prev.has(id)) {
+                dirty = true;
+                break;
+              }
+            }
+            if (!dirty) return prev;
+            const next = new Set(prev);
+            for (const id of entered) next.add(id);
+            return next;
+          });
+        }
+
+        // Hide far-offscreen `.specimen-stage` subtrees without unmounting React state so
+        // scrolling skips painting dozens of idle SVG/rAF specimens (holds locked 144Hz).
+        setStageVisibleIds((prev) => {
           let dirty = false;
           for (const id of entered) {
             if (!prev.has(id)) {
@@ -251,73 +273,30 @@ export function SpecimenBench({
               break;
             }
           }
+          if (!dirty) {
+            for (const id of exited) {
+              if (prev.has(id)) {
+                dirty = true;
+                break;
+              }
+            }
+          }
           if (!dirty) return prev;
           const next = new Set(prev);
           for (const id of entered) next.add(id);
+          for (const id of exited) next.delete(id);
           return next;
         });
       },
-      { root, rootMargin: "650px 0px", threshold: 0.01 }
+      { root, rootMargin: "550px 0px", threshold: 0 }
     );
 
     lazyIoRef.current = io;
-    lazyNodesRef.current.forEach((node, id) => {
-      if (!mountedIdsRef.current.has(id)) {
-        io.observe(node);
-      }
+    lazyNodesRef.current.forEach((node) => {
+      io.observe(node);
     });
 
-    // Warm remaining below-the-fold chunks softly in idle frames so cold downward scrolling stays stutter-free
-    let idleCancelled = false;
-    let idleHandle = 0;
-    let timerHandle = 0;
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-
-    const scheduleIdleBatch = () => {
-      if (idleCancelled) return;
-      const runBatch = () => {
-        idleHandle = 0;
-        timerHandle = 0;
-        if (idleCancelled) return;
-        const pending: string[] = [];
-        lazyNodesRef.current.forEach((_, id) => {
-          if (!mountedIdsRef.current.has(id) && pending.length < 5) {
-            pending.push(id);
-          }
-        });
-        if (pending.length === 0) return;
-
-        setMountedIds((prev) => {
-          const next = new Set(prev);
-          for (const id of pending) {
-            next.add(id);
-            const node = lazyNodesRef.current.get(id);
-            if (node) io.unobserve(node);
-          }
-          return next;
-        });
-        scheduleIdleBatch();
-      };
-
-      if (typeof w.requestIdleCallback === "function") {
-        idleHandle = w.requestIdleCallback(runBatch, { timeout: 600 });
-      } else {
-        timerHandle = window.setTimeout(runBatch, 140);
-      }
-    };
-
-    const bootTimer = window.setTimeout(scheduleIdleBatch, 700);
-
     return () => {
-      idleCancelled = true;
-      window.clearTimeout(bootTimer);
-      if (idleHandle && typeof w.cancelIdleCallback === "function") {
-        w.cancelIdleCallback(idleHandle);
-      }
-      if (timerHandle) window.clearTimeout(timerHandle);
       io.disconnect();
       lazyIoRef.current = null;
     };
@@ -331,9 +310,7 @@ export function SpecimenBench({
     if (node) {
       node.dataset.lazyId = id;
       lazyNodesRef.current.set(id, node);
-      if (!mountedIdsRef.current.has(id)) {
-        lazyIoRef.current?.observe(node);
-      }
+      lazyIoRef.current?.observe(node);
     } else {
       lazyNodesRef.current.delete(id);
     }
@@ -356,6 +333,7 @@ export function SpecimenBench({
             specimen={s}
             isPlaying={activeAutoPlayId === s.id}
             shouldMount={mountedIds.has(s.id)}
+            stageVisible={stageVisibleIds.has(s.id)}
             liked={isLiked(s.id)}
             onCopiedNotice={handleCopiedNotice}
             registerLazyCard={registerLazyCard}

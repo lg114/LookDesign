@@ -342,7 +342,7 @@ export function InlineDiffMorph({
                       : "0px"
                   : "0px",
                 opacity: visible ? 1 : 0,
-                transform: visible ? "scale(1) translate3d(0, 0, 0)" : "scale(0.88) translate3d(0, 1px, 0)",
+                transform: visible ? "scale(1) translate(0, 0)" : "scale(0.88) translate(0, 1px)",
                 color,
                 backgroundColor: bgColor,
                 transition: reducedMotion

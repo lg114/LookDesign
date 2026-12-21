@@ -206,16 +206,16 @@ export function WordRoll({
       >
         <style>{`
           @keyframes ld-word-roll-move {
-            from { transform: translate3d(0, 88%, 0) scale(0.96); }
-            to { transform: translate3d(0, 0, 0) scale(1); }
+            from { transform: translate(0, 88%) scale(0.96); }
+            to { transform: translate(0, 0) scale(1); }
           }
           @keyframes ld-word-roll-fade {
             from { opacity: 0; filter: blur(2px); }
             to { opacity: 1; filter: blur(0px); }
           }
           @keyframes ld-word-roll-exit {
-            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
-            to { opacity: 0; transform: translate3d(0, -88%, 0) scale(0.96); filter: blur(2px); }
+            from { opacity: 1; transform: translate(0, 0) scale(1); filter: blur(0px); }
+            to { opacity: 0; transform: translate(0, -88%) scale(0.96); filter: blur(2px); }
           }
           .ld-word-roll-mask {
             mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
@@ -274,7 +274,7 @@ export function WordRoll({
               <span
                 key={`exit-${rollKey}`}
                 aria-hidden="true"
-                className="ld-word-roll-exit pointer-events-none absolute inset-0 flex items-center whitespace-nowrap will-change-transform"
+                className="ld-word-roll-exit pointer-events-none absolute inset-0 flex items-center whitespace-nowrap"
               >
                 {safeWords[normalize(exitingIndex)]}
               </span>
@@ -284,7 +284,7 @@ export function WordRoll({
               key={`enter-${rollKey}`}
               className={
                 rollKey > 0
-                  ? "ld-word-roll-enter relative flex h-full items-center whitespace-nowrap will-change-transform"
+                  ? "ld-word-roll-enter relative flex h-full items-center whitespace-nowrap"
                   : "relative flex h-full items-center whitespace-nowrap"
               }
             >

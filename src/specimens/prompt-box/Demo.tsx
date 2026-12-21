@@ -49,7 +49,12 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
 
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none">
-      <PromptBox ref={promptRef} disabled={!interactive} onInteract={stopAutoDemo} />
+      <PromptBox
+        ref={promptRef}
+        disabled={!interactive}
+        onInteract={stopAutoDemo}
+        className="w-full max-w-[480px]"
+      />
     </div>
   );
 }

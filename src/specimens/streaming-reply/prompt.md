@@ -8,9 +8,9 @@ Add a smooth Ink-Settle Streaming Text effect directly into my existing text or 
 - Token-level rendering (never harsh character-by-character slicing):
   - Split text into word tokens and key each word stably by `${streamId}-${index}` so existing words never re-mount or flicker when new tokens append (including mid-word SSE updates).
   - Animate each newly mounted word with a calm ink-settle focus curve:
-    - `0% { opacity: 0.12; filter: blur(3.5px); transform: translate3d(0, 3px, 0); }`
-    - `55% { opacity: 0.86; filter: blur(0.6px); transform: translate3d(0, 0, 0); }`
-    - `100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0); }`
+    - `0% { opacity: 0.12; filter: blur(3.5px); transform: translate(0, 3px); }`
+    - `55% { opacity: 0.86; filter: blur(0.6px); transform: translate(0, 0); }`
+    - `100% { opacity: 1; filter: blur(0px); transform: translate(0, 0); }`
     - Duration: `380ms cubic-bezier(0.16, 1, 0.3, 1) both` on `display: inline-block`. Paired with a ~96–130ms token rhythm, 3–4 newest words stay simultaneously in a soft trailing focus gradient ahead of the dot instead of flashing abruptly.
 - Natural pacing (when simulating a stream from a full string):
   - Base interval `96–130ms` per word, adding `+150ms` after commas/colons/semicolons and `+260ms` after sentence-ending punctuation (`.!?`), plus a calm ~`340ms` settle beat after the last word before the cursor collapses.

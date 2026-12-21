@@ -214,7 +214,7 @@ export function MinimapTocRail({
       const alpha = clamp(p.labelAlpha, 0, 1);
       const shiftX = (1 - alpha) * 4;
       tooltipRef.current.style.opacity = alpha.toFixed(3);
-      tooltipRef.current.style.transform = `translate3d(${shiftX.toFixed(2)}px, ${p.labelY.toFixed(2)}px, 0) translateY(-50%)`;
+      tooltipRef.current.style.transform = `translate(${shiftX.toFixed(2)}px, ${p.labelY.toFixed(2)}px) translateY(-50%)`;
     }
     if (articleWrapRef.current) {
       const alpha = clamp(p.labelAlpha, 0, 1);
@@ -605,7 +605,7 @@ export function MinimapTocRail({
           <div
             ref={tooltipRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-[44px] z-20 whitespace-nowrap rounded-[7px] bg-[#282828] px-[8px] py-[4px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#FAFAFA] will-change-transform"
+            className="pointer-events-none absolute top-0 right-[44px] z-20 whitespace-nowrap rounded-[7px] bg-[#282828] px-[8px] py-[4px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#FAFAFA]"
             style={{ opacity: 0 }}
           >
             {tooltipTitle}

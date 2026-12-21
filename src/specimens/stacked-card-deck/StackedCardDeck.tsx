@@ -140,7 +140,7 @@ export function StackedCardDeck({
       const el = cardElsRef.current[card.id];
       const sp = springs[card.id];
       if (el && sp) {
-        el.style.transform = `translate3d(0px, ${sp.y.toFixed(2)}px, 0) scale(${sp.scale.toFixed(4)})`;
+        el.style.transform = `translate(0px, ${sp.y.toFixed(2)}px) scale(${sp.scale.toFixed(4)})`;
       }
     }
   }, [deckItems]);
@@ -387,7 +387,6 @@ export function StackedCardDeck({
             style={{
               zIndex: 30 - rank * 10,
               backgroundColor: bg,
-              willChange: "transform",
             }}
           >
             <div

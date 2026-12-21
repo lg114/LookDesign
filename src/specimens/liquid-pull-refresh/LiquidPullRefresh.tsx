@@ -180,7 +180,7 @@ export function LiquidPullRefresh({
   const paintVisuals = useCallback((now: number) => {
     const p = phys.current;
     if (feedRef.current) {
-      feedRef.current.style.transform = `translate3d(0px, ${Math.max(0, p.feedY).toFixed(2)}px, 0)`;
+      feedRef.current.style.transform = `translate(0px, ${Math.max(0, p.feedY).toFixed(2)}px)`;
     }
 
     const attachedEl = attachedPathRef.current;
@@ -603,7 +603,7 @@ export function LiquidPullRefresh({
 
       <div
         ref={feedRef}
-        className="relative z-20 flex h-full w-full flex-col gap-[9px] px-[14px] pt-[16px] pb-[14px] will-change-transform"
+        className="relative z-20 flex h-full w-full flex-col gap-[9px] px-[14px] pt-[16px] pb-[14px]"
       >
         {children ??
           rows.map((row, idx) => (

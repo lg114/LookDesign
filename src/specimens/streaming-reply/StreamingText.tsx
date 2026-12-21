@@ -115,9 +115,9 @@ export function StreamingText({
     <p aria-live="polite" aria-busy={isStreaming} className={`m-0 ${className}`}>
       <style>{`
         @keyframes ld-stream-word {
-          0% { opacity: 0.12; filter: blur(3.5px); transform: translate3d(0, 3px, 0); }
-          55% { opacity: 0.86; filter: blur(0.6px); transform: translate3d(0, 0, 0); }
-          100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0); }
+          0% { opacity: 0.12; filter: blur(3.5px); transform: translate(0, 3px); }
+          55% { opacity: 0.86; filter: blur(0.6px); transform: translate(0, 0); }
+          100% { opacity: 1; filter: blur(0px); transform: translate(0, 0); }
         }
         @keyframes ld-stream-cursor {
           0%, 100% { opacity: 0.48; transform: scale(0.86); }

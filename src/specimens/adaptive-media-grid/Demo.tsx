@@ -142,7 +142,12 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       onKeyDownCapture={stopAutoDemo}
       className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 select-none"
     >
-      <AdaptiveMediaGrid ref={gridRef} items={DEMO_TILES} disabled={!interactive} />
+      <AdaptiveMediaGrid
+        ref={gridRef}
+        items={DEMO_TILES}
+        disabled={!interactive}
+        className="w-full max-w-[460px]"
+      />
     </div>
   );
 }

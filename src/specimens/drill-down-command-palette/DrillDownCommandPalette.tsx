@@ -299,7 +299,7 @@ export function DrillDownCommandPalette({
     }
 
     if (pillRef.current) {
-      pillRef.current.style.transform = `translate3d(0, ${p.pillY.toFixed(2)}px, 0)`;
+      pillRef.current.style.transform = `translate(0, ${p.pillY.toFixed(2)}px)`;
       pillRef.current.style.opacity = clamp(p.pillOp, 0, 1).toFixed(3);
     }
 
@@ -311,10 +311,10 @@ export function DrillDownCommandPalette({
       if (p.hasExit) {
         const enterX = dir === 1 ? inv * 24 : inv * -20;
         const enterScale = dir === 1 ? 1 : 0.968 + Math.min(t, 1) * 0.032;
-        enterLayerRef.current.style.transform = `translate3d(${enterX.toFixed(2)}px, 0, 0) scale(${enterScale.toFixed(4)})`;
+        enterLayerRef.current.style.transform = `translate(${enterX.toFixed(2)}px, 0) scale(${enterScale.toFixed(4)})`;
         enterLayerRef.current.style.opacity = clamp(0.18 + Math.min(t, 1) * 0.82, 0, 1).toFixed(3);
       } else {
-        enterLayerRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
+        enterLayerRef.current.style.transform = "translate(0, 0) scale(1)";
         enterLayerRef.current.style.opacity = "1";
       }
     }
@@ -322,7 +322,7 @@ export function DrillDownCommandPalette({
     if (exitLayerRef.current) {
       const exitX = dir === 1 ? -Math.min(t, 1) * 20 : Math.min(t, 1) * 24;
       const exitScale = dir === 1 ? 1 - Math.min(t, 1) * 0.032 : 1;
-      exitLayerRef.current.style.transform = `translate3d(${exitX.toFixed(2)}px, 0, 0) scale(${exitScale.toFixed(4)})`;
+      exitLayerRef.current.style.transform = `translate(${exitX.toFixed(2)}px, 0) scale(${exitScale.toFixed(4)})`;
       exitLayerRef.current.style.opacity = clamp(1 - Math.min(t, 1) * 1.15, 0, 1).toFixed(3);
     }
   }, []);

@@ -293,7 +293,7 @@ export function ViewModeMorph({
   const paintCard = useCallback((idx: number, s: CardSpring) => {
     const cardEl = cardBtnRefs.current[idx];
     if (cardEl) {
-      cardEl.style.transform = `translate3d(${s.x.pos.toFixed(2)}px, ${s.y.pos.toFixed(2)}px, 0)`;
+      cardEl.style.transform = `translate(${s.x.pos.toFixed(2)}px, ${s.y.pos.toFixed(2)}px)`;
       cardEl.style.width = `${Math.max(24, s.w.pos).toFixed(2)}px`;
       cardEl.style.height = `${Math.max(24, s.h.pos).toFixed(2)}px`;
       cardEl.style.borderRadius = `${s.r.pos.toFixed(2)}px`;
@@ -302,7 +302,7 @@ export function ViewModeMorph({
     const iconEl = iconRefs.current[idx];
     if (iconEl) {
       const size = Math.max(18, s.isize.pos);
-      iconEl.style.transform = `translate3d(${s.ix.pos.toFixed(2)}px, ${s.iy.pos.toFixed(2)}px, 0)`;
+      iconEl.style.transform = `translate(${s.ix.pos.toFixed(2)}px, ${s.iy.pos.toFixed(2)}px)`;
       iconEl.style.width = `${size.toFixed(2)}px`;
       iconEl.style.height = `${size.toFixed(2)}px`;
       iconEl.style.borderRadius = `${(size * 0.28).toFixed(2)}px`;
@@ -310,20 +310,20 @@ export function ViewModeMorph({
 
     const textEl = textRefs.current[idx];
     if (textEl) {
-      textEl.style.transform = `translate3d(${s.tx.pos.toFixed(2)}px, ${s.ty.pos.toFixed(2)}px, 0)`;
+      textEl.style.transform = `translate(${s.tx.pos.toFixed(2)}px, ${s.ty.pos.toFixed(2)}px)`;
     }
 
     const heroEl = heroRefs.current[idx];
     if (heroEl) {
       const op = clamp(s.heroOp.pos, 0, 1);
       heroEl.style.opacity = op.toFixed(3);
-      heroEl.style.transform = `translate3d(0, ${((1 - op) * 6).toFixed(2)}px, 0)`;
+      heroEl.style.transform = `translate(0, ${((1 - op) * 6).toFixed(2)}px)`;
     }
   }, []);
 
   const paintAll = useCallback(() => {
     if (pillRef.current) {
-      pillRef.current.style.transform = `translate3d(${pillPhys.current.pos.toFixed(2)}px, 0, 0)`;
+      pillRef.current.style.transform = `translate(${pillPhys.current.pos.toFixed(2)}px, 0)`;
     }
     for (let i = 0; i < safeItems.length; i++) {
       paintCard(i, cardSprings.current[i]);

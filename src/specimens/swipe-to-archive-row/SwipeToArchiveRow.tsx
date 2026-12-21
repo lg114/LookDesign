@@ -47,7 +47,6 @@ const PILL_DOCK_W = 52;
 const PEEK_X = -(PILL_DOCK_W + PILL_GAP);
 const ARM_THRESHOLD = 112;
 const DISARM_THRESHOLD = 96;
-const DISMISS_X = -278;
 const FLICK_VELOCITY = -620;
 const ICON_SIZE = 14;
 const ARMED_CONTENT_W = 64;
@@ -111,7 +110,7 @@ export function SwipeToArchiveRow({
   onArchive,
   onRestore,
   disabled = false,
-  className = "",
+  className = "w-[266px] max-w-full",
   ref,
 }: SwipeToArchiveRowProps) {
   const count = items.length;
@@ -187,7 +186,7 @@ export function SwipeToArchiveRow({
     }
 
     if (card) {
-      card.style.transform = `translate3d(${r.x.toFixed(2)}px, 0, 0)`;
+      card.style.transform = `translate(${r.x.toFixed(2)}px, 0)`;
     }
 
     const revealed = Math.max(0, -r.x);
@@ -205,7 +204,7 @@ export function SwipeToArchiveRow({
       const rightAnchorX = Math.max(0, pillW - dockZone * 0.5 - ICON_SIZE * 0.5);
       const leftHugX = r.archived ? Math.max(16, (pillW - ARMED_CONTENT_W) * 0.5) : 16;
       const contentX = rightAnchorX + (leftHugX - rightAnchorX) * r.leap;
-      content.style.transform = `translate3d(${contentX.toFixed(2)}px, 0, 0)`;
+      content.style.transform = `translate(${contentX.toFixed(2)}px, 0)`;
     }
 
     if (icon) {
@@ -216,7 +215,7 @@ export function SwipeToArchiveRow({
     if (label) {
       const t = clamp((r.leap - 0.25) / 0.65, 0, 1);
       label.style.opacity = t.toFixed(3);
-      label.style.transform = `translate3d(${((1 - t) * -5).toFixed(2)}px, 0, 0)`;
+      label.style.transform = `translate(${((1 - t) * -5).toFixed(2)}px, 0)`;
     }
   }, []);
 
@@ -359,7 +358,8 @@ export function SwipeToArchiveRow({
       r.docked = false;
       r.dragging = false;
       r.armed = true;
-      r.targetX = DISMISS_X;
+      const dismissW = (slotRefs.current[idx]?.clientWidth || 266) + 16;
+      r.targetX = -dismissW;
       r.xVel = Math.min(r.xVel, initialVelX - 240);
       r.targetOpen = 0;
       r.targetLeap = 1;
@@ -653,7 +653,7 @@ export function SwipeToArchiveRow({
   const lastArchivedItem = hasArchived ? items[archivedOrder[archivedOrder.length - 1]] : null;
 
   return (
-    <div className={`relative flex w-[266px] max-w-full flex-col select-none ${className}`}>
+    <div className={`relative flex flex-col select-none ${className}`}>
       <div role="list" aria-label="Inbox messages" className="relative flex w-full flex-col">
         {items.map((item, idx) => {
           const isArchived = archivedOrder.includes(idx);
@@ -693,13 +693,13 @@ export function SwipeToArchiveRow({
                     ref={(el) => {
                       contentRefs.current[idx] = el;
                     }}
-                    className="pointer-events-none absolute inset-y-0 left-0 inline-flex items-center will-change-transform"
+                    className="pointer-events-none absolute inset-y-0 left-0 inline-flex items-center"
                   >
                     <span
                       ref={(el) => {
                         iconRefs.current[idx] = el;
                       }}
-                      className="inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center will-change-transform"
+                      className="inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center"
                     >
                       <Archive className="h-[14px] w-[14px]" strokeWidth={2.1} aria-hidden="true" />
                     </span>
@@ -707,7 +707,7 @@ export function SwipeToArchiveRow({
                       ref={(el) => {
                         labelRefs.current[idx] = el;
                       }}
-                      className="ml-[6px] text-[11.5px] leading-none font-medium tracking-[-0.01em] whitespace-nowrap opacity-0 will-change-transform"
+                      className="ml-[6px] text-[11.5px] leading-none font-medium tracking-[-0.01em] whitespace-nowrap opacity-0"
                     >
                       Archive
                     </span>
@@ -733,7 +733,7 @@ export function SwipeToArchiveRow({
                     archiveRow(idx, true);
                   }
                 }}
-                className={`relative z-10 flex h-full w-full items-center gap-[10px] rounded-[14px] bg-[#1E1E1E] px-[12px] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
+                className={`relative z-10 flex h-full w-full items-center gap-[10px] rounded-[14px] bg-[#1E1E1E] px-[12px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
                   disabled
                     ? "pointer-events-none"
                     : "cursor-grab touch-pan-y active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#232323]"

@@ -62,7 +62,11 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       onKeyDownCapture={stopAutoDemo}
       className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none"
     >
-      <MagneticSplitPane ref={splitRef} disabled={!interactive} />
+      <MagneticSplitPane
+        ref={splitRef}
+        disabled={!interactive}
+        className="h-[clamp(168px,29cqi,198px)] w-full max-w-[580px]"
+      />
     </div>
   );
 }

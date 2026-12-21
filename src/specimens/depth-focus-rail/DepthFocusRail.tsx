@@ -116,7 +116,7 @@ export function DepthFocusRail({
         const focusT = Math.max(0, 1 - Math.min(1, absD));
         const lum = Math.round(30 + 12 * focusT);
 
-        el.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
+        el.style.transform = `translate(${x.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
         el.style.opacity = visibility.toFixed(3);
         el.style.zIndex = String(30 - Math.round(absD * 10));
         el.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
@@ -388,7 +388,7 @@ export function DepthFocusRail({
               }
             }}
             style={{ width: `${cardWidth}px`, height: `${cardHeight}px` }}
-            className={`absolute flex flex-col justify-between rounded-[16px] p-3 text-left transition-colors duration-200 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
+            className={`absolute flex flex-col justify-between rounded-[16px] p-3 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
               disabled ? "pointer-events-none" : "cursor-pointer"
             }`}
           >

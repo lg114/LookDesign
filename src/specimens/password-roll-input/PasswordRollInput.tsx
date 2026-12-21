@@ -173,11 +173,11 @@ export function PasswordRollInput({
       const dotEl = dotRefs.current[i];
       const charEl = charRefs.current[i];
       if (dotEl) {
-        dotEl.style.transform = `translate3d(0, ${(-p * ROLL_DISTANCE).toFixed(2)}px, 0)`;
+        dotEl.style.transform = `translate(0, ${(-p * ROLL_DISTANCE).toFixed(2)}px)`;
         dotEl.style.opacity = clamp(1 - p * 1.38, 0, 1).toFixed(3);
       }
       if (charEl) {
-        charEl.style.transform = `translate3d(0, ${((1 - p) * ROLL_DISTANCE).toFixed(2)}px, 0)`;
+        charEl.style.transform = `translate(0, ${((1 - p) * ROLL_DISTANCE).toFixed(2)}px)`;
         charEl.style.opacity = clamp(p * 1.25, 0, 1).toFixed(3);
       }
     }
@@ -492,7 +492,7 @@ export function PasswordRollInput({
                   ref={(el) => {
                     dotRefs.current[idx] = el;
                   }}
-                  className="absolute inset-0 flex items-center justify-center will-change-transform"
+                  className="absolute inset-0 flex items-center justify-center"
                 >
                   <span className="h-[5px] w-[5px] rounded-full bg-[#8A8A8A]" />
                 </span>
@@ -500,7 +500,7 @@ export function PasswordRollInput({
                   ref={(el) => {
                     charRefs.current[idx] = el;
                   }}
-                  className="absolute inset-0 flex items-center justify-center font-medium text-[#FAFAFA] will-change-transform"
+                  className="absolute inset-0 flex items-center justify-center font-medium text-[#FAFAFA]"
                 >
                   {ch}
                 </span>
@@ -625,7 +625,7 @@ export function PasswordRollInput({
             applyMode(modeRef.current === "hidden" ? "visible" : "hidden");
           }
         }}
-        className={`relative z-10 ml-[4px] flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/80 ${
+        className={`relative z-10 ml-[4px] flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/80 ${
           disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-white/[0.06]"
         } ${mode !== "hidden" ? "text-[#FAFAFA]" : "text-[#8E8E8E]"}`}
       >

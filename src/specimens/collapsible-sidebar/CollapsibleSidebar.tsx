@@ -180,7 +180,7 @@ export function CollapsibleSidebar({
           className="pointer-events-none flex items-center gap-[8px] pl-[3px] pr-[38px] motion-reduce:!transition-none"
           style={{
             opacity: expanded ? 1 : 0,
-            transform: expanded ? "translate3d(0px, 0px, 0) scale(1)" : "translate3d(-6px, 0px, 0) scale(0.92)",
+            transform: expanded ? "translate(0px, 0px) scale(1)" : "translate(-6px, 0px) scale(0.92)",
             transition: expanded
               ? "opacity 210ms cubic-bezier(0.22, 1, 0.36, 1) 60ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 45ms"
               : "opacity 85ms ease-out 0ms, transform 110ms ease-out 0ms",
@@ -227,7 +227,7 @@ export function CollapsibleSidebar({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-[32px] rounded-[10px] bg-[#303030] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{
-            transform: `translate3d(0px, ${activeIndex * ROW_STEP}px, 0)`,
+            transform: `translate(0px, ${activeIndex * ROW_STEP}px)`,
           }}
         />
 
@@ -265,7 +265,7 @@ export function CollapsibleSidebar({
                 }`}
                 style={{
                   opacity: expanded ? 1 : 0,
-                  transform: expanded ? "translate3d(0px, 0px, 0)" : "translate3d(-5px, 0px, 0)",
+                  transform: expanded ? "translate(0px, 0px)" : "translate(-5px, 0px)",
                   transition: expanded
                     ? "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 55ms, transform 240ms cubic-bezier(0.22, 1, 0.36, 1) 45ms"
                     : "opacity 85ms ease-out 0ms, transform 105ms ease-out 0ms",

@@ -164,13 +164,13 @@ export function SkeletonReveal({
     return isLoading
       ? {
           opacity: 0,
-          transform: "translate3d(0, 4px, 0)",
+          transform: "translate(0, 4px)",
           filter: "blur(2px)",
           transition: `opacity 160ms ease-out 0ms, transform 180ms ease-out 0ms, filter 160ms ease-out 0ms`,
         }
       : {
           opacity: 1,
-          transform: "translate3d(0, 0, 0)",
+          transform: "translate(0, 0)",
           filter: "blur(0px)",
           transition: `opacity 340ms ${EASE_OUT} ${delayMs}ms, transform 380ms ${EASE_OUT} ${delayMs}ms, filter 340ms ${EASE_OUT} ${delayMs}ms`,
         };
@@ -191,8 +191,8 @@ export function SkeletonReveal({
     <span className="inline-flex w-full items-center justify-center select-none">
       <style>{`
         @keyframes ld-skel-sweep {
-          from { transform: translate3d(-110%, 0, 0); }
-          to { transform: translate3d(110%, 0, 0); }
+          from { transform: translate(-110%, 0); }
+          to { transform: translate(110%, 0); }
         }
       `}</style>
 

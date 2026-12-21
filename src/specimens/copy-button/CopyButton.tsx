@@ -184,7 +184,7 @@ export function CopyButton({
     // Back sheet subtly separates on hover for tactile affordance
     if (backSheetRef.current) {
       const shift = clamp(p.peek, 0, 1.25) * 1.15;
-      backSheetRef.current.style.transform = `translate3d(${(-shift).toFixed(2)}px, ${(-shift).toFixed(2)}px, 0)`;
+      backSheetRef.current.style.transform = `translate(${(-shift).toFixed(2)}px, ${(-shift).toFixed(2)}px)`;
     }
 
     // Outgoing Copy icon scales down and softens out
@@ -214,12 +214,12 @@ export function CopyButton({
       if (idleLabelRef.current) {
         const alpha = clamp(1 - m01 * 1.65, 0, 1);
         idleLabelRef.current.style.opacity = alpha.toFixed(3);
-        idleLabelRef.current.style.transform = `translate3d(0, ${(-m * 62).toFixed(2)}%, 0)`;
+        idleLabelRef.current.style.transform = `translate(0, ${(-m * 62).toFixed(2)}%)`;
       }
       if (copiedLabelRef.current) {
         const alpha = clamp((m01 - 0.32) / 0.58, 0, 1);
         copiedLabelRef.current.style.opacity = alpha.toFixed(3);
-        copiedLabelRef.current.style.transform = `translate3d(0, ${((1 - m) * 62).toFixed(2)}%, 0)`;
+        copiedLabelRef.current.style.transform = `translate(0, ${((1 - m) * 62).toFixed(2)}%)`;
       }
     }
   }, []);
@@ -541,7 +541,7 @@ export function CopyButton({
           wakeRef.current();
         }}
         onClick={(e) => void handleClick(e)}
-        className={`relative inline-flex h-[40px] shrink-0 items-center justify-center rounded-[12px] text-[13px] leading-none font-medium tracking-[-0.015em] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+        className={`relative inline-flex h-[40px] shrink-0 items-center justify-center rounded-[12px] text-[13px] leading-none font-medium tracking-[-0.015em] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
           iconOnly ? "w-[40px]" : "gap-[6px]"
         } ${
           isCopied
@@ -598,13 +598,13 @@ export function CopyButton({
           >
             <span
               ref={idleLabelRef}
-              className="col-start-1 row-start-1 inline-flex items-center will-change-transform"
+              className="col-start-1 row-start-1 inline-flex items-center"
             >
               {label}
             </span>
             <span
               ref={copiedLabelRef}
-              className="col-start-1 row-start-1 inline-flex items-center will-change-transform"
+              className="col-start-1 row-start-1 inline-flex items-center"
               style={{ opacity: 0 }}
             >
               {copiedLabel}

@@ -211,14 +211,14 @@ export function AnchoredToolbarPopover({
       popoverRef.current.style.width = `${Math.max(160, p.w).toFixed(2)}px`;
       popoverRef.current.style.height = `${Math.max(44, p.h).toFixed(2)}px`;
       popoverRef.current.style.transformOrigin = `${origin.toFixed(1)}px 0px`;
-      popoverRef.current.style.transform = `translate3d(${p.x.toFixed(2)}px, ${dropY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+      popoverRef.current.style.transform = `translate(${p.x.toFixed(2)}px, ${dropY.toFixed(2)}px) scale(${scale.toFixed(4)})`;
       popoverRef.current.style.opacity = op.toFixed(3);
     }
 
     if (pillRef.current) {
       const pillOp = clamp(p.open * 1.25, 0, 1);
       pillRef.current.style.width = `${Math.max(20, p.pillW).toFixed(2)}px`;
-      pillRef.current.style.transform = `translate3d(${p.pillX.toFixed(2)}px, 0, 0)`;
+      pillRef.current.style.transform = `translate(${p.pillX.toFixed(2)}px, 0)`;
       pillRef.current.style.opacity = pillOp.toFixed(3);
     }
   }, []);
@@ -548,7 +548,7 @@ export function AnchoredToolbarPopover({
           <span
             ref={pillRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 bottom-0 left-0 z-0 rounded-[9px] bg-[#242424] opacity-0 will-change-transform"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 z-0 rounded-[9px] bg-[#242424] opacity-0"
           />
 
           {items.map((item, idx) => {
@@ -623,7 +623,7 @@ export function AnchoredToolbarPopover({
           pointerEvents: isOpen ? "auto" : "none",
           boxShadow: "0 14px 32px -6px rgba(0, 0, 0, 0.55)",
         }}
-        className="absolute z-30 overflow-hidden rounded-[15px] bg-[#1C1C1C] will-change-transform"
+        className="absolute z-30 overflow-hidden rounded-[15px] bg-[#1C1C1C]"
       >
         <div ref={innerContentRef} className="w-full p-[10px]">
           <div
@@ -631,8 +631,8 @@ export function AnchoredToolbarPopover({
             style={{
               opacity: contentSettled ? 1 : 0,
               transform: contentSettled
-                ? "translate3d(0px, 0, 0)"
-                : `translate3d(${navDir * 7}px, 0, 0)`,
+                ? "translate(0px, 0)"
+                : `translate(${navDir * 7}px, 0)`,
             }}
           >
             {renderedItem?.content}

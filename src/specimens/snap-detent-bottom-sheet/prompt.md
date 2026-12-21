@@ -7,7 +7,7 @@ Build a composable, borderless, pure-flat dark Snap-Detent Bottom Sheet containe
 1. Pure-Flat Composable Viewport, Receding Background Canvas & 3-Layer Sheet Slots
 - Outer viewport container (`w-[228px] h-[192px] rounded-[22px] bg-[#0D0D0D] overflow-hidden relative`):
   - Background layer (`bg-[#191919] rounded-[22px] origin-top`): renders caller-supplied `backdrop` and optional top-left `backdropBadge` flush edge-to-edge behind a clickable dark backdrop scrim (default `recedeBackdrop={false}` gently dims scrim `0 -> 0.24` across `h = 64..174px` without shrinking borders or corners; pass `recedeBackdrop` to opt into classic iOS modal push-back scaling `1 -> 0.912`, translateY `0 -> 4.5px`, opacity `1 -> 0.58`, radius `22 -> 17px`, scrim `0 -> 0.34`).
-  - Bottom sheet (`h-[192px] rounded-t-[20px] bg-[#242424] px-[14px] pt-[8px]`, positioned imperatively via `translate3d(0, VIEWPORT_H - h, 0)`):
+  - Bottom sheet (`h-[192px] rounded-t-[20px] bg-[#242424] px-[14px] pt-[8px]`, positioned imperatively via `translate(0, VIEWPORT_H - h)`):
     - Top centered grab handle (`30×3.5px` `rounded-full bg-[#4E4E4E]`, subtly widens `scaleX(1.14)` while grabbed).
     - Peek header (always visible): custom `header` slot or `title` (`#F5F5F5`) + `subtitle` (`#969696`), paired with an optional 3-dot morphing detent indicator (`showIndicators`, active pill `10px #FAFAFA`, inactive `4px #4A4A4A`).
     - Progressive slots: `halfContent` (node or render function receiving `{ detent, isHalfOrFull, isFull, disabled, snapToDetent, announce }`) fades & glides up across `h = 68..104px`; `fullContent` fades & glides up across `h = 126..164px`. Supports both controlled (`detent`, `onDetentChange`) and uncontrolled (`defaultDetent`) modes.

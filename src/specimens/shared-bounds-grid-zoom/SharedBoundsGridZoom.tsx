@@ -169,7 +169,7 @@ export function SharedBoundsGridZoom({
 
       const cardEl = cardRefs.current[i];
       if (cardEl) {
-        cardEl.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${peerScale.toFixed(4)})`;
+        cardEl.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${peerScale.toFixed(4)})`;
         cardEl.style.width = `${w.toFixed(2)}px`;
         cardEl.style.height = `${h.toFixed(2)}px`;
         cardEl.style.borderRadius = `${r.toFixed(2)}px`;
@@ -181,7 +181,7 @@ export function SharedBoundsGridZoom({
         const ix = lerp(12, 16, exClamped);
         const iy = lerp(12, 16, exClamped);
         const size = lerp(26, 30, exClamped);
-        iconEl.style.transform = `translate3d(${ix.toFixed(2)}px, ${iy.toFixed(2)}px, 0)`;
+        iconEl.style.transform = `translate(${ix.toFixed(2)}px, ${iy.toFixed(2)}px)`;
         iconEl.style.width = `${size.toFixed(2)}px`;
         iconEl.style.height = `${size.toFixed(2)}px`;
         iconEl.style.borderRadius = `${(size * 0.3).toFixed(2)}px`;
@@ -191,14 +191,14 @@ export function SharedBoundsGridZoom({
       if (headerEl) {
         const hx = lerp(12, 16, exClamped);
         const hy = lerp(52, 56, exClamped);
-        headerEl.style.transform = `translate3d(${hx.toFixed(2)}px, ${hy.toFixed(2)}px, 0)`;
+        headerEl.style.transform = `translate(${hx.toFixed(2)}px, ${hy.toFixed(2)}px)`;
       }
 
       const detailEl = detailRefs.current[i];
       if (detailEl) {
         const detailVis = clamp((ex - 0.38) / 0.62, 0, 1);
         detailEl.style.opacity = detailVis.toFixed(3);
-        detailEl.style.transform = `translate3d(0, ${((1 - detailVis) * 8).toFixed(2)}px, 0)`;
+        detailEl.style.transform = `translate(0, ${((1 - detailVis) * 8).toFixed(2)}px)`;
       }
 
       const closeEl = closeBtnRefs.current[i];
@@ -402,7 +402,7 @@ export function SharedBoundsGridZoom({
                   e.stopPropagation();
                   closeCard(idx, { announce: true });
                 }}
-                className={`absolute top-0 left-0 overflow-hidden transition-[background-color] duration-200 will-change-transform ${
+                className={`absolute top-0 left-0 overflow-hidden transition-[background-color] duration-200 ${
                   isPeerHidden
                     ? "pointer-events-none"
                     : !disabled && isExpanded

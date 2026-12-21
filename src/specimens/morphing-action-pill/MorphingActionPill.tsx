@@ -82,7 +82,7 @@ export function MorphingActionPill({
     const el = buttonRef.current;
     if (!el) return;
     el.style.width = `${phys.current.width.toFixed(2)}px`;
-    el.style.transform = `translate3d(${shakeX.toFixed(2)}px, 0, 0) scale(${phys.current.scale.toFixed(4)})`;
+    el.style.transform = `translate(${shakeX.toFixed(2)}px, 0) scale(${phys.current.scale.toFixed(4)})`;
   }, []);
 
   useLayoutEffect(() => {

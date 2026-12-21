@@ -244,7 +244,7 @@ export function MagneticDropzone({
     }
 
     if (folderWrapRef.current) {
-      folderWrapRef.current.style.transform = `translate3d(${a.leanX.toFixed(2)}px, ${a.leanY.toFixed(2)}px, 0) scale(${a.folderSX.toFixed(4)}, ${a.folderSY.toFixed(4)})`;
+      folderWrapRef.current.style.transform = `translate(${a.leanX.toFixed(2)}px, ${a.leanY.toFixed(2)}px) scale(${a.folderSX.toFixed(4)}, ${a.folderSY.toFixed(4)})`;
     }
 
     if (folderPaperRef.current) {
@@ -262,7 +262,7 @@ export function MagneticDropzone({
     }
 
     if (chipRef.current) {
-      chipRef.current.style.transform = `translate3d(${a.chipX.toFixed(2)}px, ${a.chipY.toFixed(2)}px, 0) scale(${a.chipScale.toFixed(4)}) rotate(${a.chipRotate.toFixed(2)}deg)`;
+      chipRef.current.style.transform = `translate(${a.chipX.toFixed(2)}px, ${a.chipY.toFixed(2)}px) scale(${a.chipScale.toFixed(4)}) rotate(${a.chipRotate.toFixed(2)}deg)`;
       chipRef.current.style.opacity = clamp(a.chipOpacity, 0, 1).toFixed(3);
     }
 
@@ -795,7 +795,7 @@ export function MagneticDropzone({
                     }
                   }
             }
-            className={`inline-flex h-[30px] items-center gap-[6px] rounded-[10px] bg-[#262626] px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#EAEAEA] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+            className={`inline-flex h-[30px] items-center gap-[6px] rounded-[10px] bg-[#262626] px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#EAEAEA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
               !hideIdleChip && !disabled && isIdle
                 ? "cursor-grab touch-none active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#303030]"
                 : "pointer-events-none"
@@ -828,7 +828,7 @@ export function MagneticDropzone({
             fileInputRef.current?.click();
           }
         }}
-        className={`relative flex h-[126px] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] bg-[#1B1B1B] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 ${
+        className={`relative flex h-[126px] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] bg-[#1B1B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 ${
           !disabled && isIdle ? "cursor-pointer" : ""
         }`}
       >
@@ -873,7 +873,7 @@ export function MagneticDropzone({
             showFileCard ? "pointer-events-none scale-90 opacity-0" : "scale-100 opacity-100"
           }`}
         >
-          <div ref={folderWrapRef} className="will-change-transform">
+          <div ref={folderWrapRef} className="">
             <svg width="54" height="46" viewBox="0 0 54 46" fill="none" aria-hidden="true" className="overflow-visible">
               <path
                 d="M4 11C4 8.23858 6.23858 6 9 6H19.5C21.1 6 22.5 6.8 23.4 8.1L25 10.4C25.6 11.2 26.5 11.7 27.5 11.7H45C47.7614 11.7 50 13.9386 50 16.7V38C50 40.7614 47.7614 43 45 43H9C6.23858 43 4 40.7614 4 38V11Z"
@@ -915,7 +915,7 @@ export function MagneticDropzone({
               <span
                 ref={checkBadgeRef}
                 aria-hidden="true"
-                className="absolute -right-[3px] -bottom-[3px] inline-flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#22C55E] text-[#111111] ring-2 ring-[#252525] will-change-transform"
+                className="absolute -right-[3px] -bottom-[3px] inline-flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#22C55E] text-[#111111] ring-2 ring-[#252525]"
               >
                 <Check className="h-[8.5px] w-[8.5px]" strokeWidth={3.2} />
               </span>

@@ -285,7 +285,7 @@ export function CookieConsentPill({
       const el = crumbRefs.current[i];
       if (!el) continue;
       const c = crumbs[i];
-      el.style.transform = `translate3d(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px, 0)`;
+      el.style.transform = `translate(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px)`;
       el.style.opacity = clamp(c.op, 0, 1).toFixed(3);
     }
   }, []);
@@ -565,7 +565,7 @@ export function CookieConsentPill({
               <svg
                 ref={cookieSvgRef}
                 viewBox="0 0 28 28"
-                className="h-[28px] w-[28px] overflow-visible will-change-transform"
+                className="h-[28px] w-[28px] overflow-visible"
                 aria-hidden="true"
               >
                 <defs>
@@ -627,7 +627,7 @@ export function CookieConsentPill({
                     crumbRefs.current[idx] = el;
                   }}
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0 rounded-[40%] opacity-0 will-change-transform"
+                  className="pointer-events-none absolute top-0 left-0 rounded-[40%] opacity-0"
                   style={{
                     width: `${seed.size}px`,
                     height: `${seed.size}px`,
@@ -758,7 +758,7 @@ export function CookieConsentPill({
                       className="h-[12px] w-[12px] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                       style={{
                         backgroundColor: row.checked ? "#141414" : "#9A9A9A",
-                        transform: row.checked ? "translate3d(12px, 0, 0)" : "translate3d(0px, 0, 0)",
+                        transform: row.checked ? "translate(12px, 0)" : "translate(0px, 0)",
                       }}
                     />
                   </span>

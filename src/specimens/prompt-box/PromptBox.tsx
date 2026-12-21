@@ -39,7 +39,7 @@ export function PromptBox({
   onStop,
   onInteract,
   disabled = false,
-  className = "",
+  className = "w-[264px] max-w-full",
   ref,
 }: PromptBoxProps) {
   const inputId = useId();
@@ -202,22 +202,22 @@ export function PromptBox({
       onSubmit={handleSubmit}
       data-testid="prompt-box-form"
       data-phase={effectivePhase}
-      className={`relative flex w-[264px] max-w-full items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none ${shellToneClass} ${className}`}
+      className={`relative flex items-end gap-[8px] overflow-hidden rounded-[24px] py-[8px] pr-[8px] pl-[16px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none ${shellToneClass} ${className}`}
     >
       <style>{`
         @keyframes ld-prompt-launch {
-          from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
-          to { opacity: 0; transform: translate3d(18px, -6px, 0) scale(0.95); filter: blur(2px); }
+          from { opacity: 1; transform: translate(0, 0) scale(1); filter: blur(0px); }
+          to { opacity: 0; transform: translate(18px, -6px) scale(0.95); filter: blur(2px); }
         }
         @keyframes ld-prompt-bar {
           0%, 100% { opacity: 0.36; transform: scaleY(0.38); }
           45% { opacity: 1; transform: scaleY(1); }
         }
         @keyframes ld-prompt-sheen {
-          0% { opacity: 0; transform: translate3d(-130%, 0, 0); }
+          0% { opacity: 0; transform: translate(-130%, 0); }
           20% { opacity: 1; }
           80% { opacity: 1; }
-          100% { opacity: 0; transform: translate3d(260%, 0, 0); }
+          100% { opacity: 0; transform: translate(260%, 0); }
         }
         @keyframes ld-prompt-shimmer {
           from { background-position: 100% 0; }
@@ -399,8 +399,8 @@ export function PromptBox({
           style={{
             opacity: effectiveBusy ? 0 : 1,
             transform: effectiveBusy
-              ? "translate3d(0, -6px, 0) scale(0.65)"
-              : "translate3d(0, 0, 0) scale(1)",
+              ? "translate(0, -6px) scale(0.65)"
+              : "translate(0, 0) scale(1)",
           }}
         />
 

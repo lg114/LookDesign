@@ -212,17 +212,17 @@ export function TactileRatchetStepper({
     const norm = clamp(pullPx / 28, -1, 1);
     const rp = Math.max(0, norm);
     const lp = Math.max(0, -norm);
-    if (shellRef.current) shellRef.current.style.transform = `translate3d(${shellTotalX.toFixed(2)}px, 0, 0)`;
+    if (shellRef.current) shellRef.current.style.transform = `translate(${shellTotalX.toFixed(2)}px, 0)`;
     if (minusRef.current) {
       minusRef.current.style.opacity = (1 - rp * 0.45).toFixed(3);
-      minusRef.current.style.transform = `translate3d(${(-lp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - lp * 0.08).toFixed(3)})`;
+      minusRef.current.style.transform = `translate(${(-lp * 1.8).toFixed(2)}px, 0) scale(${(1 - lp * 0.08).toFixed(3)})`;
     }
     if (plusRef.current) {
       plusRef.current.style.opacity = (1 - lp * 0.45).toFixed(3);
-      plusRef.current.style.transform = `translate3d(${(rp * 1.8).toFixed(2)}px, 0, 0) scale(${(1 - rp * 0.08).toFixed(3)})`;
+      plusRef.current.style.transform = `translate(${(rp * 1.8).toFixed(2)}px, 0) scale(${(1 - rp * 0.08).toFixed(3)})`;
     }
     if (thumbRef.current) {
-      thumbRef.current.style.transform = `translate3d(${pullPx.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
+      thumbRef.current.style.transform = `translate(${pullPx.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
     }
   }, []);
 

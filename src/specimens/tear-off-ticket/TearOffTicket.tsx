@@ -161,20 +161,20 @@ export function TearOffTicket({
     const dir = tearDirRef.current;
 
     if (mainRef.current) {
-      mainRef.current.style.transform = `translate3d(${p.mainX.toFixed(2)}px, ${p.mainY.toFixed(2)}px, 0) rotate(${p.mainRot.toFixed(2)}deg)`;
+      mainRef.current.style.transform = `translate(${p.mainX.toFixed(2)}px, ${p.mainY.toFixed(2)}px) rotate(${p.mainRot.toFixed(2)}deg)`;
     }
     if (stubRef.current) {
       stubRef.current.style.transformOrigin = dir === "down" ? "0% 100%" : "0% 0%";
       const sx = MAIN_W + p.mainX + p.stubX;
       const sy = p.mainY + p.stubY;
-      stubRef.current.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) rotate(${p.stubRot.toFixed(2)}deg)`;
+      stubRef.current.style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px) rotate(${p.stubRot.toFixed(2)}deg)`;
       stubRef.current.style.opacity = clamp(p.stubOp, 0, 1).toFixed(3);
     }
     if (perfRef.current) {
       if (mode === "flying" || mode === "torn") {
         perfRef.current.style.opacity = "0";
       } else {
-        perfRef.current.style.transform = `translate3d(${(MAIN_W + p.mainX).toFixed(2)}px, ${p.mainY.toFixed(2)}px, 0) rotate(${p.mainRot.toFixed(2)}deg)`;
+        perfRef.current.style.transform = `translate(${(MAIN_W + p.mainX).toFixed(2)}px, ${p.mainY.toFixed(2)}px) rotate(${p.mainRot.toFixed(2)}deg)`;
         perfRef.current.style.opacity = "1";
         const progress = clamp(p.peel, 0, 1);
         for (let i = 0; i < PERF_COUNT; i++) {
@@ -527,7 +527,7 @@ export function TearOffTicket({
         >
           <div
             ref={mainRef}
-            className="absolute top-0 left-0 z-10 flex h-[114px] w-[178px] flex-col justify-between rounded-l-[14px] rounded-r-[4px] px-4 py-3.5 transition-colors duration-200 will-change-transform"
+            className="absolute top-0 left-0 z-10 flex h-[114px] w-[178px] flex-col justify-between rounded-l-[14px] rounded-r-[4px] px-4 py-3.5 transition-colors duration-200"
             style={{
               backgroundColor: torn ? "#242424" : "#212121",
               maskImage: MAIN_NOTCH_MASK,
@@ -569,7 +569,7 @@ export function TearOffTicket({
                 className="absolute inset-0 flex items-center text-[11px] leading-none font-medium text-[#8C8C8C] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                 style={{
                   opacity: torn ? 0 : 1,
-                  transform: torn ? "translate3d(0, -4px, 0)" : "translate3d(0, 0, 0)",
+                  transform: torn ? "translate(0, -4px)" : "translate(0, 0)",
                 }}
               >
                 {meta}
@@ -579,7 +579,7 @@ export function TearOffTicket({
                 className="absolute inset-0 flex items-center gap-1.5 text-[11.5px] leading-none font-semibold text-[#4ADE80] transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                 style={{
                   opacity: torn ? 1 : 0,
-                  transform: torn ? "translate3d(0, 0, 0)" : "translate3d(0, 5px, 0)",
+                  transform: torn ? "translate(0, 0)" : "translate(0, 5px)",
                   transitionDelay: torn ? "70ms" : "0ms",
                 }}
               >
@@ -592,7 +592,7 @@ export function TearOffTicket({
           <div
             ref={perfRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-[11px] left-[-1px] z-30 flex h-[92px] w-[2px] flex-col items-center justify-between will-change-transform"
+            className="pointer-events-none absolute top-[11px] left-[-1px] z-30 flex h-[92px] w-[2px] flex-col items-center justify-between"
           >
             {Array.from({ length: PERF_COUNT }, (_, i) => (
               <span
@@ -678,7 +678,7 @@ export function TearOffTicket({
               e.stopPropagation();
               playAutoTear("down", e.detail === 0);
             }}
-            className={`absolute top-0 left-0 z-20 flex h-[114px] w-[74px] flex-col items-center justify-center gap-1.5 rounded-l-[4px] rounded-r-[14px] bg-[#292929] text-[#B8B8B8] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
+            className={`absolute top-0 left-0 z-20 flex h-[114px] w-[74px] flex-col items-center justify-center gap-1.5 rounded-l-[4px] rounded-r-[14px] bg-[#292929] text-[#B8B8B8] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
               !disabled && !torn
                 ? "cursor-grab [@media(hover:hover)]:hover:bg-[#313131] [@media(hover:hover)]:hover:text-[#FAFAFA] active:cursor-grabbing"
                 : "pointer-events-none"

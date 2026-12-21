@@ -13,9 +13,9 @@ Build a smooth Word Roll typography component with an anchored static sentence p
 2. Masked Vertical Spring Roll (Separated Transform & Opacity Curves)
 - Give the roller window h-[1.9em] with overflow-hidden and vertical edge feathering (mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%)). Keep the outer focusable <button> unmasked so :focus-visible outlines are never clipped by mask-image.
 - Mount only two spans during transition (exiting word absolute inset-0, incoming word relative h-full):
-  - Incoming word transform: translate3d(0, 88%, 0) scale(0.96) -> translate3d(0, 0, 0) scale(1) over 440ms using a multi-stop CSS linear() spring easing (peak 1.052 subtle overshoot, preceded by cubic-bezier(0.22, 1, 0.36, 1) fallback).
+  - Incoming word transform: translate(0, 88%) scale(0.96) -> translate(0, 0) scale(1) over 440ms using a multi-stop CSS linear() spring easing (peak 1.052 subtle overshoot, preceded by cubic-bezier(0.22, 1, 0.36, 1) fallback).
   - Incoming word opacity & blur (separate non-overshooting animation!): opacity 0 -> 1 and blur(2px) -> 0px over 240ms cubic-bezier(0.22, 1, 0.36, 1) so opacity never overshoots or flickers.
-  - Exiting word: translate3d(0, 0, 0) -> translate3d(0, -88%, 0) scale(0.96), opacity 1 -> 0, blur 2px over 290ms cubic-bezier(0.32, 0, 0.2, 1), unmounted after 420ms.
+  - Exiting word: translate(0, 0) -> translate(0, -88%) scale(0.96), opacity 1 -> 0, blur 2px over 290ms cubic-bezier(0.32, 0, 0.2, 1), unmounted after 420ms.
 
 3. Interactive Control & Reduced Motion
 - Advance automatically on an optional interval (pausing when document.hidden) and advance immediately on click with a gentle active:scale-[0.985] tap press; announce manual clicks via a dedicated sr-only role="status" aria-live="polite" node (without narrating automatic interval ticks).

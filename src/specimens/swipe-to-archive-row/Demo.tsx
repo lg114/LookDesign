@@ -117,7 +117,11 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       onKeyDownCapture={stopAutoDemo}
       className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 select-none"
     >
-      <SwipeToArchiveRow ref={swipeRef} disabled={!interactive} />
+      <SwipeToArchiveRow
+        ref={swipeRef}
+        disabled={!interactive}
+        className="w-full max-w-[480px]"
+      />
     </div>
   );
 }

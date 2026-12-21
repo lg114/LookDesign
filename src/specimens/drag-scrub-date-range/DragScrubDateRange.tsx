@@ -154,10 +154,10 @@ export function DragScrubDateRange({
     const single = rangeRef.current.start === rangeRef.current.end;
 
     if (startCapRef.current) {
-      startCapRef.current.style.transform = `translate3d(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px, 0) scale(${s.scale.toFixed(4)})`;
+      startCapRef.current.style.transform = `translate(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px) scale(${s.scale.toFixed(4)})`;
     }
     if (endCapRef.current) {
-      endCapRef.current.style.transform = `translate3d(${e.x.toFixed(2)}px, ${e.y.toFixed(2)}px, 0) scale(${e.scale.toFixed(4)})`;
+      endCapRef.current.style.transform = `translate(${e.x.toFixed(2)}px, ${e.y.toFixed(2)}px) scale(${e.scale.toFixed(4)})`;
       endCapRef.current.style.opacity = single ? "0" : "1";
     }
   }, []);
@@ -488,12 +488,12 @@ export function DragScrubDateRange({
             <span
               ref={startCapRef}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#FAFAFA] will-change-transform"
+              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#FAFAFA]"
             />
             <span
               ref={endCapRef}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#FAFAFA] will-change-transform"
+              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#FAFAFA]"
             />
 
             {Array.from({ length: safeDays }, (_, idx) => {

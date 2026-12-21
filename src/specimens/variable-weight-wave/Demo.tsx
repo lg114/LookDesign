@@ -82,7 +82,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         ref={ref}
         disabled={!interactive}
         fontFamily='"Google Sans Flex Variable", var(--font-sans)'
-        style={{ fontSize: "clamp(36px, 11.5cqi, 50px)" }}
+        style={{ fontSize: "clamp(38px, 10.5cqi, 68px)" }}
       />
     </div>
   );

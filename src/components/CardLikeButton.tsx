@@ -184,7 +184,7 @@ export const CardLikeButton = memo(function CardLikeButton({
       <span
         ref={heartWrapRef}
         aria-hidden="true"
-        className="relative z-10 inline-flex h-[15.5px] w-[15.5px] items-center justify-center will-change-transform"
+        className="relative z-10 inline-flex h-[15.5px] w-[15.5px] items-center justify-center"
       >
         <Heart
           className="h-full w-full"

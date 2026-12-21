@@ -167,7 +167,7 @@ export function SnapDetentBottomSheet({
 
     if (sheetRef.current) {
       const y = VIEWPORT_H - h;
-      sheetRef.current.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      sheetRef.current.style.transform = `translate(0, ${y.toFixed(2)}px)`;
     }
 
     if (bgLayerRef.current) {
@@ -176,11 +176,11 @@ export function SnapDetentBottomSheet({
         const scale = 1 - recess * 0.088;
         const shiftY = recess * 4.5;
         const radius = 22 - Math.min(recess, 1) * 5;
-        bgLayerRef.current.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+        bgLayerRef.current.style.transform = `translate(0, ${shiftY.toFixed(2)}px) scale(${scale.toFixed(4)})`;
         bgLayerRef.current.style.opacity = clamp(1 - recess * 0.42, 0.45, 1).toFixed(3);
         bgLayerRef.current.style.borderRadius = `${radius.toFixed(1)}px`;
       } else {
-        bgLayerRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
+        bgLayerRef.current.style.transform = "translate(0, 0) scale(1)";
         bgLayerRef.current.style.opacity = "1";
         bgLayerRef.current.style.borderRadius = "22px";
       }
@@ -199,13 +199,13 @@ export function SnapDetentBottomSheet({
     const halfProg = clamp((h - 68) / 36, 0, 1);
     if (halfSectionRef.current) {
       halfSectionRef.current.style.opacity = halfProg.toFixed(3);
-      halfSectionRef.current.style.transform = `translate3d(0, ${((1 - halfProg) * 8).toFixed(2)}px, 0)`;
+      halfSectionRef.current.style.transform = `translate(0, ${((1 - halfProg) * 8).toFixed(2)}px)`;
     }
 
     const fullProg = clamp((h - 126) / 38, 0, 1);
     if (fullSectionRef.current) {
       fullSectionRef.current.style.opacity = fullProg.toFixed(3);
-      fullSectionRef.current.style.transform = `translate3d(0, ${((1 - fullProg) * 10).toFixed(2)}px, 0)`;
+      fullSectionRef.current.style.transform = `translate(0, ${((1 - fullProg) * 10).toFixed(2)}px)`;
     }
 
     if (handleBarRef.current) {
@@ -424,7 +424,7 @@ export function SnapDetentBottomSheet({
     >
       <div
         ref={bgLayerRef}
-        className="absolute inset-0 origin-top overflow-hidden rounded-[22px] bg-[#191919] will-change-transform"
+        className="absolute inset-0 origin-top overflow-hidden rounded-[22px] bg-[#191919]"
       >
         {backdrop}
 
@@ -467,7 +467,7 @@ export function SnapDetentBottomSheet({
             snapToDetent(Math.max(0, detentRef.current - 1) as SheetDetent, { announce: true });
           }
         }}
-        className={`absolute inset-x-0 top-0 h-[192px] rounded-t-[20px] bg-[#242424] px-[14px] pt-[8px] will-change-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
+        className={`absolute inset-x-0 top-0 h-[192px] rounded-t-[20px] bg-[#242424] px-[14px] pt-[8px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
           disabled ? "pointer-events-none" : "cursor-grab touch-none active:cursor-grabbing"
         }`}
       >
@@ -475,7 +475,7 @@ export function SnapDetentBottomSheet({
           <span
             ref={handleBarRef}
             aria-hidden="true"
-            className="block h-[3.5px] w-[30px] rounded-full bg-[#4E4E4E] transition-colors duration-150 will-change-transform"
+            className="block h-[3.5px] w-[30px] rounded-full bg-[#4E4E4E] transition-colors duration-150"
           />
         </div>
 
@@ -510,7 +510,7 @@ export function SnapDetentBottomSheet({
         <div
           ref={halfSectionRef}
           aria-hidden={!isHalfOrFull}
-          className={`mt-[12px] opacity-0 will-change-transform ${
+          className={`mt-[12px] opacity-0 ${
             !disabled && isHalfOrFull ? "" : "pointer-events-none"
           }`}
         >
@@ -520,7 +520,7 @@ export function SnapDetentBottomSheet({
         <div
           ref={fullSectionRef}
           aria-hidden={!isFull}
-          className={`mt-[10px] opacity-0 will-change-transform ${
+          className={`mt-[10px] opacity-0 ${
             !disabled && isFull ? "" : "pointer-events-none"
           }`}
         >

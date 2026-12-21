@@ -182,7 +182,7 @@ export function NumberFlowOdometer({
       }
       if (stripEl) {
         const wrapped = (((s.wheel % 10) + 10) % 10) + 10;
-        stripEl.style.transform = `translate3d(0, ${(-wrapped * CELL_H).toFixed(2)}px, 0)`;
+        stripEl.style.transform = `translate(0, ${(-wrapped * CELL_H).toFixed(2)}px)`;
       }
     }
 
@@ -453,7 +453,7 @@ export function NumberFlowOdometer({
                   ref={(el) => {
                     stripRefs.current[idx] = el;
                   }}
-                  className="block will-change-transform"
+                  className="block"
                 >
                   {WHEEL_DIGITS.map((digit, gIdx) => (
                     <span

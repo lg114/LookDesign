@@ -748,20 +748,20 @@ export function AmbientWeatherCard({
       }
       if (stripEl) {
         const wrapped = (((s.wheel % 10) + 10) % 10) + 10;
-        stripEl.style.transform = `translate3d(0, ${(-wrapped * TEMP_CELL_H).toFixed(2)}px, 0)`;
+        stripEl.style.transform = `translate(0, ${(-wrapped * TEMP_CELL_H).toFixed(2)}px)`;
       }
     }
     if (metaGroupRef.current) {
       const roll = clamp(a.metaRoll, 0, 1.04);
       const metaY = a.metaDir * 4 * (1 - roll);
       const metaOp = clamp(0.35 + roll * 0.65, 0, 1);
-      metaGroupRef.current.style.transform = `translate3d(0, ${metaY.toFixed(2)}px, 0)`;
+      metaGroupRef.current.style.transform = `translate(0, ${metaY.toFixed(2)}px)`;
       metaGroupRef.current.style.opacity = metaOp.toFixed(3);
     }
 
     // 10. Bottom sliding active pill
     if (tabPillRef.current) {
-      tabPillRef.current.style.transform = `translate3d(${a.pillX.toFixed(2)}px, 0, 0)`;
+      tabPillRef.current.style.transform = `translate(${a.pillX.toFixed(2)}px, 0)`;
       tabPillRef.current.style.width = `${Math.max(24, a.pillW).toFixed(2)}px`;
     }
   }, []);
@@ -1349,7 +1349,7 @@ export function AmbientWeatherCard({
           <span
             ref={signSlotRef}
             aria-hidden="true"
-            className="inline-flex h-[44px] items-center justify-center overflow-hidden will-change-[width,opacity]"
+            className="inline-flex h-[44px] items-center justify-center overflow-hidden"
           >
             −
           </span>
@@ -1361,13 +1361,13 @@ export function AmbientWeatherCard({
                 digitSlotRefs.current[slotIdx] = el;
               }}
               aria-hidden="true"
-              className="relative inline-block h-[44px] overflow-hidden will-change-[width,opacity]"
+              className="relative inline-block h-[44px] overflow-hidden"
             >
               <span
                 ref={(el) => {
                   digitStripRefs.current[slotIdx] = el;
                 }}
-                className="flex flex-col items-center will-change-transform"
+                className="flex flex-col items-center"
               >
                 {WHEEL_DIGITS.map((digit, i) => (
                   <span
@@ -1386,7 +1386,7 @@ export function AmbientWeatherCard({
           </span>
         </div>
 
-        <div ref={metaGroupRef} className="will-change-transform">
+        <div ref={metaGroupRef} className="">
           <div className="mt-[4px] text-[13px] leading-[1.25] font-semibold tracking-[-0.01em] text-[#F2F2F2]">
             {displayLabel}
           </div>
@@ -1419,7 +1419,7 @@ export function AmbientWeatherCard({
           <span
             ref={tabPillRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-white/[0.16] will-change-transform"
+            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-white/[0.16]"
           />
           {WEATHER_PRESETS.map((preset, idx) => {
             const isActive = idx === activeIdx;

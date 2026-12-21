@@ -83,7 +83,7 @@ export function VariableWeightWave({
       el.style.fontVariationSettings = `"wght" ${wght.toFixed(1)}`;
       el.style.fontWeight = `${Math.round(wght)}`;
       el.style.color = `rgb(${lum}, ${lum}, ${lum})`;
-      el.style.transform = `translate3d(0px, ${liftY.toFixed(2)}px, 0)`;
+      el.style.transform = `translate(0px, ${liftY.toFixed(2)}px)`;
     },
     [minWeight, maxWeight]
   );
@@ -98,7 +98,7 @@ export function VariableWeightWave({
           el.style.fontVariationSettings = `"wght" ${midWeight}`;
           el.style.fontWeight = `${midWeight}`;
           el.style.color = "#FAFAFA";
-          el.style.transform = "translate3d(0px, 0px, 0)";
+          el.style.transform = "translate(0px, 0px)";
         } else {
           applyCharStyle(el, springsRef.current[i]?.intensity ?? 0);
         }
@@ -344,7 +344,7 @@ export function VariableWeightWave({
             ref={(el) => {
               charRefs.current[idx] = el;
             }}
-            className="inline-block will-change-transform"
+            className="inline-block"
           >
             {ch === " " ? "\u00A0" : ch}
           </span>

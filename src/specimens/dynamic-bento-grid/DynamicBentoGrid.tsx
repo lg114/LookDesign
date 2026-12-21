@@ -293,7 +293,7 @@ export function DynamicBentoGrid({
               style={{
                 width: contentWidth,
                 opacity: isActive ? 1 : 0,
-                transform: isActive ? "translate3d(0px, 0px, 0)" : "translate3d(0px, 5px, 0)",
+                transform: isActive ? "translate(0px, 0px)" : "translate(0px, 5px)",
                 transition: isActive
                   ? "opacity 210ms cubic-bezier(0.22, 1, 0.36, 1) 75ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 55ms"
                   : "opacity 95ms ease-out 0ms, transform 125ms ease-out 0ms",

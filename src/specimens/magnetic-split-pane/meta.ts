@@ -8,5 +8,6 @@ export const meta: Specimen = {
   tags: ["split-pane", "resizer", "workbench", "panel", "drag"],
   categories: ["layout"],
   autoPlay: true,
+  featured: true,
   hasDocs: true,
 };

@@ -114,11 +114,11 @@ export function DirectionalLetterRoll({
       const topEl = topRefs.current[i];
       const botEl = bottomRefs.current[i];
       if (topEl) {
-        topEl.style.transform = `translate3d(0, ${(-p * TRAVEL_PCT).toFixed(2)}%, 0)`;
+        topEl.style.transform = `translate(0, ${(-p * TRAVEL_PCT).toFixed(2)}%)`;
         topEl.style.opacity = clamp(1 - p * 0.9, 0, 1).toFixed(3);
       }
       if (botEl) {
-        botEl.style.transform = `translate3d(0, ${((1 - p) * TRAVEL_PCT).toFixed(2)}%, 0)`;
+        botEl.style.transform = `translate(0, ${((1 - p) * TRAVEL_PCT).toFixed(2)}%)`;
         botEl.style.opacity = clamp(0.1 + p * 0.9, 0, 1).toFixed(3);
       }
     }
@@ -396,7 +396,7 @@ export function DirectionalLetterRoll({
                 ref={(el) => {
                   topRefs.current[idx] = el;
                 }}
-                className="col-start-1 row-start-1 inline-block will-change-transform"
+                className="col-start-1 row-start-1 inline-block"
                 style={{ color: pair.topLit ? "#FAFAFA" : "#B8B8B8" }}
               >
                 {pair.top[idx] ?? "\u00A0"}
@@ -405,7 +405,7 @@ export function DirectionalLetterRoll({
                 ref={(el) => {
                   bottomRefs.current[idx] = el;
                 }}
-                className="col-start-1 row-start-1 inline-block text-[#FAFAFA] opacity-0 will-change-transform"
+                className="col-start-1 row-start-1 inline-block text-[#FAFAFA] opacity-0"
               >
                 {pair.bottom[idx] ?? "\u00A0"}
               </span>
