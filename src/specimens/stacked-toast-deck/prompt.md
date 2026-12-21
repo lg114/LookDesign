@@ -5,7 +5,7 @@ Build a borderless, pure-flat dark Stacked Toast Deck (Sonner / Vercel / Linear 
 - Before editing, ask me one at a time (marking the recommended option): (a) whether to mount this as a fixed bottom-right global toaster with an imperative toast() queue or as an inline demo/preview component, and (b) whether to add auto-dismiss timers (paused while expanded/hovered) in addition to manual swipe/click dismissal. Wait for my go-ahead.
 
 1. Pure-Flat Perspective Stack & Expanded List (zero borders, zero drop shadows)
-- Deck arena (w-[264px] max-w-full, h-[152px], relative) + optional compact "Push toast" trigger pill (h-[28px] rounded-full bg-[#242424] text-[#E5E5E5]) below:
+- Deck arena (w-[264px] max-w-full, h-[152px], relative) + optional quiet ghost "Push toast" trigger (h-[26px] px-[10px] rounded-full bg-transparent text-[#909090], softly revealing bg-white/[0.07] text-[#F0F0F0] on hover) below:
   - Each toast card (h-[46px], rounded-[13px], px-[11px], origin-bottom, absolute top-0 left-0 right-0):
     - Compact 24×24px semantic icon badge (success emerald #34D399 on #1C3327, info sky #60A5FA on #1D2A3A, warning amber #FBBF24 on #332A19, neutral #E5E5E5 on #313131), crisp title (#F2F2F2), detail (#919191, WCAG AA), and hover-only quick dismiss X button when expanded.
   - Collapsed (stacked) geometry: depth 0..2 sit at y = 82 - depth * 9px, scale = 1 - depth * 0.06, opacity = 1 / 0.92 / 0.78, flat surface tone interpolating #262626 -> #181818; depth >= 3 fades cleanly to opacity 0 behind the stack and is pruned once settled.

@@ -756,13 +756,13 @@ export function StackedToastDeck({
             if (disabled) return;
             pushToast(true);
           }}
-          className={`mt-[12px] inline-flex h-[28px] items-center gap-[5px] rounded-full bg-[#242424] px-[12px] text-[11.5px] font-medium tracking-[-0.01em] text-[#E5E5E5] transition-[background-color,color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+          className={`mt-[12px] inline-flex h-[26px] items-center gap-[5px] rounded-full bg-transparent px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#909090] transition-[background-color,color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
             disabled
               ? "pointer-events-none"
-              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2F2F2F] [@media(hover:hover)]:hover:text-[#FAFAFA] active:scale-[0.96]"
+              : "cursor-pointer [@media(hover:hover)]:hover:bg-white/[0.07] [@media(hover:hover)]:hover:text-[#F0F0F0] active:scale-[0.96]"
           }`}
         >
-          <Plus className="h-[12px] w-[12px]" strokeWidth={2.3} aria-hidden="true" />
+          <Plus className="h-[11.5px] w-[11.5px]" strokeWidth={2} aria-hidden="true" />
           Push toast
         </button>
       ) : null}
