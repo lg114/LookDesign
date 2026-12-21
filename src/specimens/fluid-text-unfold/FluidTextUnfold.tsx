@@ -22,9 +22,9 @@ export interface FluidTextUnfoldProps {
 }
 
 const DEFAULT_TEXT =
-  "Good interfaces feel quiet before you touch them. Motion shouldn't perform for attention; it should clarify where space came from, carry real weight, and settle naturally.";
+  "Good interfaces feel quiet before you touch them. Great motion clarifies space, carries real weight, and settles naturally without asking for attention.";
 
-const LINE_H = 21;
+const LINE_H = 22;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -55,9 +55,8 @@ export function FluidTextUnfold({
   const collapsedH = Math.max(1, collapsedLines) * LINE_H;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const maskWrapRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLParagraphElement | null>(null);
-  const curtainRef = useRef<HTMLDivElement | null>(null);
-  const mistRef = useRef<HTMLDivElement | null>(null);
   const chevronRef = useRef<HTMLSpanElement | null>(null);
 
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -72,7 +71,7 @@ export function FluidTextUnfold({
     rafId: 0,
     lastTime: 0,
     collapsedH,
-    expandedH: LINE_H * 5,
+    expandedH: LINE_H * 4,
     h: collapsedH,
     hVel: 0,
     targetH: collapsedH,
@@ -99,20 +98,39 @@ export function FluidTextUnfold({
 
   const paintAll = useCallback(() => {
     const a = animRef.current;
+    const veilProg = clamp(a.veil, 0, 1);
     const span = Math.max(1, a.expandedH - a.collapsedH);
     const heightProg = clamp((a.h - a.collapsedH) / span, 0, 1);
-    const veilProg = clamp(a.veil, 0, 1);
+    const mistAlpha = clamp(1 - Math.sin(heightProg * Math.PI) * 0.55, 0.45, 1);
 
     if (viewportRef.current) {
       viewportRef.current.style.height = `${Math.max(a.collapsedH, a.h).toFixed(2)}px`;
     }
-    if (curtainRef.current) {
-      curtainRef.current.style.transform = `translate3d(${(veilProg * 64).toFixed(2)}px, 0, 0)`;
-      curtainRef.current.style.opacity = clamp(1 - veilProg * 1.45, 0, 1).toFixed(3);
+
+    if (maskWrapRef.current) {
+      // Surface-agnostic alpha mask on the clipped viewport wrapper so the fade always tracks the visible bottom line
+      if (veilProg >= 0.995 && mistAlpha >= 0.99) {
+        maskWrapRef.current.style.maskImage = "none";
+        maskWrapRef.current.style.webkitMaskImage = "none";
+      } else {
+        const shiftPx = veilProg * 108;
+        const fadeStart = (shiftPx - 96).toFixed(1);
+        const fadeEnd = (shiftPx - 58).toFixed(1);
+        const bottomAlpha = mistAlpha.toFixed(3);
+        const mask =
+          `linear-gradient(#000, #000), ` +
+          `linear-gradient(to right, rgba(0,0,0,${bottomAlpha}) 0%, rgba(0,0,0,${bottomAlpha}) calc(100% + ${fadeStart}px), rgba(0,0,0,0) calc(100% + ${fadeEnd}px), rgba(0,0,0,0) 100%)`;
+        maskWrapRef.current.style.maskImage = mask;
+        maskWrapRef.current.style.webkitMaskImage = mask;
+        maskWrapRef.current.style.maskSize = `100% calc(100% - ${LINE_H}px), 100% ${LINE_H}px`;
+        maskWrapRef.current.style.webkitMaskSize = `100% calc(100% - ${LINE_H}px), 100% ${LINE_H}px`;
+        maskWrapRef.current.style.maskPosition = "0 0, 0 100%";
+        maskWrapRef.current.style.webkitMaskPosition = "0 0, 0 100%";
+        maskWrapRef.current.style.maskRepeat = "no-repeat, no-repeat";
+        maskWrapRef.current.style.webkitMaskRepeat = "no-repeat, no-repeat";
+      }
     }
-    if (mistRef.current) {
-      mistRef.current.style.opacity = clamp(Math.sin(heightProg * Math.PI) * 0.85, 0, 0.85).toFixed(3);
-    }
+
     if (chevronRef.current) {
       chevronRef.current.style.transform = `rotate(${(veilProg * 180).toFixed(2)}deg)`;
     }
@@ -225,6 +243,7 @@ export function FluidTextUnfold({
   const handleToggle = useCallback(
     (e: React.MouseEvent | React.KeyboardEvent) => {
       if (disabled) return;
+      if (e.type === "click" && window.getSelection?.()?.toString()) return;
       e.stopPropagation();
       const next = !expandedRef.current;
       if (controlledExpanded === undefined) {
@@ -241,36 +260,20 @@ export function FluidTextUnfold({
   return (
     <div
       onClick={handleToggle}
-      className={`group relative w-[268px] max-w-full rounded-[16px] bg-[#1B1B1B] px-[16px] py-[14px] select-none ${
+      className={`group relative w-[258px] max-w-full select-none ${
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
     >
-      <div ref={viewportRef} id={contentId} className="relative h-[42px] w-full overflow-hidden">
-        <p
-          ref={textRef}
-          className="text-[13px] leading-[21px] font-normal tracking-[-0.01em] text-[#D8D8D8] select-text"
-        >
-          {text}
-          <span className="inline-block w-[58px]" aria-hidden="true" />
-        </p>
-
-        <div
-          ref={mistRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[26px] opacity-0"
-          style={{
-            background: "linear-gradient(180deg, rgba(27, 27, 27, 0) 0%, #1B1B1B 92%)",
-          }}
-        />
-
-        <div
-          ref={curtainRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 bottom-0 h-[22px] w-[124px] will-change-transform"
-          style={{
-            background: "linear-gradient(90deg, rgba(27, 27, 27, 0) 0%, #1B1B1B 46%, #1B1B1B 100%)",
-          }}
-        />
+      <div ref={viewportRef} id={contentId} className="relative h-[44px] w-full overflow-hidden">
+        <div ref={maskWrapRef} className="h-full w-full overflow-hidden">
+          <p
+            ref={textRef}
+            className="m-0 text-[13.5px] leading-[22px] font-normal tracking-[-0.012em] text-[#DEDEDE] select-text"
+          >
+            {text}
+            <span className="inline-block w-[56px]" aria-hidden="true" />
+          </p>
+        </div>
 
         <button
           type="button"
@@ -278,15 +281,15 @@ export function FluidTextUnfold({
           aria-expanded={expanded}
           aria-controls={contentId}
           onClick={handleToggle}
-          className={`absolute right-0 bottom-0 z-10 inline-flex h-[21px] items-center gap-[3px] rounded-full pl-[8px] text-[12px] leading-none font-medium tracking-[-0.01em] text-[#FAFAFA] transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-            disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:opacity-80"
+          className={`absolute right-0 bottom-0 z-10 inline-flex h-[22px] items-center gap-[3px] rounded-full bg-transparent pl-[8px] text-[12.5px] leading-none font-medium tracking-[-0.01em] text-[#FAFAFA] transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+            disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:opacity-75"
           }`}
         >
           <span>{expanded ? "less" : "more"}</span>
           <span
             ref={chevronRef}
             aria-hidden="true"
-            className="inline-flex h-[12px] w-[12px] items-center justify-center text-[#A3A3A3] will-change-transform"
+            className="inline-flex h-[12px] w-[12px] items-center justify-center text-[#9E9E9E]"
           >
             <ChevronDown className="h-[11.5px] w-[11.5px]" strokeWidth={2.2} />
           </span>
