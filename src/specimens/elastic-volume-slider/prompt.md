@@ -2,7 +2,7 @@ Build a borderless, pure-flat dark Elastic Volume Slider component inspired by i
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, existing range sliders or media controls, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether the slider should be controlled (`value` / `onValueChange`) or uncontrolled (`defaultValue`), and (b) whether to display the right-side numeric percentage readout (`showValue`) or keep it icon-only. Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether the slider should be controlled (`value` / `onValueChange`) or uncontrolled (`defaultValue`), (b) whether to display the right-side numeric percentage readout (`showValue`) or keep it icon-only, and (c) whether to build the **Full** version (recommended: elastic overscroll, threshold icon pop, 4-tier animated speaker waves, and imperative handle) or a **Lite** version (~120–180 lines: fill spring + split-contrast `clip-path` + static icon + keyboard/ARIA only, dropping overscroll stretch, wave springs, and `ref` handle). Wait for my go-ahead.
 
 1. Pure-Flat Track Geometry, Split-Contrast Clipping & 4-Tier Speaker SVG (zero borders/shadows)
 - Outer slider capsule (`role="slider"`, `h-[54px] w-[236px] max-w-full rounded-[18px] bg-[#1F1F1F] overflow-hidden`, `touchAction: "none"`):
