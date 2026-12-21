@@ -18,6 +18,7 @@ Build a practical, production-ready Flip-Lid Trash icon button — zero gimmicks
 - Click / `trigger()` (`~0.48s` total):
   - Lid follows smoothly through to `30°` (`0..0.09s`, `k = 420, zeta = 0.72`, velocity kick `+110`) with full `#F87171` ink and `0.16` surface wash.
   - At `0.09s`, fires `onDelete()`, updates `sr-only role="status" aria-live="polite"` to `"Deleted"`, snaps the lid cleanly shut to `0°` (`k = 600, zeta = 0.62`, velocity kick `-95`, rim bounce `0.2x`), and imparts a restrained volume-preserving bottom-anchored squash (`bodySyVel = -1.05`, `scaleX = 1 / Math.sqrt(scaleY)`, `k = 520, zeta = 0.66`).
+  - Fires `onAnimationComplete()` once the full shut + squash + wash sequence settles (`0.48s`, or after the `320ms` reduced-motion flash). **Important for list rows:** wait for `onAnimationComplete` (or delay removal ~`400ms` after `onDelete`) before unmounting the row, otherwise the closing animation gets cut off at `0.09s`.
   - Latches the lid **calmly closed at `0°`** after clicking even if the pointer remains hovered — preventing any awkward post-click ghost reopen — and re-arms the hover lift once the pointer leaves and re-enters.
 
 3. Accessibility & Reduced Motion

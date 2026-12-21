@@ -10,8 +10,10 @@ export interface FlipLidTrashHandle {
 }
 
 export interface FlipLidTrashProps {
-  /** Called right as the lid snaps shut. */
+  /** Called right as the lid snaps shut (~90ms into the sequence). For list rows, unmount on `onAnimationComplete` instead. */
   onDelete?: () => void;
+  /** Called once the full shut + squash + crimson wash animation finishes (~480ms, or after the reduced-motion flash). */
+  onAnimationComplete?: () => void;
   /** Accessible button label (default `"Delete"`). */
   ariaLabel?: string;
   /** Square button edge size in pixels (default `48`; works cleanly from `28px` to `64px`). */
@@ -58,6 +60,7 @@ function lerpRgb(a: [number, number, number], b: [number, number, number], t: nu
 
 export function FlipLidTrash({
   onDelete,
+  onAnimationComplete,
   ariaLabel = "Delete",
   size = 48,
   disabled = false,
@@ -72,6 +75,7 @@ export function FlipLidTrash({
   const bodyRef = useRef<SVGGElement | null>(null);
 
   const onDeleteRef = useRef(onDelete);
+  const onAnimationCompleteRef = useRef(onAnimationComplete);
   const reducedRef = useRef(false);
   const hoveredRef = useRef(false);
   const pressedRef = useRef(false);
@@ -79,6 +83,7 @@ export function FlipLidTrash({
   const latchClosedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
   const deleteFiredRef = useRef(false);
+  const completeFiredRef = useRef(false);
   const reducedTimerRef = useRef<number | null>(null);
 
   const stateRef = useRef({
@@ -98,7 +103,8 @@ export function FlipLidTrash({
 
   useEffect(() => {
     onDeleteRef.current = onDelete;
-  }, [onDelete]);
+    onAnimationCompleteRef.current = onAnimationComplete;
+  }, [onDelete, onAnimationComplete]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -197,6 +203,10 @@ export function FlipLidTrash({
           s.seqTime = 0;
           s.shutStarted = false;
           s.lidTarget = 0;
+          if (!completeFiredRef.current) {
+            completeFiredRef.current = true;
+            onAnimationCompleteRef.current?.();
+          }
         }
       } else {
         s.lidTarget = latchClosedRef.current
@@ -292,6 +302,7 @@ export function FlipLidTrash({
   const trigger = useCallback(() => {
     const s = stateRef.current;
     deleteFiredRef.current = false;
+    completeFiredRef.current = false;
 
     if (reducedRef.current) {
       if (reducedTimerRef.current !== null) window.clearTimeout(reducedTimerRef.current);
@@ -305,6 +316,10 @@ export function FlipLidTrash({
         s.tintMix = hoveredRef.current ? 0.85 : 0;
         s.bgAlpha = hoveredRef.current ? 0.09 : 0;
         applyFrame();
+        if (!completeFiredRef.current) {
+          completeFiredRef.current = true;
+          onAnimationCompleteRef.current?.();
+        }
       }, 320);
       return;
     }

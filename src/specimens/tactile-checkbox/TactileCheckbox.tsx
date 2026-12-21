@@ -11,6 +11,8 @@ export interface TactileCheckboxHandle {
 export interface TactileCheckboxProps {
   /** Controlled checked state. */
   checked?: boolean;
+  /** Mixed/partial selection state (for parent "Select all" checkboxes). */
+  indeterminate?: boolean;
   /** Initial unchecked/checked state when uncontrolled (default `false`). */
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
@@ -29,12 +31,15 @@ const SPRING_K = 480;
 const SPRING_DAMP = 2 * Math.sqrt(SPRING_K) * 0.64;
 const CHECK_PATH = "M5.35 11.95L10.05 16.5L18.65 7.3";
 const CHECK_LEN = 20;
+const DASH_PATH = "M6.2 12H17.8";
+const DASH_LEN = 11.6;
 const INK_BLOOM_SCALE = 1.28;
 
 const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
 export function TactileCheckbox({
   checked: controlledChecked,
+  indeterminate = false,
   defaultChecked = false,
   onCheckedChange,
   label,
@@ -46,15 +51,18 @@ export function TactileCheckbox({
 }: TactileCheckboxProps) {
   const [internalChecked, setInternalChecked] = useState(defaultChecked);
   const checked = controlledChecked !== undefined ? controlledChecked : internalChecked;
+  const isFilled = checked || indeterminate;
+  const showCheck = checked && !indeterminate;
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const boxRef = useRef<HTMLSpanElement | null>(null);
   const checkedRef = useRef(checked);
+  const indeterminateRef = useRef(indeterminate);
   const onChangeRef = useRef(onCheckedChange);
   const reducedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
   const pulseTimerRef = useRef<number | null>(null);
-  const prevCheckedRef = useRef(checked);
+  const prevVisualKeyRef = useRef(indeterminate ? "indeterminate" : checked ? "checked" : "unchecked");
   const ignoreClickRef = useRef(false);
 
   const phys = useRef({
@@ -150,15 +158,17 @@ export function TactileCheckbox({
     [paintScale]
   );
 
-  // Trigger a crisp tactile spring impulse when checked changes (both user and controlled updates)
+  // Trigger a crisp tactile spring impulse when checked or indeterminate changes
   useEffect(() => {
-    const prev = prevCheckedRef.current;
-    prevCheckedRef.current = checked;
+    const visualKey = indeterminate ? "indeterminate" : checked ? "checked" : "unchecked";
+    const prev = prevVisualKeyRef.current;
+    prevVisualKeyRef.current = visualKey;
     checkedRef.current = checked;
-    if (prev !== checked) {
-      kick(1, checked ? 2.4 : -1.6);
+    indeterminateRef.current = indeterminate;
+    if (prev !== visualKey) {
+      kick(1, visualKey === "unchecked" ? -1.6 : 2.4);
     }
-  }, [checked, kick]);
+  }, [checked, indeterminate, kick]);
 
   const setNext = useCallback(
     (next: boolean) => {
@@ -185,7 +195,7 @@ export function TactileCheckbox({
   useImperativeHandle(
     ref,
     () => ({
-      toggle: () => setNext(!checkedRef.current),
+      toggle: () => setNext(indeterminateRef.current ? true : !checkedRef.current),
       setChecked: (next: boolean) => setNext(next),
       pressPulse,
     }),
@@ -199,11 +209,12 @@ export function TactileCheckbox({
     <button
       type="button"
       role="checkbox"
-      aria-checked={checked}
+      aria-checked={indeterminate ? "mixed" : checked}
       aria-label={label ? undefined : ariaLabel}
       disabled={disabled}
       data-testid="tactile-checkbox"
       data-checked={checked ? "true" : "false"}
+      data-state={indeterminate ? "indeterminate" : checked ? "checked" : "unchecked"}
       onPointerDown={(e) => {
         if (disabled || e.button !== 0) return;
         ignoreClickRef.current = false;
@@ -239,7 +250,7 @@ export function TactileCheckbox({
           ignoreClickRef.current = false;
           return;
         }
-        setNext(!checked);
+        setNext(indeterminate ? true : !checked);
       }}
       className={`group relative inline-flex items-center gap-3 rounded-[12px] border-0 bg-transparent p-[6px] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/55 ${
         disabled ? "pointer-events-none" : "cursor-pointer"
@@ -249,7 +260,7 @@ export function TactileCheckbox({
         ref={boxRef}
         aria-hidden="true"
         className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden [--cb-ring:#525252] [@media(hover:hover)]:group-hover:[--cb-ring:#727272] data-[pressed=true]:[--cb-ring:#949494] ${
-          checked
+          isFilled
             ? "bg-[#1D1D1D]"
             : "bg-[#1D1D1D] [@media(hover:hover)]:group-hover:bg-[#242424]"
         }`}
@@ -257,12 +268,12 @@ export function TactileCheckbox({
           width: `${size}px`,
           height: `${size}px`,
           borderRadius: `${radiusPx}px`,
-          boxShadow: checked
+          boxShadow: isFilled
             ? "inset 0 0 0 1.5px #FAFAFA"
             : "inset 0 0 0 1.5px var(--cb-ring)",
           transition: reducedMotion
             ? "none"
-            : checked
+            : isFilled
               ? "box-shadow 85ms ease 130ms, background-color 140ms ease"
               : "box-shadow 130ms ease, background-color 140ms ease",
         }}
@@ -271,17 +282,17 @@ export function TactileCheckbox({
         <span
           className="pointer-events-none absolute inset-0 rounded-full bg-[#FAFAFA]"
           style={{
-            transform: checked ? `scale(${INK_BLOOM_SCALE})` : "scale(0)",
-            opacity: checked ? 1 : 0,
+            transform: isFilled ? `scale(${INK_BLOOM_SCALE})` : "scale(0)",
+            opacity: isFilled ? 1 : 0,
             transition: reducedMotion
               ? "none"
-              : checked
+              : isFilled
                 ? "transform 210ms cubic-bezier(0.22, 1, 0.36, 1), opacity 90ms ease"
                 : "transform 155ms cubic-bezier(0.4, 0, 1, 1) 25ms, opacity 120ms ease 40ms",
           }}
         />
 
-        {/* Single-stroke checkmark draw */}
+        {/* Single-stroke checkmark / indeterminate dash draw */}
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -296,12 +307,28 @@ export function TactileCheckbox({
             strokeLinejoin="round"
             strokeDasharray={CHECK_LEN}
             style={{
-              strokeDashoffset: checked ? 0 : CHECK_LEN,
-              opacity: checked ? 1 : 0,
+              strokeDashoffset: showCheck ? 0 : CHECK_LEN,
+              opacity: showCheck ? 1 : 0,
               transition: reducedMotion
                 ? "none"
-                : checked
+                : showCheck
                   ? "stroke-dashoffset 200ms cubic-bezier(0.22, 1, 0.36, 1) 55ms, opacity 70ms ease 55ms"
+                  : "stroke-dashoffset 100ms cubic-bezier(0.4, 0, 1, 1), opacity 80ms ease 15ms",
+            }}
+          />
+          <path
+            d={DASH_PATH}
+            stroke="#141414"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeDasharray={DASH_LEN}
+            style={{
+              strokeDashoffset: indeterminate ? 0 : DASH_LEN,
+              opacity: indeterminate ? 1 : 0,
+              transition: reducedMotion
+                ? "none"
+                : indeterminate
+                  ? "stroke-dashoffset 160ms cubic-bezier(0.22, 1, 0.36, 1) 50ms, opacity 70ms ease 50ms"
                   : "stroke-dashoffset 100ms cubic-bezier(0.4, 0, 1, 1), opacity 80ms ease 15ms",
             }}
           />
@@ -311,7 +338,7 @@ export function TactileCheckbox({
       {label ? (
         <span
           className={`text-[14px] leading-none font-medium tracking-[-0.015em] ${
-            checked ? "text-[#FAFAFA]" : "text-[#CFCFCF]"
+            isFilled ? "text-[#FAFAFA]" : "text-[#CFCFCF]"
           }`}
           style={{ transition: reducedMotion ? "none" : "color 180ms ease" }}
         >

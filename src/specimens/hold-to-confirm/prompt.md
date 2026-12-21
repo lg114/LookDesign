@@ -18,7 +18,7 @@ Build a borderless dark Hold-to-Confirm destructive action button ("Hold to dele
 
 3. Keyboard, Pointer & Accessibility
 - Support both pointer hold (with safe try/catch pointer capture) and keyboard Space/Enter hold (ignoring e.repeat); cancel hold on blur, window blur, and visibilitychange.
-- Announce confirmation via sr-only aria-live="polite" status and respect prefers-reduced-motion: reduce (skip squeeze, tremor, and halo; hold still charges and swaps cleanly).
+- Expose hold progress via a visually hidden `role="progressbar"` (`aria-valuemin={0}`, `aria-valuemax={100}`, `aria-valuenow` updated imperatively in `5%` steps without extra re-renders — never put `aria-valuenow` directly on `<button>`), announce `"Holding"`, `"50%"`, `"Cancelled"`, and `confirmedLabel` via `sr-only role="status" aria-live="polite" aria-atomic="true"`, and respect `prefers-reduced-motion: reduce` (skip squeeze, tremor, and halo; hold still charges and swaps cleanly).
 
 4. Check
 - Pressing and holding sweeps deep crimson cleanly across the dark rounded-rectangle button with crisp icon/text contrast along the fill edge; releasing early snaps back elastically; reaching 100% pops the button into Check + "Deleted" with a single halo ring and auto-resets cleanly.

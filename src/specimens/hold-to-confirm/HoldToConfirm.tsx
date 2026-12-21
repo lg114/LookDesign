@@ -38,12 +38,15 @@ export function HoldToConfirm({
   const [isHolding, setIsHolding] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const [liveConfirmed, setLiveConfirmed] = useState(false);
+  const [liveStatus, setLiveStatus] = useState("");
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const fillLayerRef = useRef<HTMLSpanElement | null>(null);
   const haloRingRef = useRef<HTMLSpanElement | null>(null);
+  const progressBarRef = useRef<HTMLSpanElement | null>(null);
+  const lastAnnouncedPctRef = useRef(-1);
+  const halfAnnouncedRef = useRef(false);
 
   const reducedRef = useRef(false);
   const holdingRef = useRef(false);
@@ -89,6 +92,14 @@ export function HoldToConfirm({
     if (fillLayerRef.current) {
       const rightPct = clamp((1 - p.progress) * 100, 0, 100);
       fillLayerRef.current.style.clipPath = `inset(0 ${rightPct.toFixed(2)}% 0 0 round 11px)`;
+    }
+
+    if (progressBarRef.current) {
+      const stepPct = Math.round(clamp(p.progress, 0, 1) * 20) * 5;
+      if (stepPct !== lastAnnouncedPctRef.current) {
+        lastAnnouncedPctRef.current = stepPct;
+        progressBarRef.current.setAttribute("aria-valuenow", String(stepPct));
+      }
     }
 
     if (buttonRef.current) {
@@ -138,7 +149,7 @@ export function HoldToConfirm({
     keyHoldingRef.current = false;
     setIsHolding(false);
     setIsConfirmed(true);
-    if (manualHoldRef.current) setLiveConfirmed(true);
+    if (manualHoldRef.current) setLiveStatus(confirmedLabel);
     manualHoldRef.current = false;
     onConfirmRef.current?.();
 
@@ -167,19 +178,23 @@ export function HoldToConfirm({
         settleTimerRef.current = null;
         confirmedRef.current = false;
         setIsConfirmed(false);
-        setLiveConfirmed(false);
+        setLiveStatus("");
         phys.current.retreatVel = 1.4;
         wakeRef.current();
       }, resetAfterMs);
     }
-  }, [clearSettleTimer, paintVisuals, resetAfterMs]);
+  }, [clearSettleTimer, confirmedLabel, paintVisuals, resetAfterMs]);
 
   const stopHold = useCallback(() => {
     keyHoldingRef.current = false;
+    const wasManual = manualHoldRef.current;
     manualHoldRef.current = false;
     if (!holdingRef.current) return;
     holdingRef.current = false;
     setIsHolding(false);
+    if (wasManual && !confirmedRef.current) {
+      setLiveStatus("Cancelled");
+    }
     phys.current.retreatVel = 0.65;
     wakeRef.current();
   }, []);
@@ -190,8 +205,9 @@ export function HoldToConfirm({
       clearSettleTimer();
       holdingRef.current = true;
       manualHoldRef.current = manual;
+      halfAnnouncedRef.current = false;
       setIsHolding(true);
-      if (manual) setLiveConfirmed(false);
+      if (manual) setLiveStatus("Holding");
       phys.current.retreatVel = 0;
       wakeRef.current();
     },
@@ -202,7 +218,7 @@ export function HoldToConfirm({
     if (disabled) {
       setIsHovered(false);
       stopHold();
-      setLiveConfirmed(false);
+      setLiveStatus("");
     }
   }, [disabled, stopHold]);
 
@@ -228,7 +244,8 @@ export function HoldToConfirm({
         };
         setIsHolding(false);
         setIsConfirmed(false);
-        setLiveConfirmed(false);
+        setLiveStatus("");
+        halfAnnouncedRef.current = false;
         paintVisuals(performance.now());
       },
     }),
@@ -249,6 +266,10 @@ export function HoldToConfirm({
       if (reducedRef.current) {
         if (holdingRef.current && !confirmedRef.current) {
           p.progress = clamp(p.progress + dt / holdSec, 0, 1);
+          if (manualHoldRef.current && !halfAnnouncedRef.current && p.progress >= 0.5 && p.progress < 1) {
+            halfAnnouncedRef.current = true;
+            setLiveStatus("50%");
+          }
           if (p.progress >= 1) triggerConfirm();
           else { paintVisuals(now); rafId = requestAnimationFrame(tick); return; }
         } else if (!confirmedRef.current) {
@@ -262,6 +283,10 @@ export function HoldToConfirm({
       let active = false;
       if (holdingRef.current && !confirmedRef.current) {
         p.progress = clamp(p.progress + dt / holdSec, 0, 1);
+        if (manualHoldRef.current && !halfAnnouncedRef.current && p.progress >= 0.5 && p.progress < 1) {
+          halfAnnouncedRef.current = true;
+          setLiveStatus("50%");
+        }
         if (p.progress >= 1) triggerConfirm();
         else active = true;
       } else if (!confirmedRef.current && p.progress > 0) {
@@ -409,8 +434,18 @@ export function HoldToConfirm({
         </span>
       </button>
 
-      <span role="status" aria-live="polite" className="sr-only">
-        {liveConfirmed ? confirmedLabel : ""}
+      <span
+        ref={progressBarRef}
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={0}
+        className="sr-only"
+      />
+
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveStatus}
       </span>
     </div>
   );

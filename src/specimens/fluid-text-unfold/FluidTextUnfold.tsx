@@ -24,7 +24,15 @@ export interface FluidTextUnfoldProps {
 const DEFAULT_TEXT =
   "Good interfaces feel quiet before you touch them. Great motion clarifies space, carries real weight, and settles naturally without asking for attention.";
 
-const LINE_H = 22;
+const DEFAULT_LINE_H = 22;
+
+function measureLineHeight(el: HTMLElement): number {
+  const cs = window.getComputedStyle(el);
+  const lh = parseFloat(cs.lineHeight);
+  if (Number.isFinite(lh) && lh > 0) return lh;
+  const fs = parseFloat(cs.fontSize);
+  return Number.isFinite(fs) && fs > 0 ? fs * 1.6 : DEFAULT_LINE_H;
+}
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -52,7 +60,7 @@ export function FluidTextUnfold({
   className = "",
 }: FluidTextUnfoldProps) {
   const contentId = useId();
-  const collapsedH = Math.max(1, collapsedLines) * LINE_H;
+  const initialCollapsedH = Math.max(1, collapsedLines) * DEFAULT_LINE_H;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const maskWrapRef = useRef<HTMLDivElement | null>(null);
@@ -70,11 +78,12 @@ export function FluidTextUnfold({
   const animRef = useRef({
     rafId: 0,
     lastTime: 0,
-    collapsedH,
-    expandedH: LINE_H * 4,
-    h: collapsedH,
+    lineH: DEFAULT_LINE_H,
+    collapsedH: initialCollapsedH,
+    expandedH: initialCollapsedH * 2,
+    h: initialCollapsedH,
     hVel: 0,
-    targetH: collapsedH,
+    targetH: initialCollapsedH,
     veil: expanded ? 1 : 0,
     veilVel: 0,
     targetVeil: expanded ? 1 : 0,
@@ -113,17 +122,18 @@ export function FluidTextUnfold({
         maskWrapRef.current.style.maskImage = "none";
         maskWrapRef.current.style.webkitMaskImage = "none";
       } else {
-        const shiftPx = veilProg * 108;
-        const fadeStart = (shiftPx - 96).toFixed(1);
-        const fadeEnd = (shiftPx - 58).toFixed(1);
+        const lh = a.lineH;
+        const shiftPx = veilProg * lh * 4.91;
+        const fadeStart = (shiftPx - lh * 4.36).toFixed(1);
+        const fadeEnd = (shiftPx - lh * 2.64).toFixed(1);
         const bottomAlpha = mistAlpha.toFixed(3);
         const mask =
           `linear-gradient(#000, #000), ` +
           `linear-gradient(to right, rgba(0,0,0,${bottomAlpha}) 0%, rgba(0,0,0,${bottomAlpha}) calc(100% + ${fadeStart}px), rgba(0,0,0,0) calc(100% + ${fadeEnd}px), rgba(0,0,0,0) 100%)`;
         maskWrapRef.current.style.maskImage = mask;
         maskWrapRef.current.style.webkitMaskImage = mask;
-        maskWrapRef.current.style.maskSize = `100% calc(100% - ${LINE_H}px), 100% ${LINE_H}px`;
-        maskWrapRef.current.style.webkitMaskSize = `100% calc(100% - ${LINE_H}px), 100% ${LINE_H}px`;
+        maskWrapRef.current.style.maskSize = `100% calc(100% - ${lh}px), 100% ${lh}px`;
+        maskWrapRef.current.style.webkitMaskSize = `100% calc(100% - ${lh}px), 100% ${lh}px`;
         maskWrapRef.current.style.maskPosition = "0 0, 0 100%";
         maskWrapRef.current.style.webkitMaskPosition = "0 0, 0 100%";
         maskWrapRef.current.style.maskRepeat = "no-repeat, no-repeat";
@@ -190,14 +200,17 @@ export function FluidTextUnfold({
   const measureHeights = useCallback(() => {
     const textEl = textRef.current;
     if (!textEl) return;
-    const fullH = Math.max(collapsedH, Math.ceil(textEl.scrollHeight));
+    const lh = measureLineHeight(textEl);
+    const nextCollapsedH = Math.max(1, collapsedLines) * lh;
+    const fullH = Math.max(nextCollapsedH, Math.ceil(textEl.scrollHeight));
     const a = animRef.current;
-    a.collapsedH = collapsedH;
+    a.lineH = lh;
+    a.collapsedH = nextCollapsedH;
     a.expandedH = fullH;
-    a.targetH = expandedRef.current ? fullH : collapsedH;
+    a.targetH = expandedRef.current ? fullH : nextCollapsedH;
     if (a.rafId === 0) a.h = a.targetH;
     paintAll();
-  }, [collapsedH, paintAll]);
+  }, [collapsedLines, paintAll]);
 
   useLayoutEffect(() => {
     measureHeights();
@@ -225,13 +238,16 @@ export function FluidTextUnfold({
     (next: boolean) => {
       const a = animRef.current;
       if (textRef.current) {
-        a.expandedH = Math.max(collapsedH, Math.ceil(textRef.current.scrollHeight));
+        const lh = measureLineHeight(textRef.current);
+        a.lineH = lh;
+        a.collapsedH = Math.max(1, collapsedLines) * lh;
+        a.expandedH = Math.max(a.collapsedH, Math.ceil(textRef.current.scrollHeight));
       }
-      a.targetH = next ? a.expandedH : collapsedH;
+      a.targetH = next ? a.expandedH : a.collapsedH;
       a.targetVeil = next ? 1 : 0;
       kickLoop();
     },
-    [collapsedH, kickLoop]
+    [collapsedLines, kickLoop]
   );
 
   useEffect(() => {
@@ -264,7 +280,12 @@ export function FluidTextUnfold({
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
     >
-      <div ref={viewportRef} id={contentId} className="relative h-[44px] w-full overflow-hidden">
+      <div
+        ref={viewportRef}
+        id={contentId}
+        className="relative w-full overflow-hidden"
+        style={{ height: `${initialCollapsedH}px` }}
+      >
         <div ref={maskWrapRef} className="h-full w-full overflow-hidden">
           <p
             ref={textRef}
