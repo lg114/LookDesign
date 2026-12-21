@@ -52,6 +52,7 @@ import { meta as inlineDiffMorphMeta } from "@/specimens/inline-diff-morph/meta"
 import { meta as tactileCheckboxMeta } from "@/specimens/tactile-checkbox/meta";
 import { meta as flipLidTrashMeta } from "@/specimens/flip-lid-trash/meta";
 import { meta as copyButtonMeta } from "@/specimens/copy-button/meta";
+import { meta as skeletonRevealMeta } from "@/specimens/skeleton-reveal/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -271,6 +272,10 @@ export const SPECIMEN_REGISTRY = {
   "copy-button": {
     meta: copyButtonMeta,
     component: () => import("@/specimens/copy-button/Demo").then((m) => m.Demo),
+  },
+  "skeleton-reveal": {
+    meta: skeletonRevealMeta,
+    component: () => import("@/specimens/skeleton-reveal/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
