@@ -51,6 +51,7 @@ import { meta as magneticCompareCurtainMeta } from "@/specimens/magnetic-compare
 import { meta as inlineDiffMorphMeta } from "@/specimens/inline-diff-morph/meta";
 import { meta as tactileCheckboxMeta } from "@/specimens/tactile-checkbox/meta";
 import { meta as flipLidTrashMeta } from "@/specimens/flip-lid-trash/meta";
+import { meta as copyButtonMeta } from "@/specimens/copy-button/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -266,6 +267,10 @@ export const SPECIMEN_REGISTRY = {
   "flip-lid-trash": {
     meta: flipLidTrashMeta,
     component: () => import("@/specimens/flip-lid-trash/Demo").then((m) => m.Demo),
+  },
+  "copy-button": {
+    meta: copyButtonMeta,
+    component: () => import("@/specimens/copy-button/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
