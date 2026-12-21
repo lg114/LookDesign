@@ -53,6 +53,7 @@ import { meta as tactileCheckboxMeta } from "@/specimens/tactile-checkbox/meta";
 import { meta as flipLidTrashMeta } from "@/specimens/flip-lid-trash/meta";
 import { meta as copyButtonMeta } from "@/specimens/copy-button/meta";
 import { meta as skeletonRevealMeta } from "@/specimens/skeleton-reveal/meta";
+import { meta as minimapTocRailMeta } from "@/specimens/minimap-toc-rail/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -276,6 +277,10 @@ export const SPECIMEN_REGISTRY = {
   "skeleton-reveal": {
     meta: skeletonRevealMeta,
     component: () => import("@/specimens/skeleton-reveal/Demo").then((m) => m.Demo),
+  },
+  "minimap-toc-rail": {
+    meta: minimapTocRailMeta,
+    component: () => import("@/specimens/minimap-toc-rail/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
