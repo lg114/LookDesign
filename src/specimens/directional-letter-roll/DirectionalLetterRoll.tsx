@@ -397,7 +397,7 @@ export function DirectionalLetterRoll({
                   topRefs.current[idx] = el;
                 }}
                 className="col-start-1 row-start-1 inline-block will-change-transform"
-                style={{ color: pair.topLit ? "#FAFAFA" : "#8C8C8C" }}
+                style={{ color: pair.topLit ? "#FAFAFA" : "#B8B8B8" }}
               >
                 {pair.top[idx] ?? "\u00A0"}
               </span>
@@ -405,7 +405,7 @@ export function DirectionalLetterRoll({
                 ref={(el) => {
                   bottomRefs.current[idx] = el;
                 }}
-                className="col-start-1 row-start-1 inline-block translate-y-[108%] text-[#FAFAFA] opacity-10 will-change-transform"
+                className="col-start-1 row-start-1 inline-block text-[#FAFAFA] opacity-0 will-change-transform"
               >
                 {pair.bottom[idx] ?? "\u00A0"}
               </span>
