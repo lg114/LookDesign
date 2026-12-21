@@ -1,8 +1,8 @@
-Build a standalone borderless FAQ Disclosure Accordion component made of stacked dark-gray rounded cards where each card expands smoothly to its intrinsic content height via an interruptible 2nd-order spring (zero hardcoded max-height), while its right-hand circular toggle morphs from a muted dark "+" into a crisp high-contrast white "×" via a single 45° detent rotation. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+Build a standalone borderless FAQ Disclosure Accordion component made of stacked dark-gray rounded cards where each card expands smoothly to its intrinsic content height via an interruptible 2nd-order spring (zero hardcoded max-height), while its right-hand circular toggle morphs calmly from a muted dark "+" into a soft tonal "×" via a single 45° detent rotation. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
 
 0. Start from what exists
 - Inspect my project's stack (framework, styling setup, existing accordion/disclosure primitives, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#1D1D1D idle / #222222 hover / #252525 open with #FAFAFA circular toggle) or bind to my existing theme tokens, (b) whether multiple items can stay open simultaneously (recommended for long FAQs, exclusive=false) or enforce single-open exclusivity (exclusive=true), and (c) the question/answer items to render. Wait for my go-ahead.
+- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#1D1D1D idle / #222222 hover / #252525 open with soft #363636 circular toggle) or bind to my existing theme tokens, (b) whether multiple items can stay open simultaneously (recommended for long FAQs, exclusive=false) or enforce single-open exclusivity (exclusive=true), and (c) the question/answer items to render. Wait for my go-ahead.
 
 1. Visual & Spatial Tokens (pure borderless tonal hierarchy, zero strokes/shadows)
 - Stack container: flex flex-col gap-[8px], max-w-full (w-[276px] in compact card showcase; full-width in FAQ sections).
@@ -13,10 +13,10 @@ Build a standalone borderless FAQ Disclosure Accordion component made of stacked
 - Trigger button: flex w-full items-center justify-between gap-3 px-[15px] py-[12px] text-left, focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/40.
   - Title text: 13px font-medium leading-[1.35] tracking-[-0.015em], #D8D8D8 idle → #FAFAFA open/hover.
   - Right circular toggle badge (24×24px, rounded-full, shrink-0):
-    - Closed idle: #2C2C2C circle + #A3A3A3 "+" icon.
-    - Closed hover: #383838 circle + #FAFAFA "+" icon + subtle scale(1.04); active press squeezes to scale(0.9).
-    - Open: high-contrast #FAFAFA circle + #141414 "×" icon.
-    - Single orthogonal "+" icon (13×13, strokeWidth 2.2) rotates 0deg → 45deg with cubic-bezier(0.34, 1.45, 0.64, 1) over 280ms rather than swapping icons.
+    - Closed idle: #2A2A2A circle + #9A9A9A "+" icon.
+    - Closed hover: #323232 circle + #E8E8E8 "+" icon + subtle scale(1.04); active press squeezes to scale(0.9).
+    - Open: restrained tonal #363636 circle + #F0F0F0 "×" icon.
+    - Single orthogonal "+" icon (13×13, strokeWidth 2.1) rotates 0deg → 45deg with cubic-bezier(0.34, 1.45, 0.64, 1) over 280ms rather than swapping icons.
 - Body copy: 12px leading-[1.52] text-[#9A9A9A] with right inset (pr-[44px]) aligned clear of the circular badge:
   - Opening: opacity 0 → 1 (220ms delay 45ms) & translateY -4px → 0 (260ms delay 35ms, cubic-bezier(0.22, 1, 0.36, 1)).
   - Closing: fast exit (110ms opacity, 130ms transform, 0ms delay) so text clears cleanly before the panel closes.

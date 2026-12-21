@@ -23,17 +23,17 @@ const DEFAULT_ITEMS: readonly AccordionItem[] = [
   {
     id: "lookdesign",
     question: "What is LookDesign?",
-    answer: "A curated bench of tactile UI specimens built to inspect and copy straight into code.",
+    answer: "Tactile UI components built to inspect and copy directly.",
   },
   {
     id: "self-contained",
     question: "Zero external CSS?",
-    answer: "Every specimen ships self-contained with pure tonal tokens and spring physics in one file.",
+    answer: "Single-file React components with pure tonal tokens.",
   },
   {
     id: "accessible",
     question: "Accessible by default?",
-    answer: "Native keyboard focus, synced ARIA states, and instant reduced-motion fallback.",
+    answer: "Keyboard focus, ARIA states, and reduced-motion built in.",
   },
 ];
 
@@ -366,16 +366,16 @@ export function DisclosureAccordion({
                 aria-hidden="true"
                 className="inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-200 ease-out motion-reduce:transition-none"
                 style={{
-                  backgroundColor: isOpen ? "#FAFAFA" : isHovered ? "#383838" : "#2C2C2C",
+                  backgroundColor: isOpen ? "#363636" : isHovered ? "#323232" : "#2A2A2A",
                   transform: isPressed ? "scale(0.9)" : isHovered && !isOpen ? "scale(1.04)" : "scale(1)",
                 }}
               >
                 <Plus
                   className="h-[13px] w-[13px] motion-reduce:!transition-none"
-                  strokeWidth={2.2}
+                  strokeWidth={2.1}
                   aria-hidden="true"
                   style={{
-                    color: isOpen ? "#141414" : isHovered ? "#FAFAFA" : "#A3A3A3",
+                    color: isOpen ? "#F0F0F0" : isHovered ? "#E8E8E8" : "#9A9A9A",
                     transform: isOpen ? "rotate(45deg)" : "rotate(0deg)",
                     transition:
                       "transform 280ms cubic-bezier(0.34, 1.45, 0.64, 1), color 180ms ease-out",

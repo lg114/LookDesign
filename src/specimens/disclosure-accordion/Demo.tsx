@@ -9,16 +9,16 @@ const DEMO_IDS = ["lookdesign", "self-contained", "accessible"] as const;
 
 export function Demo({ interactive = false, playing = false }: SpecimenComponentProps) {
   const { userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
-  const [openIds, setOpenIds] = useState<string[]>([DEMO_IDS[0]]);
+  const [openIds, setOpenIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!runAutoDemo) {
-      if (!userTookControl) setOpenIds([DEMO_IDS[0]]);
+      if (!userTookControl) setOpenIds([]);
       return;
     }
 
     let timerId: number | null = null;
-    let index = 0;
+    let index = -1;
 
     const schedule = (delayMs: number) => {
       timerId = window.setTimeout(() => {
@@ -26,13 +26,13 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
           schedule(900);
           return;
         }
-        index = (index + 1) % DEMO_IDS.length;
-        setOpenIds([DEMO_IDS[index]]);
-        schedule(2000);
+        index = (index + 1) % (DEMO_IDS.length + 1);
+        setOpenIds(index < DEMO_IDS.length ? [DEMO_IDS[index]] : []);
+        schedule(index < DEMO_IDS.length ? 1850 : 1200);
       }, delayMs);
     };
 
-    schedule(900);
+    schedule(800);
     return () => {
       if (timerId !== null) window.clearTimeout(timerId);
     };
