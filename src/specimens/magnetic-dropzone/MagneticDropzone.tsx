@@ -34,6 +34,8 @@ export interface MagneticDropzoneProps {
   onFileSelect?: (file: File) => void;
   /** Show the built-in draggable sample file chip above the dropzone for instant testing. */
   showDemoChip?: boolean;
+  /** Keep the demo chip hidden at rest (overlaying above the well only during drag/demo) so the dropzone stays pure and centered. */
+  hideIdleChip?: boolean;
   /** Open the native file picker when clicking the well (false triggers a sample upload preview). */
   browseOnClick?: boolean;
   accept?: string;
@@ -104,6 +106,7 @@ function SampleFileIcon({ kind }: { kind: DisplayFile["kind"] }) {
 export function MagneticDropzone({
   onFileSelect,
   showDemoChip = true,
+  hideIdleChip = false,
   browseOnClick = true,
   accept,
   disabled = false,
@@ -129,6 +132,7 @@ export function MagneticDropzone({
 
   const disabledRef = useRef(disabled);
   const prevDisabledRef = useRef(disabled);
+  const hideIdleChipRef = useRef(hideIdleChip);
   const phaseRef = useRef<DropPhase>(phase);
   const sampleIdxRef = useRef(sampleIdx);
   const onFileSelectRef = useRef(onFileSelect);
@@ -176,9 +180,9 @@ export function MagneticDropzone({
     chipRotate: 0,
     chipRotateVel: 0,
     targetChipRotate: 0,
-    chipOpacity: 1,
+    chipOpacity: hideIdleChip ? 0 : 1,
     chipOpacityVel: 0,
-    targetChipOpacity: 1,
+    targetChipOpacity: hideIdleChip ? 0 : 1,
     chipDragging: false,
     uploadProgress: 0,
     uploadStartMs: 0,
@@ -192,8 +196,9 @@ export function MagneticDropzone({
 
   useEffect(() => {
     disabledRef.current = disabled;
+    hideIdleChipRef.current = hideIdleChip;
     onFileSelectRef.current = onFileSelect;
-  }, [disabled, onFileSelect]);
+  }, [disabled, hideIdleChip, onFileSelect]);
 
   useEffect(() => {
     phaseRef.current = phase;
@@ -450,8 +455,8 @@ export function MagneticDropzone({
       a.targetChipScale = 1;
       a.chipRotate = 0;
       a.targetChipRotate = 0;
-      a.chipOpacity = reduced ? 1 : 0;
-      a.targetChipOpacity = 1;
+      a.chipOpacity = reduced ? (hideIdleChipRef.current ? 0 : 1) : 0;
+      a.targetChipOpacity = hideIdleChipRef.current ? 0 : 1;
       a.uploadProgress = 0;
       a.orbitOpacity = 0;
       a.orbitFlash = 0;
@@ -546,6 +551,10 @@ export function MagneticDropzone({
       setDemoPose: (pose) => {
         const a = animRef.current;
         a.chipDragging = pose.dragging;
+        if (hideIdleChipRef.current) {
+          a.targetChipOpacity = pose.dragging ? 1 : 0;
+          if (!pose.dragging && isReducedMotion()) a.chipOpacity = 0;
+        }
         if (pose.chipX !== undefined) a.chipX = pose.chipX;
         if (pose.chipY !== undefined) a.chipY = pose.chipY;
         if (pose.chipScale !== undefined) a.targetChipScale = pose.chipScale;
@@ -758,26 +767,36 @@ export function MagneticDropzone({
       />
 
       {showDemoChip ? (
-        <div className="relative z-20 mb-[10px] flex h-[30px] items-center justify-center">
+        <div
+          className={
+            hideIdleChip
+              ? "pointer-events-none absolute -top-[36px] left-1/2 z-20 flex h-[30px] -translate-x-1/2 items-center justify-center"
+              : "relative z-20 mb-[10px] flex h-[30px] items-center justify-center"
+          }
+        >
           <div
             ref={chipRef}
-            role="button"
-            tabIndex={!disabled && isIdle ? 0 : -1}
-            aria-hidden={!isIdle || undefined}
-            aria-label={`Drag ${currentSample.name} into dropzone or press Enter to upload`}
-            onPointerDown={handleChipPointerDown}
-            onPointerMove={handleChipPointerMove}
-            onPointerUp={(e) => endChipDrag(e, false)}
-            onPointerCancel={(e) => endChipDrag(e, true)}
-            onKeyDown={(e) => {
-              if (disabled || !isIdle) return;
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                commitUpload(currentSample, undefined, true);
-              }
-            }}
+            role={hideIdleChip ? undefined : "button"}
+            tabIndex={!hideIdleChip && !disabled && isIdle ? 0 : -1}
+            aria-hidden={hideIdleChip || !isIdle || undefined}
+            aria-label={hideIdleChip ? undefined : `Drag ${currentSample.name} into dropzone or press Enter to upload`}
+            onPointerDown={hideIdleChip ? undefined : handleChipPointerDown}
+            onPointerMove={hideIdleChip ? undefined : handleChipPointerMove}
+            onPointerUp={hideIdleChip ? undefined : (e) => endChipDrag(e, false)}
+            onPointerCancel={hideIdleChip ? undefined : (e) => endChipDrag(e, true)}
+            onKeyDown={
+              hideIdleChip
+                ? undefined
+                : (e) => {
+                    if (disabled || !isIdle) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      commitUpload(currentSample, undefined, true);
+                    }
+                  }
+            }
             className={`inline-flex h-[30px] items-center gap-[6px] rounded-[10px] bg-[#262626] px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#EAEAEA] transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
-              !disabled && isIdle
+              !hideIdleChip && !disabled && isIdle
                 ? "cursor-grab touch-none active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#303030]"
                 : "pointer-events-none"
             }`}

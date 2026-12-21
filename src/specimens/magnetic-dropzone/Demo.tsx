@@ -130,7 +130,12 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       onKeyDownCapture={stopAutoDemo}
       className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 select-none"
     >
-      <MagneticDropzone ref={dropzoneRef} browseOnClick={false} disabled={!interactive} />
+      <MagneticDropzone
+        ref={dropzoneRef}
+        hideIdleChip
+        browseOnClick={false}
+        disabled={!interactive}
+      />
     </div>
   );
 }

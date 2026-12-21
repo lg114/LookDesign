@@ -14,7 +14,7 @@ Build a borderless, pure-flat dark Magnetic Dropzone component where dragging a 
 
 2. Magnetic Proximity Physics, Perimeter Closure & Accessibility
 - Single demand-driven rAF loop drives magnetic pull (k=360 c=26), well inward brace scale (k=380 c=26), folder cursor-lean X/Y (k=280 c=22), elastic swallow squash-and-stretch (folderSX/SY k=460 c=21 with impulse +3.2 / -2.8), draggable chip springs (k=340 c=26), clockwise orbit strokeDashoffset & live percentage text, closure emerald flash fadeout, and done check badge spring pop (k=420 c=20; dt clamped <= 32ms; stops cleanly at 0% CPU when settled). Initialize imperative transforms/attributes in useLayoutEffect with zero JSX inline style or Tailwind v4 scale-0 conflicts.
-- Native OS drag-and-drop + hidden <input type="file"> click-to-browse + optional draggable mini file chip with pointer capture and live distance-based magnetic falloff.
+- Native OS drag-and-drop + hidden `<input type="file">` click-to-browse + optional draggable mini file chip (`showDemoChip`, plus `hideIdleChip` to keep the chip hidden at rest and reveal it floating above the centered well only during drag/demo) with pointer capture and live distance-based magnetic falloff.
 - Keyboard & a11y: Enter/Space triggers file selection/upload, sr-only role="status" aria-live="polite" announces state changes, and prefers-reduced-motion disables oscillation cleanly.
 
 3. Check
