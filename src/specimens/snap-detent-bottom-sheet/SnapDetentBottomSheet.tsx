@@ -44,6 +44,8 @@ export interface SnapDetentBottomSheetProps {
   fullContent?: React.ReactNode | ((ctx: SheetSlotContext) => React.ReactNode);
   /** Show the 3-dot detent indicator in the Peek header (default `true`). */
   showIndicators?: boolean;
+  /** Recede (scale + round + dim) the background layer like an iOS modal sheet (default `false`: flat full-bleed backdrop with soft scrim only). */
+  recedeBackdrop?: boolean;
   /** Accessible label for the outer viewport region. */
   ariaLabel?: string;
   /** Accessible label prefix for the draggable sheet surface. */
@@ -98,6 +100,7 @@ export function SnapDetentBottomSheet({
   halfContent,
   fullContent,
   showIndicators = true,
+  recedeBackdrop = false,
   ariaLabel = "Interactive bottom sheet",
   sheetLabel = "Details sheet",
   disabled = false,
@@ -117,6 +120,7 @@ export function SnapDetentBottomSheet({
   const [liveStatus, setLiveStatus] = useState("");
 
   const detentRef = useRef<SheetDetent>(detent);
+  const recedeRef = useRef(recedeBackdrop);
   const prevControlledRef = useRef(controlledDetent);
   const disabledRef = useRef(disabled);
   const prevDisabledRef = useRef(disabled);
@@ -166,17 +170,31 @@ export function SnapDetentBottomSheet({
       sheetRef.current.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
     }
 
-    const recess = clamp((h - 92) / (DETENT_HEIGHTS[2] - 92), 0, 1.08);
     if (bgLayerRef.current) {
-      const scale = 1 - recess * 0.088;
-      const shiftY = recess * 4.5;
-      const radius = 22 - Math.min(recess, 1) * 5;
-      bgLayerRef.current.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-      bgLayerRef.current.style.opacity = clamp(1 - recess * 0.42, 0.45, 1).toFixed(3);
-      bgLayerRef.current.style.borderRadius = `${radius.toFixed(1)}px`;
+      if (recedeRef.current) {
+        const recess = clamp((h - 92) / (DETENT_HEIGHTS[2] - 92), 0, 1.08);
+        const scale = 1 - recess * 0.088;
+        const shiftY = recess * 4.5;
+        const radius = 22 - Math.min(recess, 1) * 5;
+        bgLayerRef.current.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+        bgLayerRef.current.style.opacity = clamp(1 - recess * 0.42, 0.45, 1).toFixed(3);
+        bgLayerRef.current.style.borderRadius = `${radius.toFixed(1)}px`;
+      } else {
+        bgLayerRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
+        bgLayerRef.current.style.opacity = "1";
+        bgLayerRef.current.style.borderRadius = "22px";
+      }
     }
 
-    if (scrimRef.current) scrimRef.current.style.opacity = clamp(recess * 0.34, 0, 0.4).toFixed(3);
+    if (scrimRef.current) {
+      if (recedeRef.current) {
+        const recess = clamp((h - 92) / (DETENT_HEIGHTS[2] - 92), 0, 1.08);
+        scrimRef.current.style.opacity = clamp(recess * 0.34, 0, 0.4).toFixed(3);
+      } else {
+        const dim = clamp((h - 64) / (DETENT_HEIGHTS[2] - 64), 0, 1);
+        scrimRef.current.style.opacity = (dim * 0.24).toFixed(3);
+      }
+    }
 
     const halfProg = clamp((h - 68) / 36, 0, 1);
     if (halfSectionRef.current) {
@@ -194,6 +212,11 @@ export function SnapDetentBottomSheet({
       handleBarRef.current.style.transform = `scaleX(${a.dragging ? "1.140" : "1.000"})`;
     }
   }, []);
+
+  useEffect(() => {
+    recedeRef.current = recedeBackdrop;
+    paintAll();
+  }, [recedeBackdrop, paintAll]);
 
   const kickLoop = useCallback(() => {
     const a = animRef.current;

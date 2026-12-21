@@ -1,59 +1,77 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Bookmark, Clock, MapPin, Navigation, Share2, Wifi } from "lucide-react";
+import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { SnapDetentBottomSheet, type SheetDetent } from "./SnapDetentBottomSheet";
 
 const SEQUENCE: readonly SheetDetent[] = [1, 2, 0];
-const DELAYS: readonly number[] = [1150, 1450, 1150];
+const DELAYS: readonly number[] = [1300, 1650, 1200];
 
-const MAP_BACKDROP = (
+const TRACKS = [
+  {
+    id: "slow-horizon",
+    title: "Slow Horizon",
+    artist: "Nora Lind",
+    elapsed: "1:18",
+    duration: "3:42",
+    progress: 0.35,
+    lyricA: "Lights stay soft along the quay",
+    lyricB: "Every quiet note drifts home",
+  },
+  {
+    id: "glass-harbor",
+    title: "Glass Harbor",
+    artist: "Tomoko Sato",
+    elapsed: "0:54",
+    duration: "4:06",
+    progress: 0.22,
+    lyricA: "Rain collects beneath the glass",
+    lyricB: "Half a mile from morning light",
+  },
+  {
+    id: "low-tide",
+    title: "Low Tide",
+    artist: "Felix Park",
+    elapsed: "2:04",
+    duration: "3:28",
+    progress: 0.59,
+    lyricA: "Static fades behind the door",
+    lyricB: "Stillness settles in the room",
+  },
+] as const;
+
+const ALBUM_ART = (
   <svg viewBox="0 0 228 192" fill="none" aria-hidden="true" className="h-full w-full">
-    <rect x="134" y="16" width="72" height="50" rx="10" fill="#1F2421" />
-    <rect x="18" y="88" width="54" height="44" rx="8" fill="#202020" />
-    <path
-      d="M -10 56 L 238 42 M -10 112 L 238 104 M 78 -8 L 96 198 M 156 -8 L 146 198"
-      stroke="#262626"
-      strokeWidth="4.5"
-      strokeLinecap="round"
-    />
-    <path d="M 16 14 L 220 90" stroke="#222222" strokeWidth="2.5" strokeLinecap="round" />
-    <circle cx="114" cy="68" r="14" fill="#FAFAFA" fillOpacity="0.1" />
-    <circle cx="114" cy="68" r="5" fill="#FAFAFA" />
+    <defs>
+      <linearGradient id="sdbs-sky" x1="0" y1="0" x2="228" y2="192" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#1D2230" />
+        <stop offset="55%" stopColor="#191D26" />
+        <stop offset="100%" stopColor="#14161C" />
+      </linearGradient>
+      <radialGradient id="sdbs-orb" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(152 54) scale(56)">
+        <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.32" />
+        <stop offset="55%" stopColor="#64748B" stopOpacity="0.1" />
+        <stop offset="100%" stopColor="#1D2230" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <rect width="228" height="192" fill="url(#sdbs-sky)" />
+    <circle cx="152" cy="54" r="56" fill="url(#sdbs-orb)" />
+    <circle cx="152" cy="54" r="17" fill="#CBD5E1" fillOpacity="0.18" />
+    <path d="M-12 122 C44 96, 108 106, 162 84 C192 72, 214 78, 240 88 L240 192 L-12 192 Z" fill="#212632" />
+    <path d="M-12 142 C58 118, 126 138, 240 112 L240 192 L-12 192 Z" fill="#181C24" />
   </svg>
-);
-
-const MAP_BADGE = (
-  <div className="inline-flex items-center gap-[5px] rounded-full bg-[#242424]/95 px-[9px] py-[4px] text-[10.5px] font-medium tracking-[-0.01em] text-[#C8C8C8]">
-    <MapPin className="h-[10.5px] w-[10.5px] text-[#FAFAFA]" strokeWidth={2.3} aria-hidden="true" />
-    <span>SoMa District</span>
-  </div>
-);
-
-const FULL_ROWS = (
-  <div className="flex flex-col gap-[6px]">
-    <div className="flex items-center gap-[8px] rounded-[10px] bg-[#2C2C2C] px-[10px] py-[7px]">
-      <Clock className="h-[12px] w-[12px] shrink-0 text-[#9A9A9A]" strokeWidth={2} aria-hidden="true" />
-      <span className="truncate text-[11px] leading-none text-[#DCDCDC]">
-        Open until 6:00 PM · Quiet seating
-      </span>
-    </div>
-    <div className="flex items-center gap-[8px] rounded-[10px] bg-[#2C2C2C] px-[10px] py-[7px]">
-      <Wifi className="h-[12px] w-[12px] shrink-0 text-[#9A9A9A]" strokeWidth={2} aria-hidden="true" />
-      <span className="truncate text-[11px] leading-none text-[#DCDCDC]">
-        Fast Wi-Fi · Power at bar seats
-      </span>
-    </div>
-  </div>
 );
 
 export function Demo({ interactive = false, playing = false }: SpecimenComponentProps) {
   const { userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
   const [detent, setDetent] = useState<SheetDetent>(0);
-  const [saved, setSaved] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [trackIdx, setTrackIdx] = useState(0);
   const stepRef = useRef(0);
+
+  const track = TRACKS[trackIdx];
 
   useEffect(() => {
     if (!runAutoDemo) {
@@ -81,7 +99,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       }, waitMs);
     };
 
-    runStep(760);
+    runStep(780);
 
     return () => {
       active = false;
@@ -98,87 +116,154 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       <SnapDetentBottomSheet
         detent={detent}
         disabled={!interactive}
-        ariaLabel="Map place details with snap-detent bottom sheet"
-        sheetLabel="Place details sheet"
-        backdrop={MAP_BACKDROP}
-        backdropBadge={MAP_BADGE}
-        title="Sightglass Studio"
-        subtitle={
-          <>
-            <span className="h-[5px] w-[5px] rounded-full bg-[#22C55E]" />
-            <span>Open · Coffee &amp; Roastery</span>
-          </>
-        }
+        showIndicators={false}
+        ariaLabel="Now playing music player with snap-detent bottom sheet"
+        sheetLabel="Now playing sheet"
+        backdrop={ALBUM_ART}
         onDetentChange={(next) => {
           stopAutoDemo();
           setDetent(next);
         }}
-        onReset={() => setSaved(false)}
-        halfContent={({ isHalfOrFull, disabled, snapToDetent, announce }) => (
-          <div className="grid grid-cols-3 gap-[6px]">
-            <button
-              type="button"
-              disabled={disabled || !isHalfOrFull}
-              tabIndex={!disabled && isHalfOrFull ? 0 : -1}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (disabled) return;
-                snapToDetent(2, { announce: true });
-              }}
-              className={`flex h-[38px] flex-col items-center justify-center gap-[3px] rounded-[11px] bg-[#FAFAFA] text-[#141414] transition-transform duration-150 active:scale-[0.96] ${
-                !disabled && isHalfOrFull ? "cursor-pointer" : "pointer-events-none"
-              }`}
-            >
-              <Navigation className="h-[12px] w-[12px]" strokeWidth={2.3} aria-hidden="true" />
-              <span className="text-[10px] leading-none font-semibold">Route</span>
-            </button>
+        onReset={() => {
+          setIsPlaying(true);
+          setTrackIdx(0);
+        }}
+        header={
+          <div className="flex w-full items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="truncate text-[12.5px] leading-[1.2] font-semibold tracking-[-0.015em] text-[#F5F5F5]">
+                {track.title}
+              </div>
+              <div className="mt-[2px] truncate text-[10.5px] leading-none text-[#8F8F8F]">
+                {track.artist}
+              </div>
+            </div>
 
             <button
               type="button"
-              disabled={disabled || !isHalfOrFull}
-              tabIndex={!disabled && isHalfOrFull ? 0 : -1}
-              aria-pressed={saved}
+              disabled={!interactive || detent > 0}
+              tabIndex={interactive && detent === 0 ? 0 : -1}
+              aria-hidden={detent > 0 || undefined}
+              aria-label={isPlaying ? "Pause" : "Play"}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                if (disabled) return;
-                setSaved((s) => {
-                  const next = !s;
-                  announce(next ? "Saved place" : "Removed from saved");
-                  return next;
-                });
+                if (!interactive || detent > 0) return;
+                stopAutoDemo();
+                setIsPlaying((v) => !v);
               }}
-              className={`flex h-[38px] flex-col items-center justify-center gap-[3px] rounded-[11px] transition-colors duration-150 ${
-                saved
-                  ? "bg-[#383838] text-[#FAFAFA]"
-                  : "bg-[#2E2E2E] text-[#D8D8D8] [@media(hover:hover)]:hover:bg-[#363636]"
-              } ${!disabled && isHalfOrFull ? "cursor-pointer" : "pointer-events-none"}`}
-            >
-              <Bookmark className={`h-[12px] w-[12px] ${saved ? "fill-current" : ""}`} strokeWidth={2.1} aria-hidden="true" />
-              <span className="text-[10px] leading-none font-medium">{saved ? "Saved" : "Save"}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={disabled || !isHalfOrFull}
-              tabIndex={!disabled && isHalfOrFull ? 0 : -1}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (disabled) return;
-                announce("Share link copied");
-              }}
-              className={`flex h-[38px] flex-col items-center justify-center gap-[3px] rounded-[11px] bg-[#2E2E2E] text-[#D8D8D8] transition-colors duration-150 [@media(hover:hover)]:hover:bg-[#363636] ${
-                !disabled && isHalfOrFull ? "cursor-pointer" : "pointer-events-none"
+              className={`inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[#FAFAFA] transition-[opacity,transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+                detent > 0
+                  ? "pointer-events-none scale-75 opacity-0"
+                  : interactive
+                    ? "cursor-pointer scale-100 opacity-100 [@media(hover:hover)]:hover:bg-white/[0.16]"
+                    : "pointer-events-none scale-100 opacity-100"
               }`}
             >
-              <Share2 className="h-[12px] w-[12px]" strokeWidth={2.1} aria-hidden="true" />
-              <span className="text-[10px] leading-none font-medium">Share</span>
+              {isPlaying ? (
+                <Pause className="h-[11px] w-[11px] fill-current" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Play className="h-[11px] w-[11px] translate-x-[0.5px] fill-current" strokeWidth={2} aria-hidden="true" />
+              )}
             </button>
           </div>
+        }
+        halfContent={({ isHalfOrFull, disabled, announce }) => (
+          <div className="flex flex-col gap-[8px]">
+            <div className="flex flex-col gap-[4px]">
+              <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/[0.12]">
+                <div
+                  className="h-full rounded-full bg-[#FAFAFA] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{ width: `${Math.round(track.progress * 100)}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[9.5px] leading-none text-[#848484] tabular-nums">
+                <span>{track.elapsed}</span>
+                <span>{track.duration}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-[18px]">
+              <button
+                type="button"
+                disabled={disabled || !isHalfOrFull}
+                tabIndex={!disabled && isHalfOrFull ? 0 : -1}
+                aria-label="Previous track"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (disabled) return;
+                  const next = (trackIdx - 1 + TRACKS.length) % TRACKS.length;
+                  setTrackIdx(next);
+                  announce(`Playing ${TRACKS[next].title}`);
+                }}
+                className={`inline-flex h-[24px] w-[24px] items-center justify-center rounded-full text-[#CFCFCF] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-white/75 ${
+                  !disabled && isHalfOrFull
+                    ? "cursor-pointer [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    : "pointer-events-none"
+                }`}
+              >
+                <SkipBack className="h-[13px] w-[13px] fill-current" strokeWidth={1.8} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                disabled={disabled || !isHalfOrFull}
+                tabIndex={!disabled && isHalfOrFull ? 0 : -1}
+                aria-label={isPlaying ? "Pause" : "Play"}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (disabled) return;
+                  const next = !isPlaying;
+                  setIsPlaying(next);
+                  announce(next ? "Playing" : "Paused");
+                }}
+                className={`inline-flex h-[28px] w-[28px] items-center justify-center rounded-full bg-[#FAFAFA] text-[#141414] transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-white/75 ${
+                  !disabled && isHalfOrFull ? "cursor-pointer" : "pointer-events-none"
+                }`}
+              >
+                {isPlaying ? (
+                  <Pause className="h-[12px] w-[12px] fill-current" strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Play className="h-[12px] w-[12px] translate-x-[0.5px] fill-current" strokeWidth={2} aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={disabled || !isHalfOrFull}
+                tabIndex={!disabled && isHalfOrFull ? 0 : -1}
+                aria-label="Next track"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (disabled) return;
+                  const next = (trackIdx + 1) % TRACKS.length;
+                  setTrackIdx(next);
+                  announce(`Playing ${TRACKS[next].title}`);
+                }}
+                className={`inline-flex h-[24px] w-[24px] items-center justify-center rounded-full text-[#CFCFCF] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-white/75 ${
+                  !disabled && isHalfOrFull
+                    ? "cursor-pointer [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    : "pointer-events-none"
+                }`}
+              >
+                <SkipForward className="h-[13px] w-[13px] fill-current" strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         )}
-        fullContent={FULL_ROWS}
+        fullContent={
+          <div className="flex flex-col gap-[4px] rounded-[10px] bg-white/[0.045] px-[10px] py-[7px]">
+            <div className="truncate text-[11px] leading-[1.35] font-medium text-[#E8E8E8]">
+              {track.lyricA}
+            </div>
+            <div className="truncate text-[10.5px] leading-[1.35] text-[#7D7D7D]">
+              {track.lyricB}
+            </div>
+          </div>
+        }
       />
     </div>
   );
