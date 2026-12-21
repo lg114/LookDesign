@@ -103,6 +103,65 @@ function formatDiagnostic(diagnostic) {
   return message;
 }
 
+const TAG_RE = /^[a-z0-9-]+$/;
+
+function getObjectProp(obj, name) {
+  for (const prop of obj.properties) {
+    if (!ts.isPropertyAssignment(prop)) continue;
+    const key = ts.isIdentifier(prop.name)
+      ? prop.name.text
+      : ts.isStringLiteral(prop.name)
+        ? prop.name.text
+        : null;
+    if (key === name) return prop.initializer;
+  }
+  return null;
+}
+
+function validateMeta(slug, source) {
+  const sf = ts.createSourceFile(`${slug}/meta.ts`, source, ts.ScriptTarget.ES2022, true);
+  let metaObj = null;
+  for (const stmt of sf.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && decl.name.text === "meta" && decl.initializer && ts.isObjectLiteralExpression(decl.initializer)) {
+        metaObj = decl.initializer;
+      }
+    }
+  }
+  if (!metaObj) {
+    fail(slug, "meta", "meta.ts must export a `meta` object literal");
+    return;
+  }
+
+  const summaryNode = getObjectProp(metaObj, "summary");
+  if (!summaryNode || !ts.isStringLiteral(summaryNode) || summaryNode.text.trim().length === 0) {
+    fail(slug, "meta", "meta.summary must be a non-empty string literal");
+  } else if (summaryNode.text.trim().length > 140) {
+    fail(slug, "meta", `meta.summary is ${summaryNode.text.trim().length} chars (keep <= 140)`);
+  }
+
+  const tagsNode = getObjectProp(metaObj, "tags");
+  if (!tagsNode || !ts.isArrayLiteralExpression(tagsNode)) {
+    fail(slug, "meta", "meta.tags must be an array literal of 3-6 lowercase keywords");
+    return;
+  }
+  const tags = [];
+  for (const el of tagsNode.elements) {
+    if (!ts.isStringLiteral(el) || !TAG_RE.test(el.text)) {
+      fail(slug, "meta", "meta.tags entries must be lowercase kebab-case string literals");
+      return;
+    }
+    tags.push(el.text);
+  }
+  if (tags.length < 3 || tags.length > 6) {
+    fail(slug, "meta", `meta.tags must contain 3-6 keywords (found ${tags.length})`);
+  }
+  if (new Set(tags).size !== tags.length) {
+    fail(slug, "meta", "meta.tags must not contain duplicate entries");
+  }
+}
+
 function validatePortableCode(slug, fileName, code) {
   if (code.trim().length === 0) {
     fail(slug, "payload", `${fileName} is empty`);
@@ -171,6 +230,9 @@ for (const slug of entries) {
   if (files.includes("docs.ts")) {
     fail(slug, "legacy", "SSOT specimen must not keep legacy docs.ts");
   }
+
+  const metaSource = normalize(await readFile(path.join(dir, "meta.ts"), "utf8"));
+  validateMeta(slug, metaSource);
 
   const promptText = await readFile(path.join(dir, "prompt.md"), "utf8");
   if (promptText.trim().length === 0) {
