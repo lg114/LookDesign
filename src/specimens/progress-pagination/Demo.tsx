@@ -10,11 +10,11 @@ import {
 } from "./ProgressPagination";
 
 const SLIDES: readonly CarouselSlide[] = [
-  { id: "tokyo", label: "Tokyo", imageUrl: "/slides/tokyo.jpg" },
-  { id: "paris", label: "Paris", imageUrl: "/slides/paris.jpg" },
-  { id: "new-york", label: "New York", imageUrl: "/slides/new-york.jpg" },
-  { id: "seoul", label: "Seoul", imageUrl: "/slides/seoul.jpg" },
-  { id: "london", label: "London", imageUrl: "/slides/london.jpg" },
+  { id: "iceland", label: "Iceland", imageUrl: "/slides/iceland.jpg" },
+  { id: "dolomites", label: "Dolomites", imageUrl: "/slides/dolomites.jpg" },
+  { id: "faroe", label: "Faroe", imageUrl: "/slides/faroe.jpg" },
+  { id: "lofoten", label: "Lofoten", imageUrl: "/slides/lofoten.jpg" },
+  { id: "namibia", label: "Namibia", imageUrl: "/slides/namibia.jpg" },
 ];
 
 const INITIAL_INDEX = 1;
@@ -54,7 +54,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         ref={carouselRef}
         slides={SLIDES}
         defaultIndex={INITIAL_INDEX}
-        ariaLabel="City photography carousel"
+        ariaLabel="Minimalist nature photography carousel"
         disabled={!interactive}
         onInteract={stopAutoDemo}
         className="w-[clamp(216px,66cqi,268px)]"

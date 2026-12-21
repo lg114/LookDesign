@@ -37,29 +37,29 @@ export interface ProgressPaginationProps {
 
 const DEFAULT_SLIDES: readonly CarouselSlide[] = [
   {
-    id: "tokyo",
-    label: "Tokyo",
-    background: "linear-gradient(160deg, #C7C9C4 0%, #8E8C84 52%, #474642 100%)",
+    id: "iceland",
+    label: "Iceland",
+    background: "linear-gradient(160deg, #9AA1A6 0%, #52585E 52%, #1D2024 100%)",
   },
   {
-    id: "paris",
-    label: "Paris",
-    background: "linear-gradient(165deg, #B9CDE0 0%, #8C9BA8 45%, #B8AC96 100%)",
+    id: "dolomites",
+    label: "Dolomites",
+    background: "linear-gradient(165deg, #5F7085 0%, #344154 50%, #191F29 100%)",
   },
   {
-    id: "new-york",
-    label: "New York",
-    background: "linear-gradient(160deg, #D9C3A8 0%, #9E866D 52%, #4A3E33 100%)",
+    id: "faroe",
+    label: "Faroe",
+    background: "linear-gradient(160deg, #8B9396 0%, #444E4C 54%, #1C2324 100%)",
   },
   {
-    id: "seoul",
-    label: "Seoul",
-    background: "linear-gradient(160deg, #7C8CA8 0%, #4A5A70 52%, #242E3D 100%)",
+    id: "lofoten",
+    label: "Lofoten",
+    background: "linear-gradient(160deg, #2B4552 0%, #1A2B36 52%, #0F171F 100%)",
   },
   {
-    id: "london",
-    label: "London",
-    background: "linear-gradient(160deg, #272E3D 0%, #1B202C 55%, #11141C 100%)",
+    id: "namibia",
+    label: "Namibia",
+    background: "linear-gradient(160deg, #6E7F99 0%, #4A4452 52%, #24242F 100%)",
   },
 ];
 
