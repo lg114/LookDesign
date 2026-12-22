@@ -56,6 +56,7 @@ import { meta as skeletonRevealMeta } from "@/specimens/skeleton-reveal/meta";
 import { meta as minimapTocRailMeta } from "@/specimens/minimap-toc-rail/meta";
 import { meta as tagChipInputMeta } from "@/specimens/tag-chip-input/meta";
 import { meta as inlineRenameMeta } from "@/specimens/inline-rename/meta";
+import { meta as expandableSearchMeta } from "@/specimens/expandable-search/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -292,73 +293,19 @@ export const SPECIMEN_REGISTRY = {
     meta: inlineRenameMeta,
     component: () => import("@/specimens/inline-rename/Demo").then((m) => m.Demo),
   },
+  "expandable-search": {
+    meta: expandableSearchMeta,
+    component: () => import("@/specimens/expandable-search/Demo").then((m) => m.Demo),
+  },
 } satisfies Record<string, SpecimenEntry>;
 
 /** Registry key union — derived, never hand-maintained. */
 export type SpecimenVisualId = keyof typeof SPECIMEN_REGISTRY;
 
-// Opening standard cards chosen so the newest specimen leads at slot 0 with balanced tonal contrast
-const CURATED_STANDARD_TOP: readonly SpecimenVisualId[] = [
-  "inline-rename",
-  "tag-chip-input",
-  "ambient-weather-card",
-  "inline-diff-morph",
-  "elastic-volume-slider",
-  "minimap-toc-rail",
-  "progress-pagination",
-  "drill-down-command-palette",
-];
-
-// Featured 2-column cards placed at exact 4-col slots (Rows 1 C, 3 C, 5 R, 7 L, 9 C).
-// Total grid cells = 55 + 5 = 60, dividing cleanly by 2, 3, 4, and 5 columns with zero orphan gaps.
-const FEATURED_SLOTS: ReadonlyArray<readonly [number, SpecimenVisualId]> = [
-  [1, "magnetic-compare-curtain"],
-  [8, "magnetic-split-pane"],
-  [16, "variable-weight-wave"],
-  [21, "prompt-box"],
-  [29, "depth-focus-rail"],
-];
-
-/** Lightweight catalog shipped in the bench bundle with full-page editorial bento pacing. */
-export const SPECIMENS: Specimen[] = (() => {
-  const bySlug = new Map(
-    Object.values(SPECIMEN_REGISTRY).map((entry) => [entry.meta.slug, entry.meta])
-  );
-  const featuredSet = new Set<string>(FEATURED_SLOTS.map(([, slug]) => slug));
-  const curatedRank = new Map<string, number>(
-    CURATED_STANDARD_TOP.map((slug, idx) => [slug, idx])
-  );
-
-  const newestFirst = Object.values(SPECIMEN_REGISTRY)
-    .map((entry) => entry.meta)
-    .reverse();
-
-  const curatedStd: Specimen[] = [];
-  const restStd: Specimen[] = [];
-  for (const item of newestFirst) {
-    if (featuredSet.has(item.slug)) continue;
-    if (curatedRank.has(item.slug)) curatedStd.push(item);
-    else restStd.push(item);
-  }
-  curatedStd.sort((a, b) => (curatedRank.get(a.slug) ?? 0) - (curatedRank.get(b.slug) ?? 0));
-
-  const pool = [...curatedStd, ...restStd];
-  const slotMap = new Map<number, SpecimenVisualId>(FEATURED_SLOTS);
-  const total = newestFirst.length;
-  const result: Specimen[] = [];
-  let cursor = 0;
-
-  for (let i = 0; i < total; i++) {
-    const featuredSlug = slotMap.get(i);
-    const featuredMeta = featuredSlug ? bySlug.get(featuredSlug) : undefined;
-    if (featuredMeta) {
-      result.push(featuredMeta);
-    } else if (cursor < pool.length) {
-      result.push(pool[cursor++]);
-    }
-  }
-  return result;
-})();
+/** Lightweight catalog shipped in the bench bundle, strictly newest-first. */
+export const SPECIMENS: Specimen[] = Object.values(SPECIMEN_REGISTRY)
+  .map((entry) => entry.meta)
+  .reverse();
 
 const docsCache = new Map<SpecimenVisualId, SpecimenDocs>();
 const docsInFlight = new Map<SpecimenVisualId, Promise<SpecimenDocs | null>>();
