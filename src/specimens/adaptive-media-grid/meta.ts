@@ -8,6 +8,5 @@ export const meta: Specimen = {
   tags: ["gallery", "photo-grid", "collage", "bento", "morph"],
   categories: ["layout"],
   autoPlay: true,
-  featured: true,
   hasDocs: true,
 };
