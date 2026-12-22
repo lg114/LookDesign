@@ -55,6 +55,7 @@ import { meta as copyButtonMeta } from "@/specimens/copy-button/meta";
 import { meta as skeletonRevealMeta } from "@/specimens/skeleton-reveal/meta";
 import { meta as minimapTocRailMeta } from "@/specimens/minimap-toc-rail/meta";
 import { meta as tagChipInputMeta } from "@/specimens/tag-chip-input/meta";
+import { meta as inlineRenameMeta } from "@/specimens/inline-rename/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -287,6 +288,10 @@ export const SPECIMEN_REGISTRY = {
     meta: tagChipInputMeta,
     component: () => import("@/specimens/tag-chip-input/Demo").then((m) => m.Demo),
   },
+  "inline-rename": {
+    meta: inlineRenameMeta,
+    component: () => import("@/specimens/inline-rename/Demo").then((m) => m.Demo),
+  },
 } satisfies Record<string, SpecimenEntry>;
 
 /** Registry key union — derived, never hand-maintained. */
@@ -294,6 +299,7 @@ export type SpecimenVisualId = keyof typeof SPECIMEN_REGISTRY;
 
 // Opening standard cards chosen so the newest specimen leads at slot 0 with balanced tonal contrast
 const CURATED_STANDARD_TOP: readonly SpecimenVisualId[] = [
+  "inline-rename",
   "tag-chip-input",
   "ambient-weather-card",
   "inline-diff-morph",
@@ -301,18 +307,16 @@ const CURATED_STANDARD_TOP: readonly SpecimenVisualId[] = [
   "minimap-toc-rail",
   "progress-pagination",
   "drill-down-command-palette",
-  "copy-button",
 ];
 
-// Featured 2-column cards placed at exact 4-col slots (Rows 1 C, 3 C, 5 R, 7 L, 9 C, 11 R).
-// Total grid cells = 54 + 6 = 60, dividing cleanly by 2, 3, 4, and 5 columns with zero orphan gaps.
+// Featured 2-column cards placed at exact 4-col slots (Rows 1 C, 3 C, 5 R, 7 L, 9 C).
+// Total grid cells = 55 + 5 = 60, dividing cleanly by 2, 3, 4, and 5 columns with zero orphan gaps.
 const FEATURED_SLOTS: ReadonlyArray<readonly [number, SpecimenVisualId]> = [
   [1, "magnetic-compare-curtain"],
   [8, "magnetic-split-pane"],
   [16, "variable-weight-wave"],
   [21, "prompt-box"],
   [29, "depth-focus-rail"],
-  [37, "swipe-to-archive-row"],
 ];
 
 /** Lightweight catalog shipped in the bench bundle with full-page editorial bento pacing. */

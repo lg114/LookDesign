@@ -8,6 +8,5 @@ export const meta: Specimen = {
   tags: ["swipe", "archive", "inbox", "list", "undo"],
   categories: ["motion"],
   autoPlay: true,
-  featured: true,
   hasDocs: true,
 };
