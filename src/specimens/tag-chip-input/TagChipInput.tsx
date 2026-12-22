@@ -32,7 +32,7 @@ export interface TagChipInputProps {
   onChange?: (tags: string[]) => void;
   /** Maximum number of tags allowed (default `6`). */
   maxTags?: number;
-  /** Placeholder when at least one tag is present (default `"Add…"`). */
+  /** Placeholder when at least one tag is present (default `""`). */
   placeholder?: string;
   /** Placeholder when no tags are present (default `"Add tag…"`). */
   emptyPlaceholder?: string;
@@ -82,7 +82,7 @@ export function TagChipInput({
   defaultValue = ["Design", "Motion"],
   onChange,
   maxTags = 6,
-  placeholder = "Add…",
+  placeholder = "",
   emptyPlaceholder = "Add tag…",
   ariaLabel = "Tags",
   disabled = false,

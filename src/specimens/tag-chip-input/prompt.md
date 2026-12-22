@@ -9,7 +9,7 @@ Build an everyday, minimal, borderless dark Tag / Chip Input component with spri
 - Chip: `h-[28px] rounded-[8px] pl-[9px] pr-[5px] bg-[#2E2E2E] text-[12.5px] font-medium text-[#EAEAEA]`, paired with a `16x16px` `×` button (`#8A8A8A` -> `#FAFAFA` on `white/10`).
 - Armed (first Backspace) state: `bg-[#F87171]/16 text-[#FCA5A5] shadow-[inset_0_0_0_1px_rgba(248,113,113,0.42)]` with a crisp `190ms` `scale(1 -> 1.045 -> 1)` pop.
 - Duplicate bump state: `bg-[#343434] text-[#FFFFFF] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.34)]` + brief horizontal wobble (`-3px / +3px / 0px`, `240ms`).
-- Input: `h-[28px] min-w-[56px] flex-1 bg-transparent px-[4px] text-[13px] text-[#F2F2F2] placeholder:text-[#6B6B6B]` (`"Add…"` when populated, `"Add tag…"` when empty).
+- Input: `h-[28px] min-w-[56px] flex-1 bg-transparent px-[4px] text-[13px] text-[#F2F2F2] placeholder:text-[#6B6B6B]` (blank when populated, `"Add tag…"` only when empty).
 
 2. FLIP Reflow & Exit Ghost Engine (Web Animations API, 2D only)
 - Snapshot chip and input positions relative to the container before every add/remove.
