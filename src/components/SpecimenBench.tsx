@@ -313,6 +313,12 @@ export function SpecimenBench({
       lazyIoRef.current?.observe(node);
     } else {
       lazyNodesRef.current.delete(id);
+      setStageVisibleIds((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
   }, []);
 

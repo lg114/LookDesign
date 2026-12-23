@@ -443,6 +443,10 @@ export function ExpandableSearch({
           disabled={disabled}
           aria-label={ariaLabel}
           aria-expanded={isVisualExpanded}
+          onPointerDown={(e) => {
+            // Keep input focused when clicking the leading icon on an already-expanded empty bar
+            if (expandedRef.current) e.preventDefault();
+          }}
           onClick={(e) => {
             e.stopPropagation();
             if (!expanded) {

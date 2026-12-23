@@ -48,9 +48,6 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
     >
       <DepthFocusRail
         selectedIndex={activeIndex}
-        cardWidth={132}
-        cardHeight={154}
-        primaryStep={118}
         disabled={!interactive}
         onSelect={(idx) => {
           stopAutoDemo();

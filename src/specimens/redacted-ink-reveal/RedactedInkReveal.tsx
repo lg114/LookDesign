@@ -266,16 +266,17 @@ export function RedactedInkReveal({
           const rect = e.currentTarget.getBoundingClientRect();
           physicsRef.current[idx].fromLeft =
             e.clientX > 0 ? e.clientX <= rect.left + rect.width * 0.5 : true;
+          const nextRevealed = !pinned[idx];
           setPinned((prev) => {
             const next: [boolean, boolean] = [prev[0], prev[1]];
-            next[idx] = !prev[idx];
-            setLiveStatus(
-              next[idx]
-                ? `Revealed ${field.label}: ${field.secret}`
-                : `Redacted ${field.label}`
-            );
+            next[idx] = nextRevealed;
             return next;
           });
+          setLiveStatus(
+            nextRevealed
+              ? `Revealed ${field.label}: ${field.secret}`
+              : `Redacted ${field.label}`
+          );
         }}
         className={`relative mx-[3px] inline-flex items-center overflow-hidden rounded-[6px] bg-[#1E1E1E] px-[7px] py-[1px] align-baseline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80 ${
           disabled ? "pointer-events-none" : "cursor-pointer"
