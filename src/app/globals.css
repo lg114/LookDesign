@@ -170,15 +170,7 @@ html.dark {
   display: none;
 }
 
-/* Shared page rail aligning top header and specimen grid (~1680px max grid) */
-.bench-rail {
-  width: 100%;
-  max-width: 1728px;
-  margin-inline: auto;
-  padding-inline: 16px;
-}
-
-/* Responsive specimen bench grid */
+/* Responsive specimen bench grid driven by actual remaining container width (adapts automatically to sidebar expand/collapse) */
 .specimen-bench-container {
   container: bench / inline-size;
 }
@@ -187,7 +179,7 @@ html.dark {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-flow: row dense;
-  gap: 18px;
+  gap: 16px;
 }
 
 .specimen-media-frame {
@@ -199,7 +191,7 @@ html.dark {
   transform-origin: center center;
 }
 
-/* Prevent vertical clipping on tall specimens in narrow <=1280px 4:3 cards without touching specimen internals */
+/* Prevent vertical clipping on tall specimens in narrow <=306px 4:3 cards without touching specimen internals */
 @container card (max-width: 306px) {
   [data-specimen-slug="collapsible-sidebar"] .specimen-stage,
   [data-specimen-slug="disclosure-accordion"] .specimen-stage {
@@ -207,11 +199,7 @@ html.dark {
   }
 }
 
-@media (min-width: 640px) {
-  .bench-rail {
-    padding-inline: 24px;
-  }
-
+@container bench (min-width: 580px) {
   .specimen-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
@@ -227,11 +215,7 @@ html.dark {
   }
 }
 
-@media (min-width: 1024px) {
-  .bench-rail {
-    padding-inline: 32px;
-  }
-
+@container bench (min-width: 900px) {
   .specimen-bento {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
@@ -244,32 +228,14 @@ html.dark {
   }
 }
 
-@media (min-width: 1280px) {
-  .bench-rail {
-    padding-inline: 18px;
-  }
-
+@container bench (min-width: 1240px) {
   .specimen-bento {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
   }
 }
 
-@media (min-width: 1380px) {
-  .bench-rail {
-    padding-inline: 64px;
-  }
-
-  .specimen-bento {
-    gap: 24px;
-  }
-}
-
-@media (min-width: 1800px) {
-  .bench-rail {
-    padding-inline: 24px;
-  }
-
+@container bench (min-width: 1580px) {
   .specimen-bento {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 20px;
@@ -330,150 +296,12 @@ html.dark {
   transition: none !important;
 }
 
-/* Responsive single-tree top navigation header */
-.header-inner > * {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.site-header.is-measuring * {
-  transition: none !important;
-}
-
-.nav-menu-trigger {
-  anchor-name: --nav-menu-btn;
-}
-
-.top-nav-menu {
-  position: fixed;
-  inset: auto;
-  inset-block-start: 4.25rem;
-  inset-block-start: anchor(--nav-menu-btn bottom);
-  inset-inline-end: 1rem;
-  inset-inline-end: anchor(--nav-menu-btn right);
-  inline-size: min(80dvw, 13.5rem);
-  max-inline-size: calc(100dvw - 2rem);
-  block-size: fit-content;
-  max-block-size: calc(100dvh - 6rem);
-  margin-block-start: 0.5rem;
-  padding: 0.375rem;
-  border-radius: var(--radius-popover);
-  border: 0;
-  background: var(--surface-popover);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 18px -4px rgba(0, 0, 0, 0.08);
-  overflow: auto;
-  overscroll-behavior: contain;
-  color: var(--ink-primary);
-}
-
-html.dark .top-nav-menu {
-  box-shadow: none;
-}
-
-.nav-sliding-pill {
-  display: none;
-}
-
-.nav-check-icon {
-  display: inline-flex;
-}
-
-.top-nav-menu:not(:is(:popover-open, .\:popover-open, [data-open="true"])) {
-  display: none;
-}
-
-.top-nav-menu:is(:popover-open, .\:popover-open, [data-open="true"]) {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.top-nav-menu::backdrop {
-  background: var(--surface-scrim);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .site-header:not(.is-wide) .top-nav-menu {
-    opacity: 0;
-    translate: 0 -4px;
-    transition:
-      opacity var(--dur-fast) var(--ease-out-expo),
-      translate var(--dur-fast) var(--ease-out-expo),
-      display var(--dur-fast),
-      overlay var(--dur-fast);
-    transition-behavior: allow-discrete;
-  }
-
-  .site-header:not(.is-wide) .top-nav-menu:is(:popover-open, .\:popover-open, [data-open="true"]) {
-    opacity: 1;
-    translate: 0 0;
-  }
-
-  @starting-style {
-    .site-header:not(.is-wide) .top-nav-menu:is(:popover-open, .\:popover-open, [data-open="true"]) {
-      opacity: 0;
-      translate: 0 -4px;
-    }
-  }
-}
-
-/* Below 540px the inline nav can never fit (same threshold as the JS in LookDesignApp), so the popover
-   layout must also win before hydration: the server markup ships with `is-wide` and no JS has run yet. */
-@media (min-width: 540px) {
-  .site-header.is-wide .nav-menu-trigger {
-    display: none;
-  }
-
-  .site-header.is-wide .top-nav-menu {
-    position: relative;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 2px;
-    inline-size: auto;
-    max-inline-size: none;
-    block-size: auto;
-    max-block-size: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    overflow: visible;
-    opacity: 1;
-    translate: none;
-  }
-
-  .site-header.is-wide .nav-sliding-pill {
-    display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100%;
-    pointer-events: none;
-    border-radius: var(--radius-nav);
-  }
-
-  .site-header.is-wide .nav-check-icon {
-    display: none;
-  }
-
-  .site-header.is-wide .top-nav-menu::backdrop {
-    display: none;
-  }
-
-  .site-header.is-wide .top-nav-menu > li:not(.nav-sliding-pill) {
-    inline-size: auto;
-  }
-}
-
 @media (forced-colors: active) {
   .specimen-media-frame {
     border: 1px solid CanvasText;
   }
 
-  .top-nav-menu button[aria-pressed="true"] {
+  aside button[aria-pressed="true"] {
     outline: 2px solid Highlight;
   }
 }

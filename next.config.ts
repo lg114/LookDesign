@@ -12,6 +12,7 @@ export default function nextConfig(phase: string): NextConfig {
   return {
     reactStrictMode: true,
     poweredByHeader: false,
+    devIndicators: { position: "bottom-right" },
     // Isolate dev artifacts from production builds so `next build` never corrupts `next dev`.
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
     async headers() {

@@ -63,5 +63,5 @@ export function useLikes() {
 
   const isLiked = useCallback((specimenId: string) => likedSet.has(specimenId), [likedSet]);
 
-  return { isLiked, toggleLike };
+  return { isLiked, toggleLike, likedCount: likedSet.size };
 }

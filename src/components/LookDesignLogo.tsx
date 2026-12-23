@@ -6,9 +6,13 @@ import { prefersReducedMotion } from "@/lib/motion";
 export function LookDesignLogo({
   interactive = true,
   blinkTrigger = 0,
+  compact = false,
+  alwaysFull = false,
 }: {
   interactive?: boolean;
   blinkTrigger?: number;
+  compact?: boolean;
+  alwaysFull?: boolean;
 }) {
   const eyesRef = useRef<SVGSVGElement | null>(null);
   const leftPupilRef = useRef<SVGCircleElement | null>(null);
@@ -50,25 +54,36 @@ export function LookDesignLogo({
     return () => { window.removeEventListener("pointermove", onMove); if (rafId) cancelAnimationFrame(rafId); };
   }, [interactive]);
 
+  const showWordmark = !compact;
+  const wordmarkClass = alwaysFull ? "inline" : "hidden sm:inline";
+
   return (
     <span
       aria-hidden="true"
-      className="inline-flex items-center text-[18px] leading-none font-bold tracking-[-0.03em] text-ink select-none sm:items-baseline"
+      className={`inline-flex items-center text-[17.5px] leading-none font-bold tracking-[-0.03em] text-ink select-none ${
+        showWordmark ? (alwaysFull ? "items-baseline" : "sm:items-baseline") : ""
+      }`}
     >
-      <span className="hidden sm:inline">L</span>
+      {showWordmark ? <span className={wordmarkClass}>L</span> : null}
       <svg
         ref={eyesRef}
         viewBox="0 0 22.5 11"
         fill="none"
         aria-hidden="true"
-        className="inline-block h-[14.7px] w-[30px] overflow-visible sm:mx-[0.5px] sm:h-[11px] sm:w-[22.5px] sm:translate-y-[0.5px]"
+        className={
+          compact
+            ? "inline-block h-[13px] w-[26.5px] overflow-visible"
+            : alwaysFull
+              ? "mx-[0.5px] inline-block h-[11px] w-[22.5px] translate-y-[0.5px] overflow-visible"
+              : "inline-block h-[14.7px] w-[30px] overflow-visible sm:mx-[0.5px] sm:h-[11px] sm:w-[22.5px] sm:translate-y-[0.5px]"
+        }
       >
         <circle cx="5.4" cy="5.5" r="4.275" stroke="currentColor" strokeWidth="2.05" />
         <circle ref={leftPupilRef} cx="6.45" cy="5.5" r="1.55" fill="currentColor" />
         <circle cx="17.1" cy="5.5" r="4.275" stroke="currentColor" strokeWidth="2.05" />
         <circle ref={rightPupilRef} cx="18.15" cy="5.5" r="1.55" fill="var(--accent-brand)" />
       </svg>
-      <span className="hidden sm:inline">kDesign</span>
+      {showWordmark ? <span className={wordmarkClass}>kDesign</span> : null}
     </span>
   );
 }
