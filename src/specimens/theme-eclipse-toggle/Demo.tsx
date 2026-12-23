@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import { clamp, easeOutExpo } from "@/lib/motion";
@@ -31,15 +31,34 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
   const { reducedMotion, userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
   const revealMaskId = useId();
 
+  const [siteIsLight, setSiteIsLight] = useState(false);
   const [isLight, setIsLight] = useState(false);
   const [surface, setSurface] = useState<SurfaceState>({ baseLight: false, waves: [] });
 
+  const siteIsLightRef = useRef(false);
   const isLightRef = useRef(false);
   const reducedRef = useRef(false);
   const nextWaveIdRef = useRef(1);
   const wavesRef = useRef<RadialWave[]>([]);
   const rafIdRef = useRef(0);
   const circleRefs = useRef(new Map<number, SVGCircleElement>());
+
+  useLayoutEffect(() => {
+    const syncSiteTheme = () => {
+      const nextSiteLight = !document.documentElement.classList.contains("dark");
+      if (nextSiteLight === siteIsLightRef.current) return;
+      siteIsLightRef.current = nextSiteLight;
+      isLightRef.current = nextSiteLight;
+      setSiteIsLight(nextSiteLight);
+      setIsLight(nextSiteLight);
+      setSurface({ baseLight: nextSiteLight, waves: [] });
+    };
+
+    syncSiteTheme();
+    const mo = new MutationObserver(syncSiteTheme);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, []);
 
   useEffect(() => {
     isLightRef.current = isLight;
@@ -141,13 +160,13 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
 
   useEffect(() => {
     if (!runAutoDemo) {
-      if (!userTookControl) launchTransition(false);
+      if (!userTookControl) launchTransition(siteIsLightRef.current);
       return;
     }
 
     let intervalId: number | null = null;
     const startTimer = window.setTimeout(() => {
-      if (!document.hidden) launchTransition(true);
+      if (!document.hidden) launchTransition(!siteIsLightRef.current);
       intervalId = window.setInterval(() => {
         if (!document.hidden) launchTransition(!isLightRef.current);
       }, 2200);
@@ -157,17 +176,18 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       window.clearTimeout(startTimer);
       if (intervalId !== null) window.clearInterval(intervalId);
     };
-  }, [runAutoDemo, userTookControl, launchTransition]);
+  }, [runAutoDemo, userTookControl, launchTransition, siteIsLight]);
 
   const { baseLight, waves } = surface;
   const settledLight = baseLight && waves.length === 0;
+  const lightSurfaceHex = siteIsLight ? "#FFFFFF" : "#EAEAEA";
 
   return (
     <div
       onPointerDownCapture={stopAutoDemo}
       onKeyDownCapture={stopAutoDemo}
       className={`relative isolate flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] select-none ${
-        settledLight ? "bg-[#EAEAEA]" : "bg-[#141414]"
+        settledLight ? (siteIsLight ? "bg-[#FFFFFF]" : "bg-[#EAEAEA]") : "bg-[#141414]"
       }`}
     >
       {waves.length > 0 ? (
@@ -200,13 +220,18 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
               ))}
             </mask>
           </defs>
-          <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" mask={`url(#${revealMaskId})`} />
+          <rect x="0" y="0" width="100" height="100" fill={lightSurfaceHex} mask={`url(#${revealMaskId})`} />
         </svg>
       ) : null}
 
       <ThemeEclipseToggle
         isLight={isLight}
         disabled={!interactive}
+        className={
+          siteIsLight && isLight
+            ? "!bg-[#EFEFEF] [@media(hover:hover)]:hover:!bg-[#E4E4E4]"
+            : ""
+        }
         onChange={(next) => {
           stopAutoDemo();
           launchTransition(next);
