@@ -184,6 +184,31 @@ export const WEATHER_PRESETS: readonly WeatherPreset[] = [
   },
 ];
 
+// Daytime sky palette used automatically in Light Mode (white typography stays >= 4.65:1 AA)
+const DAYTIME_SKY_OVERRIDES: Record<
+  WeatherId,
+  Pick<WeatherAtmosphereRecipe, "bgRgb" | "glowRgb" | "glowOpacity">
+> = {
+  clear: { bgRgb: [46, 122, 209], glowRgb: [255, 248, 225], glowOpacity: 0.13 },
+  cloudy: { bgRgb: [86, 111, 138], glowRgb: [236, 242, 250], glowOpacity: 0.11 },
+  rain: { bgRgb: [64, 86, 112], glowRgb: [191, 219, 254], glowOpacity: 0.1 },
+  snow: { bgRgb: [78, 108, 140], glowRgb: [240, 249, 255], glowOpacity: 0.11 },
+  fog: { bgRgb: [94, 108, 122], glowRgb: [241, 245, 249], glowOpacity: 0.12 },
+  storm: { bgRgb: [46, 56, 82], glowRgb: [165, 180, 252], glowOpacity: 0.1 },
+};
+
+function resolveThemeRecipe(
+  preset: WeatherPreset,
+  customAtmosphere: Partial<WeatherAtmosphereRecipe> | undefined,
+  isDark: boolean
+): WeatherAtmosphereRecipe {
+  return {
+    ...preset.recipe,
+    ...(isDark ? null : DAYTIME_SKY_OVERRIDES[preset.id]),
+    ...customAtmosphere,
+  };
+}
+
 export interface AmbientWeatherCardProps {
   /** Controlled weather preset id (uncontrolled when omitted). */
   weather?: WeatherId;
@@ -423,8 +448,10 @@ export function AmbientWeatherCard({
 
   // React 19 StrictMode-safe refs
   const reducedRef = useRef(reducedMotion);
+  const isDarkThemeRef = useRef(true);
   const inViewRef = useRef(true);
   const activeIdxRef = useRef(activeIdx);
+  const customAtmosphereRef = useRef(customAtmosphere);
   const targetRecipeRef = useRef<WeatherAtmosphereRecipe>(targetRecipe);
   const onWeatherChangeRef = useRef(onWeatherChange);
   const onInteractRef = useRef(onInteract);
@@ -578,24 +605,25 @@ export function AmbientWeatherCard({
     }
 
     const dk = clamp(a.cloudDarkness, 0, 1);
+    const isDark = isDarkThemeRef.current;
     if (backCloudTopStopRef.current && backCloudBotStopRef.current) {
-      const tr = Math.round(clamp(lerp(96, 48, dk) + flash * 20, 0, 255));
-      const tg = Math.round(clamp(lerp(106, 56, dk) + flash * 24, 0, 255));
-      const tb = Math.round(clamp(lerp(120, 74, dk) + flash * 38, 0, 255));
-      const br = Math.round(clamp(lerp(68, 30, dk) + flash * 56, 0, 255));
-      const bg = Math.round(clamp(lerp(76, 36, dk) + flash * 66, 0, 255));
-      const bb = Math.round(clamp(lerp(90, 52, dk) + flash * 96, 0, 255));
+      const tr = Math.round(clamp(lerp(isDark ? 96 : 226, isDark ? 48 : 88, dk) + flash * 20, 0, 255));
+      const tg = Math.round(clamp(lerp(isDark ? 106 : 234, isDark ? 56 : 102, dk) + flash * 24, 0, 255));
+      const tb = Math.round(clamp(lerp(isDark ? 120 : 246, isDark ? 74 : 124, dk) + flash * 38, 0, 255));
+      const br = Math.round(clamp(lerp(isDark ? 68 : 186, isDark ? 30 : 58, dk) + flash * 56, 0, 255));
+      const bg = Math.round(clamp(lerp(isDark ? 76 : 200, isDark ? 36 : 70, dk) + flash * 66, 0, 255));
+      const bb = Math.round(clamp(lerp(isDark ? 90 : 218, isDark ? 52 : 92, dk) + flash * 96, 0, 255));
       backCloudTopStopRef.current.setAttribute("stop-color", `rgb(${tr}, ${tg}, ${tb})`);
       backCloudBotStopRef.current.setAttribute("stop-color", `rgb(${br}, ${bg}, ${bb})`);
     }
     if (frontCloudTopStopRef.current && frontCloudBotStopRef.current) {
-      const tr = Math.round(clamp(lerp(124, 62, dk) + flash * 28, 0, 255));
-      const tg = Math.round(clamp(lerp(134, 72, dk) + flash * 34, 0, 255));
-      const tb = Math.round(clamp(lerp(148, 92, dk) + flash * 52, 0, 255));
+      const tr = Math.round(clamp(lerp(isDark ? 124 : 246, isDark ? 62 : 108, dk) + flash * 28, 0, 255));
+      const tg = Math.round(clamp(lerp(isDark ? 134 : 250, isDark ? 72 : 122, dk) + flash * 34, 0, 255));
+      const tb = Math.round(clamp(lerp(isDark ? 148 : 255, isDark ? 92 : 144, dk) + flash * 52, 0, 255));
       // Lightning illuminates the cloud underside much stronger than the top
-      const br = Math.round(clamp(lerp(82, 38, dk) + flash * 82, 0, 255));
-      const bg = Math.round(clamp(lerp(91, 46, dk) + flash * 96, 0, 255));
-      const bb = Math.round(clamp(lerp(106, 66, dk) + flash * 132, 0, 255));
+      const br = Math.round(clamp(lerp(isDark ? 82 : 206, isDark ? 38 : 70, dk) + flash * 82, 0, 255));
+      const bg = Math.round(clamp(lerp(isDark ? 91 : 218, isDark ? 46 : 84, dk) + flash * 96, 0, 255));
+      const bb = Math.round(clamp(lerp(isDark ? 106 : 234, isDark ? 66 : 108, dk) + flash * 132, 0, 255));
       frontCloudTopStopRef.current.setAttribute("stop-color", `rgb(${tr}, ${tg}, ${tb})`);
       frontCloudBotStopRef.current.setAttribute("stop-color", `rgb(${br}, ${bg}, ${bb})`);
     }
@@ -936,11 +964,43 @@ export function AmbientWeatherCard({
 
   useEffect(() => {
     activeIdxRef.current = activeIdx;
-    targetRecipeRef.current = {
-      ...WEATHER_PRESETS[activeIdx].recipe,
-      ...customAtmosphere,
-    };
+    customAtmosphereRef.current = customAtmosphere;
+    targetRecipeRef.current = resolveThemeRecipe(
+      WEATHER_PRESETS[activeIdx],
+      customAtmosphere,
+      isDarkThemeRef.current
+    );
   }, [activeIdx, customAtmosphere]);
+
+  // Sync sky & cloud palette immediately with html.dark class (including View Transitions)
+  useLayoutEffect(() => {
+    const syncThemeSky = (snap: boolean) => {
+      const isDark = document.documentElement.classList.contains("dark");
+      isDarkThemeRef.current = isDark;
+      const next = resolveThemeRecipe(
+        WEATHER_PRESETS[activeIdxRef.current],
+        customAtmosphereRef.current,
+        isDark
+      );
+      targetRecipeRef.current = next;
+      if (snap) {
+        const a = animRef.current;
+        a.r = next.bgRgb[0];
+        a.g = next.bgRgb[1];
+        a.b = next.bgRgb[2];
+        a.glowR = next.glowRgb[0];
+        a.glowG = next.glowRgb[1];
+        a.glowB = next.glowRgb[2];
+        a.glowOp = next.glowOpacity;
+        paintAll();
+      }
+    };
+
+    syncThemeSky(true);
+    const mo = new MutationObserver(() => syncThemeSky(true));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, [paintAll]);
 
   useEffect(() => {
     if (reducedMotion) kickLoop();
@@ -1132,7 +1192,7 @@ export function AmbientWeatherCard({
         animRef.current.targetParX = 0;
         animRef.current.targetParY = 0;
       }}
-      className={`relative flex h-[178px] w-[266px] max-w-full flex-col justify-between overflow-hidden rounded-[20px] bg-[#231E19] p-[14px] select-none ${className}`}
+      className={`relative flex h-[178px] w-[266px] max-w-full flex-col justify-between overflow-hidden rounded-[20px] bg-[#2E7AD1] p-[14px] select-none dark:bg-[#231E19] ${className}`}
     >
       {/* Hidden font-exact glyph width probes for the temperature odometer */}
       <span
@@ -1390,7 +1450,7 @@ export function AmbientWeatherCard({
           <div className="mt-[4px] text-[13px] leading-[1.25] font-semibold tracking-[-0.01em] text-[#F2F2F2]">
             {displayLabel}
           </div>
-          <div className="mt-[2px] text-[11px] leading-none font-medium tracking-[-0.005em] text-[#A2ACB8] tabular-nums">
+          <div className="mt-[2px] text-[11px] leading-none font-medium tracking-[-0.005em] text-white/85 tabular-nums dark:text-[#A2ACB8]">
             {displayMetric}
           </div>
         </div>
@@ -1414,12 +1474,12 @@ export function AmbientWeatherCard({
               selectIndex(activeIdxRef.current - 1);
             }
           }}
-          className="relative z-10 grid h-[32px] w-full grid-cols-6 items-center rounded-full bg-black/30 p-[3px]"
+          className="relative z-10 grid h-[32px] w-full grid-cols-6 items-center rounded-full bg-black/20 p-[3px] dark:bg-black/30"
         >
           <span
             ref={tabPillRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-white/[0.16]"
+            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-white/[0.24] dark:bg-white/[0.16]"
           />
           {WEATHER_PRESETS.map((preset, idx) => {
             const isActive = idx === activeIdx;
@@ -1446,7 +1506,7 @@ export function AmbientWeatherCard({
                 } ${
                   isActive
                     ? ACTIVE_ICON_TINT[preset.id]
-                    : "text-[#9099A4] [@media(hover:hover)]:hover:text-[#E2E8F0]"
+                    : "text-white/75 [@media(hover:hover)]:hover:text-white dark:text-[#9099A4] dark:[@media(hover:hover)]:hover:text-[#E2E8F0]"
                 }`}
               >
                 <WeatherIcon id={preset.id} />
