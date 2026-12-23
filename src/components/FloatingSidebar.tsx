@@ -262,7 +262,7 @@ export function FloatingSidebar({
               aria-label="LookDesign — show all demos"
               className="inline-flex cursor-pointer items-center rounded-nav py-1 transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-85"
             >
-              <LookDesignLogo interactive={!isMobile} blinkTrigger={blinkTrigger} alwaysFull />
+              <LookDesignLogo interactive={!isMobile && isOpen} blinkTrigger={blinkTrigger} alwaysFull />
             </button>
           </div>
 
@@ -284,16 +284,33 @@ export function FloatingSidebar({
               onClick={onToggleCollapsed}
               aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
               title={expanded ? "Collapse sidebar" : "Expand sidebar"}
-              className="absolute top-0 right-0 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-control text-ink transition-[background-color,transform] duration-150 active:scale-[0.93] [@media(hover:hover)]:hover:bg-control-hover"
+              className={`group/toggle absolute top-0 right-0 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-ink transition-[background-color,transform] duration-150 active:scale-[0.93] ${
+                expanded
+                  ? "bg-control [@media(hover:hover)]:hover:bg-control-hover"
+                  : "bg-transparent [@media(hover:hover)]:hover:bg-control-hover"
+              }`}
             >
+              {/* Collapsed resting mark: LookDesign tracking eyes (cross-fades to expand chevron on hover) */}
+              <span
+                aria-hidden={expanded}
+                className={`pointer-events-none absolute inset-0 inline-flex items-center justify-center transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  expanded
+                    ? "scale-75 opacity-0"
+                    : "scale-100 opacity-100 [@media(hover:hover)]:group-hover/toggle:scale-75 [@media(hover:hover)]:group-hover/toggle:opacity-0"
+                }`}
+              >
+                <LookDesignLogo interactive={!expanded} blinkTrigger={blinkTrigger} compact />
+              </span>
+
+              {/* Collapse / Hover-Expand chevron */}
               <ChevronLeft
-                className="h-[15px] w-[15px] motion-reduce:!transition-none"
+                className={`h-[15px] w-[15px] transition-[opacity,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  expanded
+                    ? "rotate-0 scale-100 opacity-100"
+                    : "rotate-180 scale-75 opacity-0 [@media(hover:hover)]:group-hover/toggle:scale-100 [@media(hover:hover)]:group-hover/toggle:opacity-100"
+                }`}
                 strokeWidth={2}
                 aria-hidden="true"
-                style={{
-                  transform: expanded ? "rotate(0deg)" : "rotate(180deg)",
-                  transition: "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)",
-                }}
               />
             </button>
           )}
@@ -533,7 +550,7 @@ export function FloatingSidebar({
 
   return (
     <>
-      {/* Desktop Floating Rounded Island Sidebar (>= 1024px) with LD-015 2nd-order spring width */}
+      {/* Desktop Docked Floating-Rounded Island Sidebar (>= 1024px) with LD-015 2nd-order spring width */}
       <aside
         ref={desktopAsideRef}
         aria-label="Primary navigation"

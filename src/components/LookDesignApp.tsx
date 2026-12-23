@@ -272,7 +272,7 @@ export function LookDesignApp() {
         </div>
       </header>
 
-      {/* Floating Rounded Island Sidebar (Desktop left rail + Mobile drawer) */}
+      {/* Docked Floating-Rounded Island Sidebar (occupies real layout space on desktop, never overlays cards) */}
       <div className="lg:flex lg:shrink-0 lg:py-5 lg:pl-5">
         <FloatingSidebar
           section={section}

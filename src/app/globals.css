@@ -170,7 +170,8 @@ html.dark {
   display: none;
 }
 
-/* Responsive specimen bench grid driven by actual remaining container width (adapts automatically to sidebar expand/collapse) */
+/* Responsive specimen bench grid bound to viewport width so collapsing/expanding
+   the docked sidebar smoothly breathes card widths without ever jumping columns or flickering. */
 .specimen-bench-container {
   container: bench / inline-size;
 }
@@ -199,7 +200,7 @@ html.dark {
   }
 }
 
-@container bench (min-width: 580px) {
+@media (min-width: 640px) {
   .specimen-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
@@ -215,7 +216,7 @@ html.dark {
   }
 }
 
-@container bench (min-width: 900px) {
+@media (min-width: 1024px) {
   .specimen-bento {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
@@ -228,14 +229,14 @@ html.dark {
   }
 }
 
-@container bench (min-width: 1240px) {
+@media (min-width: 1500px) {
   .specimen-bento {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
   }
 }
 
-@container bench (min-width: 1580px) {
+@media (min-width: 2048px) {
   .specimen-bento {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 20px;
