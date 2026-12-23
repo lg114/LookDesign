@@ -20,13 +20,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "dark light",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-    { media: "(prefers-color-scheme: light)", color: "#f5f5f5" },
-  ],
+  themeColor: "#0a0a0a",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("lookdesign_theme_v1");if(t==="light"){document.documentElement.classList.remove("dark");}else{document.documentElement.classList.add("dark");}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("lookdesign_theme_v1");var isLight=t==="light";document.documentElement.classList.toggle("dark",!isLight);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",isLight?"#f5f5f5":"#0a0a0a");}catch(e){}})();`;
 
 export default function RootLayout({
   children,

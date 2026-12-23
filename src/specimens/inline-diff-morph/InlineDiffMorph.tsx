@@ -144,7 +144,9 @@ export function InlineDiffMorph({
       if (tok.kind === "equal") continue;
       const el = measureRefs.current[tok.id];
       if (!el) continue;
-      next[tok.id] = Math.ceil(el.getBoundingClientRect().width * 10) / 10;
+      const measured = Math.ceil(el.getBoundingClientRect().width * 10) / 10;
+      if (measured <= 0) return;
+      next[tok.id] = measured;
     }
     setTokenWidths((prev) => {
       const prevKeys = Object.keys(prev);

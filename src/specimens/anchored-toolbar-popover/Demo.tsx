@@ -41,7 +41,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
 
   const syncScale = useCallback(() => {
     const el = stageRef.current;
-    if (!el) return;
+    if (!el || el.clientWidth <= 0 || el.clientHeight <= 0) return;
     const availW = Math.max(160, el.clientWidth - 20);
     const availH = Math.max(140, el.clientHeight - 20);
     const next = Math.min(1, availW / BASE_STAGE_W, availH / BASE_STAGE_H);

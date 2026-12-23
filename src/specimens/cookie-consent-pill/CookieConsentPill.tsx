@@ -722,7 +722,7 @@ export function CookieConsentPill({
                 <span className="text-[11.5px] leading-none font-medium text-[#333333] dark:text-[#D4D4D4]">
                   {text.essentialTitle}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] leading-none font-medium text-[#737373] dark:text-[#7E7E7E]">
+                <span className="inline-flex items-center gap-1 text-[10px] leading-none font-medium text-[#666666] dark:text-[#7E7E7E]">
                   <Lock className="h-[10px] w-[10px]" strokeWidth={2} aria-hidden="true" />
                   <span>{text.essentialBadge}</span>
                 </span>

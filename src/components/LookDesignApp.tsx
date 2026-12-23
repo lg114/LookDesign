@@ -94,31 +94,43 @@ export function LookDesignApp() {
     categoryRef.current = category;
   }, [category]);
 
+  const syncThemeMeta = useCallback((next: "dark" | "light") => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next === "light" ? "#f5f5f5" : "#0a0a0a");
+  }, []);
+
+  useLayoutEffect(() => {
+    const next: "dark" | "light" = document.documentElement.classList.contains("dark") ? "dark" : "light";
+    setTheme(next);
+    syncThemeMeta(next);
+  }, [syncThemeMeta]);
+
   useEffect(() => {
-    const syncFromDom = () => {
-      setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
-    };
-    syncFromDom();
     const onStorage = (e: StorageEvent) => {
       if (e.key !== THEME_KEY) return;
       const next = e.newValue === "light" ? "light" : "dark";
       document.documentElement.classList.toggle("dark", next === "dark");
+      syncThemeMeta(next);
       setTheme(next);
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [syncThemeMeta]);
 
-  const handleThemeChange = useCallback((nextIsLight: boolean) => {
-    const next = nextIsLight ? "light" : "dark";
-    document.documentElement.classList.toggle("dark", !nextIsLight);
-    try {
-      window.localStorage.setItem(THEME_KEY, next);
-    } catch {
-      // Ignore storage errors in private contexts
-    }
-    setTheme(next);
-  }, []);
+  const handleThemeChange = useCallback(
+    (nextIsLight: boolean) => {
+      const next = nextIsLight ? "light" : "dark";
+      document.documentElement.classList.toggle("dark", !nextIsLight);
+      syncThemeMeta(next);
+      try {
+        window.localStorage.setItem(THEME_KEY, next);
+      } catch {
+        // Ignore storage errors in private contexts
+      }
+      setTheme(next);
+    },
+    [syncThemeMeta]
+  );
 
   const paintPills = useCallback(() => {
     const a = pillAnimRef.current;

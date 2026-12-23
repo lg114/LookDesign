@@ -225,13 +225,14 @@ export function CopyButton({
   }, []);
 
   const syncMetrics = useCallback(() => {
-    const idleW = measureIdleRef.current?.getBoundingClientRect().width ?? 32;
-    const copiedW = measureCopiedRef.current?.getBoundingClientRect().width ?? 44;
+    const idleW = measureIdleRef.current?.getBoundingClientRect().width ?? 0;
+    const copiedW = measureCopiedRef.current?.getBoundingClientRect().width ?? 0;
+    if (!iconOnlyRef.current && (idleW <= 0 || copiedW <= 0)) return;
     metricsRef.current = {
-      idleLabelW: idleW,
-      copiedLabelW: copiedW,
-      idleBtnW: Math.ceil(PAD_X_IDLE * 2 + ICON_SIZE + ICON_GAP + idleW),
-      copiedBtnW: Math.ceil(PAD_X_IDLE * 2 + ICON_SIZE + ICON_GAP + copiedW),
+      idleLabelW: idleW || 32,
+      copiedLabelW: copiedW || 44,
+      idleBtnW: Math.ceil(PAD_X_IDLE * 2 + ICON_SIZE + ICON_GAP + (idleW || 32)),
+      copiedBtnW: Math.ceil(PAD_X_IDLE * 2 + ICON_SIZE + ICON_GAP + (copiedW || 44)),
     };
     const p = physRef.current;
     p.widthTarget = iconOnlyRef.current

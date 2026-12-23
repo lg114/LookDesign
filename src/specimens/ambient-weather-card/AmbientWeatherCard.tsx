@@ -1036,7 +1036,7 @@ export function AmbientWeatherCard({
 
     const syncPill = (snap: boolean) => {
       const btn = tabBtnRefs.current[activeIdxRef.current];
-      if (!btn) return;
+      if (!btn || btn.offsetWidth <= 0) return;
       a.targetPillX = btn.offsetLeft;
       a.targetPillW = btn.offsetWidth;
       if (snap) {
@@ -1064,7 +1064,7 @@ export function AmbientWeatherCard({
   useLayoutEffect(() => {
     const a = animRef.current;
     const btn = tabBtnRefs.current[activeIdx];
-    if (btn) {
+    if (btn && btn.offsetWidth > 0) {
       a.targetPillX = btn.offsetLeft;
       a.targetPillW = btn.offsetWidth;
     }
