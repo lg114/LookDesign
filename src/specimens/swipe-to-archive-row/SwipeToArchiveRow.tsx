@@ -98,11 +98,8 @@ function stepSpring(value: number, velocity: number, target: number, stiffness: 
 }
 
 function mixArchiveBg(leap: number): string {
-  const t = clamp(leap, 0, 1);
-  const r = Math.round(29 + (34 - 29) * t);
-  const g = Math.round(106 + (153 - 106) * t);
-  const b = Math.round(68 + (93 - 68) * t);
-  return `rgb(${r}, ${g}, ${b})`;
+  const pct = (clamp(leap, 0, 1) * 100).toFixed(1);
+  return `color-mix(in srgb, var(--archive-armed) ${pct}%, var(--archive-idle))`;
 }
 
 export function SwipeToArchiveRow({
@@ -653,7 +650,9 @@ export function SwipeToArchiveRow({
   const lastArchivedItem = hasArchived ? items[archivedOrder[archivedOrder.length - 1]] : null;
 
   return (
-    <div className={`relative flex flex-col select-none ${className}`}>
+    <div
+      className={`relative flex flex-col select-none [--archive-idle:#15803D] [--archive-armed:#16A34A] dark:[--archive-idle:#1D6A44] dark:[--archive-armed:#22995D] ${className}`}
+    >
       <div role="list" aria-label="Inbox messages" className="relative flex w-full flex-col">
         {items.map((item, idx) => {
           const isArchived = archivedOrder.includes(idx);
@@ -685,7 +684,7 @@ export function SwipeToArchiveRow({
                     if (disabled) return;
                     archiveRow(idx, true);
                   }}
-                  className={`relative h-full w-0 overflow-hidden rounded-[14px] bg-[#1D6A44] text-[#FAFAFA] opacity-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/80 ${
+                  className={`relative h-full w-0 overflow-hidden rounded-[14px] bg-[#15803D] text-white opacity-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/80 dark:bg-[#1D6A44] dark:text-[#FAFAFA] ${
                     disabled ? "pointer-events-none" : "cursor-pointer"
                   }`}
                 >
@@ -733,23 +732,23 @@ export function SwipeToArchiveRow({
                     archiveRow(idx, true);
                   }
                 }}
-                className={`relative z-10 flex h-full w-full items-center gap-[10px] rounded-[14px] bg-[#1E1E1E] px-[12px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
+                className={`relative z-10 flex h-full w-full items-center gap-[10px] rounded-[14px] bg-[#F4F4F4] px-[12px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/40 motion-reduce:transition-none dark:bg-[#1E1E1E] dark:focus-visible:outline-white/75 ${
                   disabled
                     ? "pointer-events-none"
-                    : "cursor-grab touch-pan-y active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#232323]"
+                    : "cursor-grab touch-pan-y active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#ECECEC] dark:[@media(hover:hover)]:hover:bg-[#232323]"
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[#2A2A2A] text-[10.5px] font-semibold tracking-[-0.01em] text-[#D4D4D4]"
+                  className="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[#E5E5E5] text-[10.5px] font-semibold tracking-[-0.01em] text-[#333333] dark:bg-[#2A2A2A] dark:text-[#D4D4D4]"
                 >
                   {item.initials}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12.5px] leading-[1.3] font-medium tracking-[-0.01em] text-[#F2F2F2]">
+                  <div className="truncate text-[12.5px] leading-[1.3] font-medium tracking-[-0.01em] text-[#141414] dark:text-[#F2F2F2]">
                     {item.sender}
                   </div>
-                  <div className="mt-[1px] truncate text-[11px] leading-[1.3] tracking-[-0.005em] text-[#8F8F8F]">
+                  <div className="mt-[1px] truncate text-[11px] leading-[1.3] tracking-[-0.005em] text-[#666666] dark:text-[#8F8F8F]">
                     {item.preview}
                   </div>
                 </div>
@@ -760,8 +759,8 @@ export function SwipeToArchiveRow({
       </div>
 
       {allArchived ? (
-        <div className="flex h-[56px] w-full items-center justify-between rounded-[14px] bg-[#1A1A1A] px-[14px]">
-          <span className="text-[12px] font-medium tracking-[-0.01em] text-[#9A9A9A]">
+        <div className="flex h-[56px] w-full items-center justify-between rounded-[14px] bg-[#F4F4F4] px-[14px] dark:bg-[#1A1A1A]">
+          <span className="text-[12px] font-medium tracking-[-0.01em] text-[#666666] dark:text-[#9A9A9A]">
             Inbox zero
           </span>
           <button
@@ -772,8 +771,10 @@ export function SwipeToArchiveRow({
               if (disabled) return;
               restoreAll(true);
             }}
-            className={`inline-flex items-center gap-[5px] rounded-full bg-[#2A2A2A] px-[10px] py-[5px] text-[11px] font-medium text-[#FAFAFA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 ${
-              disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#353535]"
+            className={`inline-flex items-center gap-[5px] rounded-full bg-[#E6E6E6] px-[10px] py-[5px] text-[11px] font-medium text-[#141414] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/40 dark:bg-[#2A2A2A] dark:text-[#FAFAFA] dark:focus-visible:outline-white/75 ${
+              disabled
+                ? "pointer-events-none"
+                : "cursor-pointer [@media(hover:hover)]:hover:bg-[#DCDCDC] dark:[@media(hover:hover)]:hover:bg-[#353535]"
             }`}
           >
             <RotateCcw className="h-[11px] w-[11px]" strokeWidth={2.2} aria-hidden="true" />
@@ -799,14 +800,16 @@ export function SwipeToArchiveRow({
             if (disabled) return;
             restoreLast(true);
           }}
-          className={`inline-flex h-[28px] items-center gap-[7px] rounded-full bg-[#262626] px-[12px] text-[11.5px] font-medium tracking-[-0.01em] text-[#D8D8D8] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 ${
-            disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#303030]"
+          className={`inline-flex h-[28px] items-center gap-[7px] rounded-full bg-[#EFEFEF] px-[12px] text-[11.5px] font-medium tracking-[-0.01em] text-[#333333] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/40 dark:bg-[#262626] dark:text-[#D8D8D8] dark:focus-visible:outline-white/75 ${
+            disabled
+              ? "pointer-events-none"
+              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#E4E4E4] dark:[@media(hover:hover)]:hover:bg-[#303030]"
           }`}
         >
-          <span className="max-w-[110px] truncate text-[#9A9A9A]">
+          <span className="max-w-[110px] truncate text-[#666666] dark:text-[#9A9A9A]">
             {lastArchivedItem ? `Archived ${lastArchivedItem.sender}` : "Archived"}
           </span>
-          <span className="inline-flex items-center gap-[3.5px] text-[#FAFAFA]">
+          <span className="inline-flex items-center gap-[3.5px] text-[#141414] dark:text-[#FAFAFA]">
             <RotateCcw className="h-[11px] w-[11px]" strokeWidth={2.2} aria-hidden="true" />
             Undo
           </span>

@@ -441,14 +441,14 @@ export function SpringTabPill<T extends string = string>({
         setHoveredIndex(null);
         syncGhost(null);
       }}
-      className={`relative inline-flex max-w-full shrink-0 items-center rounded-full bg-[#0C0C0C] p-[4px] select-none ${className}`}
+      className={`relative inline-flex max-w-full shrink-0 items-center rounded-full bg-[#EAEAEA] p-[4px] select-none dark:bg-[#0C0C0C] ${className}`}
     >
       <div ref={trackElRef} className="relative isolate flex items-center">
         {/* Layer 1: In-Place Fade / Glide Ghost Hover Capsule */}
         <div
           ref={ghostElRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-white/[0.045] opacity-0"
+          className="pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-black/[0.055] opacity-0 dark:bg-white/[0.045]"
         />
 
         {/* Layer 2: Interactive Tab Buttons (focus ring elevates to z-30 above Layer 3) */}
@@ -520,10 +520,10 @@ export function SpringTabPill<T extends string = string>({
                   disabled ? "pointer-events-none" : "cursor-pointer"
                 } ${
                   !measured && isSelected
-                    ? "bg-[#282828] text-[#FAFAFA]"
+                    ? "bg-[#FFFFFF] text-[#141414] dark:bg-[#282828] dark:text-[#FAFAFA]"
                     : isHovered
-                      ? "text-white/[0.78]"
-                      : "text-white/[0.52]"
+                      ? "text-black/[0.84] dark:text-white/[0.78]"
+                      : "text-black/[0.56] dark:text-white/[0.52]"
                 }`}
               >
                 <span
@@ -535,7 +535,7 @@ export function SpringTabPill<T extends string = string>({
                 </span>
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-30 rounded-full group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-white/45"
+                  className="pointer-events-none absolute inset-0 z-30 rounded-full group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-black/35 dark:group-focus-visible/tab:outline-white/45"
                 />
               </button>
             );
@@ -548,14 +548,17 @@ export function SpringTabPill<T extends string = string>({
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 z-20 flex items-center transition-[background-color,opacity] duration-150 ${
             measured ? "opacity-100" : "opacity-0"
+          } ${
+            activePressed
+              ? "bg-[#F6F6F6] dark:bg-[#303030]"
+              : "bg-[#FFFFFF] dark:bg-[#282828]"
           }`}
-          style={{ backgroundColor: activePressed ? "#303030" : "#282828" }}
         >
           {items.map((tab, index) => (
             <span
               key={tab.id}
               style={tabStyle}
-              className={`inline-flex h-[38px] items-center justify-center rounded-full text-[13.5px] leading-none font-medium tracking-[-0.015em] whitespace-nowrap text-[#FAFAFA] ${tabPaddingClass}`}
+              className={`inline-flex h-[38px] items-center justify-center rounded-full text-[13.5px] leading-none font-medium tracking-[-0.015em] whitespace-nowrap text-[#141414] dark:text-[#FAFAFA] ${tabPaddingClass}`}
             >
               <span
                 className={`inline-flex items-center justify-center transition-transform duration-150 ${

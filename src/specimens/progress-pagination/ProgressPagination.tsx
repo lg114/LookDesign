@@ -66,8 +66,6 @@ const DEFAULT_SLIDES: readonly CarouselSlide[] = [
 const SLIDE_GAP = 6;
 const DOT_IDLE_W = 7;
 const DOT_ACTIVE_W = 22;
-const DOT_IDLE_LUM = 104; // #686868
-const DOT_ACTIVE_LUM = 250; // #FAFAFA
 
 // Silky iOS-style spring: crisp takeoff, zero overshoot wobble, velvety settle
 const TRACK_STIFFNESS = 250;
@@ -158,9 +156,8 @@ export function ProgressPagination({
         const lin = clamp(1 - Math.abs(progress - i), 0, 1);
         const t = lin * lin * (3 - 2 * lin);
         const w = DOT_IDLE_W + (DOT_ACTIVE_W - DOT_IDLE_W) * t;
-        const lum = Math.round(DOT_IDLE_LUM + (DOT_ACTIVE_LUM - DOT_IDLE_LUM) * t);
         dot.style.width = `${w.toFixed(2)}px`;
-        dot.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
+        dot.style.backgroundColor = `color-mix(in srgb, var(--ld-dot-active) ${(t * 100).toFixed(1)}%, var(--ld-dot-idle))`;
       }
     },
     [safeSlides.length]
@@ -418,7 +415,9 @@ export function ProgressPagination({
   };
 
   return (
-    <div className={`flex max-w-full flex-col items-center gap-[14px] select-none ${className}`}>
+    <div
+      className={`flex max-w-full flex-col items-center gap-[14px] select-none [--ld-dot-active:#141414] [--ld-dot-idle:rgba(0,0,0,0.22)] dark:[--ld-dot-active:#FAFAFA] dark:[--ld-dot-idle:#686868] ${className}`}
+    >
       <div
         ref={viewportRef}
         role="region"
@@ -491,7 +490,7 @@ export function ProgressPagination({
             goToSlide(safeSlides.length - 1);
           }
         }}
-        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#141414] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+        className={`relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#ECECEC] dark:bg-[#141414] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
           disabled ? "pointer-events-none" : isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
         style={{ touchAction: "pan-y" }}
@@ -584,7 +583,7 @@ export function ProgressPagination({
                   goToSlide(next);
                 }
               }}
-              className={`inline-flex h-[22px] items-center justify-center rounded-full px-[2.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/45 ${
+              className={`inline-flex h-[22px] items-center justify-center rounded-full px-[2.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
                 disabled ? "pointer-events-none" : "cursor-pointer"
               }`}
             >

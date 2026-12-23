@@ -85,7 +85,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
           setSimulate(true);
           setCycleKey((k) => k + 1);
         }}
-        className={`w-[252px] max-w-full rounded-[12px] px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+        className={`w-[252px] max-w-full rounded-[12px] px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
           interactive ? "cursor-pointer" : "pointer-events-none"
         }`}
       >
@@ -107,7 +107,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
               }, 2200);
             }
           }}
-          className="min-h-[76px] text-[15px] leading-[1.6] font-normal tracking-[-0.015em] text-[#EFEFEF]"
+          className="min-h-[76px] text-[15px] leading-[1.6] font-normal tracking-[-0.015em] text-[#141414] dark:text-[#EFEFEF]"
         />
       </button>
     </div>

@@ -535,7 +535,7 @@ export function CookieConsentPill({
           data-testid="cookie-consent-pill"
           data-phase={phase}
           data-enabled-count={enabledCount}
-          className="relative h-[92px] w-[256px] overflow-hidden rounded-[18px] bg-[#1E1E1E]"
+          className="relative h-[92px] w-[256px] overflow-hidden rounded-[18px] bg-[#F4F4F4] dark:bg-[#1E1E1E]"
         >
           <button
             ref={resetBtnRef}
@@ -553,9 +553,9 @@ export function CookieConsentPill({
                 requestAnimationFrame(() => manageBtnRef.current?.focus());
               }
             }}
-            className={`absolute inset-0 z-30 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
+            className={`absolute inset-0 z-30 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
               !disabled && isSaved && reopenable
-                ? "cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-white/[0.03]"
+                ? "cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.03] dark:[@media(hover:hover)]:hover:bg-white/[0.03]"
                 : "pointer-events-none"
             }`}
           />
@@ -638,11 +638,11 @@ export function CookieConsentPill({
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[12.5px] leading-[1.2] font-semibold tracking-[-0.015em] text-[#F5F5F5]">
+              <span className="truncate text-[12.5px] leading-[1.2] font-semibold tracking-[-0.015em] text-[#141414] dark:text-[#F5F5F5]">
                 {headerTitle}
               </span>
               {!isSaved ? (
-                <span className="mt-[2px] truncate text-[10.5px] leading-[1.15] font-normal text-[#858585] tabular-nums">
+                <span className="mt-[2px] truncate text-[10.5px] leading-[1.15] font-normal text-[#6E6E6E] tabular-nums dark:text-[#858585]">
                   {headerSub}
                 </span>
               ) : null}
@@ -669,7 +669,7 @@ export function CookieConsentPill({
                 updatePhase("manage");
                 setLiveMessage("Opened cookie settings");
               }}
-              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#282828] text-[11px] leading-none font-medium text-[#D0D0D0] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white ${
+              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#E8E8E8] text-[11px] leading-none font-medium text-[#333333] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#282828] dark:text-[#D0D0D0] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#323232] dark:[@media(hover:hover)]:hover:text-white ${
                 disabled ? "pointer-events-none" : "cursor-pointer"
               }`}
             >
@@ -685,7 +685,7 @@ export function CookieConsentPill({
                 e.stopPropagation();
                 savePreferences(false, false, { focusReset: e.detail === 0 });
               }}
-              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#282828] text-[11px] leading-none font-medium text-[#D0D0D0] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white ${
+              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#E8E8E8] text-[11px] leading-none font-medium text-[#333333] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#282828] dark:text-[#D0D0D0] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#323232] dark:[@media(hover:hover)]:hover:text-white ${
                 disabled ? "pointer-events-none" : "cursor-pointer"
               }`}
             >
@@ -701,7 +701,7 @@ export function CookieConsentPill({
                 e.stopPropagation();
                 savePreferences(true, true, { focusReset: e.detail === 0 });
               }}
-              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#FAFAFA] text-[11px] leading-none font-semibold text-[#141414] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/60 [@media(hover:hover)]:hover:bg-[#E8E8E8] ${
+              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#141414] text-[11px] leading-none font-semibold text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/45 [@media(hover:hover)]:hover:bg-[#262626] dark:bg-[#FAFAFA] dark:text-[#141414] dark:focus-visible:outline-white/60 dark:[@media(hover:hover)]:hover:bg-[#E8E8E8] ${
                 disabled ? "pointer-events-none" : "cursor-pointer"
               }`}
             >
@@ -718,11 +718,11 @@ export function CookieConsentPill({
             }`}
           >
             <div className="flex flex-col gap-[6px] pt-0.5 pb-3">
-              <div className="flex h-[28px] items-center justify-between rounded-[9px] bg-[#242424] px-2.5">
-                <span className="text-[11.5px] leading-none font-medium text-[#D4D4D4]">
+              <div className="flex h-[28px] items-center justify-between rounded-[9px] bg-[#EAEAEA] px-2.5 dark:bg-[#242424]">
+                <span className="text-[11.5px] leading-none font-medium text-[#333333] dark:text-[#D4D4D4]">
                   {text.essentialTitle}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] leading-none font-medium text-[#7E7E7E]">
+                <span className="inline-flex items-center gap-1 text-[10px] leading-none font-medium text-[#737373] dark:text-[#7E7E7E]">
                   <Lock className="h-[10px] w-[10px]" strokeWidth={2} aria-hidden="true" />
                   <span>{text.essentialBadge}</span>
                 </span>
@@ -742,22 +742,28 @@ export function CookieConsentPill({
                     e.stopPropagation();
                     row.onToggle();
                   }}
-                  className={`flex h-[28px] w-full items-center justify-between rounded-[9px] bg-[#242424] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#2A2A2A] ${
+                  className={`flex h-[28px] w-full items-center justify-between rounded-[9px] bg-[#EAEAEA] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#E2E2E2] dark:bg-[#242424] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#2A2A2A] ${
                     disabled ? "pointer-events-none" : "cursor-pointer"
                   }`}
                 >
-                  <span className="text-[11.5px] leading-none font-medium text-[#E5E5E5]">
+                  <span className="text-[11.5px] leading-none font-medium text-[#1A1A1A] dark:text-[#E5E5E5]">
                     {row.label}
                   </span>
                   <span
                     aria-hidden="true"
-                    className="relative inline-flex h-[16px] w-[28px] items-center rounded-full p-[2px] transition-colors duration-180"
-                    style={{ backgroundColor: row.checked ? "#FAFAFA" : "#3A3A3A" }}
+                    className={`relative inline-flex h-[16px] w-[28px] items-center rounded-full p-[2px] transition-colors duration-180 ${
+                      row.checked
+                        ? "bg-[#141414] dark:bg-[#FAFAFA]"
+                        : "bg-[#CCCCCC] dark:bg-[#3A3A3A]"
+                    }`}
                   >
                     <span
-                      className="h-[12px] w-[12px] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                      className={`h-[12px] w-[12px] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        row.checked
+                          ? "bg-white dark:bg-[#141414]"
+                          : "bg-white dark:bg-[#9A9A9A]"
+                      }`}
                       style={{
-                        backgroundColor: row.checked ? "#141414" : "#9A9A9A",
                         transform: row.checked ? "translate(12px, 0)" : "translate(0px, 0)",
                       }}
                     />
@@ -777,7 +783,7 @@ export function CookieConsentPill({
                   e.stopPropagation();
                   updatePhase("banner");
                 }}
-                className={`inline-flex h-[28px] items-center justify-center rounded-[9px] bg-[#282828] px-3 text-[11px] leading-none font-medium text-[#C8C8C8] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 [@media(hover:hover)]:hover:bg-[#323232] [@media(hover:hover)]:hover:text-white ${
+                className={`inline-flex h-[28px] items-center justify-center rounded-[9px] bg-[#E8E8E8] px-3 text-[11px] leading-none font-medium text-[#3A3A3A] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#282828] dark:text-[#C8C8C8] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#323232] dark:[@media(hover:hover)]:hover:text-white ${
                   disabled ? "pointer-events-none" : "cursor-pointer"
                 }`}
               >
@@ -793,7 +799,7 @@ export function CookieConsentPill({
                   e.stopPropagation();
                   savePreferences(analytics, preferences, { focusReset: e.detail === 0 });
                 }}
-                className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#FAFAFA] text-[11px] leading-none font-semibold text-[#141414] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/60 [@media(hover:hover)]:hover:bg-[#E8E8E8] ${
+                className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#141414] text-[11px] leading-none font-semibold text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/45 [@media(hover:hover)]:hover:bg-[#262626] dark:bg-[#FAFAFA] dark:text-[#141414] dark:focus-visible:outline-white/60 dark:[@media(hover:hover)]:hover:bg-[#E8E8E8] ${
                   disabled ? "pointer-events-none" : "cursor-pointer"
                 }`}
               >

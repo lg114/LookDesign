@@ -87,16 +87,16 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
     >
       <div
         data-testid="elastic-pill-switch-row"
-        className="flex w-[248px] max-w-full items-center justify-between gap-3 rounded-[16px] bg-[#1C1C1C] px-3.5 py-3"
+        className="flex w-[248px] max-w-full items-center justify-between gap-3 rounded-[16px] bg-[#F4F4F4] px-3.5 py-3 dark:bg-[#1C1C1C]"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-200"
-            style={{
-              backgroundColor: checked ? "rgba(34, 197, 94, 0.14)" : "#262626",
-              color: checked ? "#4ADE80" : "#9A9A9A",
-            }}
+            className={`inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-200 ${
+              checked
+                ? "bg-[#16A34A]/[0.12] text-[#16A34A] dark:bg-[#22C55E]/[0.14] dark:text-[#4ADE80]"
+                : "bg-[#E8E8E8] text-[#666666] dark:bg-[#262626] dark:text-[#9A9A9A]"
+            }`}
           >
             <Cloud className="h-[15px] w-[15px]" strokeWidth={1.85} aria-hidden="true" />
           </span>
@@ -104,13 +104,13 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
           <div className="flex min-w-0 flex-col">
             <span
               id={labelId}
-              className="truncate text-[13px] leading-[1.2] font-medium tracking-[-0.015em] text-[#F2F2F2]"
+              className="truncate text-[13px] leading-[1.2] font-medium tracking-[-0.015em] text-[#141414] dark:text-[#F2F2F2]"
             >
               Auto-save
             </span>
             <span
               id={descId}
-              className="mt-[2px] truncate text-[11px] leading-[1.2] font-normal text-[#858585]"
+              className="mt-[2px] truncate text-[11px] leading-[1.2] font-normal text-[#666666] dark:text-[#858585]"
             >
               {checked ? "Syncing live" : "Paused"}
             </span>

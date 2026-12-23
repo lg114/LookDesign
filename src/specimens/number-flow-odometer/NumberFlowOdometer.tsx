@@ -424,14 +424,14 @@ export function NumberFlowOdometer({
             selectTier((tierIdxRef.current + 1) % safeTiers.length);
           }
         }}
-        className={`relative inline-flex items-baseline rounded-[14px] px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/75 ${
+        className={`relative inline-flex items-baseline rounded-[14px] px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/75 ${
           disabled || isControlledValue ? "pointer-events-none" : "cursor-pointer"
         }`}
       >
         {prefix ? (
           <span
             aria-hidden="true"
-            className="mr-[3px] self-center text-[26px] leading-none font-medium text-[#858585]"
+            className="mr-[3px] self-center text-[26px] leading-none font-medium text-[#737373] dark:text-[#858585]"
           >
             {prefix}
           </span>
@@ -439,7 +439,7 @@ export function NumberFlowOdometer({
 
         <span
           aria-hidden="true"
-          className="inline-flex h-[52px] items-center text-[44px] leading-[52px] font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums [mask-image:linear-gradient(180deg,transparent_0%,black_16%,black_84%,transparent_100%)]"
+          className="inline-flex h-[52px] items-center text-[44px] leading-[52px] font-semibold tracking-[-0.03em] text-[#141414] tabular-nums [mask-image:linear-gradient(180deg,transparent_0%,black_16%,black_84%,transparent_100%)] dark:text-[#FAFAFA]"
         >
           {PLACES.map((place, idx) => (
             <React.Fragment key={place}>
@@ -481,7 +481,7 @@ export function NumberFlowOdometer({
         {suffix ? (
           <span
             aria-hidden="true"
-            className="ml-[4px] self-end pb-[10px] text-[13px] leading-none font-medium tracking-[-0.01em] text-[#858585]"
+            className="ml-[4px] self-end pb-[10px] text-[13px] leading-none font-medium tracking-[-0.01em] text-[#737373] dark:text-[#858585]"
           >
             {suffix}
           </span>
@@ -492,7 +492,7 @@ export function NumberFlowOdometer({
         <div
           role="tablist"
           aria-label="Pricing tiers"
-          className="mt-[18px] inline-flex items-center gap-[3px] rounded-full bg-[#1C1C1C] p-[3px]"
+          className="mt-[18px] inline-flex items-center gap-[3px] rounded-full bg-[#F2F2F2] p-[3px] dark:bg-[#1C1C1C]"
         >
           {safeTiers.map((tier, idx) => {
             const isActive = idx === tierIdx;
@@ -507,12 +507,12 @@ export function NumberFlowOdometer({
                   e.stopPropagation();
                   selectTier(idx);
                 }}
-                className={`h-[26px] rounded-full px-[11px] text-[11.5px] leading-none font-medium tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+                className={`h-[26px] rounded-full px-[11px] text-[11.5px] leading-none font-medium tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:focus-visible:outline-white/75 ${
                   disabled ? "pointer-events-none" : "cursor-pointer"
                 } ${
                   isActive
-                    ? "bg-[#2E2E2E] text-[#FAFAFA]"
-                    : "text-[#8E8E8E] [@media(hover:hover)]:hover:text-[#D4D4D4]"
+                    ? "bg-[#FFFFFF] text-[#141414] ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:bg-[#2E2E2E] dark:text-[#FAFAFA] dark:ring-0 dark:shadow-none"
+                    : "text-[#666666] [@media(hover:hover)]:hover:text-[#141414] dark:text-[#8E8E8E] dark:[@media(hover:hover)]:hover:text-[#D4D4D4]"
                 }`}
               >
                 {tier.label}

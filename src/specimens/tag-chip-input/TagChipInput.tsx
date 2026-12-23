@@ -532,10 +532,10 @@ export function TagChipInput({
         }}
         className={`relative w-full overflow-hidden rounded-[14px] transition-[background-color,box-shadow,height] duration-200 ease-out motion-reduce:transition-none ${
           disabled
-            ? "pointer-events-none bg-[#1E1E1E]"
+            ? "pointer-events-none bg-[#F2F2F2] dark:bg-[#1E1E1E]"
             : focused
-              ? "cursor-text bg-[#222222] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
-              : "cursor-text bg-[#1E1E1E] [@media(hover:hover)]:hover:bg-[#222222]"
+              ? "cursor-text bg-[#F2F2F2] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.16)] dark:bg-[#222222] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
+              : "cursor-text bg-[#F2F2F2] [@media(hover:hover)]:hover:bg-[#EBEBEB] dark:bg-[#1E1E1E] dark:[@media(hover:hover)]:hover:bg-[#222222]"
         }`}
         style={{
           height: innerHeight ? `${innerHeight}px` : undefined,
@@ -549,8 +549,8 @@ export function TagChipInput({
             aria-hidden="true"
             className={`pointer-events-none absolute z-0 inline-flex items-center gap-[3px] rounded-[8px] pl-[9px] pr-[5px] text-[12.5px] leading-none font-medium tracking-[-0.01em] ${
               g.armed
-                ? "bg-[#F87171]/16 text-[#FCA5A5] shadow-[inset_0_0_0_1px_rgba(248,113,113,0.42)]"
-                : "bg-[#2E2E2E] text-[#EAEAEA]"
+                ? "bg-[#EF4444]/12 text-[#DC2626] shadow-[inset_0_0_0_1px_rgba(220,38,38,0.36)] dark:bg-[#F87171]/16 dark:text-[#FCA5A5] dark:shadow-[inset_0_0_0_1px_rgba(248,113,113,0.42)]"
+                : "bg-[#E2E2E2] text-[#171717] dark:bg-[#2E2E2E] dark:text-[#EAEAEA]"
             }`}
             style={{
               left: `${g.left}px`,
@@ -587,10 +587,10 @@ export function TagChipInput({
                 data-armed={isArmed ? "true" : "false"}
                 className={`inline-flex h-[28px] max-w-full items-center gap-[3px] rounded-[8px] pl-[9px] pr-[5px] text-[12.5px] leading-none font-medium tracking-[-0.01em] transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none ${
                   isArmed
-                    ? "bg-[#F87171]/16 text-[#FCA5A5] shadow-[inset_0_0_0_1px_rgba(248,113,113,0.42)]"
+                    ? "bg-[#EF4444]/12 text-[#DC2626] shadow-[inset_0_0_0_1px_rgba(220,38,38,0.36)] dark:bg-[#F87171]/16 dark:text-[#FCA5A5] dark:shadow-[inset_0_0_0_1px_rgba(248,113,113,0.42)]"
                     : isDup
-                      ? "bg-[#343434] text-[#FFFFFF] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.34)]"
-                      : "bg-[#2E2E2E] text-[#EAEAEA]"
+                      ? "bg-[#DCDCDC] text-[#111111] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.28)] dark:bg-[#343434] dark:text-[#FFFFFF] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.34)]"
+                      : "bg-[#E2E2E2] text-[#171717] dark:bg-[#2E2E2E] dark:text-[#EAEAEA]"
                 }`}
               >
                 <span className="truncate">{item.label}</span>
@@ -603,10 +603,10 @@ export function TagChipInput({
                     removeTagById(item.id);
                     inputRef.current?.focus({ preventScroll: true });
                   }}
-                  className={`inline-flex h-[16px] w-[16px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] transition-[background-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 motion-reduce:transition-none ${
+                  className={`inline-flex h-[16px] w-[16px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] transition-[background-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 motion-reduce:transition-none ${
                     isArmed
-                      ? "text-[#FCA5A5] [@media(hover:hover)]:hover:bg-[#F87171]/20 [@media(hover:hover)]:hover:text-[#FECACA]"
-                      : "text-[#8A8A8A] [@media(hover:hover)]:hover:bg-white/[0.1] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                      ? "text-[#DC2626] [@media(hover:hover)]:hover:bg-[#EF4444]/15 [@media(hover:hover)]:hover:text-[#B91C1C] dark:text-[#FCA5A5] dark:[@media(hover:hover)]:hover:bg-[#F87171]/20 dark:[@media(hover:hover)]:hover:text-[#FECACA]"
+                      : "text-[#737373] [@media(hover:hover)]:hover:bg-black/[0.08] [@media(hover:hover)]:hover:text-[#111111] dark:text-[#8A8A8A] dark:[@media(hover:hover)]:hover:bg-white/[0.1] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
                   }`}
                 >
                   <svg viewBox="0 0 12 12" className="h-[9px] w-[9px]" fill="none" aria-hidden="true">
@@ -649,7 +649,7 @@ export function TagChipInput({
               }
             }}
             onKeyDown={handleKeyDown}
-            className="h-[28px] min-w-[56px] flex-1 bg-transparent px-[4px] text-[13px] leading-none font-normal tracking-[-0.01em] text-[#F2F2F2] outline-none placeholder:text-[#6B6B6B]"
+            className="h-[28px] min-w-[56px] flex-1 bg-transparent px-[4px] text-[13px] leading-none font-normal tracking-[-0.01em] text-[#141414] outline-none placeholder:text-[#8A8A8A] dark:text-[#F2F2F2] dark:placeholder:text-[#6B6B6B]"
           />
         </div>
       </div>

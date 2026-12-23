@@ -563,7 +563,7 @@ export function LiquidPullRefresh({
           launchGuidedPull(true);
         }
       }}
-      className={`relative max-w-full overflow-hidden rounded-[20px] bg-[#222222] select-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+      className={`relative max-w-full overflow-hidden rounded-[20px] bg-[#F3F3F3] dark:bg-[#222222] select-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
         disabled ? "pointer-events-none" : "cursor-grab active:cursor-grabbing"
       } ${className}`}
       style={{ touchAction: "none" }}
@@ -574,29 +574,35 @@ export function LiquidPullRefresh({
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 z-10 w-full overflow-visible"
       >
-        <path ref={attachedPathRef} fill="#FAFAFA" />
-        <path ref={stubPathRef} fill="#FAFAFA" />
+        <path ref={attachedPathRef} className="fill-[#141414] dark:fill-[#FAFAFA]" />
+        <path ref={stubPathRef} className="fill-[#141414] dark:fill-[#FAFAFA]" />
         <g ref={detachedGroupRef}>
-          <circle ref={dropCircleRef} cx="0" cy="0" r={DROP_R} fill="#FAFAFA" />
+          <circle
+            ref={dropCircleRef}
+            cx="0"
+            cy="0"
+            r={DROP_R}
+            className="fill-[#141414] dark:fill-[#FAFAFA]"
+          />
           <circle
             ref={spinnerArcRef}
             cx="0"
             cy="0"
             r="6.2"
             fill="none"
-            stroke="#141414"
             strokeWidth="1.95"
             strokeLinecap="round"
+            className="stroke-[#FFFFFF] dark:stroke-[#141414]"
           />
           <path
             ref={checkPathRef}
             d="M -4.2 0.2 L -1.2 3.2 L 4.5 -2.8"
             fill="none"
-            stroke="#141414"
             strokeWidth="2.05"
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray={CHECK_LENGTH}
+            className="stroke-[#FFFFFF] dark:stroke-[#141414]"
           />
         </g>
       </svg>
@@ -609,16 +615,16 @@ export function LiquidPullRefresh({
           rows.map((row, idx) => (
             <div
               key={idx}
-              className="flex items-center gap-[10px] rounded-[12px] bg-[#2B2B2B] px-[12px] py-[11px]"
+              className="flex items-center gap-[10px] rounded-[12px] bg-[#FFFFFF] dark:bg-[#2B2B2B] px-[12px] py-[11px]"
             >
-              <span className="h-[22px] w-[22px] shrink-0 rounded-full bg-[#383838]" />
+              <span className="h-[22px] w-[22px] shrink-0 rounded-full bg-[#EAEAEA] dark:bg-[#383838]" />
               <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
                 <span
-                  className="block h-[6px] rounded-full bg-[#474747] transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                  className="block h-[6px] rounded-full bg-[#D4D4D4] dark:bg-[#474747] transition-[width] duration-300 ease-out motion-reduce:transition-none"
                   style={{ width: `${row.w1}%` }}
                 />
                 <span
-                  className="block h-[5px] rounded-full bg-[#363636] transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                  className="block h-[5px] rounded-full bg-[#E6E6E6] dark:bg-[#363636] transition-[width] duration-300 ease-out motion-reduce:transition-none"
                   style={{ width: `${row.w2}%` }}
                 />
               </div>

@@ -465,23 +465,23 @@ export function ViewModeMorph({
               data-testid="view-mode-status"
               className="flex min-w-0 items-center gap-1.5 text-[11px] leading-none font-medium tracking-[-0.01em]"
             >
-              <span className="shrink-0 text-[#E0E0E0]">{activeModeMeta.label}</span>
-              <span aria-hidden="true" className="shrink-0 text-[#575757]">
+              <span className="shrink-0 text-[#141414] dark:text-[#E0E0E0]">{activeModeMeta.label}</span>
+              <span aria-hidden="true" className="shrink-0 text-[#B5B5B5] dark:text-[#575757]">
                 ·
               </span>
-              <span className="truncate text-[#9C9C9C]">{activeItem.title}</span>
+              <span className="truncate text-[#666666] dark:text-[#9C9C9C]">{activeItem.title}</span>
             </div>
 
             <div
               role="group"
               aria-label="View layout"
               data-testid="view-mode-switcher"
-              className="relative flex shrink-0 items-center rounded-[9px] bg-[#1A1A1A] p-[3px]"
+              className="relative flex shrink-0 items-center rounded-[9px] bg-[#F0F0F0] p-[3px] dark:bg-[#1A1A1A]"
             >
               <div
                 ref={pillRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[3px] left-[3px] h-[22px] w-[26px] rounded-[6px] bg-[#2D2D2D]"
+                className="pointer-events-none absolute top-[3px] left-[3px] h-[22px] w-[26px] rounded-[6px] bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:bg-[#2D2D2D] dark:ring-0 dark:shadow-none"
               />
 
               {MODES.map((m, idx) => {
@@ -517,10 +517,10 @@ export function ViewModeMorph({
                         selectMode(MODES[nextIdx].id, true);
                       }
                     }}
-                    className={`relative z-10 flex h-[22px] w-[26px] items-center justify-center rounded-[6px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+                    className={`relative z-10 flex h-[22px] w-[26px] items-center justify-center rounded-[6px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
                       isActive
-                        ? "text-[#F5F5F5]"
-                        : "text-[#8E8E8E] [@media(hover:hover)]:hover:text-[#CCCCCC]"
+                        ? "text-[#141414] dark:text-[#F5F5F5]"
+                        : "text-[#737373] [@media(hover:hover)]:hover:text-[#333333] dark:text-[#8E8E8E] dark:[@media(hover:hover)]:hover:text-[#CCCCCC]"
                     } ${disabled ? "pointer-events-none" : "cursor-pointer"}`}
                   >
                     {m.icon}
@@ -546,17 +546,25 @@ export function ViewModeMorph({
               const isHovered = !disabled && hoveredIndex === idx;
               const isHero = mode === "focus" && isFocused;
 
-              const bg = isHero
+              const cardBgClass = isHero
                 ? isHovered
-                  ? "#303030"
-                  : "#2B2B2B"
+                  ? "bg-[#DEDEDE] dark:bg-[#303030]"
+                  : "bg-[#E4E4E4] dark:bg-[#2B2B2B]"
                 : isFocused
                   ? isHovered
-                    ? "#2D2D2D"
-                    : "#282828"
+                    ? "bg-[#E0E0E0] dark:bg-[#2D2D2D]"
+                    : "bg-[#E6E6E6] dark:bg-[#282828]"
                   : isHovered
-                    ? "#212121"
-                    : "#1A1A1A";
+                    ? "bg-[#ECECEC] dark:bg-[#212121]"
+                    : "bg-[#F4F4F4] dark:bg-[#1A1A1A]";
+
+              const iconWellClass = isHero
+                ? "bg-[#D4D4D4] text-[#141414] dark:bg-[#3B3B3B] dark:text-[#FAFAFA]"
+                : isFocused
+                  ? "bg-[#D8D8D8] text-[#141414] dark:bg-[#373737] dark:text-[#F5F5F5]"
+                  : isHovered
+                    ? "bg-[#E0E0E0] text-[#333333] dark:bg-[#2B2B2B] dark:text-[#C2C2C2]"
+                    : "bg-[#EAEAEA] text-[#666666] dark:bg-[#232323] dark:text-[#9E9E9E]";
 
               return (
                 <button
@@ -591,12 +599,11 @@ export function ViewModeMorph({
                       selectFocus(next, true);
                     }
                   }}
-                  className={`absolute top-0 left-0 overflow-hidden text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+                  className={`absolute top-0 left-0 overflow-hidden text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${cardBgClass} ${
                     disabled ? "pointer-events-none" : "cursor-pointer"
                   }`}
                   style={{
                     zIndex: isFocused ? 20 : 10 - idx,
-                    backgroundColor: bg,
                   }}
                 >
                   <div
@@ -604,23 +611,7 @@ export function ViewModeMorph({
                       iconRefs.current[idx] = el;
                     }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-0 flex items-center justify-center transition-colors duration-200"
-                    style={{
-                      backgroundColor: isHero
-                        ? "#3B3B3B"
-                        : isFocused
-                          ? "#373737"
-                          : isHovered
-                            ? "#2B2B2B"
-                            : "#232323",
-                      color: isHero
-                        ? "#FAFAFA"
-                        : isFocused
-                          ? "#F5F5F5"
-                          : isHovered
-                            ? "#C2C2C2"
-                            : "#9E9E9E",
-                    }}
+                    className={`pointer-events-none absolute top-0 left-0 flex items-center justify-center transition-colors duration-200 ${iconWellClass}`}
                   >
                     {item.icon}
                   </div>
@@ -633,14 +624,16 @@ export function ViewModeMorph({
                     className="pointer-events-none absolute top-0 left-0 flex flex-col whitespace-nowrap"
                   >
                     <span
-                      className="text-[11.5px] leading-[13px] font-medium tracking-[-0.015em] transition-colors duration-200"
-                      style={{ color: isFocused ? "#F7F7F7" : "#CECECE" }}
+                      className={`text-[11.5px] leading-[13px] font-medium tracking-[-0.015em] transition-colors duration-200 ${
+                        isFocused ? "text-[#141414] dark:text-[#F7F7F7]" : "text-[#333333] dark:text-[#CECECE]"
+                      }`}
                     >
                       {item.title}
                     </span>
                     <span
-                      className="mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] transition-colors duration-200"
-                      style={{ color: isFocused ? "#B4B4B4" : "#949494" }}
+                      className={`mt-[2px] text-[9.5px] leading-[11px] font-normal tracking-[-0.005em] transition-colors duration-200 ${
+                        isFocused ? "text-[#575757] dark:text-[#B4B4B4]" : "text-[#666666] dark:text-[#949494]"
+                      }`}
                     >
                       {item.subtitle}
                     </span>
@@ -653,14 +646,14 @@ export function ViewModeMorph({
                     aria-hidden="true"
                     className="pointer-events-none absolute right-3 bottom-3 left-3 flex flex-col gap-[7px]"
                   >
-                    <div className="h-px w-full bg-white/[0.08]" />
+                    <div className="h-px w-full bg-black/[0.08] dark:bg-white/[0.08]" />
                     <div className="flex items-center justify-between text-[10px] leading-none">
-                      <span className="text-[#A8A8A8]">{item.specLabel}</span>
-                      <span className="font-medium text-[#E5E5E5]">{item.specValue}</span>
+                      <span className="text-[#666666] dark:text-[#A8A8A8]">{item.specLabel}</span>
+                      <span className="font-medium text-[#141414] dark:text-[#E5E5E5]">{item.specValue}</span>
                     </div>
                     <div className="flex items-center justify-between text-[10px] leading-none">
-                      <span className="text-[#A8A8A8]">{item.specSubLabel}</span>
-                      <span className="font-medium tabular-nums text-[#E5E5E5]">
+                      <span className="text-[#666666] dark:text-[#A8A8A8]">{item.specSubLabel}</span>
+                      <span className="font-medium tabular-nums text-[#141414] dark:text-[#E5E5E5]">
                         {item.specSubValue}
                       </span>
                     </div>

@@ -86,9 +86,13 @@ function stepSpring(value: number, velocity: number, target: number, stiffness: 
 }
 
 function mixCardTone(lift: number): string {
-  const t = clamp(lift, 0, 1);
-  const v = Math.round(30 + 15 * t);
-  return `rgb(${v}, ${v}, ${v})`;
+  const pct = (clamp(lift, 0, 1) * 100).toFixed(1);
+  return `color-mix(in srgb, var(--row-lifted) ${pct}%, var(--row-rest))`;
+}
+
+function mixCardShadow(lift: number): string {
+  const pct = (clamp(lift, 0, 1) * 100).toFixed(1);
+  return `0 0 0 1px color-mix(in srgb, var(--row-ring) ${pct}%, transparent), 0 6px 18px -4px color-mix(in srgb, var(--row-shadow) ${pct}%, transparent)`;
 }
 
 export function SpringReorderList({
@@ -175,6 +179,7 @@ export function SpringReorderList({
 
       el.style.transform = `translate(0, ${p.y.toFixed(2)}px) scale(${p.scale.toFixed(4)}) rotate(${p.rotate.toFixed(3)}deg)`;
       el.style.backgroundColor = p.lift > 0.01 ? mixCardTone(p.lift) : "";
+      el.style.boxShadow = p.lift > 0.01 ? mixCardShadow(p.lift) : "";
       el.style.zIndex = i === elevatedIdxRef.current ? "20" : "10";
 
       if (grip) {
@@ -554,13 +559,13 @@ export function SpringReorderList({
     <div
       role="list"
       aria-label="Reorderable task list. Drag or use Up and Down arrow keys to reorder."
-      className={`relative w-[262px] max-w-full select-none ${className}`}
+      className={`relative w-[262px] max-w-full select-none [--row-lifted:#FFFFFF] [--row-rest:#F3F3F3] [--row-ring:rgba(0,0,0,0.06)] [--row-shadow:rgba(0,0,0,0.08)] dark:[--row-lifted:#2D2D2D] dark:[--row-rest:#1E1E1E] dark:[--row-ring:transparent] dark:[--row-shadow:transparent] ${className}`}
       style={{ height: `${listHeight}px` }}
     >
       <div
         ref={slotGhostRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 left-0 z-0 h-[42px] rounded-[12px] bg-[#181818] opacity-0"
+        className="pointer-events-none absolute top-0 right-0 left-0 z-0 h-[42px] rounded-[12px] bg-[#E8E8E8] opacity-0 dark:bg-[#181818]"
       />
 
       {items.map((item, idx) => {
@@ -579,12 +584,12 @@ export function SpringReorderList({
             onPointerUp={(e) => endPointerDrag(idx, e)}
             onPointerCancel={(e) => endPointerDrag(idx, e)}
             onKeyDown={(e) => handleKeyDown(idx, e)}
-            className={`group absolute top-0 right-0 left-0 z-10 flex h-[42px] items-center gap-[9px] rounded-[12px] bg-[#1E1E1E] px-[11px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 motion-reduce:transition-none ${
+            className={`group absolute top-0 right-0 left-0 z-10 flex h-[42px] items-center gap-[9px] rounded-[12px] bg-[#F3F3F3] px-[11px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/35 motion-reduce:transition-none dark:bg-[#1E1E1E] dark:focus-visible:outline-white/75 ${
               disabled
                 ? "pointer-events-none"
                 : isDragging
                   ? "cursor-grabbing touch-none"
-                  : "cursor-grab touch-none [@media(hover:hover)]:hover:bg-[#242424]"
+                  : "cursor-grab touch-none [@media(hover:hover)]:hover:bg-[#EAEAEA] dark:[@media(hover:hover)]:hover:bg-[#242424]"
             }`}
           >
             <span
@@ -592,17 +597,17 @@ export function SpringReorderList({
                 gripRefs.current[idx] = el;
               }}
               aria-hidden="true"
-              className="inline-flex h-[16px] w-[14px] shrink-0 items-center justify-center text-[#A3A3A3] opacity-50 transition-opacity duration-150 [@media(hover:hover)]:group-hover:opacity-90"
+              className="inline-flex h-[16px] w-[14px] shrink-0 items-center justify-center text-[#737373] opacity-50 transition-opacity duration-150 [@media(hover:hover)]:group-hover:opacity-90 dark:text-[#A3A3A3]"
             >
               <GripVertical className="h-[13.5px] w-[13.5px]" strokeWidth={2} />
             </span>
 
-            <span className="min-w-0 flex-1 truncate text-[12.5px] leading-none font-medium tracking-[-0.01em] text-[#F0F0F0]">
+            <span className="min-w-0 flex-1 truncate text-[12.5px] leading-none font-medium tracking-[-0.01em] text-[#141414] dark:text-[#F0F0F0]">
               {item.label}
             </span>
 
             {item.tag ? (
-              <span className="shrink-0 rounded-full bg-[#272727] px-[8px] py-[3.5px] text-[10.5px] leading-none font-medium tracking-[-0.005em] text-[#9A9A9A]">
+              <span className="shrink-0 rounded-full bg-[#E6E6E6] px-[8px] py-[3.5px] text-[10.5px] leading-none font-medium tracking-[-0.005em] text-[#5C5C5C] dark:bg-[#272727] dark:text-[#9A9A9A]">
                 {item.tag}
               </span>
             ) : null}

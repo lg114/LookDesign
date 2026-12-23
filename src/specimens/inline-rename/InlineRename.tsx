@@ -308,12 +308,12 @@ export function InlineRename({
           onPointerLeave={() => setHovered(false)}
           className={`relative inline-grid max-w-full items-center rounded-[10px] px-[11px] py-[5px] text-[18px] leading-[28px] font-medium tracking-[-0.02em] transition-[background-color,box-shadow,color] duration-150 ease-out motion-reduce:transition-none ${
             hasError
-              ? "bg-[#222222] text-[#FAFAFA] shadow-[inset_0_0_0_1px_rgba(248,113,113,0.48)]"
+              ? "bg-[#F2F2F2] text-[#111111] shadow-[inset_0_0_0_1px_rgba(220,38,38,0.45)] dark:bg-[#222222] dark:text-[#FAFAFA] dark:shadow-[inset_0_0_0_1px_rgba(248,113,113,0.48)]"
               : isVisualEdit
-                ? "bg-[#222222] text-[#FFFFFF] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
+                ? "bg-[#F2F2F2] text-[#111111] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.16)] dark:bg-[#222222] dark:text-[#FFFFFF] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
                 : hovered || previewHover
-                  ? "bg-white/[0.055] text-[#F5F5F5]"
-                  : "bg-transparent text-[#EAEAEA]"
+                  ? "bg-black/[0.05] text-[#111111] dark:bg-white/[0.055] dark:text-[#F5F5F5]"
+                  : "bg-transparent text-[#171717] dark:text-[#EAEAEA]"
           }`}
         >
           {/* Exact-metric hidden span locks identical baseline, padding, and width for a 0px edit swap */}
@@ -353,7 +353,7 @@ export function InlineRename({
                   cancelEdit();
                 }
               }}
-              className="col-start-1 row-start-1 m-0 w-full min-w-0 bg-transparent p-0 text-left font-medium tracking-[-0.02em] text-[#FFFFFF] outline-none placeholder:text-[#6B6B6B] selection:bg-white/[0.22] selection:text-white"
+              className="col-start-1 row-start-1 m-0 w-full min-w-0 bg-transparent p-0 text-left font-medium tracking-[-0.02em] text-[#111111] outline-none placeholder:text-[#8A8A8A] selection:bg-black/[0.14] selection:text-[#111111] dark:text-[#FFFFFF] dark:placeholder:text-[#6B6B6B] dark:selection:bg-white/[0.22] dark:selection:text-white"
             />
           ) : previewEditing ? (
             <button
@@ -374,25 +374,25 @@ export function InlineRename({
               {draft.length === 0 ? (
                 <>
                   <span
-                    className="mr-[1px] inline-block h-[18px] w-[1.5px] rounded-full bg-[#EAEAEA]"
+                    className="mr-[1px] inline-block h-[18px] w-[1.5px] rounded-full bg-[#171717] dark:bg-[#EAEAEA]"
                     style={{ animation: "ld-rename-caret 1s step-end infinite" }}
                   />
-                  <span className="text-[#6B6B6B]">{placeholder}</span>
+                  <span className="text-[#8A8A8A] dark:text-[#6B6B6B]">{placeholder}</span>
                 </>
               ) : (
                 <>
                   <span
                     className={
                       previewSelected
-                        ? "rounded-[3px] bg-white/[0.22] text-white"
-                        : "text-white"
+                        ? "rounded-[3px] bg-black/[0.14] text-[#111111] dark:bg-white/[0.22] dark:text-white"
+                        : "text-[#111111] dark:text-white"
                     }
                   >
                     {draft}
                   </span>
                   {!previewSelected ? (
                     <span
-                      className="ml-[1px] inline-block h-[18px] w-[1.5px] rounded-full bg-[#EAEAEA]"
+                      className="ml-[1px] inline-block h-[18px] w-[1.5px] rounded-full bg-[#171717] dark:bg-[#EAEAEA]"
                       style={{ animation: "ld-rename-caret 1s step-end infinite" }}
                     />
                   ) : null}
@@ -413,7 +413,7 @@ export function InlineRename({
                   enterEdit();
                 }
               }}
-              className={`col-start-1 row-start-1 m-0 cursor-text rounded-[6px] bg-transparent p-0 text-left whitespace-pre outline-none focus-visible:outline-2 focus-visible:outline-offset-[8px] focus-visible:outline-white/45 ${
+              className={`col-start-1 row-start-1 m-0 cursor-text rounded-[6px] bg-transparent p-0 text-left whitespace-pre outline-none focus-visible:outline-2 focus-visible:outline-offset-[8px] focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
                 disabled ? "pointer-events-none" : ""
               }`}
             >
@@ -442,7 +442,7 @@ export function InlineRename({
 
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute left-[calc(100%+7px)] inline-flex h-[16px] w-[16px] items-center justify-center text-[#4ADE80] transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+          className={`pointer-events-none absolute left-[calc(100%+7px)] inline-flex h-[16px] w-[16px] items-center justify-center text-[#16A34A] transition-opacity duration-200 ease-out dark:text-[#4ADE80] motion-reduce:transition-none ${
             savedVisible && !isVisualEdit ? "opacity-100" : "opacity-0"
           }`}
         >
@@ -466,7 +466,7 @@ export function InlineRename({
         {/* Inline empty-error message fades cleanly beneath without shifting layout */}
         <span
           role="alert"
-          className={`pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 text-[11.5px] leading-none font-normal tracking-[-0.005em] whitespace-nowrap text-[#FCA5A5] transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
+          className={`pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 text-[11.5px] leading-none font-normal tracking-[-0.005em] whitespace-nowrap text-[#DC2626] transition-[opacity,transform] duration-150 ease-out dark:text-[#FCA5A5] motion-reduce:transition-none ${
             hasError ? "translate-y-0 opacity-100" : "-translate-y-[3px] opacity-0"
           }`}
         >

@@ -470,12 +470,12 @@ export function PasswordRollInput({
         if (!disabled) inputRef.current?.focus();
       }}
       className={`relative flex h-[48px] w-[264px] max-w-full items-center overflow-hidden rounded-[14px] pl-[16px] pr-[8px] transition-colors duration-150 select-none ${
-        focused || mode !== "hidden" ? "bg-[#222222]" : "bg-[#1B1B1B]"
+        focused || mode !== "hidden" ? "bg-[#EBEBEB] dark:bg-[#222222]" : "bg-[#F3F3F3] dark:bg-[#1B1B1B]"
       } ${className}`}
     >
       <div className="relative flex h-full min-w-0 flex-1 items-center overflow-hidden">
         {chars.length === 0 ? (
-          <span aria-hidden="true" className="pointer-events-none font-mono text-[13.5px] text-[#6F6F6F]">
+          <span aria-hidden="true" className="pointer-events-none font-mono text-[13.5px] text-[#8A8A8A] dark:text-[#6F6F6F]">
             {placeholder}
           </span>
         ) : (
@@ -494,13 +494,13 @@ export function PasswordRollInput({
                   }}
                   className="absolute inset-0 flex items-center justify-center"
                 >
-                  <span className="h-[5px] w-[5px] rounded-full bg-[#8A8A8A]" />
+                  <span className="h-[5px] w-[5px] rounded-full bg-[#666666] dark:bg-[#8A8A8A]" />
                 </span>
                 <span
                   ref={(el) => {
                     charRefs.current[idx] = el;
                   }}
-                  className="absolute inset-0 flex items-center justify-center font-medium text-[#FAFAFA]"
+                  className="absolute inset-0 flex items-center justify-center font-medium text-[#141414] dark:text-[#FAFAFA]"
                 >
                   {ch}
                 </span>
@@ -573,7 +573,7 @@ export function PasswordRollInput({
               }
             }
           }}
-          className={`absolute inset-0 h-full w-full bg-transparent font-mono text-[14.5px] leading-none font-medium text-transparent caret-[#FAFAFA] outline-none selection:bg-white/20 ${
+          className={`absolute inset-0 h-full w-full bg-transparent font-mono text-[14.5px] leading-none font-medium text-transparent caret-[#141414] outline-none selection:bg-black/15 dark:caret-[#FAFAFA] dark:selection:bg-white/20 ${
             disabled ? "pointer-events-none" : "cursor-text"
           }`}
         />
@@ -625,9 +625,9 @@ export function PasswordRollInput({
             applyMode(modeRef.current === "hidden" ? "visible" : "hidden");
           }
         }}
-        className={`relative z-10 ml-[4px] flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-white/80 ${
-          disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-white/[0.06]"
-        } ${mode !== "hidden" ? "text-[#FAFAFA]" : "text-[#8E8E8E]"}`}
+        className={`relative z-10 ml-[4px] flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-black/40 dark:focus-visible:outline-white/80 ${
+          disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-black/[0.06] dark:[@media(hover:hover)]:hover:bg-white/[0.06]"
+        } ${mode !== "hidden" ? "text-[#141414] dark:text-[#FAFAFA]" : "text-[#666666] dark:text-[#8E8E8E]"}`}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-[18px] w-[18px] overflow-visible">
           <defs>

@@ -15,34 +15,34 @@ function TileArtwork({ shape, accent }: { shape: ArtworkShape; accent: string })
   if (shape === "horizon") {
     return (
       <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
-        <circle cx="112" cy="36" r="14" fill={accent} fillOpacity="0.16" />
-        <path d="M -10 86 Q 54 52 170 78 L 170 120 L -10 120 Z" fill="#FFFFFF" fillOpacity="0.06" />
-        <path d="M -10 98 Q 92 68 170 92 L 170 120 L -10 120 Z" fill="#FFFFFF" fillOpacity="0.045" />
+        <circle cx="112" cy="36" r="14" style={{ fill: accent }} fillOpacity="0.16" />
+        <path d="M -10 86 Q 54 52 170 78 L 170 120 L -10 120 Z" className="fill-black/[0.06] dark:fill-white/[0.06]" />
+        <path d="M -10 98 Q 92 68 170 92 L 170 120 L -10 120 Z" className="fill-black/[0.045] dark:fill-white/[0.045]" />
       </svg>
     );
   }
   if (shape === "planes") {
     return (
       <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
-        <path d="M 88 -10 L 170 -10 L 170 120 L 42 120 Z" fill={accent} fillOpacity="0.08" />
-        <path d="M 118 -10 L 170 -10 L 170 120 L 82 120 Z" fill={accent} fillOpacity="0.07" />
-        <circle cx="44" cy="34" r="6" fill={accent} fillOpacity="0.35" />
+        <path d="M 88 -10 L 170 -10 L 170 120 L 42 120 Z" style={{ fill: accent }} fillOpacity="0.08" />
+        <path d="M 118 -10 L 170 -10 L 170 120 L 82 120 Z" style={{ fill: accent }} fillOpacity="0.07" />
+        <circle cx="44" cy="34" r="6" style={{ fill: accent }} fillOpacity="0.35" />
       </svg>
     );
   }
   if (shape === "arch") {
     return (
       <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
-        <path d="M 38 115 V 54 A 42 42 0 0 1 122 54 V 115 Z" fill={accent} fillOpacity="0.1" />
-        <path d="M 56 115 V 62 A 24 24 0 0 1 104 62 V 115 Z" fill={accent} fillOpacity="0.09" />
+        <path d="M 38 115 V 54 A 42 42 0 0 1 122 54 V 115 Z" style={{ fill: accent }} fillOpacity="0.1" />
+        <path d="M 56 115 V 62 A 24 24 0 0 1 104 62 V 115 Z" style={{ fill: accent }} fillOpacity="0.09" />
       </svg>
     );
   }
   return (
     <svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-90">
-      <circle cx="106" cy="58" r="44" fill={accent} fillOpacity="0.075" />
-      <circle cx="106" cy="58" r="24" fill={accent} fillOpacity="0.1" />
-      <circle cx="106" cy="58" r="7" fill={accent} fillOpacity="0.28" />
+      <circle cx="106" cy="58" r="44" style={{ fill: accent }} fillOpacity="0.075" />
+      <circle cx="106" cy="58" r="24" style={{ fill: accent }} fillOpacity="0.1" />
+      <circle cx="106" cy="58" r="7" style={{ fill: accent }} fillOpacity="0.28" />
     </svg>
   );
 }
@@ -51,30 +51,30 @@ const DEMO_TILES: readonly AdaptiveMediaTile[] = [
   {
     id: "studio",
     label: "Studio",
-    surface: "#232323",
-    accent: "#E5E5E5",
-    content: <TileArtwork shape="horizon" accent="#E5E5E5" />,
+    surface: "var(--amg-s1)",
+    accent: "var(--amg-a1)",
+    content: <TileArtwork shape="horizon" accent="var(--amg-a1)" />,
   },
   {
     id: "light",
     label: "Light",
-    surface: "#1E242B",
-    accent: "#60A5FA",
-    content: <TileArtwork shape="planes" accent="#60A5FA" />,
+    surface: "var(--amg-s2)",
+    accent: "var(--amg-a2)",
+    content: <TileArtwork shape="planes" accent="var(--amg-a2)" />,
   },
   {
     id: "form",
     label: "Form",
-    surface: "#1D2621",
-    accent: "#34D399",
-    content: <TileArtwork shape="arch" accent="#34D399" />,
+    surface: "var(--amg-s3)",
+    accent: "var(--amg-a3)",
+    content: <TileArtwork shape="arch" accent="var(--amg-a3)" />,
   },
   {
     id: "depth",
     label: "Depth",
-    surface: "#272220",
-    accent: "#E2C9B0",
-    content: <TileArtwork shape="rings" accent="#E2C9B0" />,
+    surface: "var(--amg-s4)",
+    accent: "var(--amg-a4)",
+    content: <TileArtwork shape="rings" accent="var(--amg-a4)" />,
   },
 ];
 

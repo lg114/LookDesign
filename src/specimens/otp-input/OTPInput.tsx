@@ -326,45 +326,47 @@ export function OTPInput({
             const ch = displayValue[idx] ?? "";
             const isSlotActive = !disabled && focused && idx === activeSlot;
             const isFilled = ch !== "";
-            const bgColor =
+            const bgClass =
               status === "success"
-                ? "rgba(74, 222, 128, 0.14)"
+                ? "bg-[#16A34A]/[0.12] ring-1 ring-inset ring-[#16A34A]/30 dark:bg-[#4ADE80]/[0.14] dark:ring-0"
                 : status === "error"
-                  ? "rgba(248, 113, 113, 0.14)"
+                  ? "bg-[#DC2626]/[0.12] ring-1 ring-inset ring-[#DC2626]/30 dark:bg-[#F87171]/[0.14] dark:ring-0"
                   : isSlotActive
-                    ? "#2B2B2B"
+                    ? "bg-[#EAEAEA] ring-1 ring-inset ring-black/[0.22] dark:bg-[#2B2B2B] dark:ring-0"
                     : isFilled
-                      ? "#242424"
-                      : "#1D1D1D";
-            const inkColor =
-              status === "success" ? "#4ADE80" : status === "error" ? "#F87171" : "#FAFAFA";
+                      ? "bg-[#EFEFEF] ring-1 ring-inset ring-black/[0.10] dark:bg-[#242424] dark:ring-0"
+                      : "bg-[#F5F5F5] ring-1 ring-inset ring-black/[0.08] dark:bg-[#1D1D1D] dark:ring-0";
+            const inkClass =
+              status === "success"
+                ? "text-[#16A34A] dark:text-[#4ADE80]"
+                : status === "error"
+                  ? "text-[#DC2626] dark:text-[#F87171]"
+                  : "text-[#141414] dark:text-[#FAFAFA]";
 
             return (
               <div
                 key={idx}
                 aria-hidden="true"
                 data-testid={`otp-slot-${idx}`}
-                className={`relative flex h-[54px] w-[46px] items-center justify-center rounded-[12px] transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none ${
+                className={`relative flex h-[54px] w-[46px] items-center justify-center rounded-[12px] transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none ${bgClass} ${
                   status === "success" ? "ld-otp-hop" : ""
                 }`}
                 style={{
-                  backgroundColor: bgColor,
                   animationDelay: status === "success" ? `${idx * 48}ms` : undefined,
                 }}
               >
                 {ch ? (
                   <span
                     key={`${idx}-${ch}-${isPreviewActive ? "p" : "u"}`}
-                    className="ld-otp-in font-mono text-[20px] leading-none font-medium tabular-nums"
+                    className={`ld-otp-in font-mono text-[20px] leading-none font-medium tabular-nums ${inkClass}`}
                     style={{
-                      color: inkColor,
                       fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
                     }}
                   >
                     {ch}
                   </span>
                 ) : isSlotActive ? (
-                  <span className="ld-otp-caret h-[18px] w-[1.5px] rounded-full bg-[#FAFAFA]" />
+                  <span className="ld-otp-caret h-[18px] w-[1.5px] rounded-full bg-[#141414] dark:bg-[#FAFAFA]" />
                 ) : null}
               </div>
             );
@@ -399,7 +401,7 @@ export function OTPInput({
             }}
             onBlur={() => setFocused(false)}
             onChange={handleChange}
-            className={`absolute inset-0 z-10 h-full w-full rounded-[12px] bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-[5px] focus-visible:outline-white/35 ${
+            className={`absolute inset-0 z-10 h-full w-full rounded-[12px] bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-[5px] focus-visible:outline-black/35 dark:focus-visible:outline-white/35 ${
               disabled ? "pointer-events-none" : "cursor-text"
             }`}
           />
@@ -413,14 +415,14 @@ export function OTPInput({
         className="flex h-[18px] items-center justify-center text-[11.5px] leading-none font-medium tracking-[-0.01em]"
       >
         {status === "success" ? (
-          <span className="inline-flex items-center gap-[5px] text-[#4ADE80] transition-opacity duration-150">
+          <span className="inline-flex items-center gap-[5px] text-[#16A34A] transition-opacity duration-150 dark:text-[#4ADE80]">
             <Check className="h-[12px] w-[12px]" strokeWidth={2.4} aria-hidden="true" />
             <span>Verified</span>
           </span>
         ) : status === "error" ? (
-          <span className="text-[#F87171] transition-opacity duration-150">Incorrect code</span>
+          <span className="text-[#DC2626] transition-opacity duration-150 dark:text-[#F87171]">Incorrect code</span>
         ) : showHint ? (
-          <span className="text-[#808080] tabular-nums transition-opacity duration-150">{hint}</span>
+          <span className="text-[#666666] tabular-nums transition-opacity duration-150 dark:text-[#808080]">{hint}</span>
         ) : null}
       </div>
 

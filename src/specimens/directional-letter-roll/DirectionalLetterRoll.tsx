@@ -378,7 +378,7 @@ export function DirectionalLetterRoll({
             autoRelax: !hoveredRef.current,
           });
         }}
-        className={`inline-flex max-w-full items-center justify-center rounded-[14px] px-4 py-2.5 text-[36px] leading-[1.18] font-medium tracking-[-0.025em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/45 ${
+        className={`inline-flex max-w-full items-center justify-center rounded-[14px] px-4 py-2.5 text-[36px] leading-[1.18] font-medium tracking-[-0.025em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
           disabled ? "pointer-events-none" : "cursor-pointer"
         } ${className}`}
         style={style}
@@ -396,8 +396,11 @@ export function DirectionalLetterRoll({
                 ref={(el) => {
                   topRefs.current[idx] = el;
                 }}
-                className="col-start-1 row-start-1 inline-block"
-                style={{ color: pair.topLit ? "#FAFAFA" : "#B8B8B8" }}
+                className={`col-start-1 row-start-1 inline-block ${
+                  pair.topLit
+                    ? "text-[#141414] dark:text-[#FAFAFA]"
+                    : "text-[#6E6E6E] dark:text-[#B8B8B8]"
+                }`}
               >
                 {pair.top[idx] ?? "\u00A0"}
               </span>
@@ -405,7 +408,7 @@ export function DirectionalLetterRoll({
                 ref={(el) => {
                   bottomRefs.current[idx] = el;
                 }}
-                className="col-start-1 row-start-1 inline-block text-[#FAFAFA] opacity-0"
+                className="col-start-1 row-start-1 inline-block text-[#141414] opacity-0 dark:text-[#FAFAFA]"
               >
                 {pair.bottom[idx] ?? "\u00A0"}
               </span>

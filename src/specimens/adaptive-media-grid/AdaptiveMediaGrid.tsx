@@ -82,10 +82,10 @@ interface TilePhysics {
 }
 
 const DEFAULT_ITEMS: readonly AdaptiveMediaTile[] = [
-  { id: "frame-1", label: "Frame 1", surface: "#232323", accent: "#E5E5E5" },
-  { id: "frame-2", label: "Frame 2", surface: "#1E242B", accent: "#60A5FA" },
-  { id: "frame-3", label: "Frame 3", surface: "#1D2621", accent: "#34D399" },
-  { id: "frame-4", label: "Frame 4", surface: "#272220", accent: "#E2C9B0" },
+  { id: "frame-1", label: "Frame 1", surface: "var(--amg-s1)", accent: "var(--amg-a1)" },
+  { id: "frame-2", label: "Frame 2", surface: "var(--amg-s2)", accent: "var(--amg-a2)" },
+  { id: "frame-3", label: "Frame 3", surface: "var(--amg-s3)", accent: "var(--amg-a3)" },
+  { id: "frame-4", label: "Frame 4", surface: "var(--amg-s4)", accent: "var(--amg-a4)" },
 ];
 
 const DEFAULT_W = 256;
@@ -572,7 +572,9 @@ export function AdaptiveMediaGrid({
   const availableCounts = COUNTS.slice(0, maxCount);
 
   return (
-    <div className={`relative flex flex-col items-center select-none ${className}`}>
+    <div
+      className={`relative flex flex-col items-center select-none [--amg-a1:#525252] [--amg-a2:#2563EB] [--amg-a3:#16A34A] [--amg-a4:#B4763E] [--amg-s1:#F0F0F0] [--amg-s2:#E8F0F8] [--amg-s3:#E7F3EC] [--amg-s4:#F3ECE4] dark:[--amg-a1:#E5E5E5] dark:[--amg-a2:#60A5FA] dark:[--amg-a3:#34D399] dark:[--amg-a4:#E2C9B0] dark:[--amg-s1:#232323] dark:[--amg-s2:#1E242B] dark:[--amg-s3:#1D2621] dark:[--amg-s4:#272220] ${className}`}
+    >
       <div
         ref={stageRef}
         role="region"
@@ -584,8 +586,8 @@ export function AdaptiveMediaGrid({
           const isVisible = slot >= 0 && slot < count;
           const isHero = idx === order[0];
           const canSwap = !disabled && isVisible && count >= 2 && !isHero;
-          const surface = tile.surface ?? "#232323";
-          const accent = tile.accent ?? "#E5E5E5";
+          const surface = tile.surface ?? "var(--amg-s1)";
+          const accent = tile.accent ?? "var(--amg-a1)";
 
           return (
             <button
@@ -606,7 +608,7 @@ export function AdaptiveMediaGrid({
                 if (count >= 2 && !isHero) promoteTileToHero(idx, true);
                 else if (count < maxCount) changeCount((count + 1) as MediaGridCount, true);
               }}
-              className={`group absolute top-0 left-0 overflow-hidden rounded-[13px] text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/80 motion-reduce:transition-none ${
+              className={`group absolute top-0 left-0 overflow-hidden rounded-[13px] text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/40 motion-reduce:transition-none dark:focus-visible:outline-white/80 ${
                 canSwap
                   ? "cursor-pointer"
                   : !disabled && isVisible
@@ -638,14 +640,18 @@ export function AdaptiveMediaGrid({
               {canSwap ? (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-white/0 transition-colors duration-150 [@media(hover:hover)]:group-hover:bg-white/[0.04]"
+                  className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-150 [@media(hover:hover)]:group-hover:bg-black/[0.04] dark:bg-white/0 dark:[@media(hover:hover)]:group-hover:bg-white/[0.04]"
                 />
               ) : null}
 
               {showLabels ? (
                 <span className="pointer-events-none absolute bottom-[8px] left-[9px] inline-flex items-center gap-[5px]">
                   <span className="h-[5px] w-[5px] shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-                  <span className="text-[10.5px] leading-none font-medium tracking-[-0.01em] text-[#E8E8E8]">
+                  <span
+                    className={`text-[10.5px] leading-none font-medium tracking-[-0.01em] ${
+                      tile.imageUrl ? "text-[#FAFAFA]" : "text-[#141414] dark:text-[#E8E8E8]"
+                    }`}
+                  >
                     {tile.label}
                   </span>
                 </span>
@@ -659,12 +665,12 @@ export function AdaptiveMediaGrid({
         <div
           role="tablist"
           aria-label="Number of media frames"
-          className="relative mt-[12px] inline-flex items-center gap-[2px] rounded-full bg-[#1B1B1B] p-[3px]"
+          className="relative mt-[12px] inline-flex items-center gap-[2px] rounded-full bg-[#F2F2F2] p-[3px] dark:bg-[#1B1B1B]"
         >
           <span
             ref={countPillRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-[#2E2E2E]"
+            className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:bg-[#2E2E2E] dark:ring-0 dark:shadow-none"
           />
           {availableCounts.map((n, idx) => {
             const isActive = n === count;
@@ -684,9 +690,13 @@ export function AdaptiveMediaGrid({
                   if (disabled) return;
                   changeCount(n, true);
                 }}
-                className={`relative z-10 h-[24px] w-[30px] rounded-full text-[11px] leading-none font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+                className={`relative z-10 h-[24px] w-[30px] rounded-full text-[11px] leading-none font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:focus-visible:outline-white/75 ${
                   disabled ? "pointer-events-none" : "cursor-pointer"
-                } ${isActive ? "text-[#FAFAFA]" : "text-[#8A8A8A] [@media(hover:hover)]:hover:text-[#D4D4D4]"}`}
+                } ${
+                  isActive
+                    ? "text-[#141414] dark:text-[#FAFAFA]"
+                    : "text-[#666666] [@media(hover:hover)]:hover:text-[#141414] dark:text-[#8A8A8A] dark:[@media(hover:hover)]:hover:text-[#D4D4D4]"
+                }`}
               >
                 {n}
               </button>

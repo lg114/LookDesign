@@ -361,7 +361,7 @@ export function SpotlightTextReveal({
         sweepStartRef.current = performance.now();
         wakeRef.current();
       }}
-      className={`relative inline-flex flex-col items-start rounded-[12px] px-3 py-2 text-left text-[42px] leading-[1.06] font-semibold tracking-[-0.035em] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+      className={`relative inline-flex flex-col items-start rounded-[12px] px-3 py-2 text-left text-[42px] leading-[1.06] font-semibold tracking-[-0.035em] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
       style={{
@@ -369,7 +369,7 @@ export function SpotlightTextReveal({
         ...style,
       }}
     >
-      <span className="flex flex-col text-[#4A4A4A]">
+      <span className="flex flex-col text-[#C8C8C8] dark:text-[#4A4A4A]">
         {lines.map((line, i) => (
           <span key={`${i}-${line}`}>{line}</span>
         ))}
@@ -378,7 +378,7 @@ export function SpotlightTextReveal({
       <span
         ref={overlayRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex flex-col px-3 py-2 text-[#FAFAFA]"
+        className="pointer-events-none absolute inset-0 flex flex-col px-3 py-2 text-[#141414] dark:text-[#FAFAFA]"
         style={{
           maskRepeat: "no-repeat",
           WebkitMaskRepeat: "no-repeat",

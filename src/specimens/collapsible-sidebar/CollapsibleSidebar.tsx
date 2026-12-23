@@ -172,7 +172,7 @@ export function CollapsibleSidebar({
       data-testid="collapsible-sidebar"
       data-expanded={expanded ? "true" : "false"}
       data-active={activeId}
-      className={`flex ${expanded ? "w-[192px]" : "w-[50px]"} shrink-0 flex-col gap-[10px] overflow-hidden rounded-[20px] bg-[#222222] p-[9px] select-none ${className}`}
+      className={`flex ${expanded ? "w-[192px]" : "w-[50px]"} shrink-0 flex-col gap-[10px] overflow-hidden rounded-[20px] bg-[#F3F3F3] dark:bg-[#222222] p-[9px] select-none ${className}`}
     >
       <div className="relative flex h-[32px] w-full items-center">
         <div
@@ -186,10 +186,10 @@ export function CollapsibleSidebar({
               : "opacity 85ms ease-out 0ms, transform 110ms ease-out 0ms",
           }}
         >
-          <span className="inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full bg-[#FAFAFA] text-[11.5px] leading-none font-bold tracking-[-0.02em] text-[#141414]">
+          <span className="inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full bg-[#141414] text-[11.5px] leading-none font-bold tracking-[-0.02em] text-[#FFFFFF] dark:bg-[#FAFAFA] dark:text-[#141414]">
             {avatarInitial}
           </span>
-          <span className="whitespace-nowrap text-[12.5px] leading-none font-semibold tracking-[-0.015em] text-[#FAFAFA]">
+          <span className="whitespace-nowrap text-[12.5px] leading-none font-semibold tracking-[-0.015em] text-[#141414] dark:text-[#FAFAFA]">
             {brandName}
           </span>
         </div>
@@ -206,8 +206,10 @@ export function CollapsibleSidebar({
             e.stopPropagation();
             handleToggle();
           }}
-          className={`absolute top-0 right-0 inline-flex h-[32px] w-[32px] items-center justify-center rounded-[10px] bg-[#303030] text-[#FAFAFA] transition-[background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
-            disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#3A3A3A] active:scale-[0.93]"
+          className={`absolute top-0 right-0 inline-flex h-[32px] w-[32px] items-center justify-center rounded-[10px] bg-[#E4E4E4] text-[#141414] dark:bg-[#303030] dark:text-[#FAFAFA] transition-[background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
+            disabled
+              ? "pointer-events-none"
+              : "cursor-pointer [@media(hover:hover)]:hover:bg-[#DADADA] dark:[@media(hover:hover)]:hover:bg-[#3A3A3A] active:scale-[0.93]"
           }`}
         >
           <ChevronLeft
@@ -225,7 +227,7 @@ export function CollapsibleSidebar({
       <nav id={navId} aria-label="Primary sections" className="relative flex flex-col gap-[2px]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[32px] rounded-[10px] bg-[#303030] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[32px] rounded-[10px] bg-[#E4E4E4] dark:bg-[#303030] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{
             transform: `translate(0px, ${activeIndex * ROW_STEP}px)`,
           }}
@@ -247,12 +249,12 @@ export function CollapsibleSidebar({
                 e.stopPropagation();
                 handleSelect(item.id);
               }}
-              className={`relative z-10 flex h-[32px] w-full items-center overflow-hidden rounded-[10px] transition-[background-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/40 ${
+              className={`relative z-10 flex h-[32px] w-full items-center overflow-hidden rounded-[10px] transition-[background-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
                 disabled ? "pointer-events-none" : "cursor-pointer"
               } ${
                 isActive
-                  ? "text-[#FAFAFA]"
-                  : "text-[#8A8A8A] [@media(hover:hover)]:hover:bg-white/[0.04] [@media(hover:hover)]:hover:text-[#D8D8D8]"
+                  ? "text-[#141414] dark:text-[#FAFAFA]"
+                  : "text-[#666666] [@media(hover:hover)]:hover:bg-black/[0.045] [@media(hover:hover)]:hover:text-[#1F1F1F] dark:text-[#8A8A8A] dark:[@media(hover:hover)]:hover:bg-white/[0.04] dark:[@media(hover:hover)]:hover:text-[#D8D8D8]"
               }`}
             >
               <span className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center">

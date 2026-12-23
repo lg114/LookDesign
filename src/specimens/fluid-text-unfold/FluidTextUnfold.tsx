@@ -289,7 +289,7 @@ export function FluidTextUnfold({
         <div ref={maskWrapRef} className="h-full w-full overflow-hidden">
           <p
             ref={textRef}
-            className="m-0 text-[13.5px] leading-[22px] font-normal tracking-[-0.012em] text-[#DEDEDE] select-text"
+            className="m-0 text-[13.5px] leading-[22px] font-normal tracking-[-0.012em] text-[#333333] select-text dark:text-[#DEDEDE]"
           >
             {text}
             <span className="inline-block w-[56px]" aria-hidden="true" />
@@ -302,7 +302,7 @@ export function FluidTextUnfold({
           aria-expanded={expanded}
           aria-controls={contentId}
           onClick={handleToggle}
-          className={`absolute right-0 bottom-0 z-10 inline-flex h-[22px] items-center gap-[3px] rounded-full bg-transparent pl-[8px] text-[12.5px] leading-none font-medium tracking-[-0.01em] text-[#FAFAFA] transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+          className={`absolute right-0 bottom-0 z-10 inline-flex h-[22px] items-center gap-[3px] rounded-full bg-transparent pl-[8px] text-[12.5px] leading-none font-medium tracking-[-0.01em] text-[#141414] transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:text-[#FAFAFA] dark:focus-visible:outline-white/75 ${
             disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:opacity-75"
           }`}
         >
@@ -310,7 +310,7 @@ export function FluidTextUnfold({
           <span
             ref={chevronRef}
             aria-hidden="true"
-            className="inline-flex h-[12px] w-[12px] items-center justify-center text-[#9E9E9E]"
+            className="inline-flex h-[12px] w-[12px] items-center justify-center text-[#666666] dark:text-[#9E9E9E]"
           >
             <ChevronDown className="h-[11.5px] w-[11.5px]" strokeWidth={2.2} />
           </span>

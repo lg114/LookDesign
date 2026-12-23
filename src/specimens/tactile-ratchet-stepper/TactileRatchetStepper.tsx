@@ -82,7 +82,7 @@ function RollingDigit({
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium leading-none tracking-[-0.025em] text-[#FAFAFA] tabular-nums ${slotClass}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden font-medium leading-none tracking-[-0.025em] text-[#141414] tabular-nums dark:text-[#FAFAFA] ${slotClass}`}
       style={{
         maskImage:
           "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)",
@@ -94,7 +94,7 @@ function RollingDigit({
         <span
           key={`o-${roll.v}`}
           aria-hidden="true"
-          className="ld-ratchet-digit pointer-events-none absolute inset-0 flex items-center justify-center leading-none text-[#FAFAFA] motion-reduce:hidden"
+          className="ld-ratchet-digit pointer-events-none absolute inset-0 flex items-center justify-center leading-none text-[#141414] motion-reduce:hidden dark:text-[#FAFAFA]"
           style={
             {
               "--ry": roll.dir === 1 ? "-72%" : "72%",
@@ -107,7 +107,7 @@ function RollingDigit({
       ) : null}
       <span
         key={`i-${roll.v}`}
-        className="ld-ratchet-digit flex h-full w-full items-center justify-center leading-none text-[#FAFAFA]"
+        className="ld-ratchet-digit flex h-full w-full items-center justify-center leading-none text-[#141414] dark:text-[#FAFAFA]"
         style={
           roll.v > 0
             ? ({
@@ -537,22 +537,22 @@ export function TactileRatchetStepper({
     const active = !atLimit && (dragDir === side || pressedSide === side);
 
     const color = blocked
-      ? "text-white/80"
+      ? "text-black/80 dark:text-white/80"
       : active
-        ? "text-white"
+        ? "text-[#141414] dark:text-white"
         : atLimit
-          ? "text-white/[0.22]"
+          ? "text-black/[0.22] dark:text-white/[0.22]"
           : disabled
-            ? "text-white/55"
-            : "text-white/55 [@media(hover:hover)]:hover:text-white/90";
+            ? "text-black/55 dark:text-white/55"
+            : "text-black/55 [@media(hover:hover)]:hover:text-black/90 dark:text-white/55 dark:[@media(hover:hover)]:hover:text-white/90";
 
     const surface = blocked
-      ? "bg-white/[0.08]"
+      ? "bg-black/[0.10] dark:bg-white/[0.08]"
       : disabled || atLimit
         ? ""
         : pressedSide === side
-          ? "bg-white/[0.07]"
-          : "[@media(hover:hover)]:hover:bg-white/[0.04]";
+          ? "bg-black/[0.09] dark:bg-white/[0.07]"
+          : "[@media(hover:hover)]:hover:bg-black/[0.05] dark:[@media(hover:hover)]:hover:bg-white/[0.04]";
 
     const releaseSide = (e?: React.PointerEvent<HTMLButtonElement>) => {
       if (e) releasePointer(e.currentTarget, e.pointerId);
@@ -630,7 +630,11 @@ export function TactileRatchetStepper({
   };
 
   const engaged = isDragging || dragDir !== 0;
-  const thumbBg = engaged ? "#2E2E2E" : !disabled && isThumbHovered ? "#2A2A2A" : "#242424";
+  const thumbSurfaceClass = engaged
+    ? "bg-[#FFFFFF] ring-1 ring-black/[0.08] shadow-[0_4px_12px_rgba(0,0,0,0.10)] dark:bg-[#2E2E2E] dark:shadow-none dark:ring-0"
+    : !disabled && isThumbHovered
+      ? "bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_2px_6px_rgba(0,0,0,0.09)] dark:bg-[#2A2A2A] dark:shadow-none dark:ring-0"
+      : "bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:bg-[#242424] dark:shadow-none dark:ring-0";
   const digitW = compact ? 12 : 14;
 
   return (
@@ -668,7 +672,7 @@ export function TactileRatchetStepper({
       onPointerDown={(e) => {
         if (!disabled) e.stopPropagation();
       }}
-      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[#0C0C0C] p-[4px] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+      className={`relative flex shrink-0 items-center justify-between rounded-full bg-[#EAEAEA] p-[4px] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:bg-[#0C0C0C] dark:focus-visible:outline-white/40 ${
         compact ? "h-[46px] w-[clamp(156px,45cqi,186px)] max-w-full" : "h-[52px] w-[208px] max-w-full"
       } ${className}`}
     >
@@ -728,14 +732,13 @@ export function TactileRatchetStepper({
           takeControl();
           jumpToValue(valueRef.current === defaultValue ? min : defaultValue);
         }}
-        className={`relative z-20 flex items-center justify-center rounded-full transition-colors duration-150 ${
+        className={`relative z-20 flex items-center justify-center rounded-full transition-[background-color,box-shadow] duration-150 ${thumbSurfaceClass} ${
           compact
             ? "h-full min-w-[clamp(54px,15.5cqi,64px)] px-[12px]"
             : "h-[44px] min-w-[70px] px-4"
         } ${disabled ? "" : isDragging ? "cursor-grabbing" : "cursor-grab"}`}
         style={{
           touchAction: "none",
-          backgroundColor: thumbBg,
         }}
       >
         <div

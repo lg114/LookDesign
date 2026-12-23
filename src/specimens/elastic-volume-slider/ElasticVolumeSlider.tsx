@@ -690,7 +690,7 @@ export function ElasticVolumeSlider({
           }
         }
       }}
-      className={`relative h-[54px] w-[236px] max-w-full overflow-hidden rounded-[18px] bg-[#1F1F1F] select-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/55 ${
+      className={`relative h-[54px] w-[236px] max-w-full overflow-hidden rounded-[18px] bg-[#EBEBEB] select-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 dark:bg-[#1F1F1F] dark:focus-visible:outline-white/55 ${
         disabled ? "pointer-events-none" : "cursor-ew-resize active:cursor-grabbing"
       } ${className}`}
       style={{ touchAction: "none" }}
@@ -699,13 +699,13 @@ export function ElasticVolumeSlider({
       <div
         ref={fillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 origin-left bg-[#F2F2F2]"
+        className="pointer-events-none absolute inset-0 origin-left bg-[#141414] dark:bg-[#F2F2F2]"
       />
 
-      {/* Base layer (visible over the dark track surface) */}
+      {/* Base layer (visible over the track surface) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-between px-[16px] text-[#A3A3A3]"
+        className="pointer-events-none absolute inset-0 flex items-center justify-between px-[16px] text-[#666666] dark:text-[#A3A3A3]"
       >
         <span ref={baseIconWrapRef} className="inline-flex h-[20px] w-[20px] shrink-0 items-center justify-center">
           <SpeakerGlyph
@@ -726,7 +726,7 @@ export function ElasticVolumeSlider({
       <div
         ref={darkOverlayRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-between px-[16px] text-[#141414]"
+        className="pointer-events-none absolute inset-0 flex items-center justify-between px-[16px] text-[#FFFFFF] dark:text-[#141414]"
       >
         <span ref={lightIconWrapRef} className="inline-flex h-[20px] w-[20px] shrink-0 items-center justify-center">
           <SpeakerGlyph

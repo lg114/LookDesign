@@ -181,20 +181,20 @@ const SpecimenCard = memo(function SpecimenCard({
                   className={`group/btn inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 text-[0.75rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
                     isCopied
                       ? "bg-copied-surface text-copied"
-                      : "bg-control text-ink-body [@media(hover:hover)]:bg-transparent [@media(hover:hover)]:text-[#8C8C8C] [@media(hover:hover)]:group-hover:bg-white/[0.05] [@media(hover:hover)]:group-hover:text-ink-body group-focus-within:bg-white/[0.05] group-focus-within:text-ink-body [@media(hover:hover)]:hover:!bg-control-hover [@media(hover:hover)]:hover:!text-ink"
+                      : "bg-control text-ink-body [@media(hover:hover)]:bg-transparent [@media(hover:hover)]:text-ink-muted [@media(hover:hover)]:group-hover:bg-control [@media(hover:hover)]:group-hover:text-ink-body group-focus-within:bg-control group-focus-within:text-ink-body [@media(hover:hover)]:hover:!bg-control-hover [@media(hover:hover)]:hover:!text-ink"
                   }`}
                 >
                   {isCopied ? (
                     <Check className="h-3 w-3 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                   ) : which === "prompt" ? (
                     <Terminal
-                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#888888] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
+                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
                       strokeWidth={1.85}
                       aria-hidden="true"
                     />
                   ) : (
                     <Code2
-                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:text-[#888888] [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
+                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
                       strokeWidth={1.85}
                       aria-hidden="true"
                     />

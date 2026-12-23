@@ -50,14 +50,6 @@ const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now -
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
-const RGB_REST: [number, number, number] = [154, 154, 154]; // #9A9A9A
-const RGB_DANGER: [number, number, number] = [248, 113, 113]; // #F87171
-
-function lerpRgb(a: [number, number, number], b: [number, number, number], t: number): string {
-  const k = clamp(t, 0, 1);
-  return `rgb(${Math.round(lerp(a[0], b[0], k))}, ${Math.round(lerp(a[1], b[1], k))}, ${Math.round(lerp(a[2], b[2], k))})`;
-}
-
 export function FlipLidTrash({
   onDelete,
   onAnimationComplete,
@@ -133,12 +125,19 @@ export function FlipLidTrash({
     }
 
     if (svgRef.current) {
-      svgRef.current.style.color = lerpRgb(RGB_REST, RGB_DANGER, s.tintMix);
-      svgRef.current.style.transform = `scale(${s.pressScale.toFixed(4)})`;
+      const mixPct = (clamp(s.tintMix, 0, 1) * 100).toFixed(1);
+      svgRef.current.style.color =
+        s.tintMix < 0.005
+          ? "var(--trash-rest)"
+          : `color-mix(in srgb, var(--trash-danger) ${mixPct}%, var(--trash-rest))`;
+      svgRef.current.style.transform =
+        Math.abs(s.pressScale - 1) < 0.001 ? "none" : `scale(${s.pressScale.toFixed(4)})`;
     }
 
     if (btnRef.current) {
-      btnRef.current.style.backgroundColor = `rgba(248, 113, 113, ${clamp(s.bgAlpha, 0, 0.2).toFixed(3)})`;
+      const bgPct = (clamp(s.bgAlpha, 0, 0.2) * 100).toFixed(2);
+      btnRef.current.style.backgroundColor =
+        s.bgAlpha < 0.002 ? "transparent" : `color-mix(in srgb, var(--trash-danger) ${bgPct}%, transparent)`;
     }
   }, []);
 
@@ -385,7 +384,7 @@ export function FlipLidTrash({
         height: `${size}px`,
         borderRadius: `${radiusPx}px`,
       }}
-      className={`relative inline-flex items-center justify-center border-0 bg-transparent p-0 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/55 ${
+      className={`relative inline-flex items-center justify-center border-0 bg-transparent p-0 [--trash-danger:#DC2626] [--trash-rest:#737373] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:[--trash-danger:#F87171] dark:[--trash-rest:#9A9A9A] dark:focus-visible:outline-white/55 ${
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
     >
@@ -395,7 +394,7 @@ export function FlipLidTrash({
         fill="none"
         aria-hidden="true"
         className="h-full w-full"
-        style={{ color: "rgb(154, 154, 154)" }}
+        style={{ color: "var(--trash-rest)" }}
       >
         {/* Tapered bin body centered symmetrically inside 64x64 */}
         <g ref={bodyRef}>

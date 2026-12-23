@@ -118,7 +118,6 @@ export function MinimapTocRail({
 
   const [activeIndex, setActiveIndex] = useState(initIdx);
   const [tooltipTitle, setTooltipTitle] = useState(safeSections[initIdx].title);
-  const [reducedMotion, setReducedMotion] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const articleWrapRef = useRef<HTMLDivElement | null>(null);
@@ -167,7 +166,6 @@ export function MinimapTocRail({
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
       reducedRef.current = mq.matches;
-      setReducedMotion(mq.matches);
     };
     sync();
     mq.addEventListener("change", sync);
@@ -202,12 +200,11 @@ export function MinimapTocRail({
       if (!bar) continue;
       const w = Math.max(6, p.widths[i]);
       const tone = clamp(p.tones[i], 0, 1);
-      // Pure neutral luminance progression (#4E4E4E idle -> #FAFAFA active/hovered)
-      const c = Math.round(lerp(78, 250, tone));
+      // Pure neutral opacity progression adapts cleanly to both light and dark surfaces
       const h = lerp(2, 2.5, Math.max(0, (tone - 0.35) / 0.65));
       bar.style.width = `${w.toFixed(2)}px`;
       bar.style.height = `${h.toFixed(2)}px`;
-      bar.style.backgroundColor = `rgb(${c}, ${c}, ${c})`;
+      bar.style.opacity = lerp(0.24, 1, tone).toFixed(3);
     }
 
     if (tooltipRef.current) {
@@ -526,17 +523,19 @@ export function MinimapTocRail({
                 className={isNested ? "pl-[8px]" : ""}
               >
                 <h3
-                  className={`m-0 leading-[1.3] tracking-[-0.015em] ${
+                  className={`m-0 leading-[1.3] tracking-[-0.015em] transition-colors duration-200 ease-out motion-reduce:transition-none ${
                     isNested ? "text-[12px] font-medium" : "text-[13px] font-semibold"
+                  } ${
+                    isActive
+                      ? "text-[#111111] dark:text-[#FAFAFA]"
+                      : isNested
+                        ? "text-[#6E6E6E] dark:text-[#A8A8A8]"
+                        : "text-[#4A4A4A] dark:text-[#CFCFCF]"
                   }`}
-                  style={{
-                    color: isActive ? "#FAFAFA" : isNested ? "#A8A8A8" : "#CFCFCF",
-                    transition: reducedMotion ? "none" : "color 220ms ease-out",
-                  }}
                 >
                   {section.title}
                 </h3>
-                <p className="mt-[4px] mb-0 text-[11.5px] leading-[1.48] tracking-[-0.008em] text-[#8E8E8E]">
+                <p className="mt-[4px] mb-0 text-[11.5px] leading-[1.48] tracking-[-0.008em] text-[#737373] dark:text-[#8E8E8E]">
                   {section.body}
                 </p>
               </section>
@@ -605,7 +604,7 @@ export function MinimapTocRail({
           <div
             ref={tooltipRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-[44px] z-20 whitespace-nowrap rounded-[7px] bg-[#282828] px-[8px] py-[4px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#FAFAFA]"
+            className="pointer-events-none absolute top-0 right-[44px] z-20 whitespace-nowrap rounded-[7px] bg-[#EBEBEB] px-[8px] py-[4px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#111111] dark:bg-[#282828] dark:text-[#FAFAFA]"
             style={{ opacity: 0 }}
           >
             {tooltipTitle}
@@ -651,7 +650,7 @@ export function MinimapTocRail({
                   if (disabled) return;
                   jumpToIndex(idx, false);
                 }}
-                className="flex w-full shrink-0 cursor-pointer items-center justify-end rounded-[4px] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45"
+                className="flex w-full shrink-0 cursor-pointer items-center justify-end rounded-[4px] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 dark:focus-visible:outline-white/45"
                 style={{ height: `${SLOT_H}px` }}
               >
                 <span
@@ -659,7 +658,7 @@ export function MinimapTocRail({
                     tickBarRefs.current[idx] = el;
                   }}
                   aria-hidden="true"
-                  className="block rounded-full"
+                  className="block rounded-full bg-[#171717] dark:bg-[#FAFAFA]"
                 />
               </button>
             );

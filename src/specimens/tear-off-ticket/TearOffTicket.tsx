@@ -187,15 +187,15 @@ export function TearOffTicket({
           if (broken) {
             toothEl.style.opacity = "0";
             toothEl.style.transform = "scaleY(0.2)";
-            toothEl.style.backgroundColor = "#454545";
+            toothEl.style.backgroundColor = "var(--perf-idle)";
           } else if (nearRip) {
             toothEl.style.opacity = "1";
             toothEl.style.transform = "scaleX(1.35)";
-            toothEl.style.backgroundColor = "#7A7A7A";
+            toothEl.style.backgroundColor = "var(--perf-rip)";
           } else {
             toothEl.style.opacity = "1";
             toothEl.style.transform = "scale(1)";
-            toothEl.style.backgroundColor = "#454545";
+            toothEl.style.backgroundColor = "var(--perf-idle)";
           }
         }
       }
@@ -508,7 +508,10 @@ export function TearOffTicket({
   };
 
   return (
-    <div ref={hostRef} className={`w-full max-w-[252px] select-none ${className}`}>
+    <div
+      ref={hostRef}
+      className={`w-full max-w-[252px] select-none [--perf-idle:#C8C8C8] [--perf-rip:#737373] dark:[--perf-idle:#454545] dark:[--perf-rip:#7A7A7A] ${className}`}
+    >
       <div
         className="relative"
         style={{
@@ -527,9 +530,12 @@ export function TearOffTicket({
         >
           <div
             ref={mainRef}
-            className="absolute top-0 left-0 z-10 flex h-[114px] w-[178px] flex-col justify-between rounded-l-[14px] rounded-r-[4px] px-4 py-3.5 transition-colors duration-200"
+            className={`absolute top-0 left-0 z-10 flex h-[114px] w-[178px] flex-col justify-between rounded-l-[14px] rounded-r-[4px] px-4 py-3.5 transition-colors duration-200 ${
+              torn
+                ? "bg-[#ECECEC] dark:bg-[#242424]"
+                : "bg-[#F2F2F2] dark:bg-[#212121]"
+            }`}
             style={{
-              backgroundColor: torn ? "#242424" : "#212121",
               maskImage: MAIN_NOTCH_MASK,
               WebkitMaskImage: MAIN_NOTCH_MASK,
               maskComposite: "intersect",
@@ -548,17 +554,17 @@ export function TearOffTicket({
                   e.stopPropagation();
                   resetTicket(e.detail === 0);
                 }}
-                className={`absolute inset-0 z-20 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
+                className={`absolute inset-0 z-20 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
                   !disabled && torn ? "cursor-pointer" : "pointer-events-none"
                 }`}
               />
             ) : null}
 
             <div className="pointer-events-none relative z-10 flex flex-col">
-              <span className="text-[9.5px] leading-none font-semibold tracking-[0.11em] text-[#7D7D7D] uppercase">
+              <span className="text-[9.5px] leading-none font-semibold tracking-[0.11em] text-[#666666] uppercase dark:text-[#7D7D7D]">
                 {eyebrow}
               </span>
-              <span className="mt-2 text-[17.5px] leading-[1.15] font-semibold tracking-[-0.025em] text-[#FAFAFA]">
+              <span className="mt-2 text-[17.5px] leading-[1.15] font-semibold tracking-[-0.025em] text-[#141414] dark:text-[#FAFAFA]">
                 {title}
               </span>
             </div>
@@ -566,7 +572,7 @@ export function TearOffTicket({
             <div className="pointer-events-none relative z-10 h-[16px]">
               <span
                 aria-hidden={torn}
-                className="absolute inset-0 flex items-center text-[11px] leading-none font-medium text-[#8C8C8C] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                className="absolute inset-0 flex items-center text-[11px] leading-none font-medium text-[#666666] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:text-[#8C8C8C]"
                 style={{
                   opacity: torn ? 0 : 1,
                   transform: torn ? "translate(0, -4px)" : "translate(0, 0)",
@@ -576,7 +582,7 @@ export function TearOffTicket({
               </span>
               <span
                 aria-hidden={!torn}
-                className="absolute inset-0 flex items-center gap-1.5 text-[11.5px] leading-none font-semibold text-[#4ADE80] transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                className="absolute inset-0 flex items-center gap-1.5 text-[11.5px] leading-none font-semibold text-[#16A34A] transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:text-[#4ADE80]"
                 style={{
                   opacity: torn ? 1 : 0,
                   transform: torn ? "translate(0, 0)" : "translate(0, 5px)",
@@ -600,7 +606,7 @@ export function TearOffTicket({
                 ref={(el) => {
                   toothRefs.current[i] = el;
                 }}
-                className="h-[5.5px] w-[1.5px] rounded-full bg-[#454545] transition-[opacity,transform,background-color] duration-75"
+                className="h-[5.5px] w-[1.5px] rounded-full bg-[#C8C8C8] transition-[opacity,transform,background-color] duration-75 dark:bg-[#454545]"
               />
             ))}
           </div>
@@ -678,9 +684,9 @@ export function TearOffTicket({
               e.stopPropagation();
               playAutoTear("down", e.detail === 0);
             }}
-            className={`absolute top-0 left-0 z-20 flex h-[114px] w-[74px] flex-col items-center justify-center gap-1.5 rounded-l-[4px] rounded-r-[14px] bg-[#292929] text-[#B8B8B8] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
+            className={`absolute top-0 left-0 z-20 flex h-[114px] w-[74px] flex-col items-center justify-center gap-1.5 rounded-l-[4px] rounded-r-[14px] bg-[#E7E7E7] text-[#525252] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:bg-[#292929] dark:text-[#B8B8B8] dark:focus-visible:outline-white/45 ${
               !disabled && !torn
-                ? "cursor-grab [@media(hover:hover)]:hover:bg-[#313131] [@media(hover:hover)]:hover:text-[#FAFAFA] active:cursor-grabbing"
+                ? "cursor-grab [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] active:cursor-grabbing dark:[@media(hover:hover)]:hover:bg-[#313131] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
                 : "pointer-events-none"
             }`}
             style={{

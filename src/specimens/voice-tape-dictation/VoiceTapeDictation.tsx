@@ -113,11 +113,11 @@ function sampleVoiceLevel(t: number, seed: number, speechBurst: number): number 
 }
 
 function barFillColor(level: number, cancelMix: number): string {
-  const baseLum = Math.round(135 + level * 115); // #878787 (quiet) -> #FAFAFA (peak)
-  const r = Math.round(baseLum + (248 - baseLum) * cancelMix);
-  const g = Math.round(baseLum + (113 - baseLum) * cancelMix);
-  const b = Math.round(baseLum + (113 - baseLum) * cancelMix);
-  return `rgb(${r}, ${g}, ${b})`;
+  const lvlPct = (clamp(level, 0, 1) * 100).toFixed(1);
+  const base = `color-mix(in srgb, var(--bar-peak) ${lvlPct}%, var(--bar-quiet))`;
+  if (cancelMix <= 0.005) return base;
+  const cancelPct = (clamp(cancelMix, 0, 1) * 100).toFixed(1);
+  return `color-mix(in srgb, var(--bar-cancel) ${cancelPct}%, ${base})`;
 }
 
 function LiveTranscriptWord({
@@ -327,7 +327,7 @@ export function VoiceTapeDictation({
       rect.setAttribute("x", x.toFixed(2));
       rect.setAttribute("y", y.toFixed(2));
       rect.setAttribute("height", h.toFixed(2));
-      rect.setAttribute("fill", barFillColor(lvl * env, a.cancelMix));
+      rect.style.fill = barFillColor(lvl * env, a.cancelMix);
     }
   }, []);
 
@@ -826,12 +826,12 @@ export function VoiceTapeDictation({
   const hasLiveTranscript = Boolean(prefixText) || liveWords.length > 0;
 
   const shellToneClass = cancelArmed
-    ? "bg-[#2C1B1E]"
+    ? "bg-[#FEE2E2] dark:bg-[#2C1B1E]"
     : isRecording
-      ? "bg-[#252525]"
+      ? "bg-[#EFEFEF] dark:bg-[#252525]"
       : hasText
-        ? "bg-[#232323] focus-within:bg-[#272727]"
-        : "bg-[#1E1E1E] focus-within:bg-[#262626]";
+        ? "bg-[#F1F1F1] focus-within:bg-[#EBEBEB] dark:bg-[#232323] dark:focus-within:bg-[#272727]"
+        : "bg-[#F4F4F4] focus-within:bg-[#EDEDED] dark:bg-[#1E1E1E] dark:focus-within:bg-[#262626]";
 
   return (
     <form
@@ -839,7 +839,7 @@ export function VoiceTapeDictation({
       onSubmit={handleFormSubmit}
       data-testid="voice-tape-form"
       data-phase={phase}
-      className={`relative flex w-[274px] max-w-full flex-col rounded-[22px] p-[8px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none motion-reduce:transition-none ${shellToneClass} ${className}`}
+      className={`relative flex w-[274px] max-w-full flex-col rounded-[22px] p-[8px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none [--bar-quiet:#A3A3A3] [--bar-peak:#141414] [--bar-cancel:#DC2626] dark:[--bar-quiet:#878787] dark:[--bar-peak:#FAFAFA] dark:[--bar-cancel:#F87171] motion-reduce:transition-none ${shellToneClass} ${className}`}
     >
       {/* Top Row: Live Speech-to-Text Transcript Deck (smoothly unfolds upward while recording) */}
       <div
@@ -850,11 +850,11 @@ export function VoiceTapeDictation({
         <div className="flex h-[26px] w-full items-center justify-end overflow-hidden whitespace-nowrap text-[13px] leading-[1.45] tracking-[-0.01em]">
           <div className="inline-flex min-w-full items-center">
             {!hasLiveTranscript ? (
-              <span className="text-[#858585]">Listening…</span>
+              <span className="text-[#7A7A7A] dark:text-[#858585]">Listening…</span>
             ) : (
               <>
                 {prefixText ? (
-                  <span className="mr-[4px] text-[#B5B5B5]">{prefixText}</span>
+                  <span className="mr-[4px] text-[#595959] dark:text-[#B5B5B5]">{prefixText}</span>
                 ) : null}
 
                 {liveWords.map((word, idx) => (
@@ -863,8 +863,8 @@ export function VoiceTapeDictation({
                     <span
                       className={
                         cancelArmed
-                          ? "text-[#FCA5A5]/75 transition-colors duration-150"
-                          : "text-[#FAFAFA] transition-colors duration-150"
+                          ? "text-[#DC2626]/80 transition-colors duration-150 dark:text-[#FCA5A5]/75"
+                          : "text-[#141414] transition-colors duration-150 dark:text-[#FAFAFA]"
                       }
                     >
                       <LiveTranscriptWord text={word.text} reducedMotion={reducedMotion} />
@@ -877,7 +877,7 @@ export function VoiceTapeDictation({
                   className={`ml-[2px] inline-block h-[13px] w-[1.5px] shrink-0 rounded-full ${
                     isRecording ? "animate-pulse motion-reduce:animate-none " : ""
                   }${
-                    cancelArmed ? "bg-[#F87171]" : "bg-[#FAFAFA]/75"
+                    cancelArmed ? "bg-[#DC2626] dark:bg-[#F87171]" : "bg-[#141414]/75 dark:bg-[#FAFAFA]/75"
                   }`}
                 />
               </>
@@ -895,12 +895,12 @@ export function VoiceTapeDictation({
           aria-hidden={!isRecording || undefined}
           aria-label="Cancel recording"
           onClick={handleCancelClick}
-          className={`inline-flex h-[28px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#323232] text-[#B8B8B8] transition-[width,opacity,transform,margin,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+          className={`inline-flex h-[28px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E2E2E2] text-[#555555] transition-[width,opacity,transform,margin,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/40 motion-reduce:transition-none dark:bg-[#323232] dark:text-[#B8B8B8] dark:focus-visible:outline-white/75 ${
             isRecording
               ? `w-[28px] scale-100 opacity-100 ${
                   disabled
                     ? "pointer-events-none"
-                    : "cursor-pointer [@media(hover:hover)]:hover:bg-[#3C3C3C] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    : "cursor-pointer [@media(hover:hover)]:hover:bg-[#D6D6D6] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#3C3C3C] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
                 }`
               : "pointer-events-none -mr-[8px] w-0 scale-75 opacity-0"
           }`}
@@ -931,7 +931,7 @@ export function VoiceTapeDictation({
               if (liveStatus) setLiveStatus("");
               setValue(e.target.value);
             }}
-            className={`w-full bg-transparent py-[4px] pl-[7px] text-[13px] leading-[1.45] tracking-[-0.01em] text-[#FAFAFA] outline-none transition-opacity duration-150 select-text placeholder:text-[#808080] motion-reduce:transition-none ${
+            className={`w-full bg-transparent py-[4px] pl-[7px] text-[13px] leading-[1.45] tracking-[-0.01em] text-[#141414] outline-none transition-opacity duration-150 select-text placeholder:text-[#8A8A8A] motion-reduce:transition-none dark:text-[#FAFAFA] dark:placeholder:text-[#808080] ${
               isRecording ? "pointer-events-none opacity-0" : "opacity-100"
             }`}
           />
@@ -958,7 +958,7 @@ export function VoiceTapeDictation({
                   width={BAR_W}
                   height={2.4}
                   rx={BAR_W * 0.5}
-                  fill="#9A9A9A"
+                  fill="var(--bar-quiet)"
                 />
               ))}
             </svg>
@@ -990,16 +990,16 @@ export function VoiceTapeDictation({
                 stopRecording({ discard: true, announce: true, notify: true });
               }
             }}
-            className={`relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+            className={`relative z-10 inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/40 motion-reduce:transition-none dark:focus-visible:outline-white/75 ${
               disabled ? "pointer-events-none" : "cursor-pointer touch-none"
             } ${
               cancelArmed
-                ? "bg-[#CF3040] text-[#FAFAFA]"
+                ? "bg-[#DC2626] text-white dark:bg-[#CF3040] dark:text-[#FAFAFA]"
                 : isRecording
-                  ? "bg-[#FAFAFA] text-[#141414]"
+                  ? "bg-[#141414] text-white dark:bg-[#FAFAFA] dark:text-[#141414]"
                   : showSend
-                    ? "bg-transparent text-[#9A9A9A] [@media(hover:hover)]:hover:bg-[#2E2E2E] [@media(hover:hover)]:hover:text-[#FAFAFA]"
-                    : "bg-[#2C2C2C] text-[#E5E5E5] [@media(hover:hover)]:hover:bg-[#353535] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    ? "bg-transparent text-[#666666] [@media(hover:hover)]:hover:bg-[#E2E2E2] [@media(hover:hover)]:hover:text-[#141414] dark:text-[#9A9A9A] dark:[@media(hover:hover)]:hover:bg-[#2E2E2E] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    : "bg-[#E5E5E5] text-[#262626] [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#2C2C2C] dark:text-[#E5E5E5] dark:[@media(hover:hover)]:hover:bg-[#353535] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
             }`}
           >
             <Mic
@@ -1019,7 +1019,7 @@ export function VoiceTapeDictation({
               }`}
             >
               <span
-                className={`h-[5px] w-[5px] shrink-0 rounded-full bg-[#DC2626] ${
+                className={`h-[5px] w-[5px] shrink-0 rounded-full bg-[#EF4444] dark:bg-[#DC2626] ${
                   isRecording && !cancelArmed ? "animate-pulse motion-reduce:animate-none" : ""
                 }`}
               />
@@ -1045,7 +1045,7 @@ export function VoiceTapeDictation({
             aria-hidden={!showSend || undefined}
             aria-label="Send message"
             onClick={(e) => e.stopPropagation()}
-            className={`inline-flex h-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FAFAFA] text-[#141414] transition-[width,opacity,transform,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+            className={`inline-flex h-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#141414] text-white transition-[width,opacity,transform,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/40 motion-reduce:transition-none dark:bg-[#FAFAFA] dark:text-[#141414] dark:focus-visible:outline-white/75 ${
               showSend
                 ? `w-[30px] scale-100 opacity-100 ${
                     disabled

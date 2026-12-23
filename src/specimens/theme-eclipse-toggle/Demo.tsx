@@ -160,51 +160,47 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
   }, [runAutoDemo, userTookControl, launchTransition]);
 
   const { baseLight, waves } = surface;
-  const showLightLayer = baseLight || waves.length > 0;
+  const settledLight = baseLight && waves.length === 0;
 
   return (
     <div
       onPointerDownCapture={stopAutoDemo}
       onKeyDownCapture={stopAutoDemo}
-      className="relative isolate flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] select-none"
+      className={`relative isolate flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] select-none ${
+        settledLight ? "bg-[#EAEAEA]" : "bg-[#141414]"
+      }`}
     >
-      {showLightLayer ? (
+      {waves.length > 0 ? (
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="xMidYMid slice"
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          {waves.length > 0 ? (
-            <>
-              <defs>
-                <mask id={revealMaskId}>
-                  <rect x="0" y="0" width="100" height="100" fill={baseLight ? "white" : "black"} />
-                  {waves.map((wave) => (
-                    <circle
-                      key={wave.id}
-                      ref={(el) => {
-                        if (el) {
-                          if (!el.hasAttribute("r")) {
-                            el.setAttribute("r", computeWaveRadius(wave.startTs, performance.now()).toFixed(2));
-                          }
-                          circleRefs.current.set(wave.id, el);
-                        } else {
-                          circleRefs.current.delete(wave.id);
-                        }
-                      }}
-                      cx="50"
-                      cy="50"
-                      fill={wave.toLight ? "white" : "black"}
-                    />
-                  ))}
-                </mask>
-              </defs>
-              <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" mask={`url(#${revealMaskId})`} />
-            </>
-          ) : (
-            <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" />
-          )}
+          <defs>
+            <mask id={revealMaskId}>
+              <rect x="0" y="0" width="100" height="100" fill={baseLight ? "white" : "black"} />
+              {waves.map((wave) => (
+                <circle
+                  key={wave.id}
+                  ref={(el) => {
+                    if (el) {
+                      if (!el.hasAttribute("r")) {
+                        el.setAttribute("r", computeWaveRadius(wave.startTs, performance.now()).toFixed(2));
+                      }
+                      circleRefs.current.set(wave.id, el);
+                    } else {
+                      circleRefs.current.delete(wave.id);
+                    }
+                  }}
+                  cx="50"
+                  cy="50"
+                  fill={wave.toLight ? "white" : "black"}
+                />
+              ))}
+            </mask>
+          </defs>
+          <rect x="0" y="0" width="100" height="100" fill="#EAEAEA" mask={`url(#${revealMaskId})`} />
         </svg>
       ) : null}
 

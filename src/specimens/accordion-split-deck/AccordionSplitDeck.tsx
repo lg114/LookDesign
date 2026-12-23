@@ -264,22 +264,30 @@ export function AccordionSplitDeck<T extends string = string>({
                 selectIndex(resolvedItems.length - 1, true);
               }
             }}
-            className={`relative min-w-0 overflow-hidden rounded-[14px] text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+            className={`relative min-w-0 overflow-hidden rounded-[14px] text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
+              isActive
+                ? "bg-[#E7E7E7] dark:bg-[#282828]"
+                : isHovered
+                  ? "bg-[#EFEFEF] dark:bg-[#222222]"
+                  : "bg-[#F5F5F5] dark:bg-[#1C1C1C]"
+            } ${
               disabled ? "pointer-events-none" : "cursor-pointer"
             }`}
             style={{
               flexShrink: 1,
               flexBasis: "0%",
-              backgroundColor: isActive ? "#282828" : isHovered ? "#222222" : "#1C1C1C",
             }}
           >
             {panel.icon ? (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-4 left-4 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none"
-                style={{
-                  color: isActive ? "#E5E5E5" : isHovered ? "#A8A8A8" : "#8E8E8E",
-                }}
+                className={`pointer-events-none absolute top-4 left-4 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none ${
+                  isActive
+                    ? "text-[#141414] dark:text-[#E5E5E5]"
+                    : isHovered
+                      ? "text-[#555555] dark:text-[#A8A8A8]"
+                      : "text-[#767676] dark:text-[#8E8E8E]"
+                }`}
               >
                 {panel.icon}
               </span>
@@ -297,11 +305,11 @@ export function AccordionSplitDeck<T extends string = string>({
                   : "opacity 100ms ease-out 0ms, transform 140ms ease-out 0ms",
               }}
             >
-              <div className="truncate text-[15px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA]">
+              <div className="truncate text-[15px] leading-none font-medium tracking-[-0.02em] text-[#141414] dark:text-[#FAFAFA]">
                 {panel.label}
               </div>
               {panel.description ? (
-                <p className="mt-[6px] truncate text-[11px] leading-none text-[#969696]">
+                <p className="mt-[6px] truncate text-[11px] leading-none text-[#5C5C5C] dark:text-[#969696]">
                   {panel.description}
                 </p>
               ) : null}

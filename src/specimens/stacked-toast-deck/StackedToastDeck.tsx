@@ -124,19 +124,19 @@ function getSlotTargets(depth: number, expanded: boolean) {
 }
 
 function surfaceColorFromTone(tone: number): string {
-  const v = Math.round(24 + clamp(tone, 0, 1) * 14);
-  return `rgb(${v}, ${v}, ${v})`;
+  const pct = (clamp(tone, 0, 1) * 100).toFixed(1);
+  return `color-mix(in srgb, var(--toast-front) ${pct}%, var(--toast-back))`;
 }
 
 function ToastBadge({ icon, kind }: { icon: StackedToastTemplate["icon"]; kind: StackedToastKind }) {
   const toneClass =
     kind === "success"
-      ? "bg-[#1C3327] text-[#34D399]"
+      ? "bg-[#E8F7EE] text-[#16A34A] dark:bg-[#1C3327] dark:text-[#34D399]"
       : kind === "info"
-        ? "bg-[#1D2A3A] text-[#60A5FA]"
+        ? "bg-[#E8F1FD] text-[#2563EB] dark:bg-[#1D2A3A] dark:text-[#60A5FA]"
         : kind === "warning"
-          ? "bg-[#332A19] text-[#FBBF24]"
-          : "bg-[#313131] text-[#E5E5E5]";
+          ? "bg-[#FEF3DC] text-[#D97706] dark:bg-[#332A19] dark:text-[#FBBF24]"
+          : "bg-[#EFEFEF] text-[#333333] dark:bg-[#313131] dark:text-[#E5E5E5]";
 
   return (
     <span
@@ -655,7 +655,9 @@ export function StackedToastDeck({
   const activeCount = toasts.filter((t) => !t.dismissing).length;
 
   return (
-    <div className={`relative flex w-[264px] max-w-full flex-col items-center select-none ${className}`}>
+    <div
+      className={`relative flex w-[264px] max-w-full flex-col items-center select-none [--toast-back:#EBEBEB] [--toast-front:#FFFFFF] dark:[--toast-back:#181818] dark:[--toast-front:#262626] ${className}`}
+    >
       <div
         role="region"
         aria-label="Notifications deck. Hover or click to expand, drag any card horizontally to dismiss."
@@ -671,7 +673,7 @@ export function StackedToastDeck({
       >
         {activeCount === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-[12px] font-medium tracking-[-0.01em] text-[#808080]">
+            <span className="text-[12px] font-medium tracking-[-0.01em] text-[#737373] dark:text-[#808080]">
               All caught up
             </span>
           </div>
@@ -706,7 +708,7 @@ export function StackedToastDeck({
                   setDeckExpanded(false);
                 }
               }}
-              className={`group absolute top-0 right-0 left-0 flex h-[46px] origin-bottom items-center gap-[10px] rounded-[13px] bg-[#252525] px-[11px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
+              className={`group absolute top-0 right-0 left-0 flex h-[46px] origin-bottom items-center gap-[10px] rounded-[13px] bg-[#FFFFFF] px-[11px] ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/35 dark:bg-[#252525] dark:shadow-none dark:ring-0 dark:focus-visible:outline-white/75 ${
                 !disabled && isTopInteractive
                   ? "cursor-grab touch-pan-y active:cursor-grabbing"
                   : "pointer-events-none"
@@ -715,10 +717,10 @@ export function StackedToastDeck({
               <ToastBadge icon={item.icon} kind={item.kind} />
 
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#F2F2F2]">
+                <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#141414] dark:text-[#F2F2F2]">
                   {item.title}
                 </div>
-                <div className="mt-[1px] truncate text-[11px] leading-[1.25] tracking-[-0.005em] text-[#919191]">
+                <div className="mt-[1px] truncate text-[11px] leading-[1.25] tracking-[-0.005em] text-[#666666] dark:text-[#919191]">
                   {item.detail}
                 </div>
               </div>
@@ -734,9 +736,9 @@ export function StackedToastDeck({
                   if (disabled) return;
                   dismissToast(item.uid, 1, 380, true);
                 }}
-                className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[#8C8C8C] transition-[opacity,background-color,color] duration-150 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+                className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[#737373] transition-[opacity,background-color,color] duration-150 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:text-[#8C8C8C] dark:focus-visible:outline-white/75 ${
                   expanded
-                    ? "opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:hover:bg-[#343434] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                    ? "opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:hover:bg-[#EBEBEB] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#343434] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
                     : "pointer-events-none opacity-0"
                 } ${!disabled && expanded ? "cursor-pointer" : "pointer-events-none"}`}
               >
@@ -756,10 +758,10 @@ export function StackedToastDeck({
             if (disabled) return;
             pushToast(true);
           }}
-          className={`mt-[12px] inline-flex h-[26px] items-center gap-[5px] rounded-full bg-transparent px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#909090] transition-[background-color,color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+          className={`mt-[12px] inline-flex h-[26px] items-center gap-[5px] rounded-full bg-transparent px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#666666] transition-[background-color,color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:text-[#909090] dark:focus-visible:outline-white/75 ${
             disabled
               ? "pointer-events-none"
-              : "cursor-pointer [@media(hover:hover)]:hover:bg-white/[0.07] [@media(hover:hover)]:hover:text-[#F0F0F0] active:scale-[0.96]"
+              : "cursor-pointer [@media(hover:hover)]:hover:bg-black/[0.06] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-white/[0.07] dark:[@media(hover:hover)]:hover:text-[#F0F0F0] active:scale-[0.96]"
           }`}
         >
           <Plus className="h-[11.5px] w-[11.5px]" strokeWidth={2} aria-hidden="true" />

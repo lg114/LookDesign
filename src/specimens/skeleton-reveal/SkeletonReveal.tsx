@@ -50,13 +50,13 @@ function ShimmerBar({
   return (
     <span
       aria-hidden="true"
-      className={`relative block overflow-hidden bg-[#262626] ${className}`}
+      className={`relative block overflow-hidden bg-[#E6E6E6] [--skel-sheen:rgba(255,255,255,0.68)] dark:bg-[#262626] dark:[--skel-sheen:rgba(255,255,255,0.065)] ${className}`}
     >
       <span
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.065) 50%, rgba(255,255,255,0) 100%)",
+            "linear-gradient(90deg, transparent 0%, var(--skel-sheen) 50%, transparent 100%)",
           animation:
             active && !reducedMotion
               ? `ld-skel-sweep 1550ms cubic-bezier(0.4, 0, 0.2, 1) ${delayMs}ms infinite`
@@ -72,7 +72,7 @@ function DefaultAvatarMark() {
   return (
     <span
       aria-hidden="true"
-      className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#2A2A2A] text-[#EAEAEA]"
+      className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#E5E5E5] text-[#171717] dark:bg-[#2A2A2A] dark:text-[#EAEAEA]"
     >
       <svg viewBox="0 0 24 24" className="h-[16px] w-[16px]" fill="none">
         <rect x="4" y="4" width="7" height="7" rx="2" fill="currentColor" opacity="0.92" />
@@ -208,10 +208,10 @@ export function SkeletonReveal({
           e.stopPropagation();
           startReplay(true);
         }}
-        className={`relative grid w-[262px] max-w-full rounded-[18px] bg-[#1C1C1C] p-[16px] text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+        className={`relative grid w-[262px] max-w-full rounded-[18px] bg-[#F4F4F4] p-[16px] text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 dark:bg-[#1C1C1C] dark:focus-visible:outline-white/45 ${
           disabled
             ? "pointer-events-none"
-            : "cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-[#202020]"
+            : "cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-[#EFEFEF] dark:[@media(hover:hover)]:hover:bg-[#202020]"
         } ${className}`}
       >
         {/* Real content layer stays mounted in flow to lock card height (zero CLS) */}
@@ -226,13 +226,13 @@ export function SkeletonReveal({
             <div className="min-w-0 flex-1">
               <div
                 style={revealStyle(45)}
-                className="truncate text-[13.5px] leading-[18px] font-medium tracking-[-0.015em] text-[#F2F2F2]"
+                className="truncate text-[13.5px] leading-[18px] font-medium tracking-[-0.015em] text-[#141414] dark:text-[#F2F2F2]"
               >
                 {title}
               </div>
               <div
                 style={revealStyle(85)}
-                className="mt-[2px] truncate text-[11.5px] leading-[15px] tracking-[-0.005em] text-[#8F8F8F]"
+                className="mt-[2px] truncate text-[11.5px] leading-[15px] tracking-[-0.005em] text-[#666666] dark:text-[#8F8F8F]"
               >
                 {meta}
               </div>
@@ -244,7 +244,7 @@ export function SkeletonReveal({
               <p
                 key={i}
                 style={revealStyle(125 + i * 45)}
-                className="m-0 text-[12.5px] leading-[18px] tracking-[-0.01em] text-[#C8C8C8]"
+                className="m-0 text-[12.5px] leading-[18px] tracking-[-0.01em] text-[#4A4A4A] dark:text-[#C8C8C8]"
               >
                 {line}
               </p>

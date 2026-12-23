@@ -278,7 +278,7 @@ export function RedactedInkReveal({
               : `Redacted ${field.label}`
           );
         }}
-        className={`relative mx-[3px] inline-flex items-center overflow-hidden rounded-[6px] bg-[#1E1E1E] px-[7px] py-[1px] align-baseline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80 ${
+        className={`relative mx-[3px] inline-flex items-center overflow-hidden rounded-[6px] bg-[#F3F3F3] px-[7px] py-[1px] align-baseline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/40 dark:bg-[#1E1E1E] dark:focus-visible:outline-white/80 ${
           disabled ? "pointer-events-none" : "cursor-pointer"
         }`}
       >
@@ -286,7 +286,7 @@ export function RedactedInkReveal({
           ref={(el) => {
             secretRefs.current[idx] = el;
           }}
-          className={`whitespace-nowrap text-[#FAFAFA] ${
+          className={`whitespace-nowrap text-[#141414] dark:text-[#FAFAFA] ${
             field.mono
               ? "font-mono text-[13px] tracking-[-0.02em]"
               : "font-semibold tracking-[-0.015em]"
@@ -300,7 +300,7 @@ export function RedactedInkReveal({
             coverRefs.current[idx] = el;
           }}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[6px] bg-[#2D2D2D]"
+          className="pointer-events-none absolute inset-0 rounded-[6px] bg-[#DCDCDC] dark:bg-[#2D2D2D]"
         >
           <svg aria-hidden="true" className="h-full w-full opacity-55" width="100%" height="100%">
             <rect width="100%" height="100%" fill={`url(#${patternId})`} />
@@ -312,7 +312,7 @@ export function RedactedInkReveal({
             edgeRefs.current[idx] = el;
           }}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-[2px] w-[1.5px] -translate-x-1/2 rounded-full bg-[#FAFAFA] opacity-0"
+          className="pointer-events-none absolute inset-y-[2px] w-[1.5px] -translate-x-1/2 rounded-full bg-[#141414] opacity-0 dark:bg-[#FAFAFA]"
         />
       </button>
     );
@@ -320,7 +320,7 @@ export function RedactedInkReveal({
 
   return (
     <div
-      className={`relative inline-flex flex-col items-center select-none ${className}`}
+      className={`relative inline-flex flex-col items-center select-none [--ink-dot-1:#9E9E9E] [--ink-dot-2:#B5B5B5] [--ink-dot-3:#A8A8A8] [--ink-dot-4:#BFBFBF] dark:[--ink-dot-1:#636363] dark:[--ink-dot-2:#4C4C4C] dark:[--ink-dot-3:#5B5B5B] dark:[--ink-dot-4:#474747] ${className}`}
       onKeyDown={(e) => {
         if (disabled) return;
         if (e.key === "Escape" && (pinned[0] || pinned[1] || hovered[0] || hovered[1])) {
@@ -336,15 +336,15 @@ export function RedactedInkReveal({
       <svg aria-hidden="true" className="pointer-events-none absolute h-0 w-0">
         <defs>
           <pattern id={patternId} width="8" height="8" patternUnits="userSpaceOnUse">
-            <circle cx="1.5" cy="1.8" r="0.7" fill="#636363" />
-            <circle cx="5.4" cy="3.2" r="0.55" fill="#4C4C4C" />
-            <circle cx="3.2" cy="6.1" r="0.65" fill="#5B5B5B" />
-            <circle cx="6.8" cy="6.8" r="0.5" fill="#474747" />
+            <circle cx="1.5" cy="1.8" r="0.7" fill="var(--ink-dot-1)" />
+            <circle cx="5.4" cy="3.2" r="0.55" fill="var(--ink-dot-2)" />
+            <circle cx="3.2" cy="6.1" r="0.65" fill="var(--ink-dot-3)" />
+            <circle cx="6.8" cy="6.8" r="0.5" fill="var(--ink-dot-4)" />
           </pattern>
         </defs>
       </svg>
 
-      <p className="w-[266px] max-w-full text-center text-[15px] leading-[1.9] font-medium tracking-[-0.015em] text-[#B8B8B8]">
+      <p className="w-[266px] max-w-full text-center text-[15px] leading-[1.9] font-medium tracking-[-0.015em] text-[#555555] dark:text-[#B8B8B8]">
         <span>Rotate token</span>
         {renderRedactedToken(0)}
         <span>before the</span>
@@ -366,10 +366,10 @@ export function RedactedInkReveal({
           setPinned([nextOpen, nextOpen]);
           setLiveStatus(nextOpen ? "All redacted fields revealed" : "All fields redacted");
         }}
-        className={`mt-[18px] inline-flex h-[27px] items-center gap-[5.5px] rounded-full bg-[#1E1E1E] px-[11px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#A8A8A8] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+        className={`mt-[18px] inline-flex h-[27px] items-center gap-[5.5px] rounded-full bg-[#EFEFEF] px-[11px] text-[11px] leading-none font-medium tracking-[-0.01em] text-[#555555] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/40 motion-reduce:transition-none dark:bg-[#1E1E1E] dark:text-[#A8A8A8] dark:focus-visible:outline-white/75 ${
           disabled
             ? "pointer-events-none"
-            : "cursor-pointer [@media(hover:hover)]:hover:bg-[#282828] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+            : "cursor-pointer [@media(hover:hover)]:hover:bg-[#E2E2E2] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#282828] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
         }`}
       >
         {allRevealed ? (

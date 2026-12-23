@@ -541,12 +541,12 @@ export function CopyButton({
           wakeRef.current();
         }}
         onClick={(e) => void handleClick(e)}
-        className={`relative inline-flex h-[40px] shrink-0 items-center justify-center rounded-[12px] text-[13px] leading-none font-medium tracking-[-0.015em] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/45 ${
+        className={`relative inline-flex h-[40px] shrink-0 items-center justify-center rounded-[12px] text-[13px] leading-none font-medium tracking-[-0.015em] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
           iconOnly ? "w-[40px]" : "gap-[6px]"
         } ${
           isCopied
-            ? "bg-[#4ADE80]/15 text-[#4ADE80]"
-            : "bg-[#222222] text-[#E6E6E6] [@media(hover:hover)]:hover:bg-[#2B2B2B] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+            ? "bg-[#16A34A]/12 text-[#16A34A] dark:bg-[#4ADE80]/15 dark:text-[#4ADE80]"
+            : "bg-[#EFEFEF] text-[#171717] [@media(hover:hover)]:hover:bg-[#E5E5E5] [@media(hover:hover)]:hover:text-[#0A0A0A] dark:bg-[#222222] dark:text-[#E6E6E6] dark:[@media(hover:hover)]:hover:bg-[#2B2B2B] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
         } ${disabled ? "pointer-events-none" : "cursor-pointer"} ${className}`}
         style={{
           transition: reducedMotion

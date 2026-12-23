@@ -12,7 +12,7 @@ const ICON_STIFFNESS = 460;
 const ICON_DAMP = 2 * Math.sqrt(ICON_STIFFNESS) * 0.5;
 
 const DRIFT_LANES = [-20, 18, -6, 24, -14, 10, -24, 15, 2, -11, 21] as const;
-const SHADES = ["#FAFAFA", "#E4E4E4", "#CCCCCC"] as const;
+const SHADES = ["var(--hl-s0)", "var(--hl-s1)", "var(--hl-s2)"] as const;
 
 interface FloatingPlus {
   id: number;
@@ -421,7 +421,9 @@ export function HoldLike({
   const active = engaged || isHoldingVisual;
 
   return (
-    <div className={`inline-flex flex-col items-center select-none ${className}`}>
+    <div
+      className={`inline-flex flex-col items-center select-none [--hl-s0:#141414] [--hl-s1:#404040] [--hl-s2:#666666] dark:[--hl-s0:#FAFAFA] dark:[--hl-s1:#E4E4E4] dark:[--hl-s2:#CCCCCC] ${className}`}
+    >
       <div className="relative flex items-center justify-center">
         {floats.map((f) => (
           <span
@@ -479,9 +481,9 @@ export function HoldLike({
             }
           }}
           onClick={(e) => e.stopPropagation()}
-          className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full bg-[#222222] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
-            active ? "text-[#FAFAFA]" : "text-[#A3A3A3]"
-          } ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] [@media(hover:hover)]:hover:text-[#FAFAFA]"}`}
+          className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full bg-[#EFEFEF] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:bg-[#222222] dark:focus-visible:outline-white/40 ${
+            active ? "text-[#141414] dark:text-[#FAFAFA]" : "text-[#666666] dark:text-[#A3A3A3]"
+          } ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#E4E4E4] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#2B2B2B] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"}`}
           style={{ touchAction: "none" }}
         >
           <span ref={iconWrapRef} className="inline-flex items-center justify-center">
@@ -498,7 +500,7 @@ export function HoldLike({
       <span
         aria-hidden="true"
         className={`mt-3.5 text-[12.5px] leading-none font-medium tracking-[-0.01em] tabular-nums transition-colors duration-200 ${
-          active ? "text-[#D4D4D4]" : "text-[#8A8A8A]"
+          active ? "text-[#333333] dark:text-[#D4D4D4]" : "text-[#737373] dark:text-[#8A8A8A]"
         }`}
       >
         {formatCompactCount(count)}

@@ -232,7 +232,7 @@ export function HeartBurstLayer({
                 y1={c}
                 x2={c}
                 y2={c}
-                stroke={i % 2 === 0 ? config.primaryStroke : "#FDA4B8"}
+                stroke={i % 2 === 0 ? config.primaryStroke : "var(--state-liked-secondary, #FDA4B8)"}
                 strokeLinecap="round"
                 strokeWidth={config.rayStrokeEven}
                 opacity="0"
@@ -242,7 +242,7 @@ export function HeartBurstLayer({
                 cx={c}
                 cy={c}
                 r="0"
-                fill={i % 2 === 0 ? config.primaryStroke : "#FDA4B8"}
+                fill={i % 2 === 0 ? config.primaryStroke : "var(--state-liked-secondary, #FDA4B8)"}
                 opacity="0"
               />
               <circle
@@ -250,7 +250,7 @@ export function HeartBurstLayer({
                 cx={c}
                 cy={c}
                 r="0"
-                fill="#FFE4EA"
+                fill="var(--state-liked-soft, #FFE4EA)"
                 opacity="0"
               />
             </React.Fragment>

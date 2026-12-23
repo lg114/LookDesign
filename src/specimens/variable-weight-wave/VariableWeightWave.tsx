@@ -77,12 +77,12 @@ export function VariableWeightWave({
     (el: HTMLSpanElement, intensity: number) => {
       const clamped = clamp(intensity, 0, 1);
       const wght = minWeight + (maxWeight - minWeight) * clamped;
-      const lum = Math.round(140 + (250 - 140) * clamped);
+      const pct = (clamped * 100).toFixed(1);
       const liftY = -2.5 * clamped;
 
       el.style.fontVariationSettings = `"wght" ${wght.toFixed(1)}`;
       el.style.fontWeight = `${Math.round(wght)}`;
-      el.style.color = `rgb(${lum}, ${lum}, ${lum})`;
+      el.style.color = `color-mix(in srgb, var(--wave-peak) ${pct}%, var(--wave-rest))`;
       el.style.transform = `translate(0px, ${liftY.toFixed(2)}px)`;
     },
     [minWeight, maxWeight]
@@ -97,7 +97,7 @@ export function VariableWeightWave({
         if (reduced) {
           el.style.fontVariationSettings = `"wght" ${midWeight}`;
           el.style.fontWeight = `${midWeight}`;
-          el.style.color = "#FAFAFA";
+          el.style.color = "var(--wave-peak)";
           el.style.transform = "translate(0px, 0px)";
         } else {
           applyCharStyle(el, springsRef.current[i]?.intensity ?? 0);
@@ -329,7 +329,7 @@ export function VariableWeightWave({
         ripplesRef.current = [...ripplesRef.current.slice(-3), { origin, startTs: performance.now() }];
         wakeRef.current();
       }}
-      className={`inline-flex items-center justify-center rounded-[12px] px-3 py-2 text-[48px] leading-none tracking-[-0.03em] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+      className={`inline-flex items-center justify-center rounded-[12px] px-3 py-2 text-[48px] leading-none tracking-[-0.03em] text-[var(--wave-rest)] select-none [--wave-rest:#737373] [--wave-peak:#141414] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:[--wave-rest:#8C8C8C] dark:[--wave-peak:#FAFAFA] dark:focus-visible:outline-white/40 ${
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
       style={{

@@ -59,8 +59,8 @@ const DEFAULT_ITEMS: readonly ToolbarPopoverItem[] = [
     icon: <Users className="h-[13.5px] w-[13.5px]" strokeWidth={2} aria-hidden="true" />,
     content: (
       <div className="flex flex-col gap-[6px]">
-        <div className="px-[2px] text-[11px] leading-none font-medium text-[#F5F5F5]">Team</div>
-        <div className="rounded-[9px] bg-[#242424] px-[8px] py-[7px] text-[11px] text-[#A3A3A3]">
+        <div className="px-[2px] text-[11px] leading-none font-medium text-[#141414] dark:text-[#F5F5F5]">Team</div>
+        <div className="rounded-[9px] bg-[#F3F3F3] px-[8px] py-[7px] text-[11px] text-[#666666] dark:bg-[#242424] dark:text-[#A3A3A3]">
           3 members active in workspace
         </div>
       </div>
@@ -73,11 +73,11 @@ const DEFAULT_ITEMS: readonly ToolbarPopoverItem[] = [
     icon: <Bell className="h-[13.5px] w-[13.5px]" strokeWidth={2} aria-hidden="true" />,
     content: (
       <div className="flex flex-col gap-[6px]">
-        <div className="px-[2px] text-[11px] leading-none font-medium text-[#F5F5F5]">Alerts</div>
-        <div className="rounded-[9px] bg-[#242424] px-[8px] py-[7px] text-[11px] text-[#D4D4D4]">
+        <div className="px-[2px] text-[11px] leading-none font-medium text-[#141414] dark:text-[#F5F5F5]">Alerts</div>
+        <div className="rounded-[9px] bg-[#F3F3F3] px-[8px] py-[7px] text-[11px] text-[#333333] dark:bg-[#242424] dark:text-[#D4D4D4]">
           Build #418 deployed to production
         </div>
-        <div className="rounded-[9px] bg-[#242424] px-[8px] py-[7px] text-[11px] text-[#A3A3A3]">
+        <div className="rounded-[9px] bg-[#F3F3F3] px-[8px] py-[7px] text-[11px] text-[#666666] dark:bg-[#242424] dark:text-[#A3A3A3]">
           New comment on header spec
         </div>
       </div>
@@ -92,10 +92,10 @@ const DEFAULT_ITEMS: readonly ToolbarPopoverItem[] = [
     ),
     content: (
       <div className="flex flex-col gap-[6px]">
-        <div className="px-[2px] text-[11px] leading-none font-medium text-[#F5F5F5]">
+        <div className="px-[2px] text-[11px] leading-none font-medium text-[#141414] dark:text-[#F5F5F5]">
           Preferences
         </div>
-        <div className="rounded-[9px] bg-[#242424] px-[8px] py-[7px] text-[11px] text-[#A3A3A3]">
+        <div className="rounded-[9px] bg-[#F3F3F3] px-[8px] py-[7px] text-[11px] text-[#666666] dark:bg-[#242424] dark:text-[#A3A3A3]">
           Auto-sync enabled
         </div>
       </div>
@@ -514,7 +514,7 @@ export function AnchoredToolbarPopover({
 
   const isOpen = activeTab !== null;
   const resolvedBrand = brand ?? (
-    <span className="truncate text-[12px] leading-none font-medium tracking-[-0.015em] text-[#EDEDED]">
+    <span className="truncate text-[12px] leading-none font-medium tracking-[-0.015em] text-[#141414] dark:text-[#EDEDED]">
       Workspace
     </span>
   );
@@ -540,7 +540,7 @@ export function AnchoredToolbarPopover({
       {/* Top App Toolbar */}
       <div
         ref={barRef}
-        className="relative z-20 flex h-[36px] w-full items-center justify-between rounded-[14px] bg-[#0C0C0C] pr-[5px] pl-[11px]"
+        className="relative z-20 flex h-[36px] w-full items-center justify-between rounded-[14px] bg-[#F3F3F3] pr-[5px] pl-[11px] dark:bg-[#0C0C0C]"
       >
         <div className="flex min-w-0 items-center">{resolvedBrand}</div>
 
@@ -548,7 +548,7 @@ export function AnchoredToolbarPopover({
           <span
             ref={pillRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 bottom-0 left-0 z-0 rounded-[9px] bg-[#242424] opacity-0"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 z-0 rounded-[9px] bg-[#E2E2E2] opacity-0 dark:bg-[#242424]"
           />
 
           {items.map((item, idx) => {
@@ -585,11 +585,11 @@ export function AnchoredToolbarPopover({
                     if (activeTabRef.current !== null) commitTab(prev, true);
                   }
                 }}
-                className={`relative z-10 inline-flex h-[26px] w-[28px] items-center justify-center rounded-[9px] transition-[color,background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70 motion-reduce:transition-none ${
+                className={`relative z-10 inline-flex h-[26px] w-[28px] items-center justify-center rounded-[9px] transition-[color,background-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/40 dark:focus-visible:outline-white/70 motion-reduce:transition-none ${
                   disabled
                     ? "pointer-events-none"
-                    : "cursor-pointer active:scale-[0.94] [@media(hover:hover)]:hover:bg-white/[0.06] [@media(hover:hover)]:hover:text-[#EDEDED]"
-                } ${tabOpen ? "text-[#FAFAFA]" : "text-[#9A9A9A]"}`}
+                    : "cursor-pointer active:scale-[0.94] [@media(hover:hover)]:hover:bg-black/[0.055] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-white/[0.06] dark:[@media(hover:hover)]:hover:text-[#EDEDED]"
+                } ${tabOpen ? "text-[#141414] dark:text-[#FAFAFA]" : "text-[#666666] dark:text-[#9A9A9A]"}`}
               >
                 <span className="relative inline-flex items-center justify-center">
                   {item.icon}
@@ -621,9 +621,8 @@ export function AnchoredToolbarPopover({
           left: 0,
           opacity: 0,
           pointerEvents: isOpen ? "auto" : "none",
-          boxShadow: "0 14px 32px -6px rgba(0, 0, 0, 0.55)",
         }}
-        className="absolute z-30 overflow-hidden rounded-[15px] bg-[#1C1C1C]"
+        className="absolute z-30 overflow-hidden rounded-[15px] bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)] dark:bg-[#1C1C1C] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.55)] dark:ring-0"
       >
         <div ref={innerContentRef} className="w-full p-[10px]">
           <div

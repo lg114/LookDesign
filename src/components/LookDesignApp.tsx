@@ -18,8 +18,10 @@ import { clamp, stepDt, stepSpring } from "@/lib/motion";
 import { SpecimenBench } from "@/components/SpecimenBench";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
+import { ThemeEclipseToggle } from "@/specimens/theme-eclipse-toggle/ThemeEclipseToggle";
 
 const DEFAULT_CATEGORY: ViewCategory = "all";
+const THEME_KEY = "lookdesign_theme_v1";
 
 const FILTER_ITEMS: readonly { id: ViewCategory; label: string }[] = [
   { id: "all", label: "All" },
@@ -37,6 +39,7 @@ export function LookDesignApp() {
   const [blinkTrigger, setBlinkTrigger] = useState(0);
   const [isWideNav, setIsWideNav] = useState(true);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const benchWrapRef = useRef<HTMLDivElement | null>(null);
@@ -90,6 +93,32 @@ export function LookDesignApp() {
   useEffect(() => {
     categoryRef.current = category;
   }, [category]);
+
+  useEffect(() => {
+    const syncFromDom = () => {
+      setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
+    };
+    syncFromDom();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== THEME_KEY) return;
+      const next = e.newValue === "light" ? "light" : "dark";
+      document.documentElement.classList.toggle("dark", next === "dark");
+      setTheme(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const handleThemeChange = useCallback((nextIsLight: boolean) => {
+    const next = nextIsLight ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", !nextIsLight);
+    try {
+      window.localStorage.setItem(THEME_KEY, next);
+    } catch {
+      // Ignore storage errors in private contexts
+    }
+    setTheme(next);
+  }, []);
 
   const paintPills = useCallback(() => {
     const a = pillAnimRef.current;
@@ -478,6 +507,7 @@ export function LookDesignApp() {
             <LookDesignLogo interactive blinkTrigger={blinkTrigger} />
           </button>
 
+          <div className="flex items-center gap-2">
           <nav ref={navRef} aria-label="Category filter">
             <button
               type="button"
@@ -580,6 +610,18 @@ export function LookDesignApp() {
               })}
             </ul>
           </nav>
+
+          <ThemeEclipseToggle
+            size="sm"
+            variant="subtle"
+            viewTransition
+            isLight={theme === "light"}
+            onChange={handleThemeChange}
+            data-testid="theme-toggle"
+            title={theme === "dark" ? "Light mode" : "Dark mode"}
+            className="[@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+          />
+          </div>
         </div>
       </header>
 

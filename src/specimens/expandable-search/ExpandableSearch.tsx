@@ -425,14 +425,14 @@ export function ExpandableSearch({
         }}
         className={`relative flex h-[40px] items-center overflow-hidden rounded-full transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none ${
           disabled
-            ? "pointer-events-none bg-[#222222]"
+            ? "pointer-events-none bg-[#EFEFEF] dark:bg-[#222222]"
             : focused || previewExpanded
-              ? "bg-[#242424] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
+              ? "bg-[#EFEFEF] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14)] dark:bg-[#242424] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
               : isVisualExpanded
-                ? "bg-[#242424] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
+                ? "bg-[#EFEFEF] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)] dark:bg-[#242424] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
                 : hovered
-                  ? "cursor-pointer bg-[#2B2B2B]"
-                  : "cursor-pointer bg-[#222222]"
+                  ? "cursor-pointer bg-[#E5E5E5] dark:bg-[#2B2B2B]"
+                  : "cursor-pointer bg-[#EFEFEF] dark:bg-[#222222]"
         }`}
         style={{ width: `${isVisualExpanded ? expandedWidth : SIZE}px` }}
       >
@@ -455,8 +455,10 @@ export function ExpandableSearch({
               inputRef.current?.focus({ preventScroll: true });
             }
           }}
-          className={`inline-flex h-[40px] w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/45 motion-reduce:transition-none ${
-            isVisualExpanded || hovered ? "text-[#FAFAFA]" : "text-[#E6E6E6]"
+          className={`inline-flex h-[40px] w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/35 dark:focus-visible:outline-white/45 motion-reduce:transition-none ${
+            isVisualExpanded || hovered
+              ? "text-[#111111] dark:text-[#FAFAFA]"
+              : "text-[#303030] dark:text-[#E6E6E6]"
           }`}
         >
           <svg viewBox="0 0 24 24" className="h-[16px] w-[16px]" fill="none" aria-hidden="true">
@@ -475,7 +477,7 @@ export function ExpandableSearch({
             <span
               aria-hidden="true"
               className={`min-w-0 flex-1 truncate text-[13.5px] leading-none tracking-[-0.01em] ${
-                query.length > 0 ? "text-[#F2F2F2]" : "text-[#737373]"
+                query.length > 0 ? "text-[#141414] dark:text-[#F2F2F2]" : "text-[#8A8A8A] dark:text-[#737373]"
               }`}
             >
               {query.length > 0 ? query : placeholder}
@@ -507,7 +509,7 @@ export function ExpandableSearch({
                   onSubmitRef.current?.(queryRef.current.trim());
                 }
               }}
-              className="h-[40px] min-w-0 flex-1 bg-transparent text-[13.5px] leading-none font-normal tracking-[-0.01em] text-[#F2F2F2] outline-none placeholder:text-[#737373]"
+              className="h-[40px] min-w-0 flex-1 bg-transparent text-[13.5px] leading-none font-normal tracking-[-0.01em] text-[#141414] outline-none placeholder:text-[#8A8A8A] dark:text-[#F2F2F2] dark:placeholder:text-[#737373]"
             />
           )}
 
@@ -525,7 +527,7 @@ export function ExpandableSearch({
               e.stopPropagation();
               handleClear(true);
             }}
-            className="ml-[4px] inline-flex h-[22px] w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-[#BDBDBD] outline-none transition-[background-color,color] duration-150 ease-out hover:bg-white/[0.16] hover:text-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/45 motion-reduce:transition-none"
+            className="ml-[4px] inline-flex h-[22px] w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/[0.07] text-[#5E5E5E] outline-none transition-[background-color,color] duration-150 ease-out hover:bg-black/[0.14] hover:text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 dark:bg-white/[0.08] dark:text-[#BDBDBD] dark:hover:bg-white/[0.16] dark:hover:text-[#FAFAFA] dark:focus-visible:outline-white/45 motion-reduce:transition-none"
             style={{ opacity: isVisualExpanded && query.length > 0 ? 1 : 0 }}
           >
             <svg viewBox="0 0 12 12" className="h-[9.5px] w-[9.5px]" fill="none" aria-hidden="true">

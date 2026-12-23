@@ -152,14 +152,14 @@ function CommandRow({
       onClick={interactive ? onClick : undefined}
       className={`relative z-10 flex h-[30px] w-full items-center justify-between gap-2 rounded-[8px] px-[9px] text-left transition-colors duration-120 motion-reduce:transition-none ${
         interactive ? "cursor-pointer" : "pointer-events-none"
-      } ${active ? "text-[#FAFAFA]" : "text-[#CFCFCF]"}`}
+      } ${active ? "text-[#141414] dark:text-[#FAFAFA]" : "text-[#4A4A4A] dark:text-[#CFCFCF]"}`}
     >
       <span className="flex min-w-0 items-center gap-[8px]">
         {item.icon ? (
           <span
             aria-hidden="true"
             className={`inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center transition-colors duration-120 ${
-              active ? "text-[#F5F5F5]" : "text-[#8E8E8E]"
+              active ? "text-[#141414] dark:text-[#F5F5F5]" : "text-[#737373] dark:text-[#8E8E8E]"
             }`}
           >
             {item.icon}
@@ -174,12 +174,12 @@ function CommandRow({
         {hasChildren ? (
           <>
             {item.hint ? (
-              <span className="text-[10.5px] leading-none text-[#848484]">{item.hint}</span>
+              <span className="text-[10.5px] leading-none text-[#737373] dark:text-[#848484]">{item.hint}</span>
             ) : null}
             <ChevronRight
               aria-hidden="true"
               className={`h-[13px] w-[13px] transition-transform duration-150 ${
-                active ? "translate-x-[1px] text-[#C8C8C8]" : "text-[#6E6E6E]"
+                active ? "translate-x-[1px] text-[#333333] dark:text-[#C8C8C8]" : "text-[#9A9A9A] dark:text-[#6E6E6E]"
               }`}
               strokeWidth={1.9}
             />
@@ -187,14 +187,14 @@ function CommandRow({
         ) : (
           <>
             {item.active ? (
-              <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[#4ADE80]" />
+              <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[#16A34A] dark:bg-[#4ADE80]" />
             ) : null}
             {item.shortcut ? (
-              <kbd className="rounded-[5px] bg-white/[0.07] px-[4.5px] py-[2.5px] font-sans text-[10px] leading-none font-medium text-[#9A9A9A]">
+              <kbd className="rounded-[5px] bg-black/[0.06] px-[4.5px] py-[2.5px] font-sans text-[10px] leading-none font-medium text-[#666666] dark:bg-white/[0.07] dark:text-[#9A9A9A]">
                 {item.shortcut}
               </kbd>
             ) : item.hint ? (
-              <span className="text-[10.5px] leading-none text-[#848484]">{item.hint}</span>
+              <span className="text-[10.5px] leading-none text-[#737373] dark:text-[#848484]">{item.hint}</span>
             ) : null}
           </>
         )}
@@ -587,7 +587,7 @@ export function DrillDownCommandPalette({
       ref={shellRef}
       data-testid="command-palette"
       data-depth={resolvedPath.length}
-      className={`relative flex w-[258px] max-w-full flex-col overflow-hidden rounded-[16px] bg-[#1F1F1F] select-none ${className}`}
+      className={`relative flex w-[258px] max-w-full flex-col overflow-hidden rounded-[16px] bg-[#F4F4F4] select-none dark:bg-[#1F1F1F] ${className}`}
     >
       {/* Header input row */}
       <div className="flex h-[38px] shrink-0 items-center gap-[6px] px-[10px]">
@@ -602,16 +602,16 @@ export function DrillDownCommandPalette({
             }}
             data-testid="command-palette-back"
             aria-label={`Back from ${parentItem.label}`}
-            className={`inline-flex h-[22px] shrink-0 items-center gap-[2px] rounded-[6px] bg-white/[0.08] pr-[6px] pl-[3px] text-[11px] leading-none font-medium text-[#E5E5E5] transition-colors duration-120 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/55 [@media(hover:hover)]:hover:bg-white/[0.13] ${
+            className={`inline-flex h-[22px] shrink-0 items-center gap-[2px] rounded-[6px] bg-black/[0.06] pr-[6px] pl-[3px] text-[11px] leading-none font-medium text-[#222222] transition-colors duration-120 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-black/[0.1] dark:bg-white/[0.08] dark:text-[#E5E5E5] dark:focus-visible:outline-white/55 dark:[@media(hover:hover)]:hover:bg-white/[0.13] ${
               disabled ? "pointer-events-none" : "cursor-pointer"
             }`}
           >
-            <ChevronLeft className="h-[12px] w-[12px] text-[#B5B5B5]" strokeWidth={2.2} aria-hidden="true" />
+            <ChevronLeft className="h-[12px] w-[12px] text-[#666666] dark:text-[#B5B5B5]" strokeWidth={2.2} aria-hidden="true" />
             <span className="max-w-[78px] truncate">{parentItem.label}</span>
           </button>
         ) : (
           <Search
-            className="h-[13.5px] w-[13.5px] shrink-0 text-[#868686]"
+            className="h-[13.5px] w-[13.5px] shrink-0 text-[#737373] dark:text-[#868686]"
             strokeWidth={2}
             aria-hidden="true"
           />
@@ -637,19 +637,19 @@ export function DrillDownCommandPalette({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] leading-none tracking-[-0.01em] text-[#FAFAFA] outline-none select-text placeholder:text-[#787878]"
+          className="min-w-0 flex-1 bg-transparent text-[12.5px] leading-none tracking-[-0.01em] text-[#141414] outline-none select-text placeholder:text-[#8A8A8A] dark:text-[#FAFAFA] dark:placeholder:text-[#787878]"
         />
 
         <kbd
           aria-hidden="true"
-          className="shrink-0 rounded-[5px] bg-white/[0.06] px-[5px] py-[2.5px] font-sans text-[9.5px] leading-none font-medium text-[#8C8C8C]"
+          className="shrink-0 rounded-[5px] bg-black/[0.06] px-[5px] py-[2.5px] font-sans text-[9.5px] leading-none font-medium text-[#666666] dark:bg-white/[0.06] dark:text-[#8C8C8C]"
         >
           {parentItem || query ? "Esc" : "⌘K"}
         </kbd>
       </div>
 
       {/* Subtle hairline divider */}
-      <div aria-hidden="true" className="h-px w-full shrink-0 bg-white/[0.06]" />
+      <div aria-hidden="true" className="h-px w-full shrink-0 bg-black/[0.07] dark:bg-white/[0.06]" />
 
       {/* Spring-resized push/pop list viewport */}
       <div ref={listViewportRef} className="relative flex-1 overflow-hidden">
@@ -662,7 +662,7 @@ export function DrillDownCommandPalette({
             {exitSnap.items.map((item, idx) => (
               <div
                 key={item.id}
-                className={idx === exitSnap.activeIndex ? "rounded-[8px] bg-white/[0.075]" : ""}
+                className={idx === exitSnap.activeIndex ? "rounded-[8px] bg-black/[0.06] dark:bg-white/[0.075]" : ""}
               >
                 <CommandRow
                   item={item}
@@ -685,11 +685,11 @@ export function DrillDownCommandPalette({
           <span
             ref={pillRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-[5px] top-0 h-[30px] rounded-[8px] bg-white/[0.085]"
+            className="pointer-events-none absolute inset-x-[5px] top-0 h-[30px] rounded-[8px] bg-black/[0.065] dark:bg-white/[0.085]"
           />
 
           {filteredItems.length === 0 ? (
-            <div className="flex h-[44px] items-center justify-center text-[11.5px] leading-none text-[#7E7E7E]">
+            <div className="flex h-[44px] items-center justify-center text-[11.5px] leading-none text-[#737373] dark:text-[#7E7E7E]">
               {emptyMessage}
             </div>
           ) : (

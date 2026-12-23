@@ -25,9 +25,6 @@ export interface TextScrambleDecodeProps {
 const DEFAULT_WORDS = ["DESIGN", "MOTION", "DETAIL"] as const;
 const DEFAULT_GLYPH_POOL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+-_";
 
-const SETTLED_COLOR = "#FAFAFA";
-const SCRAMBLE_COLOR = "#7D7D7D";
-
 const LEAD_IN_MS = 160;
 const LOCK_STAGGER_MS = 58;
 const SCRAMBLE_STEP_MS = 38;
@@ -73,7 +70,7 @@ export function TextScrambleDecode({
         const el = charRefs.current[i];
         if (!el) continue;
         el.textContent = word[i] ?? "\u00A0";
-        el.style.color = SETTLED_COLOR;
+        el.style.color = "var(--ld-settled)";
         el.style.transform = "translate(0px, 0px) scale(1)";
       }
     },
@@ -117,15 +114,15 @@ export function TextScrambleDecode({
             const sinceLock = Math.min(1, (elapsed - lockTimes[i]) / LOCK_FLASH_MS);
             const easeOut = 1 - Math.pow(1 - sinceLock, 3);
             const scale = 1 + 0.045 * (1 - easeOut);
-            const lum = Math.round(255 - 5 * easeOut);
-            el.style.color = `rgb(${lum}, ${lum}, ${lum})`;
+            const flashPct = ((1 - easeOut) * 100).toFixed(1);
+            el.style.color = `color-mix(in srgb, var(--ld-flash) ${flashPct}%, var(--ld-settled))`;
             el.style.transform = `translate(0px, 0px) scale(${scale.toFixed(4)})`;
           } else {
             if (now - lastSwap[i] >= SCRAMBLE_STEP_MS) {
               lastSwap[i] = now;
               el.textContent = targetChar ? pickGlyph(glyphPool, targetChar) : "\u00A0";
             }
-            el.style.color = SCRAMBLE_COLOR;
+            el.style.color = "var(--ld-scramble)";
             el.style.transform = "translate(0px, 1px) scale(0.985)";
           }
         }
@@ -227,7 +224,7 @@ export function TextScrambleDecode({
           setLiveWord(nextWord);
           runDecode(nextWord);
         }}
-        className={`inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[40px] leading-none font-medium tracking-[0.06em] text-[#FAFAFA] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+        className={`inline-flex items-center justify-center rounded-[12px] px-4 py-2.5 text-[40px] leading-none font-medium tracking-[0.06em] text-[#141414] dark:text-[#FAFAFA] select-none [--ld-flash:#000000] [--ld-scramble:#8A8A8A] [--ld-settled:#141414] dark:[--ld-flash:#FFFFFF] dark:[--ld-scramble:#7D7D7D] dark:[--ld-settled:#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
           disabled ? "pointer-events-none" : "cursor-pointer"
         } ${className}`}
         style={{ fontFamily, ...style }}

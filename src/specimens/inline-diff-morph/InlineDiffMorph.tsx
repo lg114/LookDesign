@@ -231,7 +231,7 @@ export function InlineDiffMorph({
       ref={rootRef}
       data-testid="inline-diff-morph"
       data-mode={mode}
-      className={`relative flex w-[264px] max-w-full flex-col items-center justify-center select-none ${className}`}
+      className={`relative flex w-[264px] max-w-full flex-col items-center justify-center select-none [--diff-ink:#141414] [--diff-muted:#333333] [--diff-rem-ink:#B91C1C] [--diff-add-ink:#166534] [--diff-rem-bg:rgba(220,38,38,0.10)] [--diff-add-bg:rgba(22,163,74,0.11)] dark:[--diff-ink:#FAFAFA] dark:[--diff-muted:#DCDCDC] dark:[--diff-rem-ink:#FCA5A5] dark:[--diff-add-ink:#86EFAC] dark:[--diff-rem-bg:rgba(248,113,113,0.13)] dark:[--diff-add-bg:rgba(74,222,128,0.13)] ${className}`}
     >
       {/* Hidden intrinsic width measurement probes */}
       <div
@@ -263,7 +263,7 @@ export function InlineDiffMorph({
           e.stopPropagation();
           cycleMode(true);
         }}
-        className={`m-0 flex min-h-[60px] w-full flex-wrap content-center items-baseline justify-center rounded-[12px] border-0 bg-transparent px-1 py-2 text-center text-[16.5px] leading-[1.82] font-medium tracking-[-0.02em] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none ${
+        className={`m-0 flex min-h-[60px] w-full flex-wrap content-center items-baseline justify-center rounded-[12px] border-0 bg-transparent px-1 py-2 text-center text-[16.5px] leading-[1.82] font-medium tracking-[-0.02em] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/50 motion-reduce:transition-none ${
           disabled ? "pointer-events-none" : "cursor-pointer motion-safe:active:scale-[0.985]"
         }`}
       >
@@ -282,7 +282,7 @@ export function InlineDiffMorph({
             return (
               <span
                 key={tok.id}
-                className={`inline-block align-baseline ${isAfter ? "text-[#FAFAFA]" : "text-[#DCDCDC]"}`}
+                className={`inline-block align-baseline ${isAfter ? "text-[#141414] dark:text-[#FAFAFA]" : "text-[#333333] dark:text-[#DCDCDC]"}`}
                 style={{
                   marginRight: needsGapAfter ? "0.26em" : "0px",
                   transition: reducedMotion ? "none" : `color 240ms ease, margin ${transitionBase}`,
@@ -307,16 +307,16 @@ export function InlineDiffMorph({
 
           const color = isRemove
             ? highlighted
-              ? "#FCA5A5"
-              : "#DCDCDC"
+              ? "var(--diff-rem-ink)"
+              : "var(--diff-muted)"
             : highlighted
-              ? "#86EFAC"
-              : "#FAFAFA";
+              ? "var(--diff-add-ink)"
+              : "var(--diff-ink)";
 
           const bgColor = highlighted
             ? isRemove
-              ? "rgba(248, 113, 113, 0.13)"
-              : "rgba(74, 222, 128, 0.13)"
+              ? "var(--diff-rem-bg)"
+              : "var(--diff-add-bg)"
             : "rgba(0, 0, 0, 0)";
 
           return (
@@ -357,7 +357,7 @@ export function InlineDiffMorph({
                 {isRemove ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-[53%] right-0 left-0 h-[1.35px] origin-left rounded-full bg-[#F87171]"
+                    className="pointer-events-none absolute top-[53%] right-0 left-0 h-[1.35px] origin-left rounded-full bg-[#DC2626] dark:bg-[#F87171]"
                     style={{
                       transform: `scaleX(${highlighted ? 1 : 0})`,
                       opacity: highlighted ? 0.9 : 0,

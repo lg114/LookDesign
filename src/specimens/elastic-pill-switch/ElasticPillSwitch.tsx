@@ -45,9 +45,6 @@ const WIDTH_DAMP = 2 * Math.sqrt(WIDTH_K) * 0.78;
 const SCALE_K = 420;
 const SCALE_DAMP = 2 * Math.sqrt(SCALE_K) * 0.8;
 
-const OFF_RGB = [38, 38, 38] as const; // #262626
-const ON_RGB = [34, 197, 94] as const; // #22C55E
-
 const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
 
 function stepSpring(
@@ -144,13 +141,10 @@ export function ElasticPillSwitch({
     const travel = Math.max(0, TRACK_W - PAD * 2 - width);
     const x = clamp(PAD + p.t * travel, PAD - 1, TRACK_W - PAD - width + 1);
 
-    const colorT = clamp(p.t, 0, 1);
-    const r = Math.round(OFF_RGB[0] + (ON_RGB[0] - OFF_RGB[0]) * colorT);
-    const g = Math.round(OFF_RGB[1] + (ON_RGB[1] - OFF_RGB[1]) * colorT);
-    const b = Math.round(OFF_RGB[2] + (ON_RGB[2] - OFF_RGB[2]) * colorT);
+    const colorPct = (clamp(p.t, 0, 1) * 100).toFixed(1);
 
     if (trackRef.current) {
-      trackRef.current.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+      trackRef.current.style.backgroundColor = `color-mix(in srgb, var(--track-on) ${colorPct}%, var(--track-off))`;
       trackRef.current.style.transform = `scale(${p.scale.toFixed(4)})`;
     }
     if (thumbRef.current) {
@@ -449,7 +443,7 @@ export function ElasticPillSwitch({
         const next = !checkedRef.current;
         commitChecked(next, next ? 3.4 : -3.4);
       }}
-      className={`relative h-[34px] w-[62px] shrink-0 rounded-full bg-[#262626] select-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white/50 ${
+      className={`relative h-[34px] w-[62px] shrink-0 rounded-full bg-[#D8D8D8] select-none [--track-off:#D8D8D8] [--track-on:#16A34A] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 dark:bg-[#262626] dark:[--track-off:#262626] dark:[--track-on:#22C55E] dark:focus-visible:outline-white/50 ${
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
       style={{ touchAction: "none" }}
@@ -457,7 +451,7 @@ export function ElasticPillSwitch({
       <span
         ref={thumbRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-[3px] left-0 h-[28px] w-[28px] rounded-full bg-[#FAFAFA]"
+        className="pointer-events-none absolute top-[3px] left-0 h-[28px] w-[28px] rounded-full bg-white ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:bg-[#FAFAFA] dark:ring-0 dark:shadow-none"
       />
     </button>
   );

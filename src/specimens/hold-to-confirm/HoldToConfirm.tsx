@@ -357,8 +357,8 @@ export function HoldToConfirm({
             inverted
               ? "text-white"
               : (!disabled && isHovered) || isHolding
-                ? "text-[#F49097]"
-                : "text-[#DF737B]"
+                ? "text-[#DC2626] dark:text-[#F49097]"
+                : "text-[#C8323C] dark:text-[#DF737B]"
           }`}
           strokeWidth={1.85}
           aria-hidden="true"
@@ -384,7 +384,7 @@ export function HoldToConfirm({
       <span
         ref={haloRingRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[11px] border-[1.5px] border-[#E5484D] opacity-0"
+        className="pointer-events-none absolute inset-0 rounded-[11px] border-[1.5px] border-[#DC2626] opacity-0 dark:border-[#E5484D]"
       />
 
       <button
@@ -416,11 +416,12 @@ export function HoldToConfirm({
           e.preventDefault();
           stopHold();
         }}
-        className={`relative inline-flex h-[40px] w-[156px] items-center justify-center overflow-hidden rounded-[11px] text-[#E5E5E5] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
-          disabled ? "pointer-events-none" : "cursor-pointer"
-        }`}
+        className={`relative inline-flex h-[40px] w-[156px] items-center justify-center overflow-hidden rounded-[11px] text-[#141414] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:text-[#E5E5E5] dark:focus-visible:outline-white/40 ${
+          !disabled && isHovered && !isHolding && !isConfirmed
+            ? "bg-[#F9E6E7] dark:bg-[#2B1F21]"
+            : "bg-[#EFEFEF] dark:bg-[#222222]"
+        } ${disabled ? "pointer-events-none" : "cursor-pointer"}`}
         style={{
-          backgroundColor: !disabled && isHovered && !isHolding && !isConfirmed ? "#2B1F21" : "#222222",
           touchAction: "none",
         }}
       >
@@ -428,7 +429,7 @@ export function HoldToConfirm({
         <span
           ref={fillLayerRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[11px] bg-[#CF3040] text-white [clip-path:inset(0_100%_0_0_round_11px)]"
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[11px] bg-[#DC2626] text-white [clip-path:inset(0_100%_0_0_round_11px)] dark:bg-[#CF3040]"
         >
           {renderContent(true)}
         </span>

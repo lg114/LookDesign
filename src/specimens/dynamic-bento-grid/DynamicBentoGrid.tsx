@@ -270,18 +270,26 @@ export function DynamicBentoGrid({
                 selectCell(next, true);
               }
             }}
-            className={`relative min-h-0 min-w-0 overflow-hidden rounded-[14px] text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+            className={`relative min-h-0 min-w-0 overflow-hidden rounded-[14px] text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
               disabled ? "pointer-events-none" : "cursor-pointer"
+            } ${
+              isActive
+                ? "bg-[#E5E5E5] dark:bg-[#282828]"
+                : isHovered
+                  ? "bg-[#ECECEC] dark:bg-[#222222]"
+                  : "bg-[#F4F4F4] dark:bg-[#1C1C1C]"
             }`}
-            style={{
-              backgroundColor: isActive ? "#282828" : isHovered ? "#222222" : "#1C1C1C",
-            }}
           >
             {cell.icon ? (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 left-3.5 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none"
-                style={{ color: isActive ? "#E5E5E5" : isHovered ? "#A3A3A3" : "#8E8E8E" }}
+                className={`pointer-events-none absolute top-3.5 left-3.5 flex h-[14px] w-[14px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none ${
+                  isActive
+                    ? "text-[#141414] dark:text-[#E5E5E5]"
+                    : isHovered
+                      ? "text-[#525252] dark:text-[#A3A3A3]"
+                      : "text-[#737373] dark:text-[#8E8E8E]"
+                }`}
               >
                 {cell.icon}
               </span>
@@ -301,15 +309,15 @@ export function DynamicBentoGrid({
             >
               {cell.metric ? (
                 <>
-                  <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#FAFAFA] tabular-nums">
+                  <div className="truncate text-[19px] leading-none font-semibold tracking-[-0.03em] text-[#141414] dark:text-[#FAFAFA] tabular-nums">
                     {cell.metric}
                   </div>
-                  <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#949494]">
+                  <div className="mt-[5px] truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#666666] dark:text-[#949494]">
                     {cell.label}
                   </div>
                 </>
               ) : (
-                <div className="truncate text-[14px] leading-none font-medium tracking-[-0.02em] text-[#FAFAFA]">
+                <div className="truncate text-[14px] leading-none font-medium tracking-[-0.02em] text-[#141414] dark:text-[#FAFAFA]">
                   {cell.label}
                 </div>
               )}

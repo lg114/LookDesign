@@ -420,11 +420,11 @@ export function SnapDetentBottomSheet({
     <div
       role="region"
       aria-label={ariaLabel}
-      className={`relative h-[192px] w-[228px] max-w-full overflow-hidden rounded-[22px] bg-[#0D0D0D] select-none ${className}`}
+      className={`relative h-[192px] w-[228px] max-w-full overflow-hidden rounded-[22px] bg-[#EFEFEF] ring-1 ring-black/[0.06] select-none dark:bg-[#0D0D0D] dark:ring-0 ${className}`}
     >
       <div
         ref={bgLayerRef}
-        className="absolute inset-0 origin-top overflow-hidden rounded-[22px] bg-[#191919]"
+        className="absolute inset-0 origin-top overflow-hidden rounded-[22px] bg-[#E8E8E8] dark:bg-[#191919]"
       >
         {backdrop}
 
@@ -467,7 +467,7 @@ export function SnapDetentBottomSheet({
             snapToDetent(Math.max(0, detentRef.current - 1) as SheetDetent, { announce: true });
           }
         }}
-        className={`absolute inset-x-0 top-0 h-[192px] rounded-t-[20px] bg-[#242424] px-[14px] pt-[8px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
+        className={`absolute inset-x-0 top-0 h-[192px] rounded-t-[20px] bg-[#FFFFFF] px-[14px] pt-[8px] ring-1 ring-black/[0.06] shadow-[0_-4px_16px_-2px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/35 dark:bg-[#242424] dark:shadow-none dark:ring-0 dark:focus-visible:outline-white/75 ${
           disabled ? "pointer-events-none" : "cursor-grab touch-none active:cursor-grabbing"
         }`}
       >
@@ -475,18 +475,18 @@ export function SnapDetentBottomSheet({
           <span
             ref={handleBarRef}
             aria-hidden="true"
-            className="block h-[3.5px] w-[30px] rounded-full bg-[#4E4E4E] transition-colors duration-150"
+            className="block h-[3.5px] w-[30px] rounded-full bg-[#D0D0D0] transition-colors duration-150 dark:bg-[#4E4E4E]"
           />
         </div>
 
         <div className="flex items-center justify-between gap-2">
           {header ?? (
             <div className="min-w-0">
-              <div className="truncate text-[13px] leading-[1.25] font-semibold tracking-[-0.015em] text-[#F5F5F5]">
+              <div className="truncate text-[13px] leading-[1.25] font-semibold tracking-[-0.015em] text-[#141414] dark:text-[#F5F5F5]">
                 {title}
               </div>
               {subtitle ? (
-                <div className="mt-[2px] flex items-center gap-[5px] text-[10.5px] leading-none text-[#969696]">
+                <div className="mt-[2px] flex items-center gap-[5px] text-[10.5px] leading-none text-[#666666] dark:text-[#969696]">
                   {subtitle}
                 </div>
               ) : null}
@@ -499,7 +499,9 @@ export function SnapDetentBottomSheet({
                 <span
                   key={idx}
                   className={`h-[4px] rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${
-                    detent === idx ? "w-[10px] bg-[#FAFAFA]" : "w-[4px] bg-[#4A4A4A]"
+                    detent === idx
+                      ? "w-[10px] bg-[#141414] dark:bg-[#FAFAFA]"
+                      : "w-[4px] bg-[#CCCCCC] dark:bg-[#4A4A4A]"
                   }`}
                 />
               ))}

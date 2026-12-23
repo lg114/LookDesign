@@ -393,7 +393,7 @@ export function MagneticSplitPane({
     >
       <div
         ref={leftPaneRef}
-        className="relative h-full w-[131px] shrink-0 overflow-hidden rounded-[14px] bg-[#1E1E1E]"
+        className="relative h-full w-[131px] shrink-0 overflow-hidden rounded-[14px] bg-[#F3F3F3] dark:bg-[#1E1E1E]"
       >
         <div
           ref={leftContentRef}
@@ -403,21 +403,21 @@ export function MagneticSplitPane({
           {leftPane ?? (
             <>
               <div className="flex items-center gap-[6px]">
-                <span className="h-[5.5px] w-[5.5px] shrink-0 rounded-full bg-[#60A5FA]" />
-                <span className="truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#E8E8E8]">
+                <span className="h-[5.5px] w-[5.5px] shrink-0 rounded-full bg-[#2563EB] dark:bg-[#60A5FA]" />
+                <span className="truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#141414] dark:text-[#E8E8E8]">
                   Editor
                 </span>
               </div>
               <div className="mt-[14px] flex flex-col gap-[8px]">
-                <div className="h-[6px] w-[72%] rounded-full bg-[#323232]" />
-                <div className="h-[6px] w-[92%] rounded-full bg-[#2B2B2B]" />
-                <div className="ml-[10px] h-[6px] w-[62%] rounded-full bg-[#3A3A3A]" />
-                <div className="ml-[10px] h-[6px] w-[78%] rounded-full bg-[#2B2B2B]" />
-                <div className="h-[6px] w-[48%] rounded-full bg-[#323232]" />
+                <div className="h-[6px] w-[72%] rounded-full bg-[#D8D8D8] dark:bg-[#323232]" />
+                <div className="h-[6px] w-[92%] rounded-full bg-[#E2E2E2] dark:bg-[#2B2B2B]" />
+                <div className="ml-[10px] h-[6px] w-[62%] rounded-full bg-[#CECECE] dark:bg-[#3A3A3A]" />
+                <div className="ml-[10px] h-[6px] w-[78%] rounded-full bg-[#E2E2E2] dark:bg-[#2B2B2B]" />
+                <div className="h-[6px] w-[48%] rounded-full bg-[#D8D8D8] dark:bg-[#323232]" />
               </div>
               <div className="mt-auto flex items-center gap-[6px]">
-                <span className="h-[16px] w-[42px] rounded-full bg-[#2A2A2A]" />
-                <span className="h-[16px] w-[28px] rounded-full bg-[#252525]" />
+                <span className="h-[16px] w-[42px] rounded-full bg-[#E2E2E2] dark:bg-[#2A2A2A]" />
+                <span className="h-[16px] w-[28px] rounded-full bg-[#E8E8E8] dark:bg-[#252525]" />
               </div>
             </>
           )}
@@ -435,9 +435,9 @@ export function MagneticSplitPane({
             if (disabled) return;
             setTargetState(lastOpenRatioRef.current || 0.5, "none", { announce: true, snapPulse: true });
           }}
-          className={`absolute inset-0 flex items-center justify-center rounded-[14px] bg-[#242424] text-[#B8B8B8] opacity-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
+          className={`absolute inset-0 flex items-center justify-center rounded-[14px] bg-[#EBEBEB] text-[#666666] opacity-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/35 dark:bg-[#242424] dark:text-[#B8B8B8] dark:focus-visible:outline-white/75 ${
             !disabled && collapsed === "left"
-              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#2D2D2D] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#E0E0E0] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#2D2D2D] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
               : "pointer-events-none"
           }`}
         >
@@ -496,19 +496,19 @@ export function MagneticSplitPane({
         <span
           ref={handlePillRef}
           aria-hidden="true"
-          className={`block h-[28px] w-[3px] rounded-full transition-colors duration-150 group-focus-visible:bg-[#FAFAFA] ${
+          className={`block h-[28px] w-[3px] rounded-full transition-colors duration-150 group-focus-visible:bg-[#141414] dark:group-focus-visible:bg-[#FAFAFA] ${
             isDragging && centerLocked
-              ? "bg-[#FAFAFA]"
+              ? "bg-[#141414] dark:bg-[#FAFAFA]"
               : isDragging
-                ? "bg-[#D4D4D4]"
-                : "bg-[#424242] [@media(hover:hover)]:group-hover:bg-[#9E9E9E]"
+                ? "bg-[#525252] dark:bg-[#D4D4D4]"
+                : "bg-[#C8C8C8] [@media(hover:hover)]:group-hover:bg-[#737373] dark:bg-[#424242] dark:[@media(hover:hover)]:group-hover:bg-[#9E9E9E]"
           }`}
         />
       </div>
 
       <div
         ref={rightPaneRef}
-        className="relative h-full w-[131px] shrink-0 overflow-hidden rounded-[14px] bg-[#1B1B1B]"
+        className="relative h-full w-[131px] shrink-0 overflow-hidden rounded-[14px] bg-[#F5F5F5] dark:bg-[#1B1B1B]"
       >
         <div
           ref={rightContentRef}
@@ -518,15 +518,15 @@ export function MagneticSplitPane({
           {rightPane ?? (
             <>
               <div className="flex items-center gap-[6px]">
-                <span className="h-[5.5px] w-[5.5px] shrink-0 rounded-full bg-[#34D399]" />
-                <span className="truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#E8E8E8]">
+                <span className="h-[5.5px] w-[5.5px] shrink-0 rounded-full bg-[#16A34A] dark:bg-[#34D399]" />
+                <span className="truncate text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#141414] dark:text-[#E8E8E8]">
                   Preview
                 </span>
               </div>
-              <div className="mt-[12px] flex flex-1 flex-col items-center justify-center rounded-[10px] bg-[#242424] p-[10px]">
-                <div className="h-[22px] w-[22px] rounded-full bg-[#343434]" />
-                <div className="mt-[9px] h-[5.5px] w-[72%] rounded-full bg-[#3B3B3B]" />
-                <div className="mt-[5px] h-[5px] w-[48%] rounded-full bg-[#2E2E2E]" />
+              <div className="mt-[12px] flex flex-1 flex-col items-center justify-center rounded-[10px] bg-[#FFFFFF] p-[10px] ring-1 ring-black/[0.06] dark:bg-[#242424] dark:ring-0">
+                <div className="h-[22px] w-[22px] rounded-full bg-[#E0E0E0] dark:bg-[#343434]" />
+                <div className="mt-[9px] h-[5.5px] w-[72%] rounded-full bg-[#D4D4D4] dark:bg-[#3B3B3B]" />
+                <div className="mt-[5px] h-[5px] w-[48%] rounded-full bg-[#E6E6E6] dark:bg-[#2E2E2E]" />
               </div>
             </>
           )}
@@ -544,9 +544,9 @@ export function MagneticSplitPane({
             if (disabled) return;
             setTargetState(lastOpenRatioRef.current || 0.5, "none", { announce: true, snapPulse: true });
           }}
-          className={`absolute inset-0 flex items-center justify-center rounded-[14px] bg-[#242424] text-[#B8B8B8] opacity-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/75 ${
+          className={`absolute inset-0 flex items-center justify-center rounded-[14px] bg-[#EBEBEB] text-[#666666] opacity-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/35 dark:bg-[#242424] dark:text-[#B8B8B8] dark:focus-visible:outline-white/75 ${
             !disabled && collapsed === "right"
-              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#2D2D2D] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+              ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#E0E0E0] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#2D2D2D] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
               : "pointer-events-none"
           }`}
         >

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useState } from "react";
+import { flushSync } from "react-dom";
 
 const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
@@ -8,19 +9,29 @@ export interface ThemeEclipseToggleProps {
   /** Controlled light/dark state (true = light mode, false = dark mode) */
   isLight?: boolean;
   defaultLight?: boolean;
+  /** Button size preset: "md" (56×56 showcase) or "sm" (32×32 compact header) */
+  size?: "md" | "sm";
+  /** Surface style: "solid" (high-contrast circular tile) or "subtle" (translucent header control) */
+  variant?: "solid" | "subtle";
   /** Enable full-page View Transitions circular reveal starting from the button edge */
   viewTransition?: boolean;
   onChange?: (nextIsLight: boolean) => void;
   disabled?: boolean;
+  title?: string;
+  "data-testid"?: string;
   className?: string;
 }
 
 export function ThemeEclipseToggle({
   isLight: controlledLight,
   defaultLight = false,
+  size = "md",
+  variant = "solid",
   viewTransition = false,
   onChange,
   disabled = false,
+  title,
+  "data-testid": dataTestId,
   className = "",
 }: ThemeEclipseToggleProps) {
   const [internalLight, setInternalLight] = useState(defaultLight);
@@ -65,7 +76,9 @@ export function ThemeEclipseToggle({
         Math.max(y, window.innerHeight - y)
       );
 
-      const transition = doc.startViewTransition(commit);
+      const transition = doc.startViewTransition(() => {
+        flushSync(commit);
+      });
       transition.ready
         .then(() => {
           document.documentElement.animate(
@@ -101,10 +114,31 @@ export function ThemeEclipseToggle({
     ? pressActive ? 0.54 : hoverActive ? 0.61 : 0.58
     : pressActive ? 0.94 : 1;
 
+  const isCompact = size === "sm";
+  const isSubtle = variant === "subtle";
+  const surfaceClass = isSubtle
+    ? isLight
+      ? "bg-black/[0.045] text-[#111111]"
+      : "bg-white/[0.06] text-[#FAFAFA]"
+    : isLight
+      ? "bg-[#FFFFFF] text-[#111111]"
+      : "bg-[#222222] text-[#FAFAFA]";
+  const hoverClass = isSubtle
+    ? isLight
+      ? "[@media(hover:hover)]:hover:bg-black/[0.09]"
+      : "[@media(hover:hover)]:hover:bg-white/[0.11]"
+    : isLight
+      ? isCompact
+        ? "[@media(hover:hover)]:hover:bg-[#EAEAEA]"
+        : "[@media(hover:hover)]:hover:bg-[#F5F5F5]"
+      : "[@media(hover:hover)]:hover:bg-[#2B2B2B]";
+
   return (
     <button
       type="button"
       disabled={disabled}
+      title={title}
+      data-testid={dataTestId}
       aria-pressed={isLight}
       aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
       onPointerEnter={(e) => {
@@ -127,23 +161,23 @@ export function ThemeEclipseToggle({
         setIsPressed(false);
         handleToggle(e);
       }}
-      className={`relative z-10 inline-flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full select-none transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+      className={`relative z-10 inline-flex shrink-0 items-center justify-center rounded-full select-none transition-[background-color,color,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        isCompact ? "h-8 w-8" : "h-[56px] w-[56px]"
+      } ${surfaceClass} ${
         isLight
-          ? "bg-[#FFFFFF] text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/40"
-          : "bg-[#222222] text-[#FAFAFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+          ? `focus-visible:outline-2 ${isCompact ? "focus-visible:outline-offset-2" : "focus-visible:outline-offset-4"} focus-visible:outline-black/40`
+          : `focus-visible:outline-2 ${isCompact ? "focus-visible:outline-offset-2" : "focus-visible:outline-offset-4"} focus-visible:outline-white/40`
       } ${
         disabled
           ? "pointer-events-none"
-          : isLight
-            ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#F5F5F5] active:scale-[0.91]"
-            : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B] active:scale-[0.91]"
+          : `cursor-pointer ${hoverClass} active:scale-[0.91]`
       } ${className}`}
     >
       <svg
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"
-        className="h-[22px] w-[22px] overflow-visible motion-reduce:!transition-none"
+        className={`${isCompact ? "h-4 w-4" : "h-[22px] w-[22px]"} overflow-visible motion-reduce:!transition-none`}
         style={{
           transform: `rotate(${svgRotate}deg)`,
           transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",

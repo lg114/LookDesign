@@ -318,8 +318,13 @@ export function DisclosureAccordion({
             key={item.id}
             data-testid={`accordion-card-${item.id}`}
             data-open={isOpen ? "true" : "false"}
-            className="overflow-hidden rounded-[14px] transition-[background-color] duration-200 ease-out motion-reduce:transition-none"
-            style={{ backgroundColor: isOpen ? "#252525" : isHovered ? "#222222" : "#1D1D1D" }}
+            className={`overflow-hidden rounded-[14px] transition-[background-color] duration-200 ease-out motion-reduce:transition-none ${
+              isOpen
+                ? "bg-[#EAEAEA] dark:bg-[#252525]"
+                : isHovered
+                  ? "bg-[#EFEFEF] dark:bg-[#222222]"
+                  : "bg-[#F4F4F4] dark:bg-[#1D1D1D]"
+            }`}
           >
             <button
               id={triggerId}
@@ -351,31 +356,44 @@ export function DisclosureAccordion({
                 e.stopPropagation();
                 handleToggle(item.id);
               }}
-              className={`flex w-full items-center justify-between gap-3 rounded-[14px] px-[15px] py-[12px] text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/40 ${
+              className={`flex w-full items-center justify-between gap-3 rounded-[14px] px-[15px] py-[12px] text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
                 disabled ? "pointer-events-none" : "cursor-pointer"
               }`}
             >
               <span
-                className="min-w-0 flex-1 truncate text-[13px] leading-[1.35] font-medium tracking-[-0.015em] transition-colors duration-200 motion-reduce:transition-none"
-                style={{ color: isOpen || isHovered ? "#FAFAFA" : "#D8D8D8" }}
+                className={`min-w-0 flex-1 truncate text-[13px] leading-[1.35] font-medium tracking-[-0.015em] transition-colors duration-200 motion-reduce:transition-none ${
+                  isOpen || isHovered
+                    ? "text-[#141414] dark:text-[#FAFAFA]"
+                    : "text-[#333333] dark:text-[#D8D8D8]"
+                }`}
               >
                 {item.question}
               </span>
 
               <span
                 aria-hidden="true"
-                className="inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-200 ease-out motion-reduce:transition-none"
+                className={`inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-200 ease-out motion-reduce:transition-none ${
+                  isOpen
+                    ? "bg-[#DCDCDC] dark:bg-[#363636]"
+                    : isHovered
+                      ? "bg-[#E2E2E2] dark:bg-[#323232]"
+                      : "bg-[#E8E8E8] dark:bg-[#2A2A2A]"
+                }`}
                 style={{
-                  backgroundColor: isOpen ? "#363636" : isHovered ? "#323232" : "#2A2A2A",
                   transform: isPressed ? "scale(0.9)" : isHovered && !isOpen ? "scale(1.04)" : "scale(1)",
                 }}
               >
                 <Plus
-                  className="h-[13px] w-[13px] motion-reduce:!transition-none"
+                  className={`h-[13px] w-[13px] motion-reduce:!transition-none ${
+                    isOpen
+                      ? "text-[#141414] dark:text-[#F0F0F0]"
+                      : isHovered
+                        ? "text-[#262626] dark:text-[#E8E8E8]"
+                        : "text-[#666666] dark:text-[#9A9A9A]"
+                  }`}
                   strokeWidth={2.1}
                   aria-hidden="true"
                   style={{
-                    color: isOpen ? "#F0F0F0" : isHovered ? "#E8E8E8" : "#9A9A9A",
                     transform: isOpen ? "rotate(45deg)" : "rotate(0deg)",
                     transition:
                       "transform 280ms cubic-bezier(0.34, 1.45, 0.64, 1), color 180ms ease-out",
@@ -403,7 +421,7 @@ export function DisclosureAccordion({
                 className="px-[15px] pt-[1px] pb-[14px] pr-[44px]"
               >
                 <p
-                  className="m-0 text-[12px] leading-[1.52] text-[#9A9A9A] motion-reduce:!transition-none"
+                  className="m-0 text-[12px] leading-[1.52] text-[#666666] dark:text-[#9A9A9A] motion-reduce:!transition-none"
                   style={{
                     opacity: isOpen ? 1 : 0,
                     transform: isOpen ? "translate(0px, 0px)" : "translate(0px, -4px)",

@@ -380,7 +380,7 @@ export function DragScrubDateRange({
           data-testid="drag-scrub-date-range"
           data-start={rangeStart}
           data-end={rangeEnd}
-          className="flex h-[192px] w-[248px] flex-col rounded-[16px] bg-[#1C1C1C] px-[12px] py-[10px]"
+          className="flex h-[192px] w-[248px] flex-col rounded-[16px] bg-[#F4F4F4] px-[12px] py-[10px] dark:bg-[#1C1C1C]"
           style={
             stageScale < 1
               ? { transform: `scale(${stageScale.toFixed(4)})`, transformOrigin: "top left" }
@@ -388,12 +388,12 @@ export function DragScrubDateRange({
           }
         >
           <div className="mb-[6px] flex h-[26px] items-center justify-between gap-2 px-0.5">
-            <span className="text-[12px] leading-none font-semibold tracking-[-0.015em] text-[#F2F2F2]">
+            <span className="text-[12px] leading-none font-semibold tracking-[-0.015em] text-[#141414] dark:text-[#F2F2F2]">
               {monthLabel}
             </span>
             <span
               data-testid="date-range-summary"
-              className="inline-flex h-[22px] items-center rounded-[7px] bg-[#262626] px-2 text-[10.5px] leading-none font-medium text-[#D8D8D8] tabular-nums"
+              className="inline-flex h-[22px] items-center rounded-[7px] bg-[#E8E8E8] px-2 text-[10.5px] leading-none font-medium text-[#333333] tabular-nums dark:bg-[#262626] dark:text-[#D8D8D8]"
             >
               {formatSummary(previewStart, previewEnd)}
             </span>
@@ -401,7 +401,7 @@ export function DragScrubDateRange({
 
           <div
             aria-hidden="true"
-            className="mb-[3px] grid h-[16px] grid-cols-7 text-center text-[10px] leading-[16px] font-medium text-[#858585]"
+            className="mb-[3px] grid h-[16px] grid-cols-7 text-center text-[10px] leading-[16px] font-medium text-[#666666] dark:text-[#858585]"
           >
             {WEEKDAYS.map((day, idx) => (
               <span key={idx}>{day}</span>
@@ -488,12 +488,12 @@ export function DragScrubDateRange({
             <span
               ref={startCapRef}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#FAFAFA]"
+              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#141414] dark:bg-[#FAFAFA]"
             />
             <span
               ref={endCapRef}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#FAFAFA]"
+              className="pointer-events-none absolute top-0 left-0 z-10 h-[28px] w-[28px] rounded-[9px] bg-[#141414] dark:bg-[#FAFAFA]"
             />
 
             {Array.from({ length: safeDays }, (_, idx) => {
@@ -581,7 +581,7 @@ export function DragScrubDateRange({
                       dayBtnRefs.current[nextDay - 1]?.focus();
                     }
                   }}
-                  className={`relative flex h-[28px] w-[32px] items-center justify-center text-[11.5px] leading-none tabular-nums focus-visible:z-30 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-white/55 ${
+                  className={`relative flex h-[28px] w-[32px] items-center justify-center text-[11.5px] leading-none tabular-nums focus-visible:z-30 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-black/40 dark:focus-visible:outline-white/55 ${
                     !disabled
                       ? isEndpoint
                         ? "cursor-grab active:cursor-grabbing"
@@ -590,24 +590,33 @@ export function DragScrubDateRange({
                   }`}
                 >
                   {stripClass ? (
-                    <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 z-0 bg-[#2C2C2C] ${stripClass}`} />
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-y-0 z-0 bg-[#E4E4E4] dark:bg-[#2C2C2C] ${stripClass}`}
+                    />
                   ) : null}
 
                   {isPreviewOnly && !stripClass ? (
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#252525]" />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#EAEAEA] dark:bg-[#252525]"
+                    />
                   ) : isHovered && !stripClass ? (
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#262626]" />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 inset-x-[2px] z-0 rounded-[8px] bg-[#E8E8E8] dark:bg-[#262626]"
+                    />
                   ) : null}
 
                   <span
                     className={`relative z-20 transition-colors duration-120 ${
                       isEndpoint
-                        ? "font-semibold text-[#141414]"
+                        ? "font-semibold text-white dark:text-[#141414]"
                         : isInRange
-                          ? "font-medium text-[#E8E8E8]"
+                          ? "font-medium text-[#1F1F1F] dark:text-[#E8E8E8]"
                           : isHovered || isPreviewOnly
-                            ? "font-medium text-[#F0F0F0]"
-                            : "font-normal text-[#A8A8A8]"
+                            ? "font-medium text-[#141414] dark:text-[#F0F0F0]"
+                            : "font-normal text-[#666666] dark:text-[#A8A8A8]"
                     }`}
                   >
                     {day}

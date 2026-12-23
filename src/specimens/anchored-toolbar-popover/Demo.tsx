@@ -10,9 +10,9 @@ import {
 } from "./AnchoredToolbarPopover";
 
 const TEAM = [
-  { id: "maya", name: "Maya", initial: "M", bg: "#2B374B", ink: "#93C5FD" },
-  { id: "kenji", name: "Kenji", initial: "K", bg: "#372D44", ink: "#D8B4FE" },
-  { id: "sofia", name: "Sofia", initial: "S", bg: "#24392F", ink: "#86EFAC" },
+  { id: "maya", name: "Maya", initial: "M", avatarClass: "bg-[#DBEAFE] text-[#1D4ED8] dark:bg-[#2B374B] dark:text-[#93C5FD]" },
+  { id: "kenji", name: "Kenji", initial: "K", avatarClass: "bg-[#F3E8FF] text-[#7E22CE] dark:bg-[#372D44] dark:text-[#D8B4FE]" },
+  { id: "sofia", name: "Sofia", initial: "S", avatarClass: "bg-[#DCFCE7] text-[#15803D] dark:bg-[#24392F] dark:text-[#86EFAC]" },
 ] as const;
 
 const INBOX = [
@@ -118,21 +118,20 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         icon: <Users className="h-[13.5px] w-[13.5px]" strokeWidth={2} aria-hidden="true" />,
         content: (
           <div className="flex flex-col gap-[7px]">
-            <div className="px-[2px] text-[11px] leading-none font-medium text-[#F5F5F5]">Team</div>
+            <div className="px-[2px] text-[11px] leading-none font-medium text-[#141414] dark:text-[#F5F5F5]">Team</div>
             <div className="flex items-center gap-[5px]">
               {TEAM.map((person) => (
                 <div
                   key={person.id}
-                  className="flex flex-1 items-center gap-[5px] rounded-[9px] bg-[#242424] px-[6px] py-[5px]"
+                  className="flex flex-1 items-center gap-[5px] rounded-[9px] bg-[#F3F3F3] px-[6px] py-[5px] dark:bg-[#242424]"
                 >
                   <span
                     aria-hidden="true"
-                    className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-semibold"
-                    style={{ backgroundColor: person.bg, color: person.ink }}
+                    className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-semibold ${person.avatarClass}`}
                   >
                     {person.initial}
                   </span>
-                  <span className="truncate text-[10.5px] leading-none font-medium text-[#DEDEDE]">
+                  <span className="truncate text-[10.5px] leading-none font-medium text-[#262626] dark:text-[#DEDEDE]">
                     {person.name}
                   </span>
                 </div>
@@ -148,19 +147,19 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         icon: <Bell className="h-[13.5px] w-[13.5px]" strokeWidth={2} aria-hidden="true" />,
         content: (
           <div className="flex flex-col gap-[7px]">
-            <div className="px-[2px] text-[11px] leading-none font-medium text-[#F5F5F5]">
+            <div className="px-[2px] text-[11px] leading-none font-medium text-[#141414] dark:text-[#F5F5F5]">
               Inbox
             </div>
             <div className="flex flex-col gap-[4px]">
               {INBOX.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-[8px] rounded-[9px] bg-[#242424] px-[8px] py-[7px]"
+                  className="flex items-center justify-between gap-[8px] rounded-[9px] bg-[#F3F3F3] px-[8px] py-[7px] dark:bg-[#242424]"
                 >
-                  <span className="truncate text-[11px] leading-[1.2] font-medium text-[#EAEAEA]">
+                  <span className="truncate text-[11px] leading-[1.2] font-medium text-[#1F1F1F] dark:text-[#EAEAEA]">
                     {item.title}
                   </span>
-                  <span className="shrink-0 text-[9.5px] leading-none text-[#808080] tabular-nums">
+                  <span className="shrink-0 text-[9.5px] leading-none text-[#737373] tabular-nums dark:text-[#808080]">
                     {item.time}
                   </span>
                 </div>
@@ -178,7 +177,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         ),
         content: (
           <div className="flex flex-col gap-[6px]">
-            <div className="px-[2px] text-[11px] leading-none font-medium text-[#F5F5F5]">
+            <div className="px-[2px] text-[11px] leading-none font-medium text-[#141414] dark:text-[#F5F5F5]">
               Settings
             </div>
             {[
@@ -205,23 +204,23 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
                   stopAutoDemo();
                   row.toggle();
                 }}
-                className={`flex w-full items-center justify-between rounded-[9px] bg-[#242424] px-[8px] py-[6px] text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-white/70 ${
+                className={`flex w-full items-center justify-between rounded-[9px] bg-[#F3F3F3] px-[8px] py-[6px] text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-black/35 dark:bg-[#242424] dark:focus-visible:outline-white/70 ${
                   interactive
-                    ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#2B2B2B]"
+                    ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#EAEAEA] dark:[@media(hover:hover)]:hover:bg-[#2B2B2B]"
                     : "pointer-events-none"
                 }`}
               >
-                <span className="text-[11px] leading-none font-medium text-[#EAEAEA]">
+                <span className="text-[11px] leading-none font-medium text-[#1F1F1F] dark:text-[#EAEAEA]">
                   {row.label}
                 </span>
                 <span
                   aria-hidden="true"
                   className={`relative inline-flex h-[15px] w-[26px] shrink-0 items-center rounded-full transition-colors duration-200 ${
-                    row.checked ? "bg-[#22C55E]" : "bg-[#3A3A3A]"
+                    row.checked ? "bg-[#16A34A] dark:bg-[#22C55E]" : "bg-[#D4D4D4] dark:bg-[#3A3A3A]"
                   }`}
                 >
                   <span
-                    className={`h-[11px] w-[11px] rounded-full bg-[#FAFAFA] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    className={`h-[11px] w-[11px] rounded-full bg-[#FFFFFF] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:bg-[#FAFAFA] ${
                       row.checked ? "translate-x-[13px]" : "translate-x-[2px]"
                     }`}
                   />
@@ -237,7 +236,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
 
   const brand = useMemo(
     () => (
-      <span className="truncate text-[12px] leading-none font-medium tracking-[-0.015em] text-[#EDEDED]">
+      <span className="truncate text-[12px] leading-none font-medium tracking-[-0.015em] text-[#141414] dark:text-[#EDEDED]">
         Workspace
       </span>
     ),

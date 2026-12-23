@@ -103,16 +103,16 @@ function snapDetentOnRelease(
 
 function DefaultBefore() {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#181818]">
-      <div className="h-[72px] w-[132px] rounded-[12px] bg-[#242424]" />
+    <div className="flex h-full w-full items-center justify-center bg-[#EFEFEF] dark:bg-[#181818]">
+      <div className="h-[72px] w-[132px] rounded-[12px] bg-[#DEDEDE] dark:bg-[#242424]" />
     </div>
   );
 }
 
 function DefaultAfter() {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#1F1F1F]">
-      <div className="h-[72px] w-[132px] rounded-[12px] bg-[#343434]" />
+    <div className="flex h-full w-full items-center justify-center bg-[#E5E5E5] dark:bg-[#1F1F1F]">
+      <div className="h-[72px] w-[132px] rounded-[12px] bg-[#CCCCCC] dark:bg-[#343434]" />
     </div>
   );
 }
@@ -511,7 +511,7 @@ export function MagneticCompareCurtain({
       style={{ touchAction: "none" }}
     >
       {/* Rounded clipped media frame (handle sits outside so it is never sliced in half at 0%/100%) */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[18px] bg-[#181818]">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[18px] bg-[#F3F3F3] dark:bg-[#181818]">
         {/* Right layer (`after`) */}
         <div ref={afterClipRef} className="pointer-events-none absolute inset-0">
           {after ?? <DefaultAfter />}
@@ -551,7 +551,7 @@ export function MagneticCompareCurtain({
         >
           <span
             ref={lineRef}
-            className="absolute inset-y-0 left-0 block w-[1.75px] origin-center bg-[#FAFAFA]"
+            className="absolute inset-y-0 left-0 block w-[1.75px] origin-center bg-[#FFFFFF] shadow-[0_0_3px_rgba(0,0,0,0.2)] dark:bg-[#FAFAFA] dark:shadow-none"
           />
         </div>
       </div>
@@ -587,7 +587,7 @@ export function MagneticCompareCurtain({
             e.stopPropagation();
             commitPosition(next, { notify: true });
           }}
-          className={`pointer-events-auto absolute top-1/2 left-0 flex h-[24px] w-[24px] origin-center items-center justify-center rounded-full bg-[#FAFAFA] text-[#141414] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 ${
+          className={`pointer-events-auto absolute top-1/2 left-0 flex h-[24px] w-[24px] origin-center items-center justify-center rounded-full bg-[#FFFFFF] text-[#141414] shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/45 dark:bg-[#FAFAFA] dark:shadow-none dark:ring-0 dark:focus-visible:outline-white/75 ${
             disabled ? "pointer-events-none" : "cursor-ew-resize"
           }`}
         >

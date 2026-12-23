@@ -76,31 +76,28 @@ function formatBytes(bytes: number): string {
 }
 
 function mixStrokeColor(magnet: number): string {
-  const v = Math.round(56 + clamp(magnet, 0, 1) * 156);
-  return `rgb(${v}, ${v}, ${v})`;
+  const pct = (clamp(magnet, 0, 1) * 100).toFixed(1);
+  return `color-mix(in srgb, var(--dz-stroke-armed) ${pct}%, var(--dz-stroke-rest))`;
 }
 
 function mixWellBg(magnet: number): string {
-  const v = Math.round(27 + clamp(magnet, 0, 1) * 8);
-  return `rgb(${v}, ${v}, ${v})`;
+  const pct = (clamp(magnet, 0, 1) * 100).toFixed(1);
+  return `color-mix(in srgb, var(--dz-bg-armed) ${pct}%, var(--dz-bg-rest))`;
 }
 
 function mixOrbitStroke(completeFlash: number): string {
-  const t = clamp(completeFlash, 0, 1);
-  const r = Math.round(250 + (52 - 250) * t);
-  const g = Math.round(250 + (211 - 250) * t);
-  const b = Math.round(250 + (153 - 250) * t);
-  return `rgb(${r}, ${g}, ${b})`;
+  const pct = (clamp(completeFlash, 0, 1) * 100).toFixed(1);
+  return `color-mix(in srgb, var(--dz-orbit-done) ${pct}%, var(--dz-orbit))`;
 }
 
 function SampleFileIcon({ kind }: { kind: DisplayFile["kind"] }) {
   if (kind === "code") {
-    return <FileCode2 className="h-[13px] w-[13px] text-[#60A5FA]" strokeWidth={2} aria-hidden="true" />;
+    return <FileCode2 className="h-[13px] w-[13px] text-[#2563EB] dark:text-[#60A5FA]" strokeWidth={2} aria-hidden="true" />;
   }
   if (kind === "design") {
-    return <Layers className="h-[13px] w-[13px] text-[#34D399]" strokeWidth={2} aria-hidden="true" />;
+    return <Layers className="h-[13px] w-[13px] text-[#16A34A] dark:text-[#34D399]" strokeWidth={2} aria-hidden="true" />;
   }
-  return <FileText className="h-[13px] w-[13px] text-[#D4D4D4]" strokeWidth={2} aria-hidden="true" />;
+  return <FileText className="h-[13px] w-[13px] text-[#525252] dark:text-[#D4D4D4]" strokeWidth={2} aria-hidden="true" />;
 }
 
 export function MagneticDropzone({
@@ -229,7 +226,7 @@ export function MagneticDropzone({
     }
 
     if (wellBorderRef.current) {
-      wellBorderRef.current.setAttribute("stroke", mixStrokeColor(m));
+      wellBorderRef.current.style.stroke = mixStrokeColor(m);
       const dimDashed = phaseRef.current === "uploading" || phaseRef.current === "done";
       wellBorderRef.current.setAttribute("stroke-opacity", dimDashed ? "0.24" : "1");
     }
@@ -238,7 +235,7 @@ export function MagneticDropzone({
       const p = clamp(a.uploadProgress, 0, 1);
       const offset = 100 * (1 - p);
       orbitPathRef.current.setAttribute("stroke-dashoffset", offset.toFixed(3));
-      orbitPathRef.current.setAttribute("stroke", mixOrbitStroke(a.orbitFlash));
+      orbitPathRef.current.style.stroke = mixOrbitStroke(a.orbitFlash);
       const op = p > 0.002 ? clamp(a.orbitOpacity, 0, 1) : 0;
       orbitPathRef.current.setAttribute("stroke-opacity", op.toFixed(3));
     }
@@ -751,7 +748,9 @@ export function MagneticDropzone({
   const showFileCard = isUploading || isDone;
 
   return (
-    <div className={`relative flex w-[248px] max-w-full flex-col items-center select-none ${className}`}>
+    <div
+      className={`relative flex w-[248px] max-w-full flex-col items-center select-none [--dz-bg-armed:#EBEBEB] [--dz-bg-rest:#F4F4F4] [--dz-orbit-done:#16A34A] [--dz-orbit:#141414] [--dz-stroke-armed:#262626] [--dz-stroke-rest:#CFCFCF] dark:[--dz-bg-armed:#232323] dark:[--dz-bg-rest:#1B1B1B] dark:[--dz-orbit-done:#34D399] dark:[--dz-orbit:#FAFAFA] dark:[--dz-stroke-armed:#D4D4D4] dark:[--dz-stroke-rest:#383838] ${className}`}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -795,9 +794,9 @@ export function MagneticDropzone({
                     }
                   }
             }
-            className={`inline-flex h-[30px] items-center gap-[6px] rounded-[10px] bg-[#262626] px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#EAEAEA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+            className={`inline-flex h-[30px] items-center gap-[6px] rounded-[10px] bg-[#FFFFFF] px-[10px] text-[11.5px] font-medium tracking-[-0.01em] text-[#141414] ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:bg-[#262626] dark:text-[#EAEAEA] dark:ring-0 dark:shadow-none dark:focus-visible:outline-white/75 ${
               !hideIdleChip && !disabled && isIdle
-                ? "cursor-grab touch-none active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#303030]"
+                ? "cursor-grab touch-none active:cursor-grabbing [@media(hover:hover)]:hover:bg-[#E4E4E4] dark:[@media(hover:hover)]:hover:bg-[#303030]"
                 : "pointer-events-none"
             }`}
           >
@@ -828,7 +827,7 @@ export function MagneticDropzone({
             fileInputRef.current?.click();
           }
         }}
-        className={`relative flex h-[126px] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] bg-[#1B1B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 ${
+        className={`relative flex h-[126px] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] bg-[#F4F4F4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:bg-[#1B1B1B] dark:focus-visible:outline-white/75 ${
           !disabled && isIdle ? "cursor-pointer" : ""
         }`}
       >
@@ -847,7 +846,7 @@ export function MagneticDropzone({
             rx="17"
             ry="17"
             fill="none"
-            stroke="#383838"
+            style={{ stroke: "var(--dz-stroke-rest)" }}
             strokeWidth="1.25"
             strokeDasharray="5 5"
             vectorEffect="non-scaling-stroke"
@@ -857,7 +856,7 @@ export function MagneticDropzone({
             d={ORBIT_PATH}
             pathLength={100}
             fill="none"
-            stroke="#FAFAFA"
+            style={{ stroke: "var(--dz-orbit)" }}
             strokeWidth="1.75"
             strokeLinecap="round"
             strokeDasharray="100"
@@ -877,18 +876,33 @@ export function MagneticDropzone({
             <svg width="54" height="46" viewBox="0 0 54 46" fill="none" aria-hidden="true" className="overflow-visible">
               <path
                 d="M4 11C4 8.23858 6.23858 6 9 6H19.5C21.1 6 22.5 6.8 23.4 8.1L25 10.4C25.6 11.2 26.5 11.7 27.5 11.7H45C47.7614 11.7 50 13.9386 50 16.7V38C50 40.7614 47.7614 43 45 43H9C6.23858 43 4 40.7614 4 38V11Z"
-                fill="#313131"
+                className="fill-[#CCCCCC] dark:fill-[#313131]"
               />
-              <rect ref={folderPaperRef} x="11" y="14" width="32" height="22" rx="4" fill="#DEDEDE" />
+              <rect
+                ref={folderPaperRef}
+                x="11"
+                y="14"
+                width="32"
+                height="22"
+                rx="4"
+                className="fill-[#FFFFFF] dark:fill-[#DEDEDE]"
+              />
               <g ref={folderFlapRef}>
-                <rect x="4" y="17" width="46" height="26" rx="6" fill={isArmed ? "#545454" : "#444444"} />
+                <rect
+                  x="4"
+                  y="17"
+                  width="46"
+                  height="26"
+                  rx="6"
+                  className={isArmed ? "fill-[#A3A3A3] dark:fill-[#545454]" : "fill-[#B8B8B8] dark:fill-[#444444]"}
+                />
               </g>
             </svg>
           </div>
 
           <span
             className={`mt-[8px] text-[11.5px] font-medium tracking-[-0.01em] transition-colors duration-150 ${
-              isArmed ? "text-[#F2F2F2]" : "text-[#8E8E8E]"
+              isArmed ? "text-[#141414] dark:text-[#F2F2F2]" : "text-[#666666] dark:text-[#8E8E8E]"
             }`}
           >
             {isArmed ? "Release to drop" : "Drop file or click"}
@@ -903,11 +917,13 @@ export function MagneticDropzone({
         >
           <div
             className={`flex w-full items-center gap-[10px] rounded-[13px] py-[8px] pr-[8px] pl-[10px] transition-colors duration-250 motion-reduce:transition-none ${
-              isDone ? "bg-[#252525]" : "bg-[#212121]"
+              isDone
+                ? "bg-[#FFFFFF] ring-1 ring-black/[0.06] dark:bg-[#252525] dark:ring-0"
+                : "bg-[#FAFAFA] ring-1 ring-black/[0.06] dark:bg-[#212121] dark:ring-0"
             }`}
           >
             <span
-              className={`relative inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#303030] ${
+              className={`relative inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#EFEFEF] dark:bg-[#303030] ${
                 isUploading ? "animate-pulse motion-reduce:animate-none" : ""
               }`}
             >
@@ -915,17 +931,17 @@ export function MagneticDropzone({
               <span
                 ref={checkBadgeRef}
                 aria-hidden="true"
-                className="absolute -right-[3px] -bottom-[3px] inline-flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#22C55E] text-[#111111] ring-2 ring-[#252525]"
+                className="absolute -right-[3px] -bottom-[3px] inline-flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#16A34A] text-[#FFFFFF] ring-2 ring-[#FFFFFF] dark:bg-[#22C55E] dark:text-[#111111] dark:ring-[#252525]"
               >
                 <Check className="h-[8.5px] w-[8.5px]" strokeWidth={3.2} />
               </span>
             </span>
 
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#F2F2F2]">
+              <div className="truncate text-[12px] leading-[1.3] font-medium tracking-[-0.01em] text-[#141414] dark:text-[#F2F2F2]">
                 {uploadedFile.name}
               </div>
-              <div className="mt-[1px] text-[10.5px] leading-[1.2] tabular-nums text-[#919191]">
+              <div className="mt-[1px] text-[10.5px] leading-[1.2] tabular-nums text-[#666666] dark:text-[#919191]">
                 {isDone ? (
                   <span>Uploaded · {uploadedFile.size}</span>
                 ) : (
@@ -944,12 +960,12 @@ export function MagneticDropzone({
                 if (disabled) return;
                 resetToIdle(true, true);
               }}
-              className={`inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full text-[#8C8C8C] transition-[opacity,background-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none ${
+              className={`inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full text-[#666666] transition-[opacity,background-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:text-[#8C8C8C] dark:focus-visible:outline-white/75 ${
                 isDone
                   ? `opacity-100 ${
                       disabled
                         ? "pointer-events-none"
-                        : "cursor-pointer [@media(hover:hover)]:hover:bg-[#353535] [@media(hover:hover)]:hover:text-[#FAFAFA]"
+                        : "cursor-pointer [@media(hover:hover)]:hover:bg-[#EAEAEA] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#353535] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
                     }`
                   : "pointer-events-none opacity-0"
               }`}

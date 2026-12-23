@@ -220,7 +220,7 @@ export function InkHighlightSweep({
         role="radiogroup"
         aria-label="Highlight keywords"
         data-active-index={activeIndex}
-        className="w-[248px] max-w-full text-left text-[16px] leading-[1.78] font-normal tracking-[-0.018em] text-[#7E7E7E]"
+        className="w-[248px] max-w-full text-left text-[16px] leading-[1.78] font-normal tracking-[-0.018em] text-[#6E6E6E] dark:text-[#7E7E7E]"
         style={style}
       >
         {segments.map((seg, segIdx) => {
@@ -270,13 +270,11 @@ export function InkHighlightSweep({
                   selectKeyword(next, true);
                 }
               }}
-              className={`relative mx-[1px] inline-flex items-center justify-center rounded-[6px] px-[6px] py-[1px] align-baseline font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
-                disabled ? "pointer-events-none" : "cursor-pointer"
-              }`}
-              style={{
-                backgroundColor: isHovered ? "#282828" : "#1E1E1E",
-                color: isHovered ? "#F0F0F0" : "#C4C4C4",
-              }}
+              className={`relative mx-[1px] inline-flex items-center justify-center rounded-[6px] px-[6px] py-[1px] align-baseline font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/50 ${
+                isHovered
+                  ? "bg-[#E2E2E2] text-[#141414] dark:bg-[#282828] dark:text-[#F0F0F0]"
+                  : "bg-[#EFEFEF] text-[#333333] dark:bg-[#1E1E1E] dark:text-[#C4C4C4]"
+              } ${disabled ? "pointer-events-none" : "cursor-pointer"}`}
             >
               <span className="relative z-10">{seg.text}</span>
               <span
@@ -284,7 +282,7 @@ export function InkHighlightSweep({
                   overlayRefs.current[idx] = el;
                 }}
                 aria-hidden="true"
-                className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[6px] bg-[#FAFAFA] font-medium text-[#141414] ${
+                className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[6px] bg-[#141414] font-medium text-[#FFFFFF] dark:bg-[#FAFAFA] dark:text-[#141414] ${
                   idx === initialIdx
                     ? "[clip-path:inset(0_0%_0_0_round_6px)]"
                     : "[clip-path:inset(0_100%_0_0_round_6px)]"

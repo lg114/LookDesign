@@ -252,24 +252,24 @@ export function TactileCheckbox({
         }
         setNext(indeterminate ? true : !checked);
       }}
-      className={`group relative inline-flex items-center gap-3 rounded-[12px] border-0 bg-transparent p-[6px] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/55 ${
+      className={`group relative inline-flex items-center gap-3 rounded-[12px] border-0 bg-transparent p-[6px] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/55 ${
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
     >
       <span
         ref={boxRef}
         aria-hidden="true"
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden [--cb-ring:#525252] [@media(hover:hover)]:group-hover:[--cb-ring:#727272] data-[pressed=true]:[--cb-ring:#949494] ${
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden [--cb-fill:#141414] [--cb-ink:#FAFAFA] [--cb-ring:#C4C4C4] [@media(hover:hover)]:group-hover:[--cb-ring:#9A9A9A] data-[pressed=true]:[--cb-ring:#737373] dark:[--cb-fill:#FAFAFA] dark:[--cb-ink:#141414] dark:[--cb-ring:#525252] dark:[@media(hover:hover)]:group-hover:[--cb-ring:#727272] dark:data-[pressed=true]:[--cb-ring:#949494] ${
           isFilled
-            ? "bg-[#1D1D1D]"
-            : "bg-[#1D1D1D] [@media(hover:hover)]:group-hover:bg-[#242424]"
+            ? "bg-[#F4F4F4] dark:bg-[#1D1D1D]"
+            : "bg-[#F4F4F4] [@media(hover:hover)]:group-hover:bg-[#ECECEC] dark:bg-[#1D1D1D] dark:[@media(hover:hover)]:group-hover:bg-[#242424]"
         }`}
         style={{
           width: `${size}px`,
           height: `${size}px`,
           borderRadius: `${radiusPx}px`,
           boxShadow: isFilled
-            ? "inset 0 0 0 1.5px #FAFAFA"
+            ? "inset 0 0 0 1.5px var(--cb-fill)"
             : "inset 0 0 0 1.5px var(--cb-ring)",
           transition: reducedMotion
             ? "none"
@@ -280,7 +280,7 @@ export function TactileCheckbox({
       >
         {/* Pure circular ink bloom expanding smoothly over the ring to fill all rounded corners */}
         <span
-          className="pointer-events-none absolute inset-0 rounded-full bg-[#FAFAFA]"
+          className="pointer-events-none absolute inset-0 rounded-full bg-[var(--cb-fill)]"
           style={{
             transform: isFilled ? `scale(${INK_BLOOM_SCALE})` : "scale(0)",
             opacity: isFilled ? 1 : 0,
@@ -301,7 +301,7 @@ export function TactileCheckbox({
         >
           <path
             d={CHECK_PATH}
-            stroke="#141414"
+            stroke="var(--cb-ink)"
             strokeWidth="2.6"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -318,7 +318,7 @@ export function TactileCheckbox({
           />
           <path
             d={DASH_PATH}
-            stroke="#141414"
+            stroke="var(--cb-ink)"
             strokeWidth="2.6"
             strokeLinecap="round"
             strokeDasharray={DASH_LEN}
@@ -338,7 +338,9 @@ export function TactileCheckbox({
       {label ? (
         <span
           className={`text-[14px] leading-none font-medium tracking-[-0.015em] ${
-            isFilled ? "text-[#FAFAFA]" : "text-[#CFCFCF]"
+            isFilled
+              ? "text-[#111111] dark:text-[#FAFAFA]"
+              : "text-[#4A4A4A] dark:text-[#CFCFCF]"
           }`}
           style={{ transition: reducedMotion ? "none" : "color 180ms ease" }}
         >

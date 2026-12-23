@@ -380,9 +380,16 @@ export function SharedBoundsGridZoom({
             const isHovered = !disabled && hoveredIndex === idx && expandedIndex === null;
             const isTop = topCardIndex === idx;
 
-            const bgColor = isExpanded ? "#262626" : isHovered ? "#232323" : "#1C1C1C";
-            const iconBg = isExpanded ? "#343434" : isHovered ? "#2E2E2E" : "#252525";
-            const iconInk = isExpanded ? "#FAFAFA" : isHovered ? "#E2E2E2" : "#A0A0A0";
+            const cardBgClass = isExpanded
+              ? "bg-[#EFEFEF] dark:bg-[#262626]"
+              : isHovered
+                ? "bg-[#ECECEC] dark:bg-[#232323]"
+                : "bg-[#F4F4F4] dark:bg-[#1C1C1C]";
+            const iconToneClass = isExpanded
+              ? "bg-[#E0E0E0] text-[#141414] dark:bg-[#343434] dark:text-[#FAFAFA]"
+              : isHovered
+                ? "bg-[#E2E2E2] text-[#262626] dark:bg-[#2E2E2E] dark:text-[#E2E2E2]"
+                : "bg-[#E7E7E7] text-[#5C5C5C] dark:bg-[#252525] dark:text-[#A0A0A0]";
 
             return (
               <div
@@ -402,7 +409,7 @@ export function SharedBoundsGridZoom({
                   e.stopPropagation();
                   closeCard(idx, { announce: true });
                 }}
-                className={`absolute top-0 left-0 overflow-hidden transition-[background-color] duration-200 ${
+                className={`absolute top-0 left-0 overflow-hidden transition-[background-color] duration-200 ${cardBgClass} ${
                   isPeerHidden
                     ? "pointer-events-none"
                     : !disabled && isExpanded
@@ -411,7 +418,6 @@ export function SharedBoundsGridZoom({
                 }`}
                 style={{
                   zIndex: isExpanded ? 30 : isTop ? 20 : 10 + idx,
-                  backgroundColor: bgColor,
                 }}
               >
                 <button
@@ -441,7 +447,7 @@ export function SharedBoundsGridZoom({
                       openBtnRefs.current[next]?.focus();
                     }
                   }}
-                  className={`absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/45 ${
+                  className={`absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
                     !disabled && expandedIndex === null ? "cursor-pointer" : "pointer-events-none"
                   }`}
                 />
@@ -452,8 +458,7 @@ export function SharedBoundsGridZoom({
                       iconRefs.current[idx] = el;
                     }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-0 z-20 inline-flex items-center justify-center transition-colors duration-200"
-                    style={{ backgroundColor: iconBg, color: iconInk }}
+                    className={`pointer-events-none absolute top-0 left-0 z-20 inline-flex items-center justify-center transition-colors duration-200 ${iconToneClass}`}
                   >
                     {item.icon}
                   </span>
@@ -474,9 +479,9 @@ export function SharedBoundsGridZoom({
                     e.stopPropagation();
                     closeCard(idx, { restoreFocus: e.detail === 0, announce: true });
                   }}
-                  className={`absolute top-4 right-4 z-30 inline-flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#333333] text-[#E5E5E5] opacity-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
+                  className={`absolute top-4 right-4 z-30 inline-flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#E0E0E0] text-[#333333] opacity-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:bg-[#333333] dark:text-[#E5E5E5] dark:focus-visible:outline-white/50 ${
                     !disabled && isExpanded
-                      ? "pointer-events-auto cursor-pointer [@media(hover:hover)]:hover:bg-[#3F3F3F] [@media(hover:hover)]:hover:text-white"
+                      ? "pointer-events-auto cursor-pointer [@media(hover:hover)]:hover:bg-[#D4D4D4] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#3F3F3F] dark:[@media(hover:hover)]:hover:text-white"
                       : "pointer-events-none"
                   }`}
                 >
@@ -490,10 +495,10 @@ export function SharedBoundsGridZoom({
                   aria-hidden="true"
                   className="pointer-events-none absolute top-0 left-0 z-20 flex flex-col whitespace-nowrap"
                 >
-                  <span className="text-[13px] leading-[1.2] font-semibold tracking-[-0.015em] text-[#F5F5F5]">
+                  <span className="text-[13px] leading-[1.2] font-semibold tracking-[-0.015em] text-[#141414] dark:text-[#F5F5F5]">
                     {item.title}
                   </span>
-                  <span className="mt-[2px] text-[11px] leading-[1.2] font-normal text-[#8E8E8E]">
+                  <span className="mt-[2px] text-[11px] leading-[1.2] font-normal text-[#666666] dark:text-[#8E8E8E]">
                     {item.subtitle}
                   </span>
                 </div>
@@ -505,7 +510,7 @@ export function SharedBoundsGridZoom({
                   aria-hidden={!isExpanded}
                   className="pointer-events-none absolute bottom-4 left-4 z-20 flex w-[224px] flex-col gap-3 opacity-0"
                 >
-                  <p className="m-0 text-[11.5px] leading-[1.52] font-normal tracking-[-0.01em] text-[#C8C8C8]">
+                  <p className="m-0 text-[11.5px] leading-[1.52] font-normal tracking-[-0.01em] text-[#444444] dark:text-[#C8C8C8]">
                     {item.body}
                   </p>
                   {item.tags && item.tags.length > 0 ? (
@@ -513,7 +518,7 @@ export function SharedBoundsGridZoom({
                       {item.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex h-[20px] items-center rounded-[6px] bg-[#323232] px-2 text-[10.5px] leading-none font-medium text-[#BDBDBD]"
+                          className="inline-flex h-[20px] items-center rounded-[6px] bg-[#E2E2E2] px-2 text-[10.5px] leading-none font-medium text-[#4A4A4A] dark:bg-[#323232] dark:text-[#BDBDBD]"
                         >
                           {tag}
                         </span>

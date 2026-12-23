@@ -557,9 +557,9 @@ export function LikeBurst({
         setIsPressed(false);
         handleToggle();
       }}
-      className={`relative z-10 inline-flex h-[46px] shrink-0 items-center justify-center rounded-full bg-[#222222] select-none transition-[background-color,padding,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 ${
+      className={`relative z-10 inline-flex h-[46px] shrink-0 items-center justify-center rounded-full bg-[#EFEFEF] select-none transition-[background-color,padding,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none [--burst-primary:#F43F6B] [--burst-secondary:#FB7185] [--burst-soft:#FDA4AF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:bg-[#222222] dark:[--burst-primary:#FB5B7E] dark:[--burst-secondary:#FDA4B8] dark:[--burst-soft:#FFE4EA] dark:focus-visible:outline-white/40 ${
         chars.length > 0 ? "pl-[15px] pr-[17px]" : "px-[12px]"
-      } ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2A2A2A] active:scale-[0.95]"} ${className}`}
+      } ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#E4E4E4] dark:[@media(hover:hover)]:hover:bg-[#2A2A2A] active:scale-[0.95]"} ${className}`}
     >
       <span className="relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center">
         {bursts.length > 0 ? (
@@ -576,7 +576,7 @@ export function LikeBurst({
                   cx="58"
                   cy="58"
                   r="9"
-                  stroke="#FB5B7E"
+                  stroke="var(--burst-primary)"
                   strokeWidth="2.2"
                   opacity="0"
                 />
@@ -588,7 +588,7 @@ export function LikeBurst({
                     y1="58"
                     x2="58"
                     y2="58"
-                    stroke={i % 2 === 0 ? "#FB5B7E" : "#FDA4B8"}
+                    stroke={i % 2 === 0 ? "var(--burst-primary)" : "var(--burst-secondary)"}
                     strokeLinecap="round"
                     strokeWidth="1.35"
                     opacity="0"
@@ -601,7 +601,7 @@ export function LikeBurst({
                       cx="58"
                       cy="58"
                       r="0"
-                      fill={i % 2 === 0 ? "#FB5B7E" : "#FDA4B8"}
+                      fill={i % 2 === 0 ? "var(--burst-primary)" : "var(--burst-secondary)"}
                       opacity="0"
                     />
                     <circle
@@ -609,7 +609,7 @@ export function LikeBurst({
                       cx="58"
                       cy="58"
                       r="0"
-                      fill="#FFE4EA"
+                      fill="var(--burst-soft)"
                       opacity="0"
                     />
                   </React.Fragment>
@@ -622,7 +622,11 @@ export function LikeBurst({
         <span
           aria-hidden="true"
           className={`relative z-10 inline-flex h-[19.5px] w-[19.5px] items-center justify-center transition-colors duration-200 motion-reduce:!transition-none ${
-            liked ? "text-[#FB5B7E]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
+            liked
+              ? "text-[#F43F6B] dark:text-[#FB5B7E]"
+              : hoverActive
+                ? "text-[#333333] dark:text-[#D4D4D4]"
+                : "text-[#666666] dark:text-[#A3A3A3]"
           }`}
           style={{
             transform: pressActive
@@ -645,7 +649,7 @@ export function LikeBurst({
               ref={fillWrapRef}
               className="pointer-events-none absolute inset-0 inline-flex items-center justify-center [clip-path:circle(0%_at_50%_48%)]"
             >
-              <Heart className="h-full w-full text-[#FB5B7E]" fill="currentColor" strokeWidth={1.5} />
+              <Heart className="h-full w-full text-[#F43F6B] dark:text-[#FB5B7E]" fill="currentColor" strokeWidth={1.5} />
             </span>
           </span>
         </span>
@@ -656,7 +660,11 @@ export function LikeBurst({
         data-testid="like-burst-count"
         aria-hidden="true"
         className={`inline-flex items-center justify-center overflow-hidden text-[14.5px] font-medium leading-none tracking-[-0.015em] tabular-nums transition-[width,margin,opacity,color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-          liked ? "text-[#FAFAFA]" : hoverActive ? "text-[#D4D4D4]" : "text-[#A3A3A3]"
+          liked
+            ? "text-[#141414] dark:text-[#FAFAFA]"
+            : hoverActive
+              ? "text-[#333333] dark:text-[#D4D4D4]"
+              : "text-[#666666] dark:text-[#A3A3A3]"
         }`}
         style={{
           width: `${countWidth}px`,

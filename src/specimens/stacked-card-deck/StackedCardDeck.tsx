@@ -58,7 +58,11 @@ const DEFAULT_ITEMS: readonly DeckCardItem[] = [
   },
 ];
 
-const STACKED_TONES = ["#2A2A2A", "#222222", "#1B1B1B"] as const;
+const STACKED_TONE_CLASSES = [
+  "bg-[#E8E8E8] dark:bg-[#2A2A2A]",
+  "bg-[#F0F0F0] dark:bg-[#222222]",
+  "bg-[#F7F7F7] dark:bg-[#1B1B1B]",
+] as const;
 const STACKED_Y = [-8, 3, 13] as const;
 const STACKED_Y_HOVER = [-11, 4, 18] as const;
 const STACKED_SCALE = [1, 0.93, 0.86] as const;
@@ -350,11 +354,11 @@ export function StackedCardDeck({
         const isFront = rank === 0;
         const showText = expanded || isFront;
         const isCardHovered = !disabled && expanded && hoveredCardId === card.id;
-        const bg = expanded
+        const bgClass = expanded
           ? isCardHovered
-            ? "#2B2B2B"
-            : "#242424"
-          : STACKED_TONES[rank] ?? "#1B1B1B";
+            ? "bg-[#E5E5E5] dark:bg-[#2B2B2B]"
+            : "bg-[#EFEFEF] dark:bg-[#242424]"
+          : STACKED_TONE_CLASSES[rank] ?? "bg-[#F7F7F7] dark:bg-[#1B1B1B]";
 
         return (
           <button
@@ -381,12 +385,11 @@ export function StackedCardDeck({
               e.stopPropagation();
               handleCardActivate(card);
             }}
-            className={`absolute flex h-[54px] w-full items-center rounded-[14px] px-3 text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/40 ${
+            className={`absolute flex h-[54px] w-full items-center rounded-[14px] px-3 text-left transition-[background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${bgClass} ${
               disabled ? "pointer-events-none" : "cursor-pointer"
             }`}
             style={{
               zIndex: 30 - rank * 10,
-              backgroundColor: bg,
             }}
           >
             <div
@@ -396,24 +399,24 @@ export function StackedCardDeck({
               {card.icon ? (
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] bg-white/[0.06] text-[#DCDCDC]"
+                  className="inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] bg-black/[0.06] text-[#333333] dark:bg-white/[0.06] dark:text-[#DCDCDC]"
                 >
                   {card.icon}
                 </span>
               ) : null}
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-[12.5px] leading-[1.2] font-medium tracking-[-0.015em] text-[#FAFAFA]">
+                  <span className="truncate text-[12.5px] leading-[1.2] font-medium tracking-[-0.015em] text-[#141414] dark:text-[#FAFAFA]">
                     {card.label}
                   </span>
                   {card.meta ? (
-                    <span className="shrink-0 text-[10.5px] leading-none text-[#9E9E9E] tabular-nums">
+                    <span className="shrink-0 text-[10.5px] leading-none text-[#666666] tabular-nums dark:text-[#9E9E9E]">
                       {card.meta}
                     </span>
                   ) : null}
                 </div>
                 {card.subtitle ? (
-                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#A0A0A0]">
+                  <p className="mt-[3px] truncate text-[11px] leading-[1.2] text-[#666666] dark:text-[#A0A0A0]">
                     {card.subtitle}
                   </p>
                 ) : null}

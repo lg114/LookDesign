@@ -241,12 +241,12 @@ export function MorphingActionPill({
   const isError = phase === "error";
 
   const surfaceClass = isIdle
-    ? `bg-[#FAFAFA] text-[#141414] ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#EAEAEA]"}`
+    ? `bg-[#141414] text-[#FFFFFF] dark:bg-[#FAFAFA] dark:text-[#141414] ${disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-[#2A2A2A] dark:[@media(hover:hover)]:hover:bg-[#EAEAEA]"}`
     : isLoading
-      ? "bg-[#232323] text-[#FAFAFA] cursor-default"
+      ? "bg-[#EBEBEB] text-[#141414] dark:bg-[#232323] dark:text-[#FAFAFA] cursor-default"
       : isSuccess
-        ? "bg-[#183224] text-[#E6FAEE] cursor-default"
-        : "bg-[#32191D] text-[#FEE2E2] cursor-default";
+        ? "bg-[#E6F6EC] text-[#14532D] dark:bg-[#183224] dark:text-[#E6FAEE] cursor-default"
+        : "bg-[#FDECEC] text-[#7F1D1D] dark:bg-[#32191D] dark:text-[#FEE2E2] cursor-default";
 
   return (
     <>
@@ -290,7 +290,7 @@ export function MorphingActionPill({
           wakeRef.current();
         }}
         onClick={handleClick}
-        className={`relative inline-flex h-[44px] w-[120px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/50 motion-reduce:transition-none ${surfaceClass} ${className}`}
+        className={`relative inline-flex h-[44px] w-[120px] items-center justify-center overflow-hidden rounded-full transition-[background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/50 motion-reduce:transition-none ${surfaceClass} ${className}`}
       >
         <span
           aria-hidden={!isIdle}
@@ -320,13 +320,13 @@ export function MorphingActionPill({
           }}
         >
           <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.5" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="2.2" />
+            <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeOpacity="0.16" strokeWidth="2.2" />
             <circle
               cx="12"
               cy="12"
               r="8.5"
               fill="none"
-              stroke="#FAFAFA"
+              stroke="currentColor"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeDasharray="17 38"
@@ -350,7 +350,7 @@ export function MorphingActionPill({
           <svg viewBox="0 0 16 16" className="h-[15px] w-[15px] shrink-0" fill="none" aria-hidden="true">
             <path
               d="M3.2 8.4L6.4 11.4L12.8 4.8"
-              stroke="#4ADE80"
+              className="stroke-[#16A34A] dark:stroke-[#4ADE80]"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -380,7 +380,7 @@ export function MorphingActionPill({
             transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         >
-          <X className="h-[14px] w-[14px] shrink-0 text-[#F87171]" strokeWidth={2.4} aria-hidden="true" />
+          <X className="h-[14px] w-[14px] shrink-0 text-[#DC2626] dark:text-[#F87171]" strokeWidth={2.4} aria-hidden="true" />
           <span className="text-[13.5px] leading-none font-medium tracking-[-0.015em]">
             {errorLabel}
           </span>

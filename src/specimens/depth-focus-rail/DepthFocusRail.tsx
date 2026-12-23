@@ -114,12 +114,12 @@ export function DepthFocusRail({
             : clamp(0.56 * (1 - (absD - 1.05) / 0.65), 0, 0.56);
 
         const focusT = Math.max(0, 1 - Math.min(1, absD));
-        const lum = Math.round(30 + 12 * focusT);
+        const focusPct = (focusT * 100).toFixed(1);
 
         el.style.transform = `translate(${x.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
         el.style.opacity = visibility.toFixed(3);
         el.style.zIndex = String(30 - Math.round(absD * 10));
-        el.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
+        el.style.backgroundColor = `color-mix(in srgb, var(--rail-card-focus) ${focusPct}%, var(--rail-card-idle))`;
         el.style.pointerEvents = !disabledRef.current && visibility > 0.12 ? "auto" : "none";
       }
     },
@@ -345,7 +345,7 @@ export function DepthFocusRail({
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
       style={{ height: `${cardHeight}px`, touchAction: "pan-y" }}
-      className={`relative flex w-full items-center justify-center overflow-hidden select-none ${className}`}
+      className={`relative flex w-full items-center justify-center overflow-hidden select-none [--rail-card-focus:#E6E6E6] [--rail-card-idle:#F3F3F3] dark:[--rail-card-focus:#2A2A2A] dark:[--rail-card-idle:#1E1E1E] ${className}`}
     >
       {safeItems.map((item, idx) => {
         const isActive = idx === activeIndex;
@@ -388,7 +388,7 @@ export function DepthFocusRail({
               }
             }}
             style={{ width: `${cardWidth}px`, height: `${cardHeight}px` }}
-            className={`absolute flex flex-col justify-between rounded-[16px] p-3 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 ${
+            className={`absolute flex flex-col justify-between rounded-[16px] p-3 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/50 ${
               disabled ? "pointer-events-none" : "cursor-pointer"
             }`}
           >
@@ -396,11 +396,11 @@ export function DepthFocusRail({
               {item.icon ? (
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[8px] transition-colors duration-200"
-                  style={{
-                    backgroundColor: isActive ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.04)",
-                    color: isActive ? "#FAFAFA" : "#8A8A8A",
-                  }}
+                  className={`inline-flex h-[26px] w-[26px] items-center justify-center rounded-[8px] transition-colors duration-200 ${
+                    isActive
+                      ? "bg-black/[0.07] text-[#141414] dark:bg-white/[0.08] dark:text-[#FAFAFA]"
+                      : "bg-black/[0.04] text-[#666666] dark:bg-white/[0.04] dark:text-[#8A8A8A]"
+                  }`}
                 >
                   {item.icon}
                 </span>
@@ -409,8 +409,9 @@ export function DepthFocusRail({
               )}
               {item.meta ? (
                 <span
-                  className="text-[10.5px] leading-none font-medium tabular-nums transition-colors duration-200"
-                  style={{ color: isActive ? "#A0A0A0" : "#909090" }}
+                  className={`text-[10.5px] leading-none font-medium tabular-nums transition-colors duration-200 ${
+                    isActive ? "text-[#595959] dark:text-[#A0A0A0]" : "text-[#737373] dark:text-[#909090]"
+                  }`}
                 >
                   {item.meta}
                 </span>
@@ -419,15 +420,17 @@ export function DepthFocusRail({
 
             <div className="flex flex-col gap-[3px]">
               <span
-                className="truncate text-[13px] leading-[1.2] font-semibold tracking-[-0.015em] transition-colors duration-200"
-                style={{ color: isActive ? "#FAFAFA" : "#C4C4C4" }}
+                className={`truncate text-[13px] leading-[1.2] font-semibold tracking-[-0.015em] transition-colors duration-200 ${
+                  isActive ? "text-[#141414] dark:text-[#FAFAFA]" : "text-[#333333] dark:text-[#C4C4C4]"
+                }`}
               >
                 {item.title}
               </span>
               {item.subtitle ? (
                 <span
-                  className="truncate text-[11px] leading-[1.25] transition-colors duration-200"
-                  style={{ color: isActive ? "#9A9A9A" : "#909090" }}
+                  className={`truncate text-[11px] leading-[1.25] transition-colors duration-200 ${
+                    isActive ? "text-[#636363] dark:text-[#9A9A9A]" : "text-[#737373] dark:text-[#909090]"
+                  }`}
                 >
                   {item.subtitle}
                 </span>

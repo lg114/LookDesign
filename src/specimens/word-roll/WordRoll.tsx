@@ -199,7 +199,7 @@ export function WordRoll({
           );
         }}
         aria-label={`${typeof prefix === "string" ? prefix + " " : ""}${activeWord}${typeof suffix === "string" ? suffix : ""}. Click to advance.`}
-        className={`group inline-flex max-w-full items-center justify-center rounded-[14px] px-3 py-2 text-[20px] leading-[1.35] tracking-[-0.02em] transition-transform duration-150 ease-out select-none active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 motion-reduce:transition-none ${
+        className={`group inline-flex max-w-full items-center justify-center rounded-[14px] px-3 py-2 text-[20px] leading-[1.35] tracking-[-0.02em] transition-transform duration-150 ease-out select-none active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 motion-reduce:transition-none ${
           disabled ? "pointer-events-none" : "cursor-pointer"
         } ${className}`}
         style={style}
@@ -243,13 +243,13 @@ export function WordRoll({
 
         <span ref={rowRef} className="inline-flex items-center whitespace-nowrap">
           {prefix ? (
-            <span className="mr-[0.26em] font-normal text-[#858585] transition-colors duration-200 [@media(hover:hover)]:group-hover:text-[#969696]">
+            <span className="mr-[0.26em] font-normal text-[#737373] transition-colors duration-200 [@media(hover:hover)]:group-hover:text-[#555555] dark:text-[#858585] dark:[@media(hover:hover)]:group-hover:text-[#969696]">
               {prefix}
             </span>
           ) : null}
 
           <span
-            className="ld-word-roll-mask ld-word-roll-width relative inline-flex h-[1.9em] items-center overflow-hidden font-medium text-[#FAFAFA]"
+            className="ld-word-roll-mask ld-word-roll-width relative inline-flex h-[1.9em] items-center overflow-hidden font-medium text-[#141414] dark:text-[#FAFAFA]"
             style={{ width: slotWidth ? `${slotWidth}px` : undefined }}
           >
             {/* Hidden metric spans inside flex-col items-start ensure intrinsic per-word glyph width */}
@@ -293,7 +293,7 @@ export function WordRoll({
           </span>
 
           {suffix ? (
-            <span className="font-normal text-[#858585] transition-colors duration-200 [@media(hover:hover)]:group-hover:text-[#969696]">
+            <span className="font-normal text-[#737373] transition-colors duration-200 [@media(hover:hover)]:group-hover:text-[#555555] dark:text-[#858585] dark:[@media(hover:hover)]:group-hover:text-[#969696]">
               {suffix}
             </span>
           ) : null}
