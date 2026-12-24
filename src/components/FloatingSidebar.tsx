@@ -474,9 +474,6 @@ export function FloatingSidebar({
             }}
           >
             <div className="my-3 h-px bg-black/[0.06] dark:bg-white/[0.06]" />
-            <div className="px-2.5 pb-2 text-[10px] font-semibold tracking-[0.06em] text-ink-muted uppercase">
-              Interaction
-            </div>
             <div className="flex flex-wrap gap-1.5 px-1 pb-2" role="group" aria-label="Interaction tag filters">
               {QUICK_TAGS.map((tag) => {
                 const selected = activeTag === tag;
