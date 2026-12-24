@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ChevronLeft,
+  Hash,
   Heart,
   Layers,
   LayoutGrid,
@@ -52,6 +53,7 @@ export interface FloatingSidebarProps {
   onSearchChange: (next: string) => void;
   onResetAll: () => void;
   onToggleCollapsed: () => void;
+  onOpenMobile: () => void;
   onCloseMobile: () => void;
   onThemeChange: (nextIsLight: boolean) => void;
 }
@@ -70,6 +72,7 @@ export function FloatingSidebar({
   onSearchChange,
   onResetAll,
   onToggleCollapsed,
+  onOpenMobile,
   onCloseMobile,
   onThemeChange,
 }: FloatingSidebarProps) {
@@ -79,8 +82,12 @@ export function FloatingSidebar({
 
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchRef = useRef<HTMLInputElement | null>(null);
-  const navBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const desktopNavBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const mobileNavBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const desktopThemeSlotRef = useRef<HTMLSpanElement | null>(null);
+  const mobileThemeSlotRef = useRef<HTMLSpanElement | null>(null);
   const pendingFocusSearchRef = useRef(false);
+  const pendingMobileFocusRef = useRef(false);
 
   // Enable width transition after first paint so initial localStorage hydration never flashes.
   useEffect(() => {
@@ -96,7 +103,15 @@ export function FloatingSidebar({
     }
   }, [expanded]);
 
-  // Global Cmd/Ctrl+K shortcut focuses sidebar search
+  // Focus mobile search input when opened via Cmd/Ctrl+K
+  useEffect(() => {
+    if (mobileOpen && pendingMobileFocusRef.current) {
+      pendingMobileFocusRef.current = false;
+      requestAnimationFrame(() => mobileSearchRef.current?.focus());
+    }
+  }, [mobileOpen]);
+
+  // Global Cmd/Ctrl+K shortcut focuses sidebar search (and opens mobile drawer if closed)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -111,6 +126,10 @@ export function FloatingSidebar({
           }
         } else if (mobileOpen) {
           mobileSearchRef.current?.focus();
+          mobileSearchRef.current?.select();
+        } else {
+          pendingMobileFocusRef.current = true;
+          onOpenMobile();
         }
       } else if (e.key === "Escape" && mobileOpen) {
         onCloseMobile();
@@ -118,10 +137,10 @@ export function FloatingSidebar({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [collapsed, mobileOpen, onToggleCollapsed, onCloseMobile]);
+  }, [collapsed, mobileOpen, onToggleCollapsed, onOpenMobile, onCloseMobile]);
 
   const handleNavKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>, currentIdx: number) => {
+    (e: React.KeyboardEvent<HTMLDivElement>, currentIdx: number, isMobile: boolean) => {
       let nextIdx = -1;
       if (e.key === "ArrowDown") nextIdx = (currentIdx + 1) % NAV_ITEMS.length;
       else if (e.key === "ArrowUp") nextIdx = (currentIdx - 1 + NAV_ITEMS.length) % NAV_ITEMS.length;
@@ -129,7 +148,8 @@ export function FloatingSidebar({
       else if (e.key === "End") nextIdx = NAV_ITEMS.length - 1;
       if (nextIdx === -1) return;
       e.preventDefault();
-      navBtnRefs.current[nextIdx]?.focus();
+      const refs = isMobile ? mobileNavBtnRefs : desktopNavBtnRefs;
+      refs.current[nextIdx]?.focus();
     },
     []
   );
@@ -238,14 +258,26 @@ export function FloatingSidebar({
                 inputRef.current?.focus();
               }
             }}
-            className="relative flex h-[34px] w-full cursor-pointer items-center overflow-hidden rounded-[10px] bg-control transition-colors duration-150 focus-within:bg-control-hover [@media(hover:hover)]:hover:bg-control-hover"
+            className={`relative flex h-[34px] w-full cursor-pointer items-center overflow-hidden rounded-[10px] transition-colors duration-150 focus-within:bg-control-hover [@media(hover:hover)]:hover:bg-control-hover ${
+              !isOpen && searchQuery.trim() ? "bg-control-hover" : "bg-control"
+            }`}
           >
             <button
               type="button"
               data-testid={!isMobile && !isOpen ? "sidebar-search-expand" : undefined}
               tabIndex={isOpen ? -1 : 0}
-              aria-label="Search demos"
-              title={isOpen ? undefined : "Search"}
+              aria-label={
+                !isOpen && searchQuery.trim()
+                  ? `Searching "${searchQuery.trim()}" — click to edit`
+                  : "Search demos"
+              }
+              title={
+                isOpen
+                  ? undefined
+                  : searchQuery.trim()
+                    ? `Search: "${searchQuery.trim()}"`
+                    : "Search"
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 if (!isOpen) {
@@ -255,9 +287,17 @@ export function FloatingSidebar({
                   inputRef.current?.focus();
                 }
               }}
-              className="inline-flex h-[34px] w-9 shrink-0 cursor-pointer items-center justify-center text-ink-muted transition-colors duration-150 hover:text-ink"
+              className={`relative inline-flex h-[34px] w-9 shrink-0 cursor-pointer items-center justify-center transition-colors duration-150 hover:text-ink ${
+                !isOpen && searchQuery.trim() ? "text-ink" : "text-ink-muted"
+              }`}
             >
               <Search className="h-[14px] w-[14px]" strokeWidth={1.9} aria-hidden="true" />
+              {!isOpen && searchQuery.trim() ? (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[6px] right-[6px] h-[5px] w-[5px] rounded-full bg-brand"
+                />
+              ) : null}
             </button>
 
             <div
@@ -277,9 +317,16 @@ export function FloatingSidebar({
                 onChange={(e) => onSearchChange(e.target.value)}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape" && searchQuery) {
-                    e.stopPropagation();
-                    onSearchChange("");
+                  if (e.key === "Escape") {
+                    if (searchQuery) {
+                      e.stopPropagation();
+                      onSearchChange("");
+                    } else if (!isMobile) {
+                      e.currentTarget.blur();
+                    }
+                  } else if (e.key === "Enter" && isMobile) {
+                    e.currentTarget.blur();
+                    onCloseMobile();
                   }
                 }}
                 placeholder="Search…"
@@ -320,10 +367,11 @@ export function FloatingSidebar({
               const isSectionSelected = section === id;
               const count = counts[id];
               return (
-                <div key={id} onKeyDown={(e) => handleNavKeyDown(e, idx)}>
+                <div key={id} onKeyDown={(e) => handleNavKeyDown(e, idx, isMobile)}>
                   <button
                     ref={(el) => {
-                      if (!isMobile) navBtnRefs.current[idx] = el;
+                      if (isMobile) mobileNavBtnRefs.current[idx] = el;
+                      else desktopNavBtnRefs.current[idx] = el;
                     }}
                     type="button"
                     data-testid={isMobile ? `mobile-nav-filter-${id}` : `nav-filter-${id}`}
@@ -375,6 +423,27 @@ export function FloatingSidebar({
             })}
           </nav>
 
+          {/* Collapsed active-tag cue: completely hidden unless a tag filter is active while collapsed */}
+          {!isMobile && !isOpen && activeTag ? (
+            <div className="mt-2.5 flex flex-col items-center">
+              <div className="mb-2.5 h-px w-full bg-black/[0.06] dark:bg-white/[0.06]" />
+              <button
+                type="button"
+                data-testid="sidebar-collapsed-tag-clear"
+                onClick={() => onToggleTag(activeTag)}
+                aria-label={`Clear tag filter #${activeTag}`}
+                title={`Tag: #${activeTag} — click to clear`}
+                className="relative inline-flex h-[34px] w-9 cursor-pointer items-center justify-center rounded-[10px] bg-control-hover text-ink transition-[background-color,transform] duration-150 active:scale-[0.94]"
+              >
+                <Hash className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[6px] right-[6px] h-[5px] w-[5px] rounded-full bg-brand"
+                />
+              </button>
+            </div>
+          ) : null}
+
           {/* Interaction tag chips: fixed 192px inner container clipped cleanly during collapse */}
           <div
             aria-hidden={!isOpen}
@@ -413,9 +482,12 @@ export function FloatingSidebar({
           </div>
         </div>
 
-        {/* Bottom footer: ThemeEclipseToggle locked in the same 36px icon rail */}
+        {/* Bottom footer: ThemeEclipseToggle locked in the same 36px icon rail; whole row clickable when open */}
         <div className="mt-2 flex h-9 shrink-0 items-center overflow-hidden">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center">
+          <span
+            ref={isMobile ? mobileThemeSlotRef : desktopThemeSlotRef}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center"
+          >
             <ThemeEclipseToggle
               size="sm"
               variant="subtle"
@@ -426,13 +498,22 @@ export function FloatingSidebar({
               title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             />
           </span>
-          <span
+          <button
+            type="button"
+            tabIndex={-1}
             aria-hidden={!isOpen}
-            className="pl-1 text-[12px] font-medium whitespace-nowrap text-ink-secondary motion-reduce:!transition-none"
-            style={labelRevealStyle}
+            onClick={() => {
+              const slot = isMobile ? mobileThemeSlotRef.current : desktopThemeSlotRef.current;
+              slot?.querySelector("button")?.click();
+            }}
+            className="flex h-9 min-w-0 flex-1 cursor-pointer items-center pl-1 text-left text-[12px] font-medium whitespace-nowrap text-ink-secondary transition-colors duration-150 hover:text-ink motion-reduce:!transition-none"
+            style={{
+              ...labelRevealStyle,
+              pointerEvents: isOpen ? "auto" : "none",
+            }}
           >
             {theme === "dark" ? "Dark" : "Light"}
-          </span>
+          </button>
         </div>
       </div>
     );

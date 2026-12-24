@@ -43,7 +43,7 @@ export function LookDesignApp() {
 
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<SpecimenBenchHandle | null>(null);
-  const { isLiked, toggleLike, likedCount } = useLikes();
+  const { isLiked, toggleLike } = useLikes();
   const reducedMotion = usePrefersReducedMotion();
 
   const syncThemeMeta = useCallback((next: "dark" | "light") => {
@@ -113,13 +113,14 @@ export function LookDesignApp() {
       component: 0,
       layout: 0,
       typography: 0,
-      liked: likedCount,
+      liked: 0,
     };
     for (const s of SPECIMENS) {
       for (const c of s.categories) counts[c] += 1;
+      if (isLiked(s.id)) counts.liked += 1;
     }
     return counts;
-  }, [likedCount]);
+  }, [isLiked]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -301,10 +302,16 @@ export function LookDesignApp() {
             <button
               type="button"
               onClick={handleResetAll}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] font-medium text-ink-secondary transition-colors duration-150 hover:bg-control-hover hover:text-ink"
+              className="inline-flex h-7 max-w-[148px] cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] font-medium text-ink-secondary transition-colors duration-150 hover:bg-control-hover hover:text-ink"
             >
-              <span>{activeTag ? `#${activeTag}` : SECTION_LABELS[section]}</span>
-              <span className="text-ink-muted">×</span>
+              <span className="truncate">
+                {normalizedQuery
+                  ? `"${searchQuery.trim()}"`
+                  : activeTag
+                    ? `#${activeTag}`
+                    : SECTION_LABELS[section]}
+              </span>
+              <span className="shrink-0 text-ink-muted">×</span>
             </button>
           ) : null}
 
@@ -336,6 +343,7 @@ export function LookDesignApp() {
           onSearchChange={handleSearchChange}
           onResetAll={handleResetAll}
           onToggleCollapsed={handleToggleCollapsed}
+          onOpenMobile={() => setMobileDrawerOpen(true)}
           onCloseMobile={() => setMobileDrawerOpen(false)}
           onThemeChange={handleThemeChange}
         />

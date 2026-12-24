@@ -410,6 +410,16 @@ export const SelectionFormatToolbar = forwardRef<
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (disabled || !selectionRef.current) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === "Escape") {
         setSelection(null);
         return;
