@@ -59,6 +59,7 @@ import { meta as inlineRenameMeta } from "@/specimens/inline-rename/meta";
 import { meta as expandableSearchMeta } from "@/specimens/expandable-search/meta";
 import { meta as avatarStackSpreadMeta } from "@/specimens/avatar-stack-spread/meta";
 import { meta as chapterScrubBarMeta } from "@/specimens/chapter-scrub-bar/meta";
+import { meta as selectionFormatToolbarMeta } from "@/specimens/selection-format-toolbar/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -306,6 +307,10 @@ export const SPECIMEN_REGISTRY = {
   "chapter-scrub-bar": {
     meta: chapterScrubBarMeta,
     component: () => import("@/specimens/chapter-scrub-bar/Demo").then((m) => m.Demo),
+  },
+  "selection-format-toolbar": {
+    meta: selectionFormatToolbarMeta,
+    component: () => import("@/specimens/selection-format-toolbar/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
