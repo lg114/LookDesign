@@ -57,6 +57,7 @@ import { meta as minimapTocRailMeta } from "@/specimens/minimap-toc-rail/meta";
 import { meta as tagChipInputMeta } from "@/specimens/tag-chip-input/meta";
 import { meta as inlineRenameMeta } from "@/specimens/inline-rename/meta";
 import { meta as expandableSearchMeta } from "@/specimens/expandable-search/meta";
+import { meta as avatarStackSpreadMeta } from "@/specimens/avatar-stack-spread/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -296,6 +297,10 @@ export const SPECIMEN_REGISTRY = {
   "expandable-search": {
     meta: expandableSearchMeta,
     component: () => import("@/specimens/expandable-search/Demo").then((m) => m.Demo),
+  },
+  "avatar-stack-spread": {
+    meta: avatarStackSpreadMeta,
+    component: () => import("@/specimens/avatar-stack-spread/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
