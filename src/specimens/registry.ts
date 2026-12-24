@@ -60,6 +60,7 @@ import { meta as expandableSearchMeta } from "@/specimens/expandable-search/meta
 import { meta as avatarStackSpreadMeta } from "@/specimens/avatar-stack-spread/meta";
 import { meta as chapterScrubBarMeta } from "@/specimens/chapter-scrub-bar/meta";
 import { meta as selectionFormatToolbarMeta } from "@/specimens/selection-format-toolbar/meta";
+import { meta as expandableBreadcrumbPathMeta } from "@/specimens/expandable-breadcrumb-path/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -311,6 +312,10 @@ export const SPECIMEN_REGISTRY = {
   "selection-format-toolbar": {
     meta: selectionFormatToolbarMeta,
     component: () => import("@/specimens/selection-format-toolbar/Demo").then((m) => m.Demo),
+  },
+  "expandable-breadcrumb-path": {
+    meta: expandableBreadcrumbPathMeta,
+    component: () => import("@/specimens/expandable-breadcrumb-path/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
