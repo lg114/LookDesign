@@ -395,20 +395,6 @@ export function FloatingSidebar({
 
         {/* Scrollable middle nav + sliding active pill + interaction tags */}
         <div className="overlay-scroll-native flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-          <div
-            aria-hidden={!isOpen}
-            className="overflow-hidden px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.06em] whitespace-nowrap text-ink-muted uppercase motion-reduce:!transition-none"
-            style={{
-              height: isOpen ? "20px" : "0px",
-              opacity: isOpen ? 1 : 0,
-              transition: isOpen
-                ? "height 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 45ms"
-                : "height 160ms ease-out 40ms, opacity 80ms ease-out 0ms",
-            }}
-          >
-            Browse
-          </div>
-
           <nav id={isMobile ? undefined : navId} aria-label="Demo categories" className="relative flex flex-col gap-[2px]">
             {/* Continuous sliding vertical active indicator (exact LD-015 feel) */}
             <div
