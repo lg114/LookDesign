@@ -334,7 +334,7 @@ export function FloatingSidebar({
               data-testid={!isMobile && !isOpen ? "sidebar-search-expand" : undefined}
               tabIndex={isOpen ? -1 : 0}
               aria-label="Search demos"
-              title={isOpen ? undefined : "Search (⌘K)"}
+              title={isOpen ? undefined : "Search"}
               onClick={(e) => {
                 e.stopPropagation();
                 if (!isOpen) {
@@ -388,10 +388,6 @@ export function FloatingSidebar({
                 >
                   <X className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
                 </button>
-              ) : !isMobile ? (
-                <kbd className="pointer-events-none ml-1.5 shrink-0 rounded-[5px] bg-control px-1.5 py-[2px] font-mono text-[10px] leading-none text-ink-muted">
-                  ⌘K
-                </kbd>
               ) : null}
             </div>
           </div>
