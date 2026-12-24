@@ -58,6 +58,7 @@ import { meta as tagChipInputMeta } from "@/specimens/tag-chip-input/meta";
 import { meta as inlineRenameMeta } from "@/specimens/inline-rename/meta";
 import { meta as expandableSearchMeta } from "@/specimens/expandable-search/meta";
 import { meta as avatarStackSpreadMeta } from "@/specimens/avatar-stack-spread/meta";
+import { meta as chapterScrubBarMeta } from "@/specimens/chapter-scrub-bar/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -301,6 +302,10 @@ export const SPECIMEN_REGISTRY = {
   "avatar-stack-spread": {
     meta: avatarStackSpreadMeta,
     component: () => import("@/specimens/avatar-stack-spread/Demo").then((m) => m.Demo),
+  },
+  "chapter-scrub-bar": {
+    meta: chapterScrubBarMeta,
+    component: () => import("@/specimens/chapter-scrub-bar/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
