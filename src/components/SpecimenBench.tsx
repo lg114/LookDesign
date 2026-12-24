@@ -1,10 +1,26 @@
 "use client";
 
-import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Check, Code2, Terminal } from "lucide-react";
 import { getCachedSpecimenDocs, loadSpecimenDocs, type Specimen } from "@/data/specimens";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { CardLikeButton } from "@/components/CardLikeButton";
+
+export type FilterTransitionMode = "filter" | "search";
+
+export interface SpecimenBenchHandle {
+  captureBeforeFilter: (mode?: FilterTransitionMode) => void;
+}
+
+const EAGER_MOUNT_COUNT = 16;
 
 const LIGHT_PROMPT_OVERRIDE = [
   "THEME OVERRIDE — LIGHT MODE (active on LookDesign when copied):",
@@ -65,6 +81,7 @@ const SpecimenCard = memo(function SpecimenCard({
   onCopiedNotice,
   registerCard,
   registerLazyCard,
+  registerFlipNode,
   onCardEnter,
   onCardLeave,
 }: {
@@ -77,6 +94,7 @@ const SpecimenCard = memo(function SpecimenCard({
   onCopiedNotice: (msg: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
   registerLazyCard: (id: string, node: HTMLElement | null) => void;
+  registerFlipNode: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
 }) {
@@ -86,6 +104,15 @@ const SpecimenCard = memo(function SpecimenCard({
 
   const [copiedWhich, setCopiedWhich] = useState<"prompt" | "code" | null>(null);
   const [loadingWhich, setLoadingWhich] = useState<"prompt" | "code" | null>(null);
+
+  useLayoutEffect(() => {
+    const node = articleRef.current;
+    if (!node) return;
+    registerFlipNode(specimen.id, node);
+    return () => {
+      registerFlipNode(specimen.id, null);
+    };
+  }, [specimen.id, registerFlipNode]);
 
   useEffect(() => {
     const node = articleRef.current;
@@ -240,12 +267,18 @@ export function SpecimenBench({
   specimens,
   activeAutoPlayId,
   scrollContainerRef,
+  benchRef,
+  reducedMotion = false,
+  emptyState,
   isLiked,
   ...callbacks
 }: {
   specimens: Specimen[];
   activeAutoPlayId: string | null;
   scrollContainerRef?: React.RefObject<HTMLElement | null>;
+  benchRef?: React.Ref<SpecimenBenchHandle>;
+  reducedMotion?: boolean;
+  emptyState?: React.ReactNode;
   isLiked: (id: string) => boolean;
   onToggleLike: (id: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
@@ -255,9 +288,159 @@ export function SpecimenBench({
   const [liveCopyMsg, setLiveCopyMsg] = useState("");
   const [mountedIds, setMountedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [stageVisibleIds, setStageVisibleIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [offscreenIds, setOffscreenIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const lazyNodesRef = useRef(new Map<string, HTMLElement>());
+  const flipNodesRef = useRef(new Map<string, HTMLElement>());
   const lazyIoRef = useRef<IntersectionObserver | null>(null);
+  const pendingFlipRef = useRef<{
+    rects: Map<string, { left: number; top: number }>;
+    mode: FilterTransitionMode;
+  } | null>(null);
+  const activeAnimsRef = useRef<Animation[]>([]);
+
+  const registerFlipNode = useCallback((id: string, node: HTMLElement | null) => {
+    if (node) {
+      flipNodesRef.current.set(id, node);
+    } else {
+      flipNodesRef.current.delete(id);
+    }
+  }, []);
+
+  useImperativeHandle(
+    benchRef,
+    () => ({
+      captureBeforeFilter: (mode: FilterTransitionMode = "filter") => {
+        // Clear offscreen flags in the same batched render so top EAGER_MOUNT_COUNT cards
+        // in the next view render mounted & visible synchronously on frame 0 (zero blank flash).
+        setOffscreenIds((prev) => (prev.size === 0 ? prev : new Set()));
+
+        if (reducedMotion) {
+          pendingFlipRef.current = null;
+          return;
+        }
+
+        const container = scrollContainerRef?.current;
+        const viewTop = container ? container.getBoundingClientRect().top : 0;
+        const viewBottom = container
+          ? container.getBoundingClientRect().bottom
+          : typeof window !== "undefined"
+            ? window.innerHeight
+            : 900;
+
+        const rects = new Map<string, { left: number; top: number }>();
+        flipNodesRef.current.forEach((node, id) => {
+          const r = node.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) return;
+          if (r.bottom >= viewTop - 160 && r.top <= viewBottom + 160) {
+            rects.set(id, { left: r.left, top: r.top });
+          }
+        });
+        pendingFlipRef.current = { rects, mode };
+      },
+    }),
+    [reducedMotion, scrollContainerRef]
+  );
+
+  // Viewport-scoped FLIP glide for surviving cards + calm staggered enter for newly revealed cards.
+  // Runs synchronously before paint via Web Animations API (144Hz compositor-only, zero opacity blink).
+  useLayoutEffect(() => {
+    const snapshot = pendingFlipRef.current;
+    if (!snapshot) return;
+    pendingFlipRef.current = null;
+
+    for (const anim of activeAnimsRef.current) {
+      anim.cancel();
+    }
+    activeAnimsRef.current = [];
+
+    if (reducedMotion || specimens.length === 0) return;
+
+    const container = scrollContainerRef?.current;
+    const containerRect = container?.getBoundingClientRect();
+    const viewTop = containerRect ? containerRect.top : 0;
+    const viewBottom = containerRect
+      ? containerRect.bottom
+      : typeof window !== "undefined"
+        ? window.innerHeight
+        : 900;
+    const maxGlideDist = Math.max(viewBottom - viewTop, 600) * 1.15;
+
+    const isSearch = snapshot.mode === "search";
+    const glideDuration = isSearch ? 280 : 380;
+    const enterDuration = isSearch ? 220 : 320;
+    const enterOffsetY = isSearch ? 8 : 12;
+    const enterScale = isSearch ? 0.988 : 0.98;
+    const staggerStep = isSearch ? 10 : 18;
+    const maxStagger = isSearch ? 50 : 108;
+    const easeExpo = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    const nextAnims: Animation[] = [];
+    let enterIndex = 0;
+
+    for (const s of specimens) {
+      const node = flipNodesRef.current.get(s.id);
+      if (!node || typeof node.animate !== "function") continue;
+
+      const nextRect = node.getBoundingClientRect();
+      if (nextRect.bottom < viewTop - 120) continue;
+      if (nextRect.top > viewBottom + 120) break;
+
+      const prevRect = snapshot.rects.get(s.id);
+      if (prevRect) {
+        const dx = prevRect.left - nextRect.left;
+        const dy = prevRect.top - nextRect.top;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1.5 && dist < maxGlideDist) {
+          const anim = node.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)`, zIndex: 2 },
+              { transform: "translate(0px, 0px)", zIndex: 2 },
+            ],
+            {
+              duration: glideDuration,
+              easing: easeExpo,
+              fill: "none",
+            }
+          );
+          nextAnims.push(anim);
+        }
+      } else {
+        const delay = Math.min(enterIndex * staggerStep, maxStagger);
+        enterIndex += 1;
+        const anim = node.animate(
+          [
+            {
+              opacity: 0,
+              transform: `translate(0px, ${enterOffsetY}px) scale(${enterScale})`,
+            },
+            {
+              opacity: 1,
+              transform: "translate(0px, 0px) scale(1)",
+            },
+          ],
+          {
+            duration: enterDuration,
+            delay,
+            easing: easeExpo,
+            fill: "backwards",
+          }
+        );
+        nextAnims.push(anim);
+      }
+    }
+
+    activeAnimsRef.current = nextAnims;
+  }, [specimens, reducedMotion, scrollContainerRef]);
+
+  useEffect(() => {
+    return () => {
+      for (const anim of activeAnimsRef.current) {
+        anim.cancel();
+      }
+      activeAnimsRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     const root = scrollContainerRef?.current ?? null;
@@ -313,6 +496,29 @@ export function SpecimenBench({
           for (const id of exited) next.delete(id);
           return next;
         });
+
+        setOffscreenIds((prev) => {
+          let dirty = false;
+          for (const id of exited) {
+            if (!prev.has(id)) {
+              dirty = true;
+              break;
+            }
+          }
+          if (!dirty) {
+            for (const id of entered) {
+              if (prev.has(id)) {
+                dirty = true;
+                break;
+              }
+            }
+          }
+          if (!dirty) return prev;
+          const next = new Set(prev);
+          for (const id of exited) next.add(id);
+          for (const id of entered) next.delete(id);
+          return next;
+        });
       },
       { root, rootMargin: "550px 0px", threshold: 0 }
     );
@@ -345,6 +551,12 @@ export function SpecimenBench({
         next.delete(id);
         return next;
       });
+      setOffscreenIds((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
   }, []);
 
@@ -358,21 +570,29 @@ export function SpecimenBench({
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {liveCopyMsg}
       </span>
-      <div className="specimen-bento w-full">
-        {specimens.map((s) => (
-          <SpecimenCard
-            key={s.id}
-            specimen={s}
-            isPlaying={activeAutoPlayId === s.id}
-            shouldMount={mountedIds.has(s.id)}
-            stageVisible={stageVisibleIds.has(s.id)}
-            liked={isLiked(s.id)}
-            onCopiedNotice={handleCopiedNotice}
-            registerLazyCard={registerLazyCard}
-            {...callbacks}
-          />
-        ))}
-      </div>
+      {specimens.length === 0 && emptyState ? (
+        <div className="bench-empty-enter">{emptyState}</div>
+      ) : (
+        <div className="specimen-bento w-full">
+          {specimens.map((s, idx) => {
+            const isEager = idx < EAGER_MOUNT_COUNT;
+            return (
+              <SpecimenCard
+                key={s.id}
+                specimen={s}
+                isPlaying={activeAutoPlayId === s.id}
+                shouldMount={isEager || mountedIds.has(s.id)}
+                stageVisible={stageVisibleIds.has(s.id) || (isEager && !offscreenIds.has(s.id))}
+                liked={isLiked(s.id)}
+                onCopiedNotice={handleCopiedNotice}
+                registerLazyCard={registerLazyCard}
+                registerFlipNode={registerFlipNode}
+                {...callbacks}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

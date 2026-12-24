@@ -243,23 +243,23 @@ html.dark {
   }
 }
 
-@keyframes bench-settle {
+@keyframes bench-empty-enter {
   from {
-    opacity: 0.45;
-    transform: translate3d(0, 4px, 0);
+    opacity: 0;
+    transform: translate(0, 8px);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate(0, 0);
   }
 }
 
-.bench-settle-anim {
-  animation: bench-settle 200ms var(--ease-out-expo) both;
+.bench-empty-enter {
+  animation: bench-empty-enter 240ms var(--ease-out-expo) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bench-settle-anim {
+  .bench-empty-enter {
     animation: none !important;
   }
 

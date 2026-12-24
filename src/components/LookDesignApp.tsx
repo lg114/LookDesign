@@ -13,7 +13,7 @@ import { SPECIMENS } from "@/data/specimens";
 import { useLikes } from "@/hooks/useLikes";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useSpotlightPlayer } from "@/hooks/useSpotlightPlayer";
-import { SpecimenBench } from "@/components/SpecimenBench";
+import { SpecimenBench, type SpecimenBenchHandle } from "@/components/SpecimenBench";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 import { FloatingSidebar, type SidebarSection } from "@/components/FloatingSidebar";
@@ -42,7 +42,7 @@ export function LookDesignApp() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
-  const benchWrapRef = useRef<HTMLDivElement | null>(null);
+  const benchRef = useRef<SpecimenBenchHandle | null>(null);
   const likes = useLikes();
   const reducedMotion = usePrefersReducedMotion();
 
@@ -157,53 +157,76 @@ export function LookDesignApp() {
     scrollContainerRef: feedScrollRef,
   });
 
-  const triggerBenchSettle = useCallback(() => {
-    if (reducedMotion) return;
-    const el = benchWrapRef.current;
-    if (!el) return;
-    el.classList.remove("bench-settle-anim");
-    void el.offsetWidth;
-    el.classList.add("bench-settle-anim");
-  }, [reducedMotion]);
-
-  const scrollFeedTop = useCallback(() => {
+  const scrollFeedTopSmooth = useCallback(() => {
     const el = feedScrollRef.current;
     if (el && el.scrollTop > 40) {
       el.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
     }
   }, [reducedMotion]);
 
+  const resetFeedTop = useCallback(() => {
+    const el = feedScrollRef.current;
+    if (el && el.scrollTop > 0) {
+      el.scrollTop = 0;
+    }
+  }, []);
+
   const handleSelectSection = useCallback(
     (next: SidebarSection) => {
       setBlinkTrigger((n) => n + 1);
       if (next !== section) {
+        benchRef.current?.captureBeforeFilter("filter");
+        resetFeedTop();
         setSection(next);
-        triggerBenchSettle();
+      } else {
+        scrollFeedTopSmooth();
       }
-      scrollFeedTop();
     },
-    [section, triggerBenchSettle, scrollFeedTop]
+    [section, resetFeedTop, scrollFeedTopSmooth]
   );
 
   const handleToggleTag = useCallback(
     (tag: string) => {
       setBlinkTrigger((n) => n + 1);
+      benchRef.current?.captureBeforeFilter("filter");
+      resetFeedTop();
       setActiveTag((prev) => (prev === tag ? null : tag));
-      triggerBenchSettle();
-      scrollFeedTop();
     },
-    [triggerBenchSettle, scrollFeedTop]
+    [resetFeedTop]
+  );
+
+  const handleSearchChange = useCallback(
+    (next: string) => {
+      benchRef.current?.captureBeforeFilter("search");
+      resetFeedTop();
+      setSearchQuery(next);
+    },
+    [resetFeedTop]
+  );
+
+  const handleToggleLike = useCallback(
+    (id: string) => {
+      if (section === "liked") {
+        benchRef.current?.captureBeforeFilter("filter");
+      }
+      likes.toggleLike(id);
+    },
+    [section, likes]
   );
 
   const handleResetAll = useCallback(() => {
     setBlinkTrigger((n) => n + 1);
     const hadFilter = section !== DEFAULT_SECTION || activeTag !== null || searchQuery !== "";
-    setSection(DEFAULT_SECTION);
-    setActiveTag(null);
-    setSearchQuery("");
-    if (hadFilter) triggerBenchSettle();
-    scrollFeedTop();
-  }, [section, activeTag, searchQuery, triggerBenchSettle, scrollFeedTop]);
+    if (hadFilter) {
+      benchRef.current?.captureBeforeFilter("filter");
+      resetFeedTop();
+      setSection(DEFAULT_SECTION);
+      setActiveTag(null);
+      setSearchQuery("");
+    } else {
+      scrollFeedTopSmooth();
+    }
+  }, [section, activeTag, searchQuery, resetFeedTop, scrollFeedTopSmooth]);
 
   const hasAnyFilter = section !== DEFAULT_SECTION || activeTag !== null || normalizedQuery !== "";
 
@@ -285,7 +308,7 @@ export function LookDesignApp() {
           blinkTrigger={blinkTrigger}
           onSelectSection={handleSelectSection}
           onToggleTag={handleToggleTag}
-          onSearchChange={setSearchQuery}
+          onSearchChange={handleSearchChange}
           onResetAll={handleResetAll}
           onToggleCollapsed={handleToggleCollapsed}
           onCloseMobile={() => setMobileDrawerOpen(false)}
@@ -312,40 +335,39 @@ export function LookDesignApp() {
               {`${filteredSpecimens.length} ${filteredSpecimens.length === 1 ? "demo" : "demos"}`}
             </p>
 
-            {filteredSpecimens.length === 0 ? (
-              <div className="flex min-h-[60vh] flex-col items-center justify-center text-center select-none">
-                <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-ink-secondary">
-                  {emptyMessage}
-                </p>
-                {SPECIMENS.length > 0 && hasAnyFilter ? (
-                  <button
-                    type="button"
-                    onClick={handleResetAll}
-                    className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-control px-4 text-[0.8125rem] font-medium text-ink-body transition-[background-color,color,transform] duration-150 ease-out hover:bg-control-hover hover:text-ink active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
-                  >
-                    <ArrowLeft
-                      className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-[color,transform] duration-150 ease-out group-hover/back:-translate-x-0.5 group-hover/back:text-ink"
-                      strokeWidth={1.85}
-                      aria-hidden="true"
-                    />
-                    <span>Back to All</span>
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <div ref={benchWrapRef}>
-                <SpecimenBench
-                  specimens={filteredSpecimens}
-                  activeAutoPlayId={spotlight.activeId}
-                  scrollContainerRef={feedScrollRef}
-                  isLiked={likes.isLiked}
-                  onToggleLike={likes.toggleLike}
-                  registerCard={spotlight.registerCard}
-                  onCardEnter={spotlight.onCardEnter}
-                  onCardLeave={spotlight.onCardLeave}
-                />
-              </div>
-            )}
+            <SpecimenBench
+              benchRef={benchRef}
+              specimens={filteredSpecimens}
+              activeAutoPlayId={spotlight.activeId}
+              scrollContainerRef={feedScrollRef}
+              reducedMotion={reducedMotion}
+              isLiked={likes.isLiked}
+              onToggleLike={handleToggleLike}
+              registerCard={spotlight.registerCard}
+              onCardEnter={spotlight.onCardEnter}
+              onCardLeave={spotlight.onCardLeave}
+              emptyState={
+                <div className="flex min-h-[60vh] flex-col items-center justify-center text-center select-none">
+                  <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-ink-secondary">
+                    {emptyMessage}
+                  </p>
+                  {SPECIMENS.length > 0 && hasAnyFilter ? (
+                    <button
+                      type="button"
+                      onClick={handleResetAll}
+                      className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-control px-4 text-[0.8125rem] font-medium text-ink-body transition-[background-color,color,transform] duration-150 ease-out hover:bg-control-hover hover:text-ink active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
+                    >
+                      <ArrowLeft
+                        className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-[color,transform] duration-150 ease-out group-hover/back:-translate-x-0.5 group-hover/back:text-ink"
+                        strokeWidth={1.85}
+                        aria-hidden="true"
+                      />
+                      <span>Back to All</span>
+                    </button>
+                  ) : null}
+                </div>
+              }
+            />
           </main>
         </div>
 
