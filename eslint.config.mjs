@@ -13,7 +13,7 @@ const eslintConfig = [
       ".next-dev/**",
       "node_modules/**",
       "next-env.d.ts",
-      "*.config.mjs",
+      "postcss.config.mjs",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

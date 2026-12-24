@@ -79,6 +79,8 @@ export function FloatingSidebar({
   const navId = useId();
   const expanded = !collapsed;
   const [canAnimateWidth, setCanAnimateWidth] = useState(false);
+  const [mobileMounted, setMobileMounted] = useState(mobileOpen);
+  const [mobileVisible, setMobileVisible] = useState(mobileOpen);
 
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchRef = useRef<HTMLInputElement | null>(null);
@@ -95,6 +97,21 @@ export function FloatingSidebar({
     return () => cancelAnimationFrame(id);
   }, []);
 
+  // Two-phase mount for smooth mobile drawer slide-in / slide-out transitions
+  useEffect(() => {
+    if (mobileOpen) {
+      setMobileMounted(true);
+      const id = requestAnimationFrame(() => setMobileVisible(true));
+      return () => cancelAnimationFrame(id);
+    }
+    setMobileVisible(false);
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setMobileMounted(false), reduced ? 0 : 220);
+    return () => window.clearTimeout(timer);
+  }, [mobileOpen]);
+
   // Focus search input after expanding from collapsed icon click
   useEffect(() => {
     if (expanded && pendingFocusSearchRef.current) {
@@ -103,7 +120,7 @@ export function FloatingSidebar({
     }
   }, [expanded]);
 
-  // Focus mobile search input when opened via Cmd/Ctrl+K
+  // Focus mobile search input when opened via Cmd/Ctrl+K or /
   useEffect(() => {
     if (mobileOpen && pendingMobileFocusRef.current) {
       pendingMobileFocusRef.current = false;
@@ -111,27 +128,48 @@ export function FloatingSidebar({
     }
   }, [mobileOpen]);
 
-  // Global Cmd/Ctrl+K shortcut focuses sidebar search (and opens mobile drawer if closed)
+  // Global Cmd/Ctrl+K and `/` shortcuts focus sidebar search (and open mobile drawer if closed)
   useEffect(() => {
+    const focusSearch = () => {
+      if (window.innerWidth >= 1024) {
+        if (collapsed) {
+          pendingFocusSearchRef.current = true;
+          onToggleCollapsed();
+        } else {
+          desktopSearchRef.current?.focus();
+          desktopSearchRef.current?.select();
+        }
+      } else if (mobileOpen) {
+        mobileSearchRef.current?.focus();
+        mobileSearchRef.current?.select();
+      } else {
+        pendingMobileFocusRef.current = true;
+        onOpenMobile();
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (window.innerWidth >= 1024) {
-          if (collapsed) {
-            pendingFocusSearchRef.current = true;
-            onToggleCollapsed();
-          } else {
-            desktopSearchRef.current?.focus();
-            desktopSearchRef.current?.select();
-          }
-        } else if (mobileOpen) {
-          mobileSearchRef.current?.focus();
-          mobileSearchRef.current?.select();
-        } else {
-          pendingMobileFocusRef.current = true;
-          onOpenMobile();
+        focusSearch();
+        return;
+      }
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable)
+        ) {
+          return;
         }
-      } else if (e.key === "Escape" && mobileOpen) {
+        e.preventDefault();
+        focusSearch();
+        return;
+      }
+      if (e.key === "Escape" && mobileOpen) {
         onCloseMobile();
       }
     };
@@ -533,8 +571,8 @@ export function FloatingSidebar({
         {renderIslandBody(false)}
       </aside>
 
-      {/* Mobile / Tablet Floating Rounded Drawer (< 1024px) */}
-      {mobileOpen ? (
+      {/* Mobile / Tablet Floating Rounded Drawer (< 1024px) with smooth scrim fade & island slide */}
+      {mobileMounted ? (
         <div
           className="fixed inset-0 z-50 flex p-3 lg:hidden"
           role="dialog"
@@ -544,9 +582,19 @@ export function FloatingSidebar({
           <div
             aria-hidden="true"
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-black/30 backdrop-blur-[2px] dark:bg-black/60"
+            className={`fixed inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity motion-reduce:transition-none dark:bg-black/60 ${
+              mobileVisible
+                ? "opacity-100 duration-220 ease-out"
+                : "opacity-0 duration-180 ease-in"
+            }`}
           />
-          <aside className="relative z-10 h-full w-[min(264px,82vw)] shadow-[0_12px_36px_-8px_rgba(0,0,0,0.22)] dark:shadow-none">
+          <aside
+            className={`relative z-10 h-full w-[min(264px,82vw)] shadow-[0_12px_36px_-8px_rgba(0,0,0,0.22)] transition-[transform,opacity] motion-reduce:transition-none dark:shadow-none ${
+              mobileVisible
+                ? "translate-x-0 scale-100 opacity-100 duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                : "-translate-x-6 scale-[0.98] opacity-0 duration-200 ease-out"
+            }`}
+          >
             {renderIslandBody(true)}
           </aside>
         </div>

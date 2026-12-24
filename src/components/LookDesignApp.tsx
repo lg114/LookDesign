@@ -32,6 +32,46 @@ const SECTION_LABELS: Record<SidebarSection, string> = {
   liked: "Liked",
 };
 
+const VALID_SECTIONS = new Set<SidebarSection>([
+  "all",
+  "motion",
+  "component",
+  "layout",
+  "typography",
+  "liked",
+]);
+
+function readFiltersFromUrl(): {
+  section: SidebarSection;
+  tag: string | null;
+  query: string;
+} {
+  if (typeof window === "undefined") {
+    return { section: DEFAULT_SECTION, tag: null, query: "" };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawSection = params.get("c");
+  const section: SidebarSection =
+    rawSection && VALID_SECTIONS.has(rawSection as SidebarSection)
+      ? (rawSection as SidebarSection)
+      : DEFAULT_SECTION;
+  const rawTag = params.get("tag")?.trim().toLowerCase() ?? "";
+  const tag = rawTag.length > 0 && rawTag.length <= 32 ? rawTag : null;
+  const query = (params.get("q") ?? "").slice(0, 80);
+  return { section, tag, query };
+}
+
+function buildFilterUrl(section: SidebarSection, tag: string | null, query: string): string {
+  const params = new URLSearchParams();
+  if (section !== DEFAULT_SECTION) params.set("c", section);
+  if (tag) params.set("tag", tag);
+  if (query.trim()) params.set("q", query.trim());
+  const qs = params.toString();
+  const base = typeof window !== "undefined" ? window.location.pathname : "/";
+  const hash = typeof window !== "undefined" ? window.location.hash : "";
+  return `${base}${qs ? `?${qs}` : ""}${hash}`;
+}
+
 export function LookDesignApp() {
   const [section, setSection] = useState<SidebarSection>(DEFAULT_SECTION);
   const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -62,7 +102,32 @@ export function LookDesignApp() {
     } catch {
       // Ignore storage errors in private contexts
     }
+    const initial = readFiltersFromUrl();
+    if (initial.section !== DEFAULT_SECTION) setSection(initial.section);
+    if (initial.tag !== null) setActiveTag(initial.tag);
+    if (initial.query !== "") setSearchQuery(initial.query);
   }, [syncThemeMeta]);
+
+  const syncUrl = useCallback(
+    (
+      nextSection: SidebarSection,
+      nextTag: string | null,
+      nextQuery: string,
+      mode: "push" | "replace"
+    ) => {
+      if (typeof window === "undefined") return;
+      const nextUrl = buildFilterUrl(nextSection, nextTag, nextQuery);
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl === currentUrl) return;
+      try {
+        if (mode === "push") window.history.pushState(null, "", nextUrl);
+        else window.history.replaceState(null, "", nextUrl);
+      } catch {
+        // Ignore restricted history contexts
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -172,6 +237,30 @@ export function LookDesignApp() {
     }
   }, []);
 
+  // Sync filters when user uses Browser Back / Forward
+  useEffect(() => {
+    const onPopState = () => {
+      const next = readFiltersFromUrl();
+      benchRef.current?.captureBeforeFilter("filter");
+      resetFeedTop();
+      setSection(next.section);
+      setActiveTag(next.tag);
+      setSearchQuery(next.query);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [resetFeedTop]);
+
+  // Auto-close mobile drawer when crossing into desktop breakpoint
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => {
+      if (mq.matches) setMobileDrawerOpen(false);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
   const handleSelectSection = useCallback(
     (next: SidebarSection) => {
       setBlinkTrigger((n) => n + 1);
@@ -179,21 +268,24 @@ export function LookDesignApp() {
         benchRef.current?.captureBeforeFilter("filter");
         resetFeedTop();
         setSection(next);
+        syncUrl(next, activeTag, searchQuery, "push");
       } else {
         scrollFeedTopSmooth();
       }
     },
-    [section, resetFeedTop, scrollFeedTopSmooth]
+    [section, activeTag, searchQuery, resetFeedTop, scrollFeedTopSmooth, syncUrl]
   );
 
   const handleToggleTag = useCallback(
     (tag: string) => {
       setBlinkTrigger((n) => n + 1);
+      const nextTag = activeTag === tag ? null : tag;
       benchRef.current?.captureBeforeFilter("filter");
       resetFeedTop();
-      setActiveTag((prev) => (prev === tag ? null : tag));
+      setActiveTag(nextTag);
+      syncUrl(section, nextTag, searchQuery, "push");
     },
-    [resetFeedTop]
+    [section, activeTag, searchQuery, resetFeedTop, syncUrl]
   );
 
   const handleSearchChange = useCallback(
@@ -201,8 +293,9 @@ export function LookDesignApp() {
       benchRef.current?.captureBeforeFilter("search");
       resetFeedTop();
       setSearchQuery(next);
+      syncUrl(section, activeTag, next, "replace");
     },
-    [resetFeedTop]
+    [section, activeTag, resetFeedTop, syncUrl]
   );
 
   const handleToggleLike = useCallback(
@@ -224,10 +317,11 @@ export function LookDesignApp() {
       setSection(DEFAULT_SECTION);
       setActiveTag(null);
       setSearchQuery("");
+      syncUrl(DEFAULT_SECTION, null, "", "push");
     } else {
       scrollFeedTopSmooth();
     }
-  }, [section, activeTag, searchQuery, resetFeedTop, scrollFeedTopSmooth]);
+  }, [section, activeTag, searchQuery, resetFeedTop, scrollFeedTopSmooth, syncUrl]);
 
   const hasAnyFilter = section !== DEFAULT_SECTION || activeTag !== null || normalizedQuery !== "";
 
