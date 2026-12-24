@@ -43,7 +43,7 @@ export function LookDesignApp() {
 
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<SpecimenBenchHandle | null>(null);
-  const likes = useLikes();
+  const { isLiked, toggleLike, likedCount } = useLikes();
   const reducedMotion = usePrefersReducedMotion();
 
   const syncThemeMeta = useCallback((next: "dark" | "light") => {
@@ -113,20 +113,20 @@ export function LookDesignApp() {
       component: 0,
       layout: 0,
       typography: 0,
-      liked: likes.likedCount,
+      liked: likedCount,
     };
     for (const s of SPECIMENS) {
       for (const c of s.categories) counts[c] += 1;
     }
     return counts;
-  }, [likes.likedCount]);
+  }, [likedCount]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredSpecimens = useMemo(() => {
     let list = SPECIMENS;
     if (section === "liked") {
-      list = list.filter((s) => likes.isLiked(s.id));
+      list = list.filter((s) => isLiked(s.id));
     } else if (section !== "all") {
       list = list.filter((s) => s.categories.includes(section));
     }
@@ -144,7 +144,7 @@ export function LookDesignApp() {
       );
     }
     return list;
-  }, [section, activeTag, normalizedQuery, likes]);
+  }, [section, activeTag, normalizedQuery, isLiked]);
 
   const autoPlayIds = useMemo(
     () => filteredSpecimens.filter((s) => s.autoPlay).map((s) => s.id),
@@ -209,9 +209,9 @@ export function LookDesignApp() {
       if (section === "liked") {
         benchRef.current?.captureBeforeFilter("filter");
       }
-      likes.toggleLike(id);
+      toggleLike(id);
     },
-    [section, likes]
+    [section, toggleLike]
   );
 
   const handleResetAll = useCallback(() => {
@@ -237,6 +237,31 @@ export function LookDesignApp() {
     if (activeTag) return `No ${SECTION_LABELS[section].toLowerCase()} demos tagged #${activeTag}`;
     return `Nothing in ${SECTION_LABELS[section]} yet`;
   }, [normalizedQuery, searchQuery, section, activeTag]);
+
+  const emptyStateNode = useMemo(
+    () => (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center text-center select-none">
+        <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-ink-secondary">
+          {emptyMessage}
+        </p>
+        {SPECIMENS.length > 0 && hasAnyFilter ? (
+          <button
+            type="button"
+            onClick={handleResetAll}
+            className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-control px-4 text-[0.8125rem] font-medium text-ink-body transition-[background-color,color,transform] duration-150 ease-out hover:bg-control-hover hover:text-ink active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
+          >
+            <ArrowLeft
+              className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-[color,transform] duration-150 ease-out group-hover/back:-translate-x-0.5 group-hover/back:text-ink"
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
+            <span>Back to All</span>
+          </button>
+        ) : null}
+      </div>
+    ),
+    [emptyMessage, hasAnyFilter, handleResetAll]
+  );
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-canvas text-ink lg:flex-row">
@@ -341,32 +366,12 @@ export function LookDesignApp() {
               activeAutoPlayId={spotlight.activeId}
               scrollContainerRef={feedScrollRef}
               reducedMotion={reducedMotion}
-              isLiked={likes.isLiked}
+              isLiked={isLiked}
               onToggleLike={handleToggleLike}
               registerCard={spotlight.registerCard}
               onCardEnter={spotlight.onCardEnter}
               onCardLeave={spotlight.onCardLeave}
-              emptyState={
-                <div className="flex min-h-[60vh] flex-col items-center justify-center text-center select-none">
-                  <p className="text-[0.90625rem] font-medium tracking-[-0.015em] text-ink-secondary">
-                    {emptyMessage}
-                  </p>
-                  {SPECIMENS.length > 0 && hasAnyFilter ? (
-                    <button
-                      type="button"
-                      onClick={handleResetAll}
-                      className="group/back mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-control px-4 text-[0.8125rem] font-medium text-ink-body transition-[background-color,color,transform] duration-150 ease-out hover:bg-control-hover hover:text-ink active:scale-[0.97] [@media(pointer:coarse)]:min-h-11"
-                    >
-                      <ArrowLeft
-                        className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-[color,transform] duration-150 ease-out group-hover/back:-translate-x-0.5 group-hover/back:text-ink"
-                        strokeWidth={1.85}
-                        aria-hidden="true"
-                      />
-                      <span>Back to All</span>
-                    </button>
-                  ) : null}
-                </div>
-              }
+              emptyState={emptyStateNode}
             />
           </main>
         </div>

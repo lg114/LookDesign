@@ -183,6 +183,12 @@ html.dark {
   gap: 16px;
 }
 
+.specimen-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+  contain: layout style paint;
+}
+
 .specimen-media-frame {
   container: card / inline-size;
   aspect-ratio: 4 / 3;

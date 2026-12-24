@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ChevronLeft,
   Heart,
@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 import type { ViewCategory } from "@/data/specimens";
-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { LookDesignLogo } from "@/components/LookDesignLogo";
 import { ThemeEclipseToggle } from "@/specimens/theme-eclipse-toggle/ThemeEclipseToggle";
 
@@ -34,14 +33,10 @@ const NAV_ITEMS: readonly {
   { id: "liked", label: "Liked", icon: Heart },
 ];
 
-// Matches CollapsibleSidebar (LD-015) spring physics & row geometry
-const EXPANDED_W = 216;
-const COLLAPSED_W = 58;
+// Row geometry aligned with CollapsibleSidebar (LD-015)
 const ROW_H = 34;
 const ROW_GAP = 2;
 const ROW_STEP = ROW_H + ROW_GAP;
-const SIDEBAR_K = 440;
-const SIDEBAR_DAMP = 2 * Math.sqrt(SIDEBAR_K) * 0.84;
 
 export interface FloatingSidebarProps {
   section: SidebarSection;
@@ -79,103 +74,19 @@ export function FloatingSidebar({
   onThemeChange,
 }: FloatingSidebarProps) {
   const navId = useId();
-  const reducedMotion = usePrefersReducedMotion();
   const expanded = !collapsed;
+  const [canAnimateWidth, setCanAnimateWidth] = useState(false);
 
-  const desktopAsideRef = useRef<HTMLElement | null>(null);
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchRef = useRef<HTMLInputElement | null>(null);
   const navBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const pendingFocusSearchRef = useRef(false);
 
-  // 2nd-order spring width physics (identical to LD-015 CollapsibleSidebar)
-  const wakeRef = useRef<() => void>(() => {});
-  const reducedRef = useRef(reducedMotion);
-  const hasHydratedWidthRef = useRef(false);
-  const physRef = useRef({
-    w: expanded ? EXPANDED_W : COLLAPSED_W,
-    vel: 0,
-    target: expanded ? EXPANDED_W : COLLAPSED_W,
-  });
-
-  const applyWidth = useCallback(() => {
-    if (desktopAsideRef.current) {
-      desktopAsideRef.current.style.width = `${Math.max(COLLAPSED_W, physRef.current.w).toFixed(2)}px`;
-    }
+  // Enable width transition after first paint so initial localStorage hydration never flashes.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setCanAnimateWidth(true));
+    return () => cancelAnimationFrame(id);
   }, []);
-
-  const snapWidth = useCallback(() => {
-    physRef.current.w = physRef.current.target;
-    physRef.current.vel = 0;
-    applyWidth();
-  }, [applyWidth]);
-
-  useLayoutEffect(() => {
-    if (!hasHydratedWidthRef.current) {
-      hasHydratedWidthRef.current = true;
-      physRef.current.target = expanded ? EXPANDED_W : COLLAPSED_W;
-      snapWidth();
-    }
-  }, [expanded, snapWidth]);
-
-  useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion) snapWidth();
-  }, [reducedMotion, snapWidth]);
-
-  useEffect(() => {
-    let rafId = 0;
-    let lastTs = 0;
-
-    const tick = (now: number) => {
-      rafId = 0;
-      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
-      lastTs = now;
-      const p = physRef.current;
-
-      if (reducedRef.current) {
-        p.w = p.target;
-        p.vel = 0;
-        applyWidth();
-        lastTs = 0;
-        return;
-      }
-
-      p.vel += ((p.target - p.w) * SIDEBAR_K - p.vel * SIDEBAR_DAMP) * dt;
-      p.w += p.vel * dt;
-
-      const done = Math.abs(p.target - p.w) < 0.08 && Math.abs(p.vel) < 0.3;
-      if (done) {
-        p.w = p.target;
-        p.vel = 0;
-      }
-
-      applyWidth();
-      if (!done) rafId = requestAnimationFrame(tick);
-      else lastTs = 0;
-    };
-
-    wakeRef.current = () => {
-      if (!rafId) {
-        lastTs = performance.now();
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-
-    return () => {
-      wakeRef.current = () => {};
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [applyWidth]);
-
-  useEffect(() => {
-    physRef.current.target = expanded ? EXPANDED_W : COLLAPSED_W;
-    if (reducedRef.current) {
-      snapWidth();
-      return;
-    }
-    wakeRef.current();
-  }, [expanded, snapWidth]);
 
   // Focus search input after expanding from collapsed icon click
   useEffect(() => {
@@ -529,13 +440,14 @@ export function FloatingSidebar({
 
   return (
     <>
-      {/* Desktop Docked Floating-Rounded Island Sidebar (>= 1024px) with LD-015 2nd-order spring width */}
+      {/* Desktop Docked Floating-Rounded Island Sidebar (>= 1024px) */}
       <aside
-        ref={desktopAsideRef}
         aria-label="Primary navigation"
         data-testid="desktop-sidebar"
         data-collapsed={collapsed ? "true" : "false"}
-        className={`hidden min-w-0 shrink-0 overflow-hidden rounded-card lg:block ${expanded ? "w-[216px]" : "w-[58px]"}`}
+        className={`hidden min-w-0 shrink-0 overflow-hidden rounded-card motion-reduce:transition-none lg:block ${
+          canAnimateWidth ? "transition-[width] duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]" : ""
+        } ${expanded ? "w-[216px]" : "w-[58px]"}`}
       >
         {renderIslandBody(false)}
       </aside>

@@ -180,7 +180,7 @@ const SpecimenCard = memo(function SpecimenCard({
       data-specimen-slug={specimen.slug}
       onMouseEnter={specimen.autoPlay ? () => onCardEnter(specimen.id) : undefined}
       onMouseLeave={specimen.autoPlay ? () => onCardLeave(specimen.id) : undefined}
-      className={`group flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none ${
+      className={`specimen-card group flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none ${
         specimen.featured ? "specimen-card-featured" : ""
       }`}
     >
@@ -263,7 +263,7 @@ const SpecimenCard = memo(function SpecimenCard({
   );
 });
 
-export function SpecimenBench({
+export const SpecimenBench = memo(function SpecimenBench({
   specimens,
   activeAutoPlayId,
   scrollContainerRef,
@@ -595,4 +595,4 @@ export function SpecimenBench({
       )}
     </div>
   );
-}
+});

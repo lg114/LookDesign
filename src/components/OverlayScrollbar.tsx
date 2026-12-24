@@ -16,10 +16,15 @@ export function OverlayScrollbar({
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const dragging = useRef(false);
   const hovering = useRef(false);
+  const visibleRef = useRef(false);
 
   const [visible, setVisible] = useState(false);
   const [scrollable, setScrollable] = useState(false);
   const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
 
   const scheduleHide = useCallback((ms = 900) => {
     if (hideTimer.current) window.clearTimeout(hideTimer.current);
@@ -32,6 +37,7 @@ export function OverlayScrollbar({
     const el = scrollRef.current;
     if (!el) return;
     let rafId = 0;
+    let resizeDebounceId: number | null = null;
 
     const syncThumb = () => {
       rafId = 0;
@@ -56,6 +62,18 @@ export function OverlayScrollbar({
     const requestSync = () => {
       if (!rafId) rafId = requestAnimationFrame(syncThumb);
     };
+    const onResize = () => {
+      // Skip per-frame scrollHeight layout flushes while the scrollbar is hidden (e.g. during sidebar resize).
+      if (visibleRef.current || dragging.current || hovering.current) {
+        requestSync();
+        return;
+      }
+      if (resizeDebounceId) window.clearTimeout(resizeDebounceId);
+      resizeDebounceId = window.setTimeout(() => {
+        resizeDebounceId = null;
+        requestSync();
+      }, 160);
+    };
     const onScroll = () => {
       requestSync();
       setVisible(true);
@@ -63,7 +81,7 @@ export function OverlayScrollbar({
     };
 
     syncThumb();
-    const ro = new ResizeObserver(requestSync);
+    const ro = new ResizeObserver(onResize);
     ro.observe(el);
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     el.addEventListener("scroll", onScroll, { passive: true });
@@ -72,6 +90,7 @@ export function OverlayScrollbar({
       el.removeEventListener("scroll", onScroll);
       ro.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
+      if (resizeDebounceId) window.clearTimeout(resizeDebounceId);
       if (hideTimer.current) window.clearTimeout(hideTimer.current);
     };
   }, [scrollRef, insetY, scheduleHide]);

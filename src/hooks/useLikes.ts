@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const LIKES_KEY = "lookdesign_likes_v1";
 const MAX_LIKES = 256;
@@ -63,5 +63,6 @@ export function useLikes() {
 
   const isLiked = useCallback((specimenId: string) => likedSet.has(specimenId), [likedSet]);
 
-  return { isLiked, toggleLike, likedCount: likedSet.size };
+  const likedCount = likedSet.size;
+  return useMemo(() => ({ isLiked, toggleLike, likedCount }), [isLiked, toggleLike, likedCount]);
 }
