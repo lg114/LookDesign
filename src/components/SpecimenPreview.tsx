@@ -11,7 +11,24 @@ import {
 } from "@/data/specimens";
 
 function SpecimenStageFallback() {
-  return <div aria-hidden="true" className="h-full w-full" />;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none flex h-full w-full items-center justify-center"
+    >
+      <div className="specimen-stage-fallback flex items-center gap-[5px]">
+        <span className="specimen-stage-dot h-[5px] w-[5px] rounded-full bg-ink-muted/45" />
+        <span
+          className="specimen-stage-dot h-[5px] w-[5px] rounded-full bg-ink-muted/45"
+          style={{ animationDelay: "160ms" }}
+        />
+        <span
+          className="specimen-stage-dot h-[5px] w-[5px] rounded-full bg-ink-muted/45"
+          style={{ animationDelay: "320ms" }}
+        />
+      </div>
+    </div>
+  );
 }
 
 /**

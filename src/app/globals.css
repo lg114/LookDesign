@@ -264,8 +264,49 @@ html.dark {
   animation: bench-empty-enter 240ms var(--ease-out-expo) both;
 }
 
+@keyframes stage-fallback-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes stage-fallback-dot {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+.specimen-stage-fallback {
+  opacity: 0;
+  animation: stage-fallback-reveal 200ms var(--ease-out-expo) 140ms forwards;
+}
+
+.specimen-stage-dot {
+  animation: stage-fallback-dot 1.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bench-empty-enter {
+    animation: none !important;
+  }
+
+  .specimen-stage-fallback {
+    opacity: 0.55;
+    animation: none !important;
+  }
+
+  .specimen-stage-dot {
     animation: none !important;
   }
 
