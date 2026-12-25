@@ -726,7 +726,7 @@ export const AvatarStackSpread = forwardRef<AvatarStackSpreadHandle, AvatarStack
             if (disabled) return;
             setActive(null);
           }}
-          className="relative flex flex-col items-center pt-[42px] pb-2"
+          className="relative flex flex-col items-center pt-[38px] pb-[20px]"
         >
           {/* Independent tracking caret pointing dead-center at active avatar even when pill clamps at edges */}
           <span
@@ -819,7 +819,7 @@ export const AvatarStackSpread = forwardRef<AvatarStackSpreadHandle, AvatarStack
                     isDimmed ? "opacity-75" : "opacity-100"
                   }`}
                 >
-                  <span className="inline-flex h-full w-full items-center justify-center overflow-hidden rounded-full ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08]">
+                  <span className="inline-flex h-full w-full items-center justify-center overflow-hidden rounded-full ring-1 ring-inset ring-black/[0.06] dark:ring-0">
                     {showImage ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img

@@ -625,7 +625,7 @@ export function PasswordRollInput({
             applyMode(modeRef.current === "hidden" ? "visible" : "hidden");
           }
         }}
-        className={`relative z-10 ml-[4px] flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-black/40 dark:focus-visible:outline-white/80 ${
+        className={`relative z-10 ml-[4px] flex h-[32px] w-[32px] shrink-0 touch-none items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-black/40 dark:focus-visible:outline-white/80 ${
           disabled ? "pointer-events-none" : "cursor-pointer [@media(hover:hover)]:hover:bg-black/[0.06] dark:[@media(hover:hover)]:hover:bg-white/[0.06]"
         } ${mode !== "hidden" ? "text-[#141414] dark:text-[#FAFAFA]" : "text-[#666666] dark:text-[#8E8E8E]"}`}
       >

@@ -127,6 +127,7 @@ export const TactileSelectDropdown = forwardRef<
   const [statusMsg, setStatusMsg] = useState("");
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const anchorRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const probeRefs = useRef<Array<HTMLSpanElement | null>>([]);
@@ -177,6 +178,15 @@ export const TactileSelectDropdown = forwardRef<
 
   const applyFrame = useCallback(() => {
     const st = physRef.current;
+    const p = Math.max(0, Math.min(1.08, st.menuP));
+
+    const anchor = anchorRef.current;
+    if (anchor) {
+      const liftY = -58 * p;
+      anchor.style.transform =
+        Math.abs(liftY) < 0.03 ? "none" : `translate(0px, ${liftY.toFixed(2)}px)`;
+    }
+
     const trigger = triggerRef.current;
     if (trigger) {
       trigger.style.width = `${Math.max(76, st.w).toFixed(2)}px`;
@@ -186,7 +196,6 @@ export const TactileSelectDropdown = forwardRef<
 
     const menu = menuRef.current;
     if (menu) {
-      const p = Math.max(0, Math.min(1.08, st.menuP));
       const op = Math.max(0, Math.min(1, p));
       const dropY = (1 - p) * -7;
       const sc = 0.94 + p * 0.06;
@@ -446,7 +455,7 @@ export const TactileSelectDropdown = forwardRef<
   return (
     <div
       ref={rootRef}
-      className={`relative flex w-full flex-col items-center justify-start pt-2 pb-[162px] select-none ${className}`}
+      className={`relative flex h-full w-full items-center justify-center select-none ${className}`}
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {statusMsg}
@@ -469,8 +478,8 @@ export const TactileSelectDropdown = forwardRef<
         ))}
       </div>
 
-      {/* Trigger pill: smoothly morphs width to hug each option's label */}
-      <div className="relative inline-flex flex-col items-center">
+      {/* Trigger + menu anchor: dead-center when closed, glides smoothly upward as menu unfolds */}
+      <div ref={anchorRef} className="relative inline-flex flex-col items-center">
         <button
           ref={triggerRef}
           type="button"
@@ -484,8 +493,8 @@ export const TactileSelectDropdown = forwardRef<
           onKeyDown={handleKeyDown}
           className={`relative inline-flex h-[38px] cursor-pointer items-center justify-between gap-2 overflow-hidden rounded-[12px] px-3.5 text-[13px] leading-none font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 disabled:cursor-default dark:focus-visible:outline-white/45 ${
             open
-              ? "bg-[#FFFFFF] text-[#141414] ring-1 ring-black/[0.15] shadow-[0_2px_6px_rgba(0,0,0,0.06)] dark:bg-[#272727] dark:text-[#FAFAFA] dark:ring-white/[0.14] dark:shadow-none"
-              : "bg-[#FFFFFF] text-[#141414] ring-1 ring-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.05)] [@media(hover:hover)]:hover:bg-[#FAFAFA] [@media(hover:hover)]:hover:ring-black/[0.14] dark:bg-[#202020] dark:text-[#FAFAFA] dark:ring-white/[0.07] dark:shadow-none dark:[@media(hover:hover)]:hover:bg-[#262626]"
+              ? "bg-[#FFFFFF] text-[#141414] ring-1 ring-black/[0.14] shadow-[0_2px_6px_rgba(0,0,0,0.06)] dark:bg-[#2A2A2A] dark:text-[#FAFAFA] dark:ring-0 dark:shadow-none"
+              : "bg-[#FFFFFF] text-[#141414] ring-1 ring-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.05)] [@media(hover:hover)]:hover:bg-[#FAFAFA] [@media(hover:hover)]:hover:ring-black/[0.14] dark:bg-[#222222] dark:text-[#FAFAFA] dark:ring-0 dark:shadow-none dark:[@media(hover:hover)]:hover:bg-[#292929]"
           }`}
         >
           <span className="flex min-w-0 items-center gap-2">
@@ -539,7 +548,7 @@ export const TactileSelectDropdown = forwardRef<
             pointerEvents: "none",
             transformOrigin: "top center",
           }}
-          className="absolute z-30 w-[216px] overflow-hidden rounded-[14px] bg-[#FFFFFF] p-1.5 ring-1 ring-black/[0.06] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.1)] dark:bg-[#1E1E1E] dark:ring-white/[0.08] dark:shadow-none"
+          className="absolute z-30 w-[216px] overflow-hidden rounded-[14px] bg-[#FFFFFF] p-1.5 ring-1 ring-black/[0.06] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.1)] dark:bg-[#202020] dark:ring-0 dark:shadow-none"
         >
           <div className="relative flex flex-col gap-[2px]">
             <div

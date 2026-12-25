@@ -53,7 +53,9 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
 
   return (
     <div
-      onPointerOverCapture={stopAutoDemo}
+      onPointerOverCapture={(e) => {
+        if ((e.target as HTMLElement | null)?.closest("[role='slider'], button")) stopAutoDemo();
+      }}
       onPointerDownCapture={stopAutoDemo}
       onFocusCapture={stopAutoDemo}
       className="relative flex h-full w-full items-center justify-center overflow-hidden px-6 select-none"

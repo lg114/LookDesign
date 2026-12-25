@@ -85,9 +85,14 @@ export const InlineFootnotePeek = forwardRef<
   const prevIdxRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const reducedRef = useRef(false);
-  const targetRef = useRef<{ x: number; y: number; w: number; h: number; caretX: number } | null>(
-    null
-  );
+  const targetRef = useRef<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    caretX: number;
+    placement: "above" | "below";
+  } | null>(null);
 
   const springsRef = useRef({
     x: 0,
@@ -135,9 +140,14 @@ export const InlineFootnotePeek = forwardRef<
     const caretMin = x - w / 2 + 16;
     const caretMax = x + w / 2 - 16;
     const caretX = Math.max(caretMin, Math.min(caretMax, rawCenterX));
-    const y = Math.max(2, tr.top - sr.top - h - 11);
+    const spaceAbove = tr.top - sr.top;
+    const placement: "above" | "below" = spaceAbove >= h + 12 ? "above" : "below";
+    const y =
+      placement === "above"
+        ? Math.max(4, spaceAbove - h - 10)
+        : Math.min(sr.height - h - 4, tr.bottom - sr.top + 10);
 
-    return { x, y, w, h, caretX };
+    return { x, y, w, h, caretX, placement };
   }, []);
 
   const applyFrame = useCallback(() => {
@@ -146,7 +156,8 @@ export const InlineFootnotePeek = forwardRef<
     const caret = caretRef.current;
     const p = Math.max(0, Math.min(1.08, st.vis));
     const op = Math.max(0, Math.min(1, p));
-    const liftY = (1 - p) * 7;
+    const placement = targetRef.current?.placement ?? "above";
+    const liftY = (1 - p) * (placement === "above" ? 7 : -7);
     const scale = 0.92 + p * 0.08;
 
     if (card) {
@@ -157,8 +168,9 @@ export const InlineFootnotePeek = forwardRef<
       card.style.pointerEvents = op > 0.25 ? "auto" : "none";
     }
     if (caret) {
+      const caretY = placement === "above" ? st.y + st.h - 4 : st.y - 3;
       caret.style.opacity = op.toFixed(3);
-      caret.style.transform = `translate(${st.caretX.toFixed(2)}px, ${(st.y + st.h - 4 + liftY).toFixed(2)}px) translate(-50%, 0px) rotate(45deg)`;
+      caret.style.transform = `translate(${st.caretX.toFixed(2)}px, ${(caretY + liftY).toFixed(2)}px) translate(-50%, 0px) rotate(45deg)`;
     }
   }, []);
 
@@ -512,7 +524,7 @@ export const InlineFootnotePeek = forwardRef<
   return (
     <div
       ref={stageRef}
-      className={`relative flex w-full max-w-[306px] flex-col items-center justify-center pt-[102px] pb-3 select-none ${className}`}
+      className={`relative flex h-full w-full max-w-[306px] items-center justify-center select-none ${className}`}
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {activeIdx !== null ? `${footnotes[activeIdx].title}: ${footnotes[activeIdx].body}` : ""}
@@ -537,7 +549,7 @@ export const InlineFootnotePeek = forwardRef<
       <span
         ref={caretRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-20 h-[7px] w-[7px] rounded-[1.5px] bg-[#FFFFFF] ring-1 ring-black/[0.06] dark:bg-[#222222] dark:ring-white/[0.07]"
+        className="pointer-events-none absolute top-0 left-0 z-20 h-[7px] w-[7px] rounded-[1.5px] bg-[#FFFFFF] ring-1 ring-black/[0.06] dark:bg-[#222222] dark:ring-0"
         style={{ opacity: 0 }}
       />
 
@@ -548,7 +560,7 @@ export const InlineFootnotePeek = forwardRef<
         aria-hidden={activeIdx === null}
         onPointerEnter={clearCloseTimer}
         onPointerLeave={scheduleHoverClose}
-        className="absolute top-0 left-0 z-20 overflow-hidden rounded-[13px] bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_8px_22px_-4px_rgba(0,0,0,0.09)] dark:bg-[#222222] dark:ring-white/[0.07] dark:shadow-none"
+        className="absolute top-0 left-0 z-20 overflow-hidden rounded-[13px] bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_8px_22px_-4px_rgba(0,0,0,0.09)] dark:bg-[#222222] dark:ring-0 dark:shadow-none"
         style={{ opacity: 0, pointerEvents: "none" }}
       >
         <div

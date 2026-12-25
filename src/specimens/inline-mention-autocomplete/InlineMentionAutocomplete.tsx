@@ -126,6 +126,7 @@ export const InlineMentionAutocomplete = forwardRef<
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const liftRef = useRef<HTMLDivElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -178,29 +179,37 @@ export const InlineMentionAutocomplete = forwardRef<
   }, [highlightIdx, candidates.length]);
 
   const computeMenuAnchor = useCallback(() => {
-    const stage = stageRef.current;
+    const lift = liftRef.current;
     const box = boxRef.current;
     const input = inputRef.current;
     const menu = menuRef.current;
-    if (!stage || !box || !input) return null;
+    if (!lift || !box || !input) return null;
 
-    const sr = stage.getBoundingClientRect();
+    const lr = lift.getBoundingClientRect();
     const br = box.getBoundingClientRect();
     const ir = input.getBoundingClientRect();
-    if (sr.width <= 0 || br.height <= 0) return null;
+    if (lr.width <= 0 || br.height <= 0) return null;
 
     const menuW = menu && menu.getBoundingClientRect().width > 0 ? menu.getBoundingClientRect().width : 212;
-    const rawX = ir.left - sr.left;
-    const clampedX = Math.max(2, Math.min(sr.width - menuW - 2, rawX));
-    const y = br.bottom - sr.top + 6;
+    const rawX = ir.left - lr.left;
+    const clampedX = Math.max(0, Math.min(lr.width - menuW, rawX));
+    const y = br.bottom - lr.top + 6;
     return { x: clampedX, y };
   }, []);
 
   const applyFrame = useCallback(() => {
     const st = springsRef.current;
+    const p = Math.max(0, Math.min(1.08, st.vis));
+
+    const lift = liftRef.current;
+    if (lift) {
+      const liftY = -56 * p;
+      lift.style.transform =
+        Math.abs(liftY) < 0.03 ? "none" : `translate(0px, ${liftY.toFixed(2)}px)`;
+    }
+
     const menu = menuRef.current;
     if (!menu) return;
-    const p = Math.max(0, Math.min(1.08, st.vis));
     const op = Math.max(0, Math.min(1, p));
     const dropY = (1 - p) * -6;
     const scale = 0.94 + p * 0.06;
@@ -520,7 +529,7 @@ export const InlineMentionAutocomplete = forwardRef<
           height: `${sizePx}px`,
           backgroundColor: person.fallbackBg ?? "#262626",
         }}
-        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full text-[8px] leading-none font-semibold text-[#FAFAFA] ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.1]"
+        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full text-[8px] leading-none font-semibold text-[#FAFAFA] ring-1 ring-inset ring-black/[0.06] dark:ring-0"
       >
         {showImg ? (
           /* eslint-disable-next-line @next/next/no-img-element */
@@ -549,29 +558,31 @@ export const InlineMentionAutocomplete = forwardRef<
   return (
     <div
       ref={stageRef}
-      className={`relative flex w-full max-w-[308px] flex-col items-start justify-start pt-2 pb-[154px] select-none ${className}`}
+      className={`relative flex h-full w-full max-w-[308px] items-center justify-center select-none ${className}`}
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {statusMsg}
       </span>
 
-      {/* Inline sentence composer */}
-      <div
-        ref={boxRef}
-        onClick={() => {
-          if (disabled) return;
-          if (!isTriggerActive && draft === "" && mentions.length === 0) {
-            triggerAtMenu();
-          } else {
-            inputRef.current?.focus();
-          }
-        }}
-        className={`relative flex min-h-[42px] w-full cursor-text flex-wrap items-center gap-x-1.5 gap-y-1.5 rounded-[12px] bg-[#F4F4F4] px-3 py-2 text-[14px] leading-none tracking-[-0.01em] transition-[background-color,box-shadow] duration-150 dark:bg-[#1D1D1D] ${
-          focused || menuOpen
-            ? "ring-1 ring-inset ring-black/[0.14] dark:ring-white/[0.14]"
-            : "ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.05]"
-        }`}
-      >
+      {/* Centered composer + anchored menu wrapper: glides smoothly upward when `@` menu unfolds */}
+      <div ref={liftRef} className="relative w-full">
+        {/* Inline sentence composer */}
+        <div
+          ref={boxRef}
+          onClick={() => {
+            if (disabled) return;
+            if (!isTriggerActive && draft === "" && mentions.length === 0) {
+              triggerAtMenu();
+            } else {
+              inputRef.current?.focus();
+            }
+          }}
+          className={`relative flex min-h-[42px] w-full cursor-text flex-wrap items-center gap-x-1.5 gap-y-1.5 rounded-[12px] bg-[#F4F4F4] px-3 py-2 text-[14px] leading-none tracking-[-0.01em] transition-[background-color,box-shadow] duration-150 dark:bg-[#1F1F1F] ${
+            focused || menuOpen
+              ? "ring-1 ring-inset ring-black/[0.14] dark:bg-[#242424] dark:ring-0"
+              : "ring-1 ring-inset ring-black/[0.06] dark:ring-0"
+          }`}
+        >
         <span className="shrink-0 text-[13.5px] font-normal text-[#575757] dark:text-[#9A9A9A]">
           {prefix}
         </span>
@@ -591,7 +602,7 @@ export const InlineMentionAutocomplete = forwardRef<
               className={`inline-flex h-[24px] shrink-0 items-center gap-1.5 rounded-full pr-1.5 pl-[3px] text-[12px] leading-none font-medium transition-[background-color,color,box-shadow] duration-150 ${
                 isArmed
                   ? "bg-[#FEE2E2] text-[#B91C1C] ring-1 ring-[#DC2626]/25 dark:bg-[#EF4444]/20 dark:text-[#FCA5A5] dark:ring-[#EF4444]/35"
-                  : "bg-[#FFFFFF] text-[#141414] ring-1 ring-black/[0.06] dark:bg-[#2A2A2A] dark:text-[#FAFAFA] dark:ring-white/[0.06]"
+                  : "bg-[#FFFFFF] text-[#141414] ring-1 ring-black/[0.06] dark:bg-[#2B2B2B] dark:text-[#FAFAFA] dark:ring-0"
               }`}
             >
               {renderMiniAvatar(person, 18)}
@@ -666,7 +677,7 @@ export const InlineMentionAutocomplete = forwardRef<
           // Preserve input focus while clicking a suggestion row
           e.preventDefault();
         }}
-        className="absolute top-0 left-0 z-30 w-[212px] overflow-hidden rounded-[13px] bg-[#FFFFFF] p-1 ring-1 ring-black/[0.06] shadow-[0_8px_22px_-4px_rgba(0,0,0,0.09)] dark:bg-[#202020] dark:ring-white/[0.07] dark:shadow-none"
+        className="absolute top-0 left-0 z-30 w-[212px] overflow-hidden rounded-[13px] bg-[#FFFFFF] p-1 ring-1 ring-black/[0.06] shadow-[0_8px_22px_-4px_rgba(0,0,0,0.09)] dark:bg-[#222222] dark:ring-0 dark:shadow-none"
         style={{ opacity: 0, pointerEvents: "none" }}
       >
         <div className="relative flex flex-col gap-[2px]">
@@ -721,6 +732,7 @@ export const InlineMentionAutocomplete = forwardRef<
             );
           })}
         </div>
+      </div>
       </div>
 
       <style>{`

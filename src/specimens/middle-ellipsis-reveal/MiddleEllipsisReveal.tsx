@@ -419,8 +419,8 @@ export const MiddleEllipsisReveal = forwardRef<
         onClick={(e) => void handleClick(e)}
         className={`group/file relative inline-flex h-[38px] max-w-full cursor-pointer items-center gap-2 overflow-hidden rounded-[12px] px-3.5 font-mono text-[12.5px] leading-none tracking-[-0.015em] whitespace-nowrap transition-[background-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 disabled:cursor-default dark:focus-visible:outline-white/45 ${
           isExpanded
-            ? "bg-[#FFFFFF] ring-1 ring-black/[0.08] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.07)] dark:bg-[#242424] dark:ring-white/[0.09] dark:shadow-none"
-            : "bg-[#F3F3F3] ring-1 ring-inset ring-black/[0.06] dark:bg-[#1D1D1D] dark:ring-white/[0.05]"
+            ? "bg-[#FFFFFF] ring-1 ring-black/[0.08] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.07)] dark:bg-[#262626] dark:ring-0 dark:shadow-none"
+            : "bg-[#F3F3F3] ring-1 ring-inset ring-black/[0.06] dark:bg-[#1F1F1F] dark:ring-0"
         }`}
       >
         {/* Leading file icon smoothly swaps to green check on copy */}

@@ -85,7 +85,12 @@ export const SelectionFormatToolbar = forwardRef<
   const movedDuringDragRef = useRef(false);
   const selectionRef = useRef<SelectionRange | null>(null);
   const reducedRef = useRef(false);
-  const targetAnchorRef = useRef<{ x: number; y: number; caretX: number } | null>(null);
+  const targetAnchorRef = useRef<{
+    x: number;
+    y: number;
+    caretX: number;
+    placement: "above" | "below";
+  } | null>(null);
 
   const springsRef = useRef({
     x: 0,
@@ -137,7 +142,9 @@ export const SelectionFormatToolbar = forwardRef<
 
     let firstLineLeft = Infinity;
     let firstLineRight = -Infinity;
+    let maxBottom = -Infinity;
     for (const r of rects) {
+      if (r.bottom > maxBottom) maxBottom = r.bottom;
       if (Math.abs(r.top - minTop) <= 8) {
         if (r.left < firstLineLeft) firstLineLeft = r.left;
         if (r.right > firstLineRight) firstLineRight = r.right;
@@ -152,9 +159,14 @@ export const SelectionFormatToolbar = forwardRef<
     const caretMin = clampedX - barW / 2 + 13;
     const caretMax = clampedX + barW / 2 - 13;
     const caretX = Math.max(caretMin, Math.min(caretMax, rawCenterX));
-    const y = Math.max(2, minTop - stageRect.top - barH - 10);
+    const spaceAbove = minTop - stageRect.top;
+    const placement: "above" | "below" = spaceAbove >= barH + 10 ? "above" : "below";
+    const y =
+      placement === "above"
+        ? Math.max(4, spaceAbove - barH - 10)
+        : Math.min(stageRect.height - barH - 4, maxBottom - stageRect.top + 10);
 
-    return { x: clampedX, y, caretX };
+    return { x: clampedX, y, caretX, placement };
   }, []);
 
   const applyFrame = useCallback(() => {
@@ -163,7 +175,8 @@ export const SelectionFormatToolbar = forwardRef<
     const caret = caretRef.current;
     const p = Math.max(0, Math.min(1.08, st.vis));
     const op = Math.max(0, Math.min(1, p));
-    const liftY = (1 - p) * 7;
+    const placement = targetAnchorRef.current?.placement ?? "above";
+    const liftY = (1 - p) * (placement === "above" ? 7 : -7);
     const scale = 0.9 + p * 0.1;
 
     if (bar) {
@@ -172,8 +185,9 @@ export const SelectionFormatToolbar = forwardRef<
       bar.style.pointerEvents = op > 0.25 ? "auto" : "none";
     }
     if (caret) {
+      const caretY = placement === "above" ? st.y + 30 : st.y - 3;
       caret.style.opacity = op.toFixed(3);
-      caret.style.transform = `translate(${st.caretX.toFixed(2)}px, ${(st.y + 30 + liftY).toFixed(2)}px) translate(-50%, 0px) rotate(45deg)`;
+      caret.style.transform = `translate(${st.caretX.toFixed(2)}px, ${(caretY + liftY).toFixed(2)}px) translate(-50%, 0px) rotate(45deg)`;
     }
   }, []);
 
@@ -571,7 +585,7 @@ export const SelectionFormatToolbar = forwardRef<
   return (
     <div
       ref={stageRef}
-      className={`relative flex w-full max-w-[300px] flex-col items-center justify-center pt-[48px] pb-3 select-none ${className}`}
+      className={`relative flex h-full w-full max-w-[300px] items-center justify-center select-none ${className}`}
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {lastApplied}

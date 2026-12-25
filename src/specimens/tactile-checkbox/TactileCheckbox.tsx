@@ -252,7 +252,7 @@ export function TactileCheckbox({
         }
         setNext(indeterminate ? true : !checked);
       }}
-      className={`group relative inline-flex items-center gap-3 rounded-[12px] border-0 bg-transparent p-[6px] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/55 ${
+      className={`group relative inline-flex touch-none items-center gap-3 rounded-[12px] border-0 bg-transparent p-[6px] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/55 ${
         disabled ? "pointer-events-none" : "cursor-pointer"
       } ${className}`}
     >
