@@ -62,6 +62,7 @@ import { meta as chapterScrubBarMeta } from "@/specimens/chapter-scrub-bar/meta"
 import { meta as selectionFormatToolbarMeta } from "@/specimens/selection-format-toolbar/meta";
 import { meta as expandableBreadcrumbPathMeta } from "@/specimens/expandable-breadcrumb-path/meta";
 import { meta as inlineFootnotePeekMeta } from "@/specimens/inline-footnote-peek/meta";
+import { meta as inlineMentionAutocompleteMeta } from "@/specimens/inline-mention-autocomplete/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -321,6 +322,10 @@ export const SPECIMEN_REGISTRY = {
   "inline-footnote-peek": {
     meta: inlineFootnotePeekMeta,
     component: () => import("@/specimens/inline-footnote-peek/Demo").then((m) => m.Demo),
+  },
+  "inline-mention-autocomplete": {
+    meta: inlineMentionAutocompleteMeta,
+    component: () => import("@/specimens/inline-mention-autocomplete/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
