@@ -65,6 +65,7 @@ import { meta as inlineFootnotePeekMeta } from "@/specimens/inline-footnote-peek
 import { meta as inlineMentionAutocompleteMeta } from "@/specimens/inline-mention-autocomplete/meta";
 import { meta as middleEllipsisRevealMeta } from "@/specimens/middle-ellipsis-reveal/meta";
 import { meta as tactileSelectDropdownMeta } from "@/specimens/tactile-select-dropdown/meta";
+import { meta as opticalSpecLoupeMeta } from "@/specimens/optical-spec-loupe/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -336,6 +337,10 @@ export const SPECIMEN_REGISTRY = {
   "tactile-select-dropdown": {
     meta: tactileSelectDropdownMeta,
     component: () => import("@/specimens/tactile-select-dropdown/Demo").then((m) => m.Demo),
+  },
+  "optical-spec-loupe": {
+    meta: opticalSpecLoupeMeta,
+    component: () => import("@/specimens/optical-spec-loupe/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
