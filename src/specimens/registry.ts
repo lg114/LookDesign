@@ -64,6 +64,7 @@ import { meta as expandableBreadcrumbPathMeta } from "@/specimens/expandable-bre
 import { meta as inlineFootnotePeekMeta } from "@/specimens/inline-footnote-peek/meta";
 import { meta as inlineMentionAutocompleteMeta } from "@/specimens/inline-mention-autocomplete/meta";
 import { meta as middleEllipsisRevealMeta } from "@/specimens/middle-ellipsis-reveal/meta";
+import { meta as tactileSelectDropdownMeta } from "@/specimens/tactile-select-dropdown/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -331,6 +332,10 @@ export const SPECIMEN_REGISTRY = {
   "middle-ellipsis-reveal": {
     meta: middleEllipsisRevealMeta,
     component: () => import("@/specimens/middle-ellipsis-reveal/Demo").then((m) => m.Demo),
+  },
+  "tactile-select-dropdown": {
+    meta: tactileSelectDropdownMeta,
+    component: () => import("@/specimens/tactile-select-dropdown/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
