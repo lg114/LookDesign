@@ -200,64 +200,69 @@ const SpecimenCard = memo(function SpecimenCard({
         </div>
       </div>
 
-      <div className="flex flex-col px-3 pt-2 pb-2.5">
-        <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
-          <h2 className="min-w-0 flex-1 truncate text-[0.90625rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink">
-            {specimen.title}
-          </h2>
+      <div className="flex items-center justify-between gap-2 px-3.5 pt-2 pb-2.5">
+        <h2 className="min-w-0 flex-1 truncate pl-0.5 text-[0.875rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink">
+          {specimen.title}
+        </h2>
+
+        <div className="flex shrink-0 items-center gap-0.5">
+          {specimen.hasDocs
+            ? (["prompt", "code"] as const).map((which) => {
+                const isCopied = copiedWhich === which;
+                const isLoading = loadingWhich === which;
+                const actionTitle = which === "prompt" ? "Copy Prompt" : "Copy Code";
+                const copiedShort = which === "prompt" ? "Prompt" : "Code";
+                const expandedW = which === "prompt" ? "w-[74px]" : "w-[64px]";
+
+                return (
+                  <button
+                    key={which}
+                    type="button"
+                    data-testid={`card-copy-${which}-${specimen.slug}`}
+                    disabled={isLoading}
+                    aria-label={isCopied ? `Copied ${copiedShort}` : `${actionTitle} for ${specimen.title}`}
+                    onPointerEnter={prefetchDocs}
+                    onFocus={prefetchDocs}
+                    onClick={(e) => void handleQuickCopy(which, e)}
+                    className={`group/btn relative inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-nav transition-[width,background-color,color,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] enabled:active:scale-[0.93] motion-reduce:transition-none [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:min-w-10 ${
+                      isCopied
+                        ? `${expandedW} gap-1 bg-copied-surface px-2 text-copied`
+                        : "w-7 bg-transparent text-ink-muted [@media(hover:hover)]:group-hover:text-ink-secondary [@media(hover:hover)]:hover:!bg-control [@media(hover:hover)]:hover:!text-ink group-focus-within:text-ink-secondary"
+                    }`}
+                  >
+                    {!isCopied ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-1/2 bottom-full z-20 mb-1.5 translate-x-1/2 translate-y-1 rounded-[7px] bg-[#141414] px-2 py-1 text-[10.5px] leading-none font-medium whitespace-nowrap text-[#FAFAFA] opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none [@media(hover:hover)]:group-hover/btn:translate-y-0 [@media(hover:hover)]:group-hover/btn:opacity-100 group-focus-visible/btn:translate-y-0 group-focus-visible/btn:opacity-100 dark:bg-[#262626] dark:text-[#FAFAFA]"
+                      >
+                        {actionTitle}
+                      </span>
+                    ) : null}
+
+                    {isCopied ? (
+                      <Check className="h-3 w-3 shrink-0" strokeWidth={2.3} aria-hidden="true" />
+                    ) : which === "prompt" ? (
+                      <Terminal className="h-[13.5px] w-[13.5px] shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                    ) : (
+                      <Code2 className="h-[14px] w-[14px] shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                    )}
+
+                    {isCopied ? (
+                      <span className="truncate text-[11px] leading-none font-medium">
+                        {copiedShort}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })
+            : null}
+
           <CardLikeButton
             liked={liked}
             ariaLabel={`Like ${specimen.title}`}
             onToggle={handleToggleLike}
           />
         </div>
-
-        {specimen.hasDocs ? (
-          <div className="grid grid-cols-2 gap-1.5">
-            {(["prompt", "code"] as const).map((which) => {
-              const isCopied = copiedWhich === which;
-              const isLoading = loadingWhich === which;
-              const label =
-                which === "prompt"
-                  ? isCopied ? "Copied Prompt" : "Copy Prompt"
-                  : isCopied ? "Copied Code" : "Copy Code";
-
-              return (
-                <button
-                  key={which}
-                  type="button"
-                  data-testid={`card-copy-${which}-${specimen.slug}`}
-                  disabled={isLoading}
-                  onPointerEnter={prefetchDocs}
-                  onFocus={prefetchDocs}
-                  onClick={(e) => void handleQuickCopy(which, e)}
-                  className={`group/btn inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 text-[0.75rem] font-medium transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.98] [@media(pointer:coarse)]:min-h-11 ${
-                    isCopied
-                      ? "bg-copied-surface text-copied"
-                      : "bg-control text-ink-body [@media(hover:hover)]:bg-transparent [@media(hover:hover)]:text-ink-muted [@media(hover:hover)]:group-hover:bg-control [@media(hover:hover)]:group-hover:text-ink-body group-focus-within:bg-control group-focus-within:text-ink-body [@media(hover:hover)]:hover:!bg-control-hover [@media(hover:hover)]:hover:!text-ink"
-                  }`}
-                >
-                  {isCopied ? (
-                    <Check className="h-3 w-3 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-                  ) : which === "prompt" ? (
-                    <Terminal
-                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
-                      strokeWidth={1.85}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Code2
-                      className="h-3 w-3 shrink-0 text-ink-muted transition-colors duration-150 [@media(hover:hover)]:group-hover:text-ink-secondary group-focus-within:text-ink-secondary [@media(hover:hover)]:group-hover/btn:!text-ink"
-                      strokeWidth={1.85}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="truncate">{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
       </div>
     </article>
   );

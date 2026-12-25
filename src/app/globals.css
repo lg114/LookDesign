@@ -185,7 +185,7 @@ html.dark {
 
 .specimen-card {
   content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
+  contain-intrinsic-size: auto 308px;
   contain: layout style paint;
 }
 
