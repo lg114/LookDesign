@@ -1,20 +1,18 @@
-Build a borderless, pure-flat dark Stacked Toast Deck (Sonner / Vercel / Linear style) where up to 3 notifications rest in a compact 3-layer perspective stack (scaled 1.00 / 0.94 / 0.88 and stepped in flat dark grey tones #262626 -> #181818), spring open cleanly into an equal-spaced list on hover/click/focus, support bidirectional horizontal drag-and-fling dismissal with remaining cards springing into place, and allow pushing new toasts from below with smooth overflow fade-out. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+Standalone Stacked Toast Deck (React + `lucide-react`; zero external CSS): 3-card perspective stack fanning open on hover/click/focus, drag/fling dismiss, bottom push.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing notification/toast provider or portal placement, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to mount this as a fixed bottom-right global toaster with an imperative toast() queue or as an inline demo/preview component, and (b) whether to add auto-dismiss timers (paused while expanded/hovered) in addition to manual swipe/click dismissal. Wait for my go-ahead.
+## 0. Setup
+Inspect stack, toast/portal setup, reduced-motion hooks. Confirm theme, inline preview (recommended) vs. fixed toaster, and optional auto-dismiss.
 
-1. Pure-Flat Perspective Stack & Expanded List (zero borders, zero drop shadows)
-- Deck arena (w-[264px] max-w-full, h-[152px], relative) + optional quiet ghost "Push toast" trigger (h-[26px] px-[10px] rounded-full bg-transparent text-[#909090], softly revealing bg-white/[0.07] text-[#F0F0F0] on hover) below:
-  - Each toast card (h-[46px], rounded-[13px], px-[11px], origin-bottom, absolute top-0 left-0 right-0):
-    - Compact 24×24px semantic icon badge (success emerald #34D399 on #1C3327, info sky #60A5FA on #1D2A3A, warning amber #FBBF24 on #332A19, neutral #E5E5E5 on #313131), crisp title (#F2F2F2), detail (#919191, WCAG AA), and hover-only quick dismiss X button when expanded.
-  - Collapsed (stacked) geometry: depth 0..2 sit at y = 82 - depth * 9px, scale = 1 - depth * 0.06, opacity = 1 / 0.92 / 0.78, flat surface tone interpolating #262626 -> #181818; depth >= 3 fades cleanly to opacity 0 behind the stack and is pruned once settled.
-  - Expanded geometry (hover / tap / focus): depth 0..2 fan out cleanly to y = (2 - depth) * 53px (0, 53, 106px) at scale 1.00 and opacity 1.00.
+## 1. Visuals & Tokens
+- **Arena**: 264x152px relative; ghost "Push toast" (26px `rounded-full mt-[12px]`, L `#666` hover 6% black/`#141414`, D `#909090` hover 7% white/`#F0F0F0`, active scale .96).
+- **Card**: 46px `rounded-[13px] px-[11px] gap-[10px] origin-bottom absolute top-0 inset-x-0`. L: `ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)]`, `#FFF->#EBEBEB`. D: flat `#262626->#181818`.
+- **Content**: 24px badge (success `#E8F7EE`/`#16A34A` D `#1C3327`/`#34D399`; info `#E8F1FD`/`#2563EB` D `#1D2A3A`/`#60A5FA`; warning `#FEF3DC`/`#D97706` D `#332A19`/`#FBBF24`; neutral `#EFEFEF`/`#333` D `#313131`/`#E5E5E5`), title 12px (`#141414`/`#F2F2F2`), detail 11px (`#666`/`#919191`), hover 22px `X` expanded.
+- **Slots**: Collapsed (d=0..2): y=82-9d, scale=1-0.06d, opacity 1/.92/.78, tone 1/.5/.12. Expanded: y=(2-d)*53, scale=1, opacity=1, tone `clamp(1-0.16d,0.65,1)`. d>=3 fades to 0 and prunes.
 
-2. Interruptible 2nd-Order Spring Physics, Fling-to-Dismiss & Accessibility
-- Single demand-driven rAF loop drives every mounted toast's x (k=380 c=28 return, k=240 c=26 fling exit), y (k=360 c=28), scale (k=380 c=28), rotate (k=340 c=26), opacity (k=300 c=26), and surface tone (k=320 c=27; dt clamped <= 32ms; prunes dismissed/overflowed cards cleanly upon settling and stops at 0% CPU). Initialize imperative transforms/opacity in useLayoutEffect with zero JSX inline style conflicts.
-- Bidirectional horizontal swipe (pointer capture + axis lock with touch-pan-y): dragging tilts the card (clamp(dx * 0.042, -6.5, 6.5)deg) and attenuates opacity; releasing past 72px or flicking faster than 480px/s launches the card off-screen (+/-290px) while remaining toasts immediately spring into their new slots. Keep the deck from collapsing mid-drag.
-- Keyboard & a11y: focusing expands the deck, Delete/Backspace dismisses the focused toast, Escape collapses, dedicated sr-only role="status" aria-live="polite" announces push/dismiss events, and prefers-reduced-motion snaps cleanly.
+## 2. Physics & Behavior
+- **Springs** (1 rAF, dt<=32ms, 0% idle CPU, `useLayoutEffect`, 2D only): x (380/28 return, 240/26 fling), y (360/28), scale (380/28), rotate (340/26), opacity (300/26), tone (320/27).
+- **Gestures** (`setPointerCapture`, 5px lock, `touch-pan-y`): tilt `clamp(dx*0.042,-6.5,6.5)deg`, fade `1-|x|/210` (min 0.2). >=72px or flick >=480px/s (past 24px) flings +/-290px (+/-6deg). Hold expanded mid-drag. Push enters y+28, scale .92, opacity 0.
+- **A11y**: focus expands, Delete/Backspace dismisses, Escape collapses, sr-only status, `prefers-reduced-motion` snaps.
 
-3. Check
-- Hovering or tapping expands the 3-card perspective stack cleanly into an equal-spaced list; dragging any card left or right past threshold flings it away while siblings glide smoothly into place; clicking "Push toast" springs a fresh notification from below and gracefully fades out the oldest overflow card.
+## 3. Verify
+Hover/tap/focus fans 3 cards; L/R drag/flick dismisses as siblings spring; Push enters below and prunes overflow at 0% CPU.

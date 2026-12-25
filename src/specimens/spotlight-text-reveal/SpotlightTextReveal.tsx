@@ -9,13 +9,9 @@ export interface SpotlightTextRevealHandle {
 }
 
 export interface SpotlightTextRevealProps {
-  /** Lines of display copy to illuminate */
   lines?: readonly string[];
-  /** Resting spotlight radius in pixels */
   restRadius?: number;
-  /** Active hover spotlight radius in pixels */
   hoverRadius?: number;
-  /** Optional CSS font-family override */
   fontFamily?: string;
   disabled?: boolean;
   style?: React.CSSProperties;
@@ -24,25 +20,13 @@ export interface SpotlightTextRevealProps {
 }
 
 const DEFAULT_LINES = ["Hello", "world."] as const;
-const DEFAULT_WIDTH = 184;
-const DEFAULT_HEIGHT = 96;
-const REST_NORM_X = 0.28;
-const REST_NORM_Y = 0.34;
-const SWEEP_DURATION_MS = 860;
+const DEFAULT_W = 184, DEFAULT_H = 96, REST_NX = 0.28, REST_NY = 0.34, SWEEP_MS = 860;
+const POS_K = 220, POS_DAMP = 2 * Math.sqrt(POS_K) * 0.92;
+const RAD_K = 180, RAD_DAMP = 2 * Math.sqrt(RAD_K) * 0.92;
 
-const POS_STIFFNESS = 220;
-const POS_DAMP = 2 * Math.sqrt(POS_STIFFNESS) * 0.92;
-const RAD_STIFFNESS = 180;
-const RAD_DAMP = 2 * Math.sqrt(RAD_STIFFNESS) * 0.92;
-
-interface SpotState {
-  x: number;
-  y: number;
-  r: number;
-  vx: number;
-  vy: number;
-  vr: number;
-  initialized: boolean;
+function stepSpring(v: number, vel: number, target: number, k: number, c: number, dt: number): [number, number] {
+  const nextVel = vel + ((target - v) * k - vel * c) * dt;
+  return [v + nextVel * dt, nextVel];
 }
 
 export function SpotlightTextReveal({
@@ -56,337 +40,196 @@ export function SpotlightTextReveal({
   className = "",
 }: SpotlightTextRevealProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
-
-  const lockupRef = useRef<HTMLButtonElement | null>(null);
-  const overlayRef = useRef<HTMLSpanElement | null>(null);
-
-  const sizeRef = useRef<{ w: number; h: number }>({ w: DEFAULT_WIDTH, h: DEFAULT_HEIGHT });
-  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
-  const normSpotRef = useRef<{ nx: number; ny: number; radius?: number } | null>(null);
-  const sweepStartRef = useRef<number | null>(null);
-  const hiddenAtRef = useRef<number | null>(null);
-  const reducedRef = useRef(false);
-  const spotRef = useRef<SpotState>({
-    x: DEFAULT_WIDTH * REST_NORM_X,
-    y: DEFAULT_HEIGHT * REST_NORM_Y,
-    r: restRadius,
-    vx: 0,
-    vy: 0,
-    vr: 0,
-    initialized: false,
+  const domRef = useRef({ lockup: null as HTMLButtonElement | null, overlay: null as HTMLSpanElement | null });
+  const stRef = useRef({
+    size: { w: DEFAULT_W, h: DEFAULT_H },
+    pointerPos: null as { x: number; y: number } | null,
+    normSpot: null as { nx: number; ny: number; radius?: number } | null,
+    sweepStart: null as number | null,
+    hiddenAt: null as number | null,
+    reduced: false,
+    wake: () => {},
+    spot: { x: DEFAULT_W * REST_NX, y: DEFAULT_H * REST_NY, r: restRadius, vx: 0, vy: 0, vr: 0, initialized: false },
   });
-  const wakeRef = useRef<() => void>(() => {});
+
+  const resetSpot = useCallback((radius: number) => {
+    const { size, spot } = stRef.current;
+    spot.x = size.w * REST_NX; spot.y = size.h * REST_NY; spot.r = radius;
+    spot.vx = spot.vy = spot.vr = 0; spot.initialized = true;
+  }, []);
+
+  const readSize = useCallback((entry?: ResizeObserverEntry) => {
+    const box = entry?.borderBoxSize?.[0], el = domRef.current.lockup;
+    const rawW = box ? box.inlineSize : el?.offsetWidth ?? 0;
+    const rawH = box ? box.blockSize : el?.offsetHeight ?? 0;
+    return { rawW, rawH, w: rawW || DEFAULT_W, h: rawH || DEFAULT_H };
+  }, []);
+
+  const paintMask = useCallback((x: number, y: number, r: number, reduced = stRef.current.reduced) => {
+    const overlay = domRef.current.overlay;
+    if (!overlay) return;
+    if (reduced) { overlay.style.maskImage = overlay.style.webkitMaskImage = "none"; overlay.style.opacity = "0.94"; return; }
+    const grad = `radial-gradient(circle ${Math.max(0, r).toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 34%, rgba(0, 0, 0, 0.32) 66%, rgba(0, 0, 0, 0) 100%)`;
+    overlay.style.maskImage = overlay.style.webkitMaskImage = grad;
+    overlay.style.opacity = "1";
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => setReducedMotion(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
+    sync(); mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
 
   useEffect(() => {
-    if (disabled) {
-      pointerPosRef.current = null;
-      sweepStartRef.current = null;
-      if (!reducedRef.current) wakeRef.current();
-    }
+    if (!disabled) return;
+    stRef.current.pointerPos = null; stRef.current.sweepStart = null;
+    if (!stRef.current.reduced) stRef.current.wake();
   }, [disabled]);
 
-  const readLockupSize = useCallback((entry?: ResizeObserverEntry) => {
-    const borderBox = entry?.borderBoxSize?.[0];
-    const el = lockupRef.current;
-    const w = (borderBox ? borderBox.inlineSize : el?.offsetWidth) || DEFAULT_WIDTH;
-    const h = (borderBox ? borderBox.blockSize : el?.offsetHeight) || DEFAULT_HEIGHT;
-    return { w, h };
-  }, []);
-
-  const paintMask = useCallback((x: number, y: number, r: number, reduced = reducedRef.current) => {
-    const overlay = overlayRef.current;
-    if (!overlay) return;
-    if (reduced) {
-      overlay.style.maskImage = "none";
-      overlay.style.webkitMaskImage = "none";
-      overlay.style.opacity = "0.94";
-      return;
-    }
-    const radius = Math.max(0, r);
-    const grad = `radial-gradient(circle ${radius.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 34%, rgba(0, 0, 0, 0.32) 66%, rgba(0, 0, 0, 0) 100%)`;
-    overlay.style.maskImage = grad;
-    overlay.style.webkitMaskImage = grad;
-    overlay.style.opacity = "1";
-  }, []);
-
   useLayoutEffect(() => {
-    const { w, h } = readLockupSize();
-    sizeRef.current = { w, h };
-
-    const sp = spotRef.current;
-    if (!sp.initialized) {
-      sp.x = w * REST_NORM_X;
-      sp.y = h * REST_NORM_Y;
-      sp.r = restRadius;
-      sp.vx = sp.vy = sp.vr = 0;
-      sp.initialized = true;
-    }
-
-    if (reducedMotion) paintMask(0, 0, restRadius, true);
-    else paintMask(sp.x, sp.y, sp.r, false);
-  }, [reducedMotion, restRadius, readLockupSize, paintMask]);
+    const { w, h } = readSize();
+    stRef.current.size = { w, h };
+    if (!stRef.current.spot.initialized) resetSpot(restRadius);
+    const sp = stRef.current.spot;
+    paintMask(sp.x, sp.y, sp.r, reducedMotion);
+  }, [reducedMotion, restRadius, readSize, resetSpot, paintMask]);
 
   useEffect(() => {
-    const el = lockupRef.current;
+    const el = domRef.current.lockup;
     if (!el) return;
-
     const syncSize = (entry?: ResizeObserverEntry) => {
-      const next = readLockupSize(entry);
-      const prev = sizeRef.current;
-      if (Math.abs(next.w - prev.w) > 0.5 || Math.abs(next.h - prev.h) > 0.5) {
-        sizeRef.current = next;
-        if (!reducedRef.current) wakeRef.current();
+      const { rawW, rawH, w, h } = readSize(entry);
+      if (entry && (rawW <= 0 || rawH <= 0)) return;
+      const prev = stRef.current.size;
+      if (Math.abs(w - prev.w) > 0.5 || Math.abs(h - prev.h) > 0.5) {
+        stRef.current.size = { w, h };
+        if (!stRef.current.reduced) stRef.current.wake();
       }
     };
-
     syncSize();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver((entries) => syncSize(entries[0]));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [readLockupSize]);
+  }, [readSize]);
 
   useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion) {
-      pointerPosRef.current = null;
-      normSpotRef.current = null;
-      sweepStartRef.current = null;
-      const sp = spotRef.current;
-      const { w, h } = sizeRef.current;
-      sp.x = w * REST_NORM_X;
-      sp.y = h * REST_NORM_Y;
-      sp.r = restRadius;
-      sp.vx = sp.vy = sp.vr = 0;
-      sp.initialized = true;
-      paintMask(0, 0, restRadius, true);
-    }
-  }, [reducedMotion, restRadius, paintMask]);
+    const st = stRef.current;
+    st.reduced = reducedMotion;
+    if (!reducedMotion) return;
+    st.pointerPos = st.normSpot = st.sweepStart = null;
+    resetSpot(restRadius);
+    paintMask(0, 0, restRadius, true);
+  }, [reducedMotion, restRadius, resetSpot, paintMask]);
 
   useEffect(() => {
-    let rafId = 0;
-    let lastTs = 0;
-
-    const ensureInit = () => {
-      const sp = spotRef.current;
-      if (!sp.initialized) {
-        const { w, h } = sizeRef.current;
-        sp.x = w * REST_NORM_X;
-        sp.y = h * REST_NORM_Y;
-        sp.r = restRadius;
-        sp.vx = sp.vy = sp.vr = 0;
-        sp.initialized = true;
-      }
-    };
+    let rafId = 0, lastTs = 0;
+    const st = stRef.current;
 
     const tick = (now: number) => {
       rafId = 0;
-      if (document.hidden) {
-        if (hiddenAtRef.current === null) hiddenAtRef.current = now;
-        lastTs = 0;
-        return;
-      }
-
+      if (document.hidden) { st.hiddenAt ??= now; lastTs = 0; return; }
       const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
+      if (st.reduced) { paintMask(0, 0, restRadius, true); lastTs = 0; return; }
 
-      if (reducedRef.current) {
-        paintMask(0, 0, restRadius, true);
-        lastTs = 0;
-        return;
-      }
+      if (!st.spot.initialized) resetSpot(restRadius);
+      const sp = st.spot, { w, h } = st.size;
+      let targetX = w * REST_NX, targetY = h * REST_NY, targetR = restRadius, keepRunning = false;
 
-      ensureInit();
-      const sp = spotRef.current;
-      const { w, h } = sizeRef.current;
-
-      let targetX = w * REST_NORM_X;
-      let targetY = h * REST_NORM_Y;
-      let targetR = restRadius;
-      let keepRunning = false;
-
-      const sweepStart = sweepStartRef.current;
-      if (sweepStart !== null) {
-        const u = Math.min(1, Math.max(0, now - sweepStart) / SWEEP_DURATION_MS);
-        if (u >= 1) {
-          sweepStartRef.current = null;
-        } else {
+      if (st.sweepStart !== null) {
+        const u = Math.min(1, Math.max(0, now - st.sweepStart) / SWEEP_MS);
+        if (u >= 1) st.sweepStart = null;
+        else {
           const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
           targetX = -w * 0.12 + w * 1.24 * eased;
           targetY = h * (0.26 + 0.48 * eased);
           targetR = (hoverRadius + 6) * (0.85 + 0.15 * Math.sin(u * Math.PI));
           keepRunning = true;
         }
-      } else if (pointerPosRef.current !== null) {
-        targetX = pointerPosRef.current.x;
-        targetY = pointerPosRef.current.y;
-        targetR = hoverRadius;
-      } else if (normSpotRef.current !== null) {
-        targetX = w * normSpotRef.current.nx;
-        targetY = h * normSpotRef.current.ny;
-        targetR = normSpotRef.current.radius ?? hoverRadius;
+      } else if (st.pointerPos) {
+        targetX = st.pointerPos.x; targetY = st.pointerPos.y; targetR = hoverRadius;
+      } else if (st.normSpot) {
+        targetX = w * st.normSpot.nx; targetY = h * st.normSpot.ny; targetR = st.normSpot.radius ?? hoverRadius;
       }
 
-      sp.vx += ((targetX - sp.x) * POS_STIFFNESS - sp.vx * POS_DAMP) * dt;
-      sp.x += sp.vx * dt;
-      sp.vy += ((targetY - sp.y) * POS_STIFFNESS - sp.vy * POS_DAMP) * dt;
-      sp.y += sp.vy * dt;
-      sp.vr += ((targetR - sp.r) * RAD_STIFFNESS - sp.vr * RAD_DAMP) * dt;
-      sp.r += sp.vr * dt;
+      [sp.x, sp.vx] = stepSpring(sp.x, sp.vx, targetX, POS_K, POS_DAMP, dt);
+      [sp.y, sp.vy] = stepSpring(sp.y, sp.vy, targetY, POS_K, POS_DAMP, dt);
+      [sp.r, sp.vr] = stepSpring(sp.r, sp.vr, targetR, RAD_K, RAD_DAMP, dt);
 
       const settled =
-        Math.abs(targetX - sp.x) < 0.25 &&
-        Math.abs(targetY - sp.y) < 0.25 &&
-        Math.abs(targetR - sp.r) < 0.25 &&
-        Math.abs(sp.vx) < 0.8 &&
-        Math.abs(sp.vy) < 0.8 &&
-        Math.abs(sp.vr) < 0.8;
+        Math.abs(targetX - sp.x) < 0.25 && Math.abs(targetY - sp.y) < 0.25 && Math.abs(targetR - sp.r) < 0.25 &&
+        Math.abs(sp.vx) < 0.8 && Math.abs(sp.vy) < 0.8 && Math.abs(sp.vr) < 0.8;
 
-      if (settled && !keepRunning) {
-        sp.x = targetX;
-        sp.y = targetY;
-        sp.r = targetR;
-        sp.vx = sp.vy = sp.vr = 0;
-      } else {
-        keepRunning = true;
-      }
+      if (settled && !keepRunning) { sp.x = targetX; sp.y = targetY; sp.r = targetR; sp.vx = sp.vy = sp.vr = 0; }
+      else keepRunning = true;
 
       paintMask(sp.x, sp.y, sp.r, false);
-      if (keepRunning) rafId = requestAnimationFrame(tick);
-      else lastTs = 0;
+      if (keepRunning) rafId = requestAnimationFrame(tick); else lastTs = 0;
     };
 
-    wakeRef.current = () => {
-      if (reducedRef.current || document.hidden || rafId) return;
-      lastTs = 0;
-      rafId = requestAnimationFrame(tick);
-    };
+    st.wake = () => { if (!st.reduced && !document.hidden && !rafId) { lastTs = 0; rafId = requestAnimationFrame(tick); } };
 
-    const onVisibilityChange = () => {
+    const onVisibility = () => {
       if (document.hidden) {
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-        lastTs = 0;
-        if (hiddenAtRef.current === null) hiddenAtRef.current = performance.now();
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        lastTs = 0; st.hiddenAt ??= performance.now();
       } else {
-        const now = performance.now();
-        if (hiddenAtRef.current !== null) {
-          const hiddenDuration = Math.max(0, now - hiddenAtRef.current);
-          if (sweepStartRef.current !== null) sweepStartRef.current += hiddenDuration;
-          hiddenAtRef.current = null;
+        if (st.hiddenAt !== null) {
+          if (st.sweepStart !== null) st.sweepStart += Math.max(0, performance.now() - st.hiddenAt);
+          st.hiddenAt = null;
         }
-        if (!reducedRef.current) wakeRef.current();
+        if (!st.reduced) st.wake();
       }
     };
 
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    if (document.hidden) {
-      if (hiddenAtRef.current === null) hiddenAtRef.current = performance.now();
-    } else {
-      hiddenAtRef.current = null;
-    }
+    document.addEventListener("visibilitychange", onVisibility);
+    if (document.hidden) st.hiddenAt ??= performance.now(); else st.hiddenAt = null;
+    if (!st.spot.initialized) resetSpot(restRadius);
+    if (reducedMotion) paintMask(0, 0, restRadius, true); else st.wake();
 
-    ensureInit();
-    if (reducedMotion) paintMask(0, 0, restRadius, true);
-    else wakeRef.current();
+    return () => { document.removeEventListener("visibilitychange", onVisibility); st.wake = () => {}; if (rafId) cancelAnimationFrame(rafId); };
+  }, [reducedMotion, restRadius, hoverRadius, paintMask, resetSpot]);
 
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      wakeRef.current = () => {};
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [reducedMotion, restRadius, hoverRadius, paintMask]);
+  const setPointerFromClient = useCallback((clientX: number, clientY: number) => {
+    const lockup = domRef.current.lockup;
+    if (!lockup) return;
+    const rect = lockup.getBoundingClientRect();
+    const st = stRef.current;
+    st.pointerPos = { x: clientX - rect.left, y: clientY - rect.top };
+    st.normSpot = st.sweepStart = null;
+    st.wake();
+  }, []);
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      setNormalizedSpotlight(pos) {
-        normSpotRef.current = pos;
-        if (!reducedRef.current) wakeRef.current();
-      },
-      setPointerCoordinate(clientX, clientY) {
-        const lockup = lockupRef.current;
-        if (!lockup) return;
-        const rect = lockup.getBoundingClientRect();
-        pointerPosRef.current = { x: clientX - rect.left, y: clientY - rect.top };
-        normSpotRef.current = null;
-        sweepStartRef.current = null;
-        wakeRef.current();
-      },
-      sweep() {
-        if (reducedRef.current) return;
-        pointerPosRef.current = null;
-        sweepStartRef.current = performance.now();
-        wakeRef.current();
-      },
-    }),
-    []
-  );
+  useImperativeHandle(ref, () => ({
+    setNormalizedSpotlight: (pos) => { stRef.current.normSpot = pos; if (!stRef.current.reduced) stRef.current.wake(); },
+    setPointerCoordinate: setPointerFromClient,
+    sweep: () => { if (!stRef.current.reduced) { stRef.current.pointerPos = null; stRef.current.sweepStart = performance.now(); stRef.current.wake(); } },
+  }), [setPointerFromClient]);
 
   return (
     <button
-      ref={lockupRef}
+      ref={(el) => { domRef.current.lockup = el; }}
       type="button"
       disabled={disabled}
       aria-label={`${lines.join(" ")} — interactive spotlight text reveal`}
-      onPointerMove={(e) => {
-        if (disabled || e.pointerType === "touch") return;
-        const lockup = lockupRef.current;
-        if (!lockup) return;
-        const rect = lockup.getBoundingClientRect();
-        pointerPosRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-        normSpotRef.current = null;
-        sweepStartRef.current = null;
-        wakeRef.current();
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType === "touch") return;
-        pointerPosRef.current = null;
-        wakeRef.current();
-      }}
-      onClick={(e) => {
-        if (disabled || reducedRef.current) return;
-        e.stopPropagation();
-        pointerPosRef.current = null;
-        sweepStartRef.current = performance.now();
-        wakeRef.current();
-      }}
-      className={`relative inline-flex flex-col items-start rounded-[12px] px-3 py-2 text-left text-[42px] leading-[1.06] font-semibold tracking-[-0.035em] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${
-        disabled ? "pointer-events-none" : "cursor-pointer"
-      } ${className}`}
-      style={{
-        ...(fontFamily ? { fontFamily } : {}),
-        ...style,
-      }}
+      onPointerMove={(e) => { if (!disabled && e.pointerType !== "touch") setPointerFromClient(e.clientX, e.clientY); }}
+      onPointerLeave={(e) => { if (e.pointerType !== "touch") { stRef.current.pointerPos = null; stRef.current.wake(); } }}
+      onClick={(e) => { if (!disabled && !stRef.current.reduced) { e.stopPropagation(); stRef.current.pointerPos = null; stRef.current.sweepStart = performance.now(); stRef.current.wake(); } }}
+      className={`relative inline-flex flex-col items-start rounded-[12px] px-3 py-2 text-left text-[42px] leading-[1.06] font-semibold tracking-[-0.035em] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black/35 dark:focus-visible:outline-white/40 ${disabled ? "pointer-events-none" : "cursor-pointer"} ${className}`}
+      style={{ ...(fontFamily ? { fontFamily } : {}), ...style }}
     >
       <span className="flex flex-col text-[#C8C8C8] dark:text-[#4A4A4A]">
-        {lines.map((line, i) => (
-          <span key={`${i}-${line}`}>{line}</span>
-        ))}
+        {lines.map((line, i) => <span key={`${i}-${line}`}>{line}</span>)}
       </span>
-
       <span
-        ref={overlayRef}
+        ref={(el) => { domRef.current.overlay = el; }}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex flex-col px-3 py-2 text-[#141414] dark:text-[#FAFAFA]"
-        style={{
-          maskRepeat: "no-repeat",
-          WebkitMaskRepeat: "no-repeat",
-        }}
+        style={{ maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }}
       >
-        {lines.map((line, i) => (
-          <span key={`${i}-${line}`}>{line}</span>
-        ))}
+        {lines.map((line, i) => <span key={`${i}-${line}`}>{line}</span>)}
       </span>
     </button>
   );

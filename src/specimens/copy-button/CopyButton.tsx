@@ -1,35 +1,19 @@
 "use client";
 
-import React, {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
 export interface CopyButtonHandle {
-  /** Trigger the copied confirmation state without writing to the clipboard (great for demos). */
   trigger: () => void;
-  /** Reset immediately back to the idle state. */
   reset: () => void;
 }
 
 export interface CopyButtonProps {
-  /** Text copied to the clipboard on user click. Omit for purely visual/controlled use. */
   text?: string;
-  /** Idle label (default `"Copy"`). */
   label?: string;
-  /** Confirmation label (default `"Copied"`). */
   copiedLabel?: string;
-  /** Render only the icon square without label text. */
   iconOnly?: boolean;
-  /** Duration in ms before resetting back to idle (default `1700`). */
   copiedDurationMs?: number;
-  /** Called after a copy attempt completes (`true` when clipboard write succeeded or no `text` was passed). */
   onCopy?: (ok: boolean) => void;
-  /** Controlled copied state (optional). */
   copied?: boolean;
   ariaLabel?: string;
   disabled?: boolean;
@@ -37,65 +21,41 @@ export interface CopyButtonProps {
   ref?: React.Ref<CopyButtonHandle>;
 }
 
-const WIDTH_K = 620;
-const WIDTH_DAMP = 2 * Math.sqrt(WIDTH_K) * 0.86;
-const SCALE_K = 520;
-const SCALE_DAMP = 2 * Math.sqrt(SCALE_K) * 0.62;
-const MORPH_K = 390;
-const MORPH_DAMP = 2 * Math.sqrt(MORPH_K) * 0.86;
-const PEEK_K = 420;
-const PEEK_DAMP = 2 * Math.sqrt(PEEK_K) * 0.72;
+interface Spring { v: number; vel: number; t: number; }
 
-const ICON_GAP = 6;
-const PAD_X_IDLE = 14;
-const ICON_SIZE = 16;
-const ICON_ONLY_SIZE = 40;
+const WIDTH_K = 620, WIDTH_D = 2 * Math.sqrt(WIDTH_K) * 0.86;
+const SCALE_K = 520, SCALE_D = 2 * Math.sqrt(SCALE_K) * 0.62;
+const MORPH_K = 390, MORPH_D = 2 * Math.sqrt(MORPH_K) * 0.86;
+const PEEK_K = 420, PEEK_D = 2 * Math.sqrt(PEEK_K) * 0.72;
+const ICON_GAP = 6, PAD_X = 14, ICON_SIZE = 16, ICON_ONLY_SIZE = 40;
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
-const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+const easeOutCubic = (t: number) => 1 - (1 - clamp(t, 0, 1)) ** 3;
+const mkSp = (v: number): Spring => ({ v, vel: 0, t: v });
 
-function stepSpring(
-  val: number,
-  vel: number,
-  target: number,
-  k: number,
-  damp: number,
-  dt: number
-): [number, number] {
-  const nextVel = vel + ((target - val) * k - vel * damp) * dt;
-  return [val + nextVel * dt, nextVel];
-}
-
-function easeOutCubic(t: number): number {
-  const inv = 1 - clamp(t, 0, 1);
-  return 1 - inv * inv * inv;
+function stepSp(sp: Spring, k: number, damp: number, dt: number, epsV: number, epsVel: number): boolean {
+  sp.vel += ((sp.t - sp.v) * k - sp.vel * damp) * dt;
+  sp.v += sp.vel * dt;
+  if (Math.abs(sp.t - sp.v) < epsV && Math.abs(sp.vel) < epsVel) { sp.v = sp.t; sp.vel = 0; return false; }
+  return true;
 }
 
 async function writeClipboard(text: string): Promise<boolean> {
   if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fallback below for restricted contexts
-    }
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
   }
   if (typeof document === "undefined") return false;
   try {
     const area = document.createElement("textarea");
     area.value = text;
     area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.top = "-9999px";
-    area.style.opacity = "0";
+    Object.assign(area.style, { position: "fixed", top: "-9999px", opacity: "0" });
     document.body.appendChild(area);
     area.select();
     const ok = document.execCommand("copy");
     document.body.removeChild(area);
     return ok;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
 
 export function CopyButton({
@@ -112,511 +72,266 @@ export function CopyButton({
   ref,
 }: CopyButtonProps) {
   const [internalCopied, setInternalCopied] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
-  const isCopied = controlledCopied !== undefined ? controlledCopied : internalCopied;
+  const isCopied = controlledCopied ?? internalCopied;
 
-  const btnRef = useRef<HTMLButtonElement | null>(null);
-  const copyIconRef = useRef<SVGGElement | null>(null);
-  const backSheetRef = useRef<SVGPathElement | null>(null);
-  const checkIconRef = useRef<SVGPathElement | null>(null);
-  const labelSlotRef = useRef<HTMLSpanElement | null>(null);
-  const idleLabelRef = useRef<HTMLSpanElement | null>(null);
-  const copiedLabelRef = useRef<HTMLSpanElement | null>(null);
-  const measureIdleRef = useRef<HTMLSpanElement | null>(null);
-  const measureCopiedRef = useRef<HTMLSpanElement | null>(null);
-
-  const resetTimerRef = useRef<number | null>(null);
-  const reducedRef = useRef(false);
-  const hoveredRef = useRef(false);
-  const pressedRef = useRef(false);
-  const copiedRef = useRef(isCopied);
-  const disabledRef = useRef(disabled);
-  const iconOnlyRef = useRef(iconOnly);
-  const wakeRef = useRef<() => void>(() => {});
-
-  const metricsRef = useRef({
-    idleLabelW: 32,
-    copiedLabelW: 44,
-    idleBtnW: 82,
-    copiedBtnW: 94,
+  const dom = useRef({
+    btn: null as HTMLButtonElement | null, copyIcon: null as SVGGElement | null,
+    backSheet: null as SVGPathElement | null, checkIcon: null as SVGPathElement | null,
+    labelSlot: null as HTMLSpanElement | null, idleLabel: null as HTMLSpanElement | null,
+    copiedLabel: null as HTMLSpanElement | null, measureIdle: null as HTMLSpanElement | null,
+    measureCopied: null as HTMLSpanElement | null,
   });
 
-  const physRef = useRef({
-    morph: isCopied ? 1 : 0,
-    morphVel: 0,
-    morphTarget: isCopied ? 1 : 0,
-    draw: isCopied ? 1 : 0,
-    drawStartTs: 0,
-    drawActive: false,
-    width: iconOnly ? ICON_ONLY_SIZE : 82,
-    widthVel: 0,
-    widthTarget: iconOnly ? ICON_ONLY_SIZE : 82,
-    scale: 1,
-    scaleVel: 0,
-    scaleTarget: 1,
-    peek: 0,
-    peekVel: 0,
-    peekTarget: 0,
+  const rt = useRef({
+    resetTimer: null as number | null, reduced: false, hovered: false, pressed: false,
+    copied: isCopied, disabled, iconOnly, wake: () => {},
+    idleBtnW: 82, copiedBtnW: 94,
+    morph: mkSp(isCopied ? 1 : 0), width: mkSp(iconOnly ? ICON_ONLY_SIZE : 82),
+    scale: mkSp(1), peek: mkSp(0),
+    draw: isCopied ? 1 : 0, drawStartTs: 0, drawActive: false,
   });
 
-  const clearResetTimer = useCallback(() => {
-    if (resetTimerRef.current !== null) {
-      window.clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = null;
-    }
+  const clearTimer = useCallback(() => {
+    if (rt.current.resetTimer !== null) { window.clearTimeout(rt.current.resetTimer); rt.current.resetTimer = null; }
   }, []);
 
   const paint = useCallback(() => {
-    const p = physRef.current;
-    const m = clamp(p.morph, -0.08, 1.08);
-    const m01 = clamp(m, 0, 1);
+    const s = rt.current, d = dom.current;
+    const m = clamp(s.morph.v, -0.08, 1.08), m01 = clamp(m, 0, 1);
 
-    if (btnRef.current) {
-      if (!iconOnlyRef.current) {
-        btnRef.current.style.width = `${p.width.toFixed(2)}px`;
-      } else {
-        btnRef.current.style.width = `${ICON_ONLY_SIZE}px`;
+    if (d.btn) {
+      d.btn.style.width = `${(s.iconOnly ? ICON_ONLY_SIZE : s.width.v).toFixed(2)}px`;
+      d.btn.style.transform = `scale(${s.scale.v.toFixed(4)})`;
+    }
+    if (d.backSheet) {
+      const sh = clamp(s.peek.v, 0, 1.25) * 1.15;
+      d.backSheet.style.transform = `translate(${(-sh).toFixed(2)}px, ${(-sh).toFixed(2)}px)`;
+    }
+    if (d.copyIcon) {
+      d.copyIcon.style.opacity = clamp(1 - m01 * 1.45, 0, 1).toFixed(3);
+      d.copyIcon.style.transform = `scale(${(1 - m01 * 0.34).toFixed(4)})`;
+    }
+    if (d.checkIcon) {
+      d.checkIcon.style.opacity = clamp((m01 - 0.14) / 0.56, 0, 1).toFixed(3);
+      d.checkIcon.style.transform = `scale(${(0.78 + easeOutCubic(clamp((m01 - 0.05) / 0.75, 0, 1)) * 0.22).toFixed(4)})`;
+      d.checkIcon.style.strokeDashoffset = (1 - clamp(s.draw, 0, 1)).toFixed(4);
+    }
+    if (!s.iconOnly) {
+      if (d.labelSlot) d.labelSlot.style.width = `${Math.max(0, s.width.v - PAD_X * 2 - ICON_SIZE - ICON_GAP).toFixed(2)}px`;
+      if (d.idleLabel) {
+        d.idleLabel.style.opacity = clamp(1 - m01 * 1.65, 0, 1).toFixed(3);
+        d.idleLabel.style.transform = `translate(0, ${(-m * 62).toFixed(2)}%)`;
       }
-      btnRef.current.style.transform = `scale(${p.scale.toFixed(4)})`;
-    }
-
-    // Back sheet subtly separates on hover for tactile affordance
-    if (backSheetRef.current) {
-      const shift = clamp(p.peek, 0, 1.25) * 1.15;
-      backSheetRef.current.style.transform = `translate(${(-shift).toFixed(2)}px, ${(-shift).toFixed(2)}px)`;
-    }
-
-    // Outgoing Copy icon scales down and softens out
-    if (copyIconRef.current) {
-      const copyAlpha = clamp(1 - m01 * 1.45, 0, 1);
-      const copyScale = 1 - m01 * 0.34;
-      copyIconRef.current.style.opacity = copyAlpha.toFixed(3);
-      copyIconRef.current.style.transform = `scale(${copyScale.toFixed(4)})`;
-    }
-
-    // Incoming Check icon draws cleanly in one crisp stroke
-    if (checkIconRef.current) {
-      const checkAlpha = clamp((m01 - 0.14) / 0.56, 0, 1);
-      const checkScale = 0.78 + easeOutCubic(clamp((m01 - 0.05) / 0.75, 0, 1)) * 0.22;
-      const drawT = clamp(p.draw, 0, 1);
-      checkIconRef.current.style.opacity = checkAlpha.toFixed(3);
-      checkIconRef.current.style.transform = `scale(${checkScale.toFixed(4)})`;
-      checkIconRef.current.style.strokeDashoffset = (1 - drawT).toFixed(4);
-    }
-
-    // Dual-layer label roll inside vertically clipped slot
-    if (!iconOnlyRef.current) {
-      if (labelSlotRef.current) {
-        const slotW = p.width - PAD_X_IDLE * 2 - ICON_SIZE - ICON_GAP;
-        labelSlotRef.current.style.width = `${Math.max(0, slotW).toFixed(2)}px`;
-      }
-      if (idleLabelRef.current) {
-        const alpha = clamp(1 - m01 * 1.65, 0, 1);
-        idleLabelRef.current.style.opacity = alpha.toFixed(3);
-        idleLabelRef.current.style.transform = `translate(0, ${(-m * 62).toFixed(2)}%)`;
-      }
-      if (copiedLabelRef.current) {
-        const alpha = clamp((m01 - 0.32) / 0.58, 0, 1);
-        copiedLabelRef.current.style.opacity = alpha.toFixed(3);
-        copiedLabelRef.current.style.transform = `translate(0, ${((1 - m) * 62).toFixed(2)}%)`;
+      if (d.copiedLabel) {
+        d.copiedLabel.style.opacity = clamp((m01 - 0.32) / 0.58, 0, 1).toFixed(3);
+        d.copiedLabel.style.transform = `translate(0, ${((1 - m) * 62).toFixed(2)}%)`;
       }
     }
   }, []);
 
   const syncMetrics = useCallback(() => {
-    const idleW = measureIdleRef.current?.getBoundingClientRect().width ?? 0;
-    const copiedW = measureCopiedRef.current?.getBoundingClientRect().width ?? 0;
-    if (!iconOnlyRef.current && (idleW <= 0 || copiedW <= 0)) return;
-    metricsRef.current = {
-      idleLabelW: idleW || 32,
-      copiedLabelW: copiedW || 44,
-      idleBtnW: Math.ceil(PAD_X_IDLE * 2 + ICON_SIZE + ICON_GAP + (idleW || 32)),
-      copiedBtnW: Math.ceil(PAD_X_IDLE * 2 + ICON_SIZE + ICON_GAP + (copiedW || 44)),
-    };
-    const p = physRef.current;
-    p.widthTarget = iconOnlyRef.current
-      ? ICON_ONLY_SIZE
-      : copiedRef.current
-        ? metricsRef.current.copiedBtnW
-        : metricsRef.current.idleBtnW;
-    if (!wakeRef.current) return;
-    if (reducedRef.current) {
-      p.width = p.widthTarget;
-      p.widthVel = 0;
-    }
+    const s = rt.current;
+    const idleW = dom.current.measureIdle?.getBoundingClientRect().width ?? 0;
+    const copiedW = dom.current.measureCopied?.getBoundingClientRect().width ?? 0;
+    if (!s.iconOnly && (idleW <= 0 || copiedW <= 0)) return;
+    const chrome = PAD_X * 2 + ICON_SIZE + ICON_GAP;
+    s.idleBtnW = Math.ceil(chrome + (idleW || 32));
+    s.copiedBtnW = Math.ceil(chrome + (copiedW || 44));
+    s.width.t = s.iconOnly ? ICON_ONLY_SIZE : s.copied ? s.copiedBtnW : s.idleBtnW;
+    if (s.reduced) { s.width.v = s.width.t; s.width.vel = 0; }
     paint();
   }, [paint]);
 
   useLayoutEffect(() => {
-    const idleEl = measureIdleRef.current;
-    const copiedEl = measureCopiedRef.current;
-    const p = physRef.current;
-    iconOnlyRef.current = iconOnly;
+    rt.current.iconOnly = iconOnly;
     syncMetrics();
-    p.width = p.widthTarget;
+    rt.current.width.v = rt.current.width.t;
     paint();
-
     if (typeof ResizeObserver === "undefined" || iconOnly) return;
     const ro = new ResizeObserver(syncMetrics);
-    if (idleEl) ro.observe(idleEl);
-    if (copiedEl) ro.observe(copiedEl);
+    if (dom.current.measureIdle) ro.observe(dom.current.measureIdle);
+    if (dom.current.measureCopied) ro.observe(dom.current.measureCopied);
     return () => ro.disconnect();
   }, [iconOnly, label, copiedLabel, syncMetrics, paint]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => {
-      reducedRef.current = mq.matches;
-      setReducedMotion(mq.matches);
-    };
+    const sync = () => { rt.current.reduced = mq.matches; };
     sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
 
   useEffect(() => {
-    disabledRef.current = disabled;
-    if (disabled) {
-      hoveredRef.current = false;
-      pressedRef.current = false;
-      physRef.current.peekTarget = 0;
-      physRef.current.scaleTarget = 1;
-      wakeRef.current();
-    }
+    const s = rt.current;
+    s.disabled = disabled;
+    if (disabled) { s.hovered = s.pressed = false; s.peek.t = 0; s.scale.t = 1; s.wake(); }
   }, [disabled]);
 
   useEffect(() => {
-    let rafId = 0;
-    let lastTs = 0;
-
+    let rafId = 0, lastTs = 0;
     const tick = (now: number) => {
       rafId = 0;
-      const dt = stepDt(now, lastTs);
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
-      const p = physRef.current;
+      const s = rt.current;
 
-      if (reducedRef.current) {
-        p.morph = p.morphTarget;
-        p.morphVel = 0;
-        p.draw = p.morphTarget;
-        p.drawActive = false;
-        p.width = p.widthTarget;
-        p.widthVel = 0;
-        p.scale = pressedRef.current ? 0.96 : 1;
-        p.scaleVel = 0;
-        p.peek = 0;
-        p.peekVel = 0;
+      if (s.reduced) {
+        s.morph.v = s.morph.t; s.morph.vel = 0; s.draw = s.morph.t; s.drawActive = false;
+        s.width.v = s.width.t; s.width.vel = 0; s.scale.v = s.pressed ? 0.96 : 1; s.scale.vel = 0;
+        s.peek.v = s.peek.vel = 0;
         paint();
         lastTs = 0;
         return;
       }
 
-      let moving = false;
-
-      [p.morph, p.morphVel] = stepSpring(p.morph, p.morphVel, p.morphTarget, MORPH_K, MORPH_DAMP, dt);
-      if (Math.abs(p.morphTarget - p.morph) < 0.002 && Math.abs(p.morphVel) < 0.015) {
-        p.morph = p.morphTarget;
-        p.morphVel = 0;
-      } else {
-        moving = true;
+      let moving =
+        Number(stepSp(s.morph, MORPH_K, MORPH_D, dt, 0.002, 0.015)) |
+        Number(stepSp(s.width, WIDTH_K, WIDTH_D, dt, 0.12, 0.8)) |
+        Number(stepSp(s.scale, SCALE_K, SCALE_D, dt, 0.001, 0.01)) |
+        Number(stepSp(s.peek, PEEK_K, PEEK_D, dt, 0.004, 0.02));
+      if (s.drawActive) {
+        const t = (now - s.drawStartTs - 35) / 230;
+        if (t >= 1) { s.draw = 1; s.drawActive = false; }
+        else { s.draw = t <= 0 ? 0 : easeOutCubic(t); moving = 1; }
       }
-
-      if (p.drawActive) {
-        const elapsed = (now - p.drawStartTs - 35) / 230;
-        if (elapsed >= 1) {
-          p.draw = 1;
-          p.drawActive = false;
-        } else {
-          p.draw = elapsed <= 0 ? 0 : easeOutCubic(elapsed);
-          moving = true;
-        }
-      }
-
-      [p.width, p.widthVel] = stepSpring(p.width, p.widthVel, p.widthTarget, WIDTH_K, WIDTH_DAMP, dt);
-      if (Math.abs(p.widthTarget - p.width) < 0.12 && Math.abs(p.widthVel) < 0.8) {
-        p.width = p.widthTarget;
-        p.widthVel = 0;
-      } else {
-        moving = true;
-      }
-
-      [p.scale, p.scaleVel] = stepSpring(p.scale, p.scaleVel, p.scaleTarget, SCALE_K, SCALE_DAMP, dt);
-      if (Math.abs(p.scaleTarget - p.scale) < 0.001 && Math.abs(p.scaleVel) < 0.01) {
-        p.scale = p.scaleTarget;
-        p.scaleVel = 0;
-      } else {
-        moving = true;
-      }
-
-      [p.peek, p.peekVel] = stepSpring(p.peek, p.peekVel, p.peekTarget, PEEK_K, PEEK_DAMP, dt);
-      if (Math.abs(p.peekTarget - p.peek) < 0.004 && Math.abs(p.peekVel) < 0.02) {
-        p.peek = p.peekTarget;
-        p.peekVel = 0;
-      } else {
-        moving = true;
-      }
-
       paint();
-
-      if (moving) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        lastTs = 0;
-      }
+      if (moving) rafId = window.requestAnimationFrame(tick);
+      else lastTs = 0;
     };
 
-    wakeRef.current = () => {
-      if (!rafId) {
-        lastTs = performance.now();
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    return () => {
-      wakeRef.current = () => {};
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
+    const state = rt.current;
+    state.wake = () => { if (!rafId) { lastTs = performance.now(); rafId = window.requestAnimationFrame(tick); } };
+    return () => { state.wake = () => {}; if (rafId) window.cancelAnimationFrame(rafId); };
   }, [paint]);
 
-  useEffect(() => clearResetTimer, [clearResetTimer]);
+  useEffect(() => clearTimer, [clearTimer]);
 
-  const applyCopiedState = useCallback(
-    (next: boolean, retrigger = false) => {
-      const p = physRef.current;
-      copiedRef.current = next;
-      p.morphTarget = next ? 1 : 0;
-      p.widthTarget = iconOnlyRef.current
-        ? ICON_ONLY_SIZE
-        : next
-          ? metricsRef.current.copiedBtnW
-          : metricsRef.current.idleBtnW;
+  const applyCopied = useCallback((next: boolean, retrigger = false) => {
+    const s = rt.current;
+    s.copied = next;
+    s.morph.t = next ? 1 : 0;
+    s.width.t = s.iconOnly ? ICON_ONLY_SIZE : next ? s.copiedBtnW : s.idleBtnW;
 
-      if (next) {
-        p.peekTarget = 0;
-        if (reducedRef.current) {
-          p.draw = 1;
-          p.drawActive = false;
-        } else {
-          // Always draw freshly even on rapid re-click for instant confirmation
-          p.draw = 0;
-          p.drawStartTs = performance.now();
-          p.drawActive = true;
-          p.scaleVel = retrigger ? 1.8 : 2.15;
-          p.scaleTarget = 1;
-        }
-      } else {
-        p.drawActive = false;
-        p.draw = 0;
-        if (hoveredRef.current && !disabledRef.current) {
-          p.peekTarget = 1;
-        }
-      }
-      wakeRef.current();
-    },
-    []
-  );
-
-  // Sync controlled `copied` prop
-  useEffect(() => {
-    if (controlledCopied === undefined) return;
-    if (controlledCopied !== copiedRef.current) {
-      applyCopiedState(controlledCopied, false);
+    if (next) {
+      s.peek.t = 0;
+      if (s.reduced) { s.draw = 1; s.drawActive = false; }
+      else { s.draw = 0; s.drawStartTs = performance.now(); s.drawActive = true; s.scale.vel = retrigger ? 1.8 : 2.15; s.scale.t = 1; }
+    } else {
+      s.drawActive = false; s.draw = 0;
+      if (s.hovered && !s.disabled) s.peek.t = 1;
     }
-  }, [controlledCopied, applyCopiedState]);
+    s.wake();
+  }, []);
 
-  const triggerCopiedVisual = useCallback(
+  useEffect(() => {
+    if (controlledCopied !== undefined && controlledCopied !== rt.current.copied) applyCopied(controlledCopied, false);
+  }, [controlledCopied, applyCopied]);
+
+  const triggerVisual = useCallback(
     (announce: boolean) => {
-      const wasCopied = copiedRef.current;
-      if (controlledCopied === undefined) {
-        setInternalCopied(true);
-      }
-      applyCopiedState(true, wasCopied);
+      const wasCopied = rt.current.copied;
+      if (controlledCopied === undefined) setInternalCopied(true);
+      applyCopied(true, wasCopied);
       if (announce) setLiveMsg(copiedLabel);
 
-      clearResetTimer();
+      clearTimer();
       if (controlledCopied === undefined) {
-        resetTimerRef.current = window.setTimeout(() => {
-          resetTimerRef.current = null;
+        rt.current.resetTimer = window.setTimeout(() => {
+          rt.current.resetTimer = null;
           setInternalCopied(false);
-          applyCopiedState(false, false);
+          applyCopied(false, false);
           setLiveMsg("");
         }, copiedDurationMs);
       }
     },
-    [applyCopiedState, clearResetTimer, controlledCopied, copiedDurationMs, copiedLabel]
+    [applyCopied, clearTimer, controlledCopied, copiedDurationMs, copiedLabel]
   );
 
   useImperativeHandle(
     ref,
     () => ({
-      trigger() {
-        triggerCopiedVisual(false);
-      },
-      reset() {
-        clearResetTimer();
-        if (controlledCopied === undefined) {
-          setInternalCopied(false);
-        }
-        applyCopiedState(false, false);
+      trigger: () => triggerVisual(false),
+      reset: () => {
+        clearTimer();
+        if (controlledCopied === undefined) setInternalCopied(false);
+        applyCopied(false, false);
         setLiveMsg("");
       },
     }),
-    [applyCopiedState, clearResetTimer, controlledCopied, triggerCopiedVisual]
+    [applyCopied, clearTimer, controlledCopied, triggerVisual]
   );
 
-  const handleClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (disabled) return;
-    e.stopPropagation();
-    let ok = true;
-    if (typeof text === "string") {
-      ok = await writeClipboard(text);
-    }
-    onCopy?.(ok);
-    if (ok) {
-      triggerCopiedVisual(true);
-    }
-  };
-
-  const resolvedAria = ariaLabel ?? (isCopied ? copiedLabel : label);
+  const releasePress = () => { rt.current.pressed = false; rt.current.scale.t = 1; rt.current.wake(); };
 
   return (
     <span className="inline-flex items-center justify-center select-none">
-      {/* Off-flow intrinsic label measurers so spring width stays font-exact */}
-      {!iconOnly ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none invisible fixed top-0 left-0 inline-flex flex-col text-[13px] leading-none font-medium tracking-[-0.015em] whitespace-nowrap"
-        >
-          <span ref={measureIdleRef} className="inline-block w-fit">
-            {label}
-          </span>
-          <span ref={measureCopiedRef} className="inline-block w-fit">
-            {copiedLabel}
-          </span>
+      {!iconOnly && (
+        <span aria-hidden="true" className="pointer-events-none invisible fixed top-0 left-0 inline-flex flex-col text-[13px] leading-none font-medium tracking-[-0.015em] whitespace-nowrap">
+          <span ref={(el) => { dom.current.measureIdle = el; }} className="inline-block w-fit">{label}</span>
+          <span ref={(el) => { dom.current.measureCopied = el; }} className="inline-block w-fit">{copiedLabel}</span>
         </span>
-      ) : null}
+      )}
 
       <button
-        ref={btnRef}
+        ref={(el) => { dom.current.btn = el; }}
         type="button"
         disabled={disabled}
         data-testid="copy-button"
         data-copied={isCopied ? "true" : "false"}
-        aria-label={resolvedAria}
+        aria-label={ariaLabel ?? (isCopied ? copiedLabel : label)}
         onPointerEnter={(e) => {
           if (disabled || e.pointerType === "touch") return;
-          hoveredRef.current = true;
-          if (!copiedRef.current) {
-            physRef.current.peekTarget = 1;
-            wakeRef.current();
-          }
+          rt.current.hovered = true;
+          if (!rt.current.copied) { rt.current.peek.t = 1; rt.current.wake(); }
         }}
         onPointerLeave={(e) => {
           if (e.pointerType === "touch") return;
-          hoveredRef.current = false;
-          pressedRef.current = false;
-          physRef.current.peekTarget = 0;
-          physRef.current.scaleTarget = 1;
-          wakeRef.current();
+          rt.current.hovered = rt.current.pressed = false;
+          rt.current.peek.t = 0; rt.current.scale.t = 1; rt.current.wake();
         }}
         onPointerDown={(e) => {
           if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
-          pressedRef.current = true;
-          physRef.current.scaleTarget = 0.94;
-          wakeRef.current();
+          rt.current.pressed = true; rt.current.scale.t = 0.94; rt.current.wake();
         }}
-        onPointerUp={() => {
-          pressedRef.current = false;
-          physRef.current.scaleTarget = 1;
-          wakeRef.current();
+        onPointerUp={releasePress}
+        onPointerCancel={releasePress}
+        onBlur={releasePress}
+        onClick={(e) => {
+          if (disabled) return;
+          e.stopPropagation();
+          void (async () => {
+            const ok = typeof text === "string" ? await writeClipboard(text) : true;
+            onCopy?.(ok);
+            if (ok) triggerVisual(true);
+          })();
         }}
-        onPointerCancel={() => {
-          pressedRef.current = false;
-          physRef.current.scaleTarget = 1;
-          wakeRef.current();
-        }}
-        onBlur={() => {
-          pressedRef.current = false;
-          physRef.current.scaleTarget = 1;
-          wakeRef.current();
-        }}
-        onClick={(e) => void handleClick(e)}
-        className={`relative inline-flex h-[40px] shrink-0 items-center justify-center rounded-[12px] text-[13px] leading-none font-medium tracking-[-0.015em] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
+        className={`relative inline-flex h-[40px] shrink-0 items-center justify-center rounded-[12px] text-[13px] leading-none font-medium tracking-[-0.015em] transition-[background-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 motion-reduce:transition-none dark:focus-visible:outline-white/45 ${
           iconOnly ? "w-[40px]" : "gap-[6px]"
         } ${
           isCopied
             ? "bg-[#16A34A]/12 text-[#16A34A] dark:bg-[#4ADE80]/15 dark:text-[#4ADE80]"
             : "bg-[#EFEFEF] text-[#171717] [@media(hover:hover)]:hover:bg-[#E5E5E5] [@media(hover:hover)]:hover:text-[#0A0A0A] dark:bg-[#222222] dark:text-[#E6E6E6] dark:[@media(hover:hover)]:hover:bg-[#2B2B2B] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
         } ${disabled ? "pointer-events-none" : "cursor-pointer"} ${className}`}
-        style={{
-          transition: reducedMotion
-            ? "none"
-            : "background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
       >
         <span className="relative inline-flex h-[16px] w-[16px] shrink-0 items-center justify-center">
-          <svg
-            viewBox="0 0 24 24"
-            className="h-[16px] w-[16px] overflow-visible"
-            fill="none"
-            aria-hidden="true"
-          >
-            <g
-              ref={copyIconRef}
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ transformOrigin: "12px 12px" }}
-            >
-              <path
-                ref={backSheetRef}
-                d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3A2.6 2.6 0 0 0 6.6 15.5h1.9"
-              />
+          <svg viewBox="0 0 24 24" className="h-[16px] w-[16px] overflow-visible" fill="none" aria-hidden="true">
+            <g ref={(el) => { dom.current.copyIcon = el; }} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ transformOrigin: "12px 12px" }}>
+              <path ref={(el) => { dom.current.backSheet = el; }} d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3A2.6 2.6 0 0 0 6.6 15.5h1.9" />
               <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6" />
             </g>
-
-            <path
-              ref={checkIconRef}
-              d="M5.4 12.6L9.9 17.1L18.6 7.4"
-              pathLength={1}
-              strokeDasharray={1}
-              strokeDashoffset={1}
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ transformOrigin: "12px 12px", opacity: 0 }}
-            />
+            <path ref={(el) => { dom.current.checkIcon = el; }} d="M5.4 12.6L9.9 17.1L18.6 7.4" pathLength={1} strokeDasharray={1} strokeDashoffset={1} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ transformOrigin: "12px 12px", opacity: 0 }} />
           </svg>
         </span>
-
-        {!iconOnly ? (
-          <span
-            ref={labelSlotRef}
-            className="relative inline-grid h-[1.3em] overflow-hidden text-left whitespace-nowrap"
-          >
-            <span
-              ref={idleLabelRef}
-              className="col-start-1 row-start-1 inline-flex items-center"
-            >
-              {label}
-            </span>
-            <span
-              ref={copiedLabelRef}
-              className="col-start-1 row-start-1 inline-flex items-center"
-              style={{ opacity: 0 }}
-            >
-              {copiedLabel}
-            </span>
+        {!iconOnly && (
+          <span ref={(el) => { dom.current.labelSlot = el; }} className="relative inline-grid h-[1.3em] overflow-hidden text-left whitespace-nowrap">
+            <span ref={(el) => { dom.current.idleLabel = el; }} className="col-start-1 row-start-1 inline-flex items-center">{label}</span>
+            <span ref={(el) => { dom.current.copiedLabel = el; }} className="col-start-1 row-start-1 inline-flex items-center" style={{ opacity: 0 }}>{copiedLabel}</span>
           </span>
-        ) : null}
+        )}
       </button>
-
-      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {liveMsg}
-      </span>
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">{liveMsg}</span>
     </span>
   );
 }

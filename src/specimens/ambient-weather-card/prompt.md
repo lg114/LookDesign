@@ -1,23 +1,21 @@
-Build a borderless, pure-flat dark Ambient Weather Card powered by a composable orthogonal atmospheric layer engine (not hardcoded separate scenes) with 6 representative presets (Clear, Cloudy, Rain, Snow, Fog, Storm) that cover sky/cloud cover, precipitation, visibility obstruction, and severe convection. Every atmospheric layer stays mounted inside a single lightweight SVG stage and interpolates continuously in one 60fps requestAnimationFrame loop (background RGB, semantic ambient sky bloom, breathing sun halos, parallax dual-depth clouds with cloud darkness, wind-slanted dual-depth rain streaks, sinusoidally swaying snowflakes, counter-drifting fog ribbons, wind gust curves, and double-flicker storm lightning that illuminates both sky and cloud undersides), paired with a 2nd-order spring directional temperature roll and a sliding active preset pill. Zero external CSS required; every token and constant below matches the live demo verbatim.
+Build a borderless Ambient Weather Card (`react` + Tailwind + `lucide-react`; zero external CSS) with an orthogonal SVG atmosphere engine (`Clear`, `Cloudy`, `Rain`, `Snow`, `Fog`, `Storm`), per-digit odometer wheel, pointer parallax, and 6-preset sliding pill bar.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, weather API data source if any, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to bind this card to live weather API conditions via the composable WeatherAtmosphereRecipe layer weights or use interactive preset switching, and (b) whether to display temperatures in Celsius (°C) or Fahrenheit (°F). Wait for my go-ahead.
+0. Setup
+- Inspect stack, weather data, theme tokens, and reduced-motion utilities.
+- Confirm: live API binding (`customAtmosphere`) vs. presets, and `°C` vs. `°F`.
 
-1. Composable Orthogonal Atmosphere Engine & Pure-Flat Surface System (zero borders)
-- Card shell: 266x178px rounded-[20px] p-[14px] overflow-hidden, pure-flat tonal surface interpolated smoothly across deep muted dark palettes (zero drop shadows, zero 1px borders):
-  - Clear: rgb(35,30,25) warm charcoal, soft radial solar corona + warm shaded sun disc (#FDE68A -> #E5A23A) + subtle amber sky bloom (#F5B951 at 11%).
-  - Cloudy: rgb(29,33,39) slate charcoal, sun receding (scale 0.84, opacity 0.62) behind wide dual-depth top-lit/bottom-shaded cloud canopies with organic compound drift.
-  - Rain: rgb(23,31,41) deep marine slate, darkened cloud canopy + 16 wind-slanted dual-depth rain streaks (#93C5FD) emerging strictly beneath the cloud deck (x=146..250, y=54..142) with soft fade envelopes.
-  - Snow: rgb(27,34,44) crisp frost ink, cool clouds + 16 dual-depth sinusoidal drifting snow dots (#F1F5F9) emerging beneath the cloud deck (x=142..252, y=50..138).
-  - Fog: rgb(28,32,37) cool deep mist slate, zero hard bars—rendered via a full-bleed atmospheric mist veil, diffused veiled daylight bloom in the upper right, two seamless 532px undulating horizon mist banks drifting continuously in opposite directions, and 4 feathered radialGradient volumetric mist plumes drifting smoothly across muted distant clouds.
-  - Storm: rgb(21,24,36) deep storm indigo, darkest clouds + heavy slanted rain + 3 animated wind-gust curves + 3 alternating branched lightning bolt variants (#F8FAFC core + #A5B4FC soft electric halo) with authentic return-stroke double-flicker that illuminates the cloud underside (bottom gradient stop) much brighter than the top.
-- Composable extensibility: expose WeatherAtmosphereRecipe ({ bgRgb, glowRgb, glowOpacity, sun, sunX, sunY, sunScale, clouds, cloudDarkness, rain, snow, wind, fog, lightning }) so any of the 34+ real-world meteorological states (sleet, drizzle, heavy blizzard, windy clear, haze) can be rendered simply by passing normalized 0..1 layer weights—no extra SVG assets required.
+1. Visuals & Tokens
+- Card: `266x178px rounded-[20px] p-[14px] overflow-hidden`, no borders/shadows. Sky RGB interpolates across Dark / Light palettes (synced via `MutationObserver` on `html.dark`):
+  - `Clear` `24°`: `35,30,25`/`46,122,209`, corona (`#FCD34D` 0.34→`#F5B951` 0.14/0.03/0)+sun (`#FDE68A->#E5A23A`). `Cloudy` `19°`: `29,33,39`/`86,111,138`, sun `.62` (`scale .84`), dual-depth clouds.
+  - `Rain` `14°`: `23,31,41`/`64,86,112`, dark clouds + 16 slanted `#93C5FD` streaks (`x=146..250, y=54..142`). `Snow` `-1°`: `27,34,44`/`78,108,140`, 16 swaying `#F1F5F9` dots (`x=142..252, y=50..138`).
+  - `Fog` `13°`: `28,32,37`/`94,108,122`, mist veil + veiled sun + 2 counter-drifting `532px` waves + 4 mist plumes. `Storm` `12°`: `21,24,36`/`46,56,82`, darkest clouds + rain + 3 wind curves + 3 branched bolts (`#F8FAFC`/`#A5B4FC`, double-flicker lighting cloud undersides).
+- Readout: `38px font-semibold tabular-nums` odometer (`h-[44px]`, mask `16%..84%`), `13px` `#F2F2F2` label, `11px` metric (`white/85`/`#A2ACB8`).
+- Selector: `h-[32px] grid-cols-6 rounded-full bg-black/20 dark:bg-black/30 p-[3px]`, sliding pill (`bg-white/24 dark:bg-white/16`), active tints `#FCD34D/#F1F5F9/#93C5FD/#E0F2FE/#CBD5E1/#C7D2FE`.
 
-2. Continuous 60fps Morphing, Pointer Depth Parallax, Odometer Readout & Accessibility
-- Single rAF loop blends all layer weights exponentially (blend = 1 - exp(-5.4 * dt); dt clamped <= 32ms) so switching between ANY two weather states smoothly morphs cloud gradients, slides clouds in/out, cross-fades rain/snow particles, and shifts sky temperature with zero hard unmounts. Moving a mouse across the card applies subtle 2nd-order spring depth parallax (k=140, c=20; 2px far sky -> 5.6px foreground mist, returning smoothly to center on leave). Automatically pauses when document.hidden is true and resumes on visibilitychange.
-- Top-left editorial readout: 38px tabular-nums NumberFlow Odometer temperature inside a 44px soft vertical mask ([mask-image:linear-gradient(180deg,transparent_0%,black_16%,black_84%,transparent_100%)]). Only changed digits roll independently along the warming/cooling direction across a 30-glyph wrapping wheel (3x 0..9, mechanical stiffness gradient k=160..208, c=22..24.4) while unchanged digits (e.g. the "1" in 14° -> 13° -> 12°) stay completely stationary, minus sign (−) and digit place widths unfold/collapse smoothly with measured glyph widths, and the degree symbol (°) glides naturally alongside. Accompanied by 13px condition label (#F2F2F2) and 11px metric (#A2ACB8, WCAG AA >= 4.5:1).
-- Bottom 6-icon selector bar: pure-flat rounded-full bg-black/30 p-[3px] grid-cols-6 with a 2nd-order spring sliding active pill (bg-white/[0.16], k=380, c=28) kept aligned via ResizeObserver, plus restrained semantic icon highlights per weather (Clear #FCD34D, Cloudy #F1F5F9, Rain #93C5FD, Snow #E0F2FE, Fog #CBD5E1, Storm #C7D2FE). Full WAI-ARIA tablist (role="tablist", role="tab", aria-selected, ArrowLeft/ArrowRight navigation), sr-only aria-live="polite" status announcements, and prefers-reduced-motion support (snaps layer weights cleanly and stops continuous particle/parallax motion).
+2. Physics & Behavior
+- Single rAF (`dt <= 32ms`, pauses when `document.hidden` or offscreen via `IntersectionObserver`) blends recipe via `1 - exp(-5.4 * dt)`.
+- Springs: parallax (`140/20`, `2.2..5.6px`), 30-digit wheels (`160+i*24`/`22+i*1.2`), slot/sign width (`270/26`) & opacity (`280/26`), meta (`300/28`), pill (`380/28`, `ResizeObserver`).
+- A11y: `tablist`/`tab`, `ArrowLeft`/`Right`, `sr-only role="status"`; snap & freeze ambient motion under `prefers-reduced-motion`.
 
-3. Check
-- Switching rapidly between Clear -> Snow -> Storm -> Fog smoothly morphs background color, cloud tone, and precipitation with zero flicker; Storm flashes lightning subtly on sky and clouds; temperature rolls directionally without clipping; prefers-reduced-motion displays clean static states.
+3. Verify
+- Rapid switches morph sky, clouds, particles, and digits smoothly; Storm double-flickers cloud undersides; hidden/offscreen pauses rAF.

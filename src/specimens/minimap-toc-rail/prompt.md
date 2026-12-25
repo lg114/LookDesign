@@ -1,24 +1,23 @@
-Build a minimal, borderless, pure-flat dark Minimap TOC Rail layout component pairing a softly masked scrollable document column with a right-aligned column of horizontal outline ticks. Hovering or scrubbing vertically along the rail ripples neighboring ticks outward in a Gaussian proximity wave (`sigma = 28px`) via 2nd-order springs, glides a single floating section title pill alongside the cursor, and smoothly scrolls the content column to the active heading. Zero external CSS or icon libraries required; imports only `react`.
+Build a Minimap TOC Rail (`react` only; no external CSS/icons): masked scrollable article paired with a right-aligned tick rail that ripples in a Gaussian wave on hover/scrub, glides a section pill, and spring-scrolls the document.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing documentation scroll container or heading list, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to feed headings dynamically from an existing article container or accept a `sections` prop array, and (b) whether the rail should sit on the right edge (recommended) or left edge. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, Tailwind, doc scroll container/headings, reduced-motion); summarize briefly.
+- Ask: (a) read headings from article vs `sections` prop (Recommended); (b) right edge (Recommended) vs left edge.
 
-1. Spatial Layout & Pure Tonal Hierarchy (zero borders, zero shadows)
-- Root container: `flex h-[192px] w-[264px] max-w-full items-center gap-[10px]` (scale height to full viewport height in real doc layouts).
-- Scrollable article column (`flex-1 min-w-0 overflow-y-auto` with hidden scrollbar) masked vertically with `linear-gradient(to bottom, transparent 0%, #000 14%, #000 82%, transparent 100%)` so lines enter and exit smoothly.
-  - Primary sections (`level: 0`): `13px font-semibold` heading (`#CFCFCF` idle -> `#FAFAFA` active); nested subsections (`level: 1`): indented `pl-[8px]`, `12px font-medium` (`#A8A8A8` -> `#FAFAFA`); body copy `11.5px text-[#8E8E8E]`.
-- Right-aligned minimap rail (`w-[40px]`, `SLOT_H = 20px`, `RAIL_PAD_Y = 8px`, `touchAction: "none"`):
-  - Idle ticks right-anchored (`justify-end`): `16px` wide for `level: 0`, `10px` for `level: 1`, `2px` tall (`2.5px` active/hovered), `rounded-full`, monochrome `#4E4E4E` -> `#FAFAFA`.
-  - Single floating label pill (`bg-[#282828] text-[#FAFAFA] rounded-[7px] px-[8px] py-[4px] text-[11px] font-medium`) rides vertically at `right-[44px]` next to the hovered/scrubbed tick (`opacity: 0` at rest), while the article column softly dims (`opacity: 1 -> 0.42`) in lockstep so the floating pill stays razor-legible over any line.
+1. Visuals & Tokens
+- Root (`264×192`, `max-w-full`, `gap-[10px]`, borderless).
+- Scroll column (`flex-1 overflow-y-auto`, hidden scrollbar) masked `linear-gradient(to bottom, transparent 0%, #000 14%, #000 82%, transparent 100%)`.
+  - Headings: `level 0` `13px semibold` (`#4A4A4A→#111111` / `#CFCFCF→#FAFAFA`); `level 1` `pl-[8px] 12px medium` (`#6E6E6E→#111111` / `#A8A8A8→#FAFAFA`); body `11.5px` (`#737373`/`#8E8E8E`).
+- Rail (`w-[40px]`, `SLOT_H=20`, `RAIL_PAD_Y=8`, `touchAction: "none"`):
+  - Right-aligned ticks (`#171717`/`#FAFAFA`, op `0.24→1`, h `2→2.5px`): base width `16px` (`level 0`) / `10px` (`level 1`).
+  - Floating pill (`right-[44px]`, `rounded-[7px] px-2 py-1 11px medium`, `#EBEBEB`/`#111111` Light, `#282828`/`#FAFAFA` Dark); article dims `1→0.42`.
 
-2. Synchronized 2nd-Order Spring Engine (single demand-driven rAF loop, 0% CPU at rest)
-- Gaussian hover wave: `g = exp(-((pointerY - centerY) / 28)^2 * 1.6)` adds up to `+12px` width (`+8px` extra for the active tick) and brightens tone toward `#FAFAFA` (`k = 420, zeta = 0.78`).
-- Gliding floating pill tracks hovered tick Y (`k = 440, zeta = 0.86`) and opacity (`k = 360, zeta = 0.9`).
-- Clicking or vertically dragging (`pointer capture`) along the rail drives spring-interpolated `scrollTop` (`k = 240, zeta = 0.92`), while manual wheel/touch scrolling immediately yields and updates the active tick in real time.
+2. Physics & Behavior
+- Single `rAF` (`dt<=32ms`, 0% CPU, 2D `translate`, `useLayoutEffect` init):
+  - Gaussian `g = exp(-((py-centerY)/28)^2 * 1.6)` adds `+12g` (+`8px` active) width & brightens tone (`k=420 ζ=0.78`).
+  - Pill tracks Y (`k=440 ζ=0.86`) & opacity (`k=360 ζ=0.90`, shiftX `(1-a)*4px`).
+  - Click/drag scrub (`pointer capture`) spring-scrolls `scrollTop` (`k=240 ζ=0.92`); wheel/touch cancels auto-scroll and syncs active tick.
+- `<nav aria-label="Table of contents">`, `<button>` ticks, `aria-current="location"`, `ArrowUp/Down/Home/End`, `prefers-reduced-motion` snap, `ref` (`setPreviewIndex`, `scrollToIndex`, `reset`).
 
-3. Keyboard, Accessibility & Reduced Motion
-- Wrap ticks in `<nav aria-label="Table of contents">` with native `<button>` items, `aria-current="location"`, `ArrowUp`/`ArrowDown`/`Home`/`End` focus movement, crisp `focus-visible` outlines, imperative `ref` (`setPreviewIndex`, `scrollToIndex`, `reset`), and instant zero-oscillation fallback under `prefers-reduced-motion: reduce`.
-
-4. Check
-- Resting rail shows calm right-aligned ticks with the top section highlighted and no floating pill; hovering down the rail smoothly ripples nearby ticks into a soft Gaussian wave while the floating label glides between section titles; clicking or dragging scrubs the document smoothly, and wheel-scrolling the text updates the active tick back cleanly.
+3. Verify
+- Hover ripples Gaussian wave & glides pill while dimming text; scrub scrolls smoothly; wheel updates active tick in Light/Dark.

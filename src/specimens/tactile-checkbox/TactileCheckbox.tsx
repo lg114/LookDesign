@@ -9,18 +9,12 @@ export interface TactileCheckboxHandle {
 }
 
 export interface TactileCheckboxProps {
-  /** Controlled checked state. */
   checked?: boolean;
-  /** Mixed/partial selection state (for parent "Select all" checkboxes). */
   indeterminate?: boolean;
-  /** Initial unchecked/checked state when uncontrolled (default `false`). */
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
-  /** Optional text label rendered beside the checkbox. */
   label?: string;
-  /** Accessible name when rendered without a visible label. */
   ariaLabel?: string;
-  /** Visual box edge size in pixels (default `34`). */
   size?: number;
   disabled?: boolean;
   className?: string;
@@ -30,12 +24,10 @@ export interface TactileCheckboxProps {
 const SPRING_K = 480;
 const SPRING_DAMP = 2 * Math.sqrt(SPRING_K) * 0.64;
 const CHECK_PATH = "M5.35 11.95L10.05 16.5L18.65 7.3";
-const CHECK_LEN = 20;
 const DASH_PATH = "M6.2 12H17.8";
+const CHECK_LEN = 20;
 const DASH_LEN = 11.6;
 const INK_BLOOM_SCALE = 1.28;
-
-const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
 
 export function TactileCheckbox({
   checked: controlledChecked,
@@ -56,29 +48,26 @@ export function TactileCheckbox({
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const boxRef = useRef<HTMLSpanElement | null>(null);
-  const checkedRef = useRef(checked);
-  const indeterminateRef = useRef(indeterminate);
-  const onChangeRef = useRef(onCheckedChange);
-  const reducedRef = useRef(false);
-  const wakeRef = useRef<() => void>(() => {});
-  const pulseTimerRef = useRef<number | null>(null);
-  const prevVisualKeyRef = useRef(indeterminate ? "indeterminate" : checked ? "checked" : "unchecked");
-  const ignoreClickRef = useRef(false);
-
-  const phys = useRef({
+  const rt = useRef({
+    checked,
+    indeterminate,
+    onChange: onCheckedChange,
+    reduced: false,
+    wake: () => {},
+    pulseTimer: null as number | null,
+    prevKey: indeterminate ? "indeterminate" : checked ? "checked" : "unchecked",
+    ignoreClick: false,
     scale: 1,
     vel: 0,
     target: 1,
   });
 
-  useEffect(() => {
-    onChangeRef.current = onCheckedChange;
-  }, [onCheckedChange]);
+  useEffect(() => { rt.current.onChange = onCheckedChange; }, [onCheckedChange]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
-      reducedRef.current = mq.matches;
+      rt.current.reduced = mq.matches;
       setReducedMotion(mq.matches);
     };
     sync();
@@ -87,13 +76,10 @@ export function TactileCheckbox({
   }, []);
 
   const paintScale = useCallback((scale: number) => {
-    if (!boxRef.current) return;
-    boxRef.current.style.transform = `scale(${scale.toFixed(4)})`;
+    if (boxRef.current) boxRef.current.style.transform = `scale(${scale.toFixed(4)})`;
   }, []);
 
-  useLayoutEffect(() => {
-    paintScale(phys.current.scale);
-  }, [paintScale]);
+  useLayoutEffect(() => { paintScale(rt.current.scale); }, [paintScale]);
 
   useEffect(() => {
     let rafId = 0;
@@ -101,92 +87,88 @@ export function TactileCheckbox({
 
     const tick = (now: number) => {
       rafId = 0;
-      const dt = stepDt(now, lastTs);
+      const dt = lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016;
       lastTs = now;
-      const p = phys.current;
+      const r = rt.current;
 
-      if (reducedRef.current) {
-        p.scale = p.target;
-        p.vel = 0;
-        paintScale(p.scale);
+      if (r.reduced) {
+        r.scale = r.target;
+        r.vel = 0;
+        paintScale(r.scale);
         lastTs = 0;
         return;
       }
 
-      p.vel += ((p.target - p.scale) * SPRING_K - p.vel * SPRING_DAMP) * dt;
-      p.scale += p.vel * dt;
-      paintScale(p.scale);
+      r.vel += ((r.target - r.scale) * SPRING_K - r.vel * SPRING_DAMP) * dt;
+      r.scale += r.vel * dt;
+      paintScale(r.scale);
 
-      if (Math.abs(p.scale - p.target) < 0.001 && Math.abs(p.vel) < 0.01) {
-        p.scale = p.target;
-        p.vel = 0;
-        paintScale(p.scale);
+      if (Math.abs(r.scale - r.target) < 0.001 && Math.abs(r.vel) < 0.01) {
+        r.scale = r.target;
+        r.vel = 0;
+        paintScale(r.scale);
         lastTs = 0;
         return;
       }
-
       rafId = window.requestAnimationFrame(tick);
     };
 
-    wakeRef.current = () => {
+    rt.current.wake = () => {
       if (!rafId) {
         lastTs = performance.now();
         rafId = window.requestAnimationFrame(tick);
       }
     };
-
+    const r = rt.current;
     return () => {
-      wakeRef.current = () => {};
+      r.wake = () => {};
       if (rafId) window.cancelAnimationFrame(rafId);
-      if (pulseTimerRef.current !== null) window.clearTimeout(pulseTimerRef.current);
+      if (r.pulseTimer !== null) window.clearTimeout(r.pulseTimer);
     };
   }, [paintScale]);
 
   const kick = useCallback(
     (target: number, velocityKick = 0) => {
-      const p = phys.current;
-      p.target = target;
-      if (reducedRef.current) {
-        p.scale = target;
-        p.vel = 0;
+      const r = rt.current;
+      r.target = target;
+      if (r.reduced) {
+        r.scale = target;
+        r.vel = 0;
         paintScale(target);
         return;
       }
-      p.vel += velocityKick;
-      wakeRef.current();
+      r.vel += velocityKick;
+      r.wake();
     },
     [paintScale]
   );
 
-  // Trigger a crisp tactile spring impulse when checked or indeterminate changes
   useEffect(() => {
-    const visualKey = indeterminate ? "indeterminate" : checked ? "checked" : "unchecked";
-    const prev = prevVisualKeyRef.current;
-    prevVisualKeyRef.current = visualKey;
-    checkedRef.current = checked;
-    indeterminateRef.current = indeterminate;
-    if (prev !== visualKey) {
-      kick(1, visualKey === "unchecked" ? -1.6 : 2.4);
-    }
+    const key = indeterminate ? "indeterminate" : checked ? "checked" : "unchecked";
+    const r = rt.current;
+    const prev = r.prevKey;
+    r.prevKey = key;
+    r.checked = checked;
+    r.indeterminate = indeterminate;
+    if (prev !== key) kick(1, key === "unchecked" ? -1.6 : 2.4);
   }, [checked, indeterminate, kick]);
 
   const setNext = useCallback(
     (next: boolean) => {
-      if (controlledChecked === undefined) {
-        setInternalChecked(next);
-      }
-      onChangeRef.current?.(next);
+      if (controlledChecked === undefined) setInternalChecked(next);
+      rt.current.onChange?.(next);
     },
     [controlledChecked]
   );
 
   const pressPulse = useCallback(() => {
-    if (reducedRef.current) return;
-    if (pulseTimerRef.current !== null) window.clearTimeout(pulseTimerRef.current);
+    const r = rt.current;
+    if (r.reduced) return;
+    if (r.pulseTimer !== null) window.clearTimeout(r.pulseTimer);
     if (boxRef.current) boxRef.current.dataset.pressed = "true";
     kick(0.86, 0);
-    pulseTimerRef.current = window.setTimeout(() => {
-      pulseTimerRef.current = null;
+    r.pulseTimer = window.setTimeout(() => {
+      r.pulseTimer = null;
       if (boxRef.current) delete boxRef.current.dataset.pressed;
       kick(1, 0);
     }, 150);
@@ -195,8 +177,8 @@ export function TactileCheckbox({
   useImperativeHandle(
     ref,
     () => ({
-      toggle: () => setNext(indeterminateRef.current ? true : !checkedRef.current),
-      setChecked: (next: boolean) => setNext(next),
+      toggle: () => setNext(rt.current.indeterminate ? true : !rt.current.checked),
+      setChecked: setNext,
       pressPulse,
     }),
     [pressPulse, setNext]
@@ -204,6 +186,10 @@ export function TactileCheckbox({
 
   const radiusPx = Math.round(size * 0.29);
   const iconPx = Math.round(size * 0.64);
+  const strokes = [
+    { d: CHECK_PATH, len: CHECK_LEN, active: showCheck, inMs: 200, inDelay: 55, join: true },
+    { d: DASH_PATH, len: DASH_LEN, active: indeterminate, inMs: 160, inDelay: 50, join: false },
+  ];
 
   return (
     <button
@@ -217,39 +203,29 @@ export function TactileCheckbox({
       data-state={indeterminate ? "indeterminate" : checked ? "checked" : "unchecked"}
       onPointerDown={(e) => {
         if (disabled || e.button !== 0) return;
-        ignoreClickRef.current = false;
+        rt.current.ignoreClick = false;
         e.currentTarget.setPointerCapture?.(e.pointerId);
         if (boxRef.current) boxRef.current.dataset.pressed = "true";
         kick(0.86, 0);
       }}
       onPointerUp={(e) => {
         if (disabled) return;
-        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
         if (boxRef.current) delete boxRef.current.dataset.pressed;
         const r = e.currentTarget.getBoundingClientRect();
-        const slop = 6;
-        const inside =
-          e.clientX >= r.left - slop &&
-          e.clientX <= r.right + slop &&
-          e.clientY >= r.top - slop &&
-          e.clientY <= r.bottom + slop;
-        ignoreClickRef.current = !inside;
+        const inside = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
+        rt.current.ignoreClick = !inside;
         kick(1, 0);
       }}
       onPointerCancel={() => {
-        ignoreClickRef.current = true;
+        rt.current.ignoreClick = true;
         if (boxRef.current) delete boxRef.current.dataset.pressed;
         if (!disabled) kick(1, 0);
       }}
       onClick={(e) => {
         if (disabled) return;
         e.stopPropagation();
-        if (ignoreClickRef.current) {
-          ignoreClickRef.current = false;
-          return;
-        }
+        if (rt.current.ignoreClick) { rt.current.ignoreClick = false; return; }
         setNext(indeterminate ? true : !checked);
       }}
       className={`group relative inline-flex touch-none items-center gap-3 rounded-[12px] border-0 bg-transparent p-[6px] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/55 ${
@@ -259,18 +235,14 @@ export function TactileCheckbox({
       <span
         ref={boxRef}
         aria-hidden="true"
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden [--cb-fill:#141414] [--cb-ink:#FAFAFA] [--cb-ring:#C4C4C4] [@media(hover:hover)]:group-hover:[--cb-ring:#9A9A9A] data-[pressed=true]:[--cb-ring:#737373] dark:[--cb-fill:#FAFAFA] dark:[--cb-ink:#141414] dark:[--cb-ring:#525252] dark:[@media(hover:hover)]:group-hover:[--cb-ring:#727272] dark:data-[pressed=true]:[--cb-ring:#949494] ${
-          isFilled
-            ? "bg-[#F4F4F4] dark:bg-[#1D1D1D]"
-            : "bg-[#F4F4F4] [@media(hover:hover)]:group-hover:bg-[#ECECEC] dark:bg-[#1D1D1D] dark:[@media(hover:hover)]:group-hover:bg-[#242424]"
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[#F4F4F4] [--cb-fill:#141414] [--cb-ink:#FAFAFA] [--cb-ring:#C4C4C4] [@media(hover:hover)]:group-hover:[--cb-ring:#9A9A9A] data-[pressed=true]:[--cb-ring:#737373] dark:bg-[#1D1D1D] dark:[--cb-fill:#FAFAFA] dark:[--cb-ink:#141414] dark:[--cb-ring:#525252] dark:[@media(hover:hover)]:group-hover:[--cb-ring:#727272] dark:data-[pressed=true]:[--cb-ring:#949494] ${
+          isFilled ? "" : "[@media(hover:hover)]:group-hover:bg-[#ECECEC] dark:[@media(hover:hover)]:group-hover:bg-[#242424]"
         }`}
         style={{
           width: `${size}px`,
           height: `${size}px`,
           borderRadius: `${radiusPx}px`,
-          boxShadow: isFilled
-            ? "inset 0 0 0 1.5px var(--cb-fill)"
-            : "inset 0 0 0 1.5px var(--cb-ring)",
+          boxShadow: isFilled ? "inset 0 0 0 1.5px var(--cb-fill)" : "inset 0 0 0 1.5px var(--cb-ring)",
           transition: reducedMotion
             ? "none"
             : isFilled
@@ -278,7 +250,6 @@ export function TactileCheckbox({
               : "box-shadow 130ms ease, background-color 140ms ease",
         }}
       >
-        {/* Pure circular ink bloom expanding smoothly over the ring to fill all rounded corners */}
         <span
           className="pointer-events-none absolute inset-0 rounded-full bg-[var(--cb-fill)]"
           style={{
@@ -291,62 +262,40 @@ export function TactileCheckbox({
                 : "transform 155ms cubic-bezier(0.4, 0, 1, 1) 25ms, opacity 120ms ease 40ms",
           }}
         />
-
-        {/* Single-stroke checkmark / indeterminate dash draw */}
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          className="relative z-10"
-          style={{ width: `${iconPx}px`, height: `${iconPx}px` }}
-        >
-          <path
-            d={CHECK_PATH}
-            stroke="var(--cb-ink)"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={CHECK_LEN}
-            style={{
-              strokeDashoffset: showCheck ? 0 : CHECK_LEN,
-              opacity: showCheck ? 1 : 0,
-              transition: reducedMotion
-                ? "none"
-                : showCheck
-                  ? "stroke-dashoffset 200ms cubic-bezier(0.22, 1, 0.36, 1) 55ms, opacity 70ms ease 55ms"
-                  : "stroke-dashoffset 100ms cubic-bezier(0.4, 0, 1, 1), opacity 80ms ease 15ms",
-            }}
-          />
-          <path
-            d={DASH_PATH}
-            stroke="var(--cb-ink)"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeDasharray={DASH_LEN}
-            style={{
-              strokeDashoffset: indeterminate ? 0 : DASH_LEN,
-              opacity: indeterminate ? 1 : 0,
-              transition: reducedMotion
-                ? "none"
-                : indeterminate
-                  ? "stroke-dashoffset 160ms cubic-bezier(0.22, 1, 0.36, 1) 50ms, opacity 70ms ease 50ms"
-                  : "stroke-dashoffset 100ms cubic-bezier(0.4, 0, 1, 1), opacity 80ms ease 15ms",
-            }}
-          />
+        <svg viewBox="0 0 24 24" fill="none" className="relative z-10" style={{ width: `${iconPx}px`, height: `${iconPx}px` }}>
+          {strokes.map((s) => (
+            <path
+              key={s.d}
+              d={s.d}
+              stroke="var(--cb-ink)"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin={s.join ? "round" : undefined}
+              strokeDasharray={s.len}
+              style={{
+                strokeDashoffset: s.active ? 0 : s.len,
+                opacity: s.active ? 1 : 0,
+                transition: reducedMotion
+                  ? "none"
+                  : s.active
+                    ? `stroke-dashoffset ${s.inMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${s.inDelay}ms, opacity 70ms ease ${s.inDelay}ms`
+                    : "stroke-dashoffset 100ms cubic-bezier(0.4, 0, 1, 1), opacity 80ms ease 15ms",
+              }}
+            />
+          ))}
         </svg>
       </span>
 
-      {label ? (
+      {label && (
         <span
           className={`text-[14px] leading-none font-medium tracking-[-0.015em] ${
-            isFilled
-              ? "text-[#111111] dark:text-[#FAFAFA]"
-              : "text-[#4A4A4A] dark:text-[#CFCFCF]"
+            isFilled ? "text-[#111111] dark:text-[#FAFAFA]" : "text-[#4A4A4A] dark:text-[#CFCFCF]"
           }`}
           style={{ transition: reducedMotion ? "none" : "color 180ms ease" }}
         >
           {label}
         </span>
-      ) : null}
+      )}
     </button>
   );
 }

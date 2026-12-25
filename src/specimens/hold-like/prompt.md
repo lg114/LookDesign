@@ -1,27 +1,20 @@
-Build a standalone borderless monochrome Continuous Hold Like button that fires an immediate +1 on press down and streams an airy, anti-collision S-curve fountain of floating "+1" glyphs for as long as the user holds—zero outer progress rings, zero shockwave circles, zero external CSS keyframes required. Every token and physics constant below matches the live demo verbatim.
+Build a monochrome Hold Like button (`react` + `lucide-react` `ThumbsUp`, zero external CSS): fires `+1` on press down and streams an anti-collision S-curve fountain of floating `"+1"` glyphs while held — zero outer rings.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing clap/like/upvote buttons, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-monochrome styling (#222222 button + #FAFAFA icon and floating +1s) or bind to my existing accent tokens, (b) whether there should be a per-user clap cap (default unlimited), and (c) whether total count should be controlled externally or managed locally. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, styling, like buttons, reduced-motion); confirm monochrome (`#222/#FAFAFA` dark; `#EFEFEF/#141414` light) vs accent tokens, optional clap cap, and controlled vs uncontrolled `count` before editing.
 
-1. Visual & Material Tokens (strictly neutral R = G = B, flat borderless surfaces, zero outer rings or strokes)
-- Main circle button: 56×56px rounded-full bg-[#222222] (desktop non-touch hover bg-[#2B2B2B]), touch-action: none, focus-visible 2px outline-white/40 outline-offset-4.
-- Thumbs-up icon (20×20px in viewBox="0 0 24 24"): strokeWidth 1.75; muted outline #A3A3A3 at rest, crisp solid #FAFAFA fill with #222222 cuff separator line once engaged or holding.
-- Floating "+1" glyphs: pure typography (font-semibold tracking-[-0.02em] tabular-nums) with subtle depth variation across 3 monochrome tints (#FAFAFA, #E4E4E4, #CCCCCC) and 13px–15px sizes; zero background pills or rings.
-- Minimal centered total counter below (mt-3.5, 12.5px font-medium tabular-nums, #8A8A8A idle → #D4D4D4 engaged) with compact K formatting for >= 1,000.
+1. Visuals & Tokens
+- Button: `56×56px rounded-full`, `touch-action: none`; `#222` (hover `#2B2B2B`) dark / `#EFEFEF` (hover `#E4E4E4`) light.
+- `ThumbsUp` (`20px`, `strokeWidth=1.75`): `#A3A3A3` outline → `#FAFAFA` fill dark; `#666` → `#141414` light.
+- Floating `"+1"`: `13–15px` tabular semibold, 3 shades (`#FAFAFA/#E4E4E4/#CCC` dark; `#141414/#404040/#666` light).
+- Counter (`mt-3.5 12.5px` tabular): `#8A8A8A→#D4D4D4` dark / `#737373→#333` light; compact `K` `>=1,000`.
 
-2. Instant Press, Accelerating Hold Stream & Anti-Collision S-Curve +1 Fountain
-- On pointerdown (with setPointerCapture) or non-repeating Space/Enter keydown: fire clap #1 immediately (+1) with zero pointerup delay.
-- If held past 210ms, schedule continuous repeating claps accelerating smoothly from 162ms down to 95ms (max(95, 162 - step * 10)ms) until pointerup, pointercancel, or keyup—fast enough to feel gratifying while giving every floating "+1" clean breathing room.
-- Rhythmic 2nd-order button & icon springs (demand-driven rAF, dt <= 0.032s):
-  - Button spring (stiffness 520, ratio 0.58): settles at 0.94 while held, 1.00 when released, pulsing on every clap.
-  - Icon spring (stiffness 460, ratio 0.50): lively bounce + alternating playful wrist tilt (-12° / -16°) on each clap.
-- Anti-collision S-curve floating "+1" lifecycle (780ms, up to 12 concurrent glyphs, driven by a single persistent demand-driven rAF loop that wakes on spawn and sleeps once empty without tearing down between claps):
-  - Cycle through a deterministic alternating horizontal lane table ([-20, 18, -6, 24, -14, 10, -24, 15, 2, -11, 21]) so consecutive "+1"s never stack on top of one another.
-  - Trajectory: decelerating vertical rise (-26px to -92..-113px via easeOutCubic) + smooth horizontal fan-out + subtle sinusoidal air sway + gentle lean tilt (-8°..+8°).
-  - 3-phase optical curve: crisp pop-in (0..14%: scale 0.55 → 1.08, opacity 0 → 1, blur 2px → 0px), weightless float (14..58%: scale settles 1.08 → 1.0), and soft mid-air dissolve (58..100%: opacity 1 → 0, scale 1.0 → 0.88, blur 0 → 1.5px).
-- Accessibility: keep the button's aria-label synced to the committed post-release count (announcedCount), hide the fast-ticking visible counter with aria-hidden="true", and announce the final count once on release via a separate sr-only <span role="status" aria-live="polite" aria-atomic="true">.
-- Under prefers-reduced-motion: reduce, disable springs and floating glyphs while keeping instant +1 and continuous hold increments active.
+2. Physics & Behavior
+- Single demand-driven rAF (`dt<=32ms`, 0% idle CPU), 2D transforms only, no static `will-change`.
+- Cadence: instant `+1` on `pointerdown` (`setPointerCapture`) or non-repeat `Space`/`Enter`; after `210ms`, repeats every `max(95, 162 - step*10)ms` until release/cancel/blur/hidden.
+- Springs (`k/zeta`): button `520/0.58` (hold `0.94`, rest `1.0`, clap `0.92, v=3.8`); icon `460/0.50` (clap `s=0.87, v=10.2`, rot `-12°/-16°, v=-58`).
+- Fountain (`780ms`, max 12): lanes `[-20,18,-6,24,-14,10,-24,15,2,-11,21]`, rise `-26` to `-92..-113px` (`easeOutCubic`), drift + sine sway + tilt `±8°`. Optics: `0..14%` pop (`s 0.55→1.08, op 0→1, blur 2→0`), `14..58%` (`1.08→1`), `58..100%` dissolve (`op 1→0, s 1→0.88, blur 0→1.5`).
+- A11y: `aria-label` uses `announcedCount`, counter `aria-hidden`, single release announcement on `sr-only role="status" aria-live="polite"`; `prefers-reduced-motion: reduce` keeps instant + hold counts without springs/glyphs.
 
-3. Check
-- Tapping immediately increments +1 and floats a single crisp "+1" upward; holding continuously streams an airy, readable S-curve fountain of non-overlapping "+1"s with zero outer rings or clutter; releasing stops cleanly immediately.
+3. Verify
+- Tap fires `+1` + one glyph; hold accelerates into non-overlapping S-curve fountain; release stops cleanly at 0% idle CPU.

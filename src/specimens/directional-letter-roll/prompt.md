@@ -1,23 +1,21 @@
-Build a borderless, pure-typography Directional Letter Roll component where each character sits inside its own vertically feathered overflow-hidden slot with a stacked muted resting glyph (#B8B8B8) and bright active glyph (#FAFAFA). Entering from the left side launches a left-to-right staggered 2nd-order spring roll (26ms per letter), entering from the right reverses the wave right-to-left, leaving rolls smoothly back down, and clicking cycles words letter-by-letter from the clicked side. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+Build a borderless Directional Letter Roll (`react` + Tailwind; zero external CSS) where each character rolls vertically in a feathered slot via a pointer-direction-aware staggered 2nd-order spring wave, with optional click-to-cycle word swaps.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, target navigation links / headings / buttons, font family, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to apply Directional Letter Roll as a single-label hover link/button or a multi-word cycling display trigger, and (b) which existing copy and font size to preserve. Wait for my go-ahead.
+0. Setup
+- Inspect stack, target link/heading/button, font, and reduced-motion utilities.
+- Confirm: single-label hover trigger vs. multi-word cycling display, and copy/font size.
 
-1. Dual-Layer Per-Character Masked Grid (zero baseline shift or focus clipping)
-- Keep the outer <button> (or <a>) unmasked so focus-visible outlines are never cropped; place the vertical feather mask (linear-gradient transparent 0% -> #000 12% -> #000 88% -> transparent 100%) on the inner aria-hidden character row.
-- Render each character cell as relative inline-grid h-[1.24em] place-items-center overflow-hidden with two overlapping col-start-1 row-start-1 spans:
-  - Top glyph (resting #B8B8B8) translates 0% -> -108% and fades 1 -> 0.1 as progress moves 0 -> 1.
-  - Bottom glyph (active #FAFAFA) translates +108% -> 0% and fades 0.1 -> 1 as progress moves 0 -> 1.
-- Initialize per-letter transforms imperatively inside useLayoutEffect (with zero JSX inline transform style and no Tailwind v4 translate-y-* utility, since CSS translate stacks with inline style.transform; start bottom glyph at opacity-0 so SSR stays clean) so React re-renders never overwrite live rAF spring frames.
+1. Visuals & Tokens
+- Unmasked outer `<button>` (`rounded-[14px] px-4 py-2.5 text-[36px] leading-[1.18] font-medium -0.025em`) keeps `focus-visible` outline intact.
+- Inner `aria-hidden` row applies vertical mask `linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%)`.
+- Per-char `inline-grid h-[1.24em] place-items-center overflow-hidden` stacks two `col-start-1 row-start-1` spans (no JSX inline transform or Tailwind `translate-y-*`):
+  - Top (Light / Dark): `#6E6E6E`/`#B8B8B8` (or `#141414`/`#FAFAFA` during lit swap), `translate(0, -p*108%)`, `op = clamp(1 - p*.9, 0, 1)`.
+  - Bottom: `#141414`/`#FAFAFA` (starts `opacity-0`), `translate(0, (1-p)*108%)`, `op = clamp(.1 + p*.9, 0, 1)`.
 
-2. Direction-Aware Staggered 2nd-Order Spring Engine
-- Compute wave direction from pointer X relative to element midpoint (clientX < rect.left + rect.width / 2 ? "ltr" : "rtl").
-- Drive each character's scalar progress inside one demand-driven rAF loop (stiffness = 310, dampingRatio = 0.72, dt clamped <= 32ms; stops cleanly when all letters settle) with per-letter start timestamps staggered by 26ms on enter and 22ms on exit.
-- When cycling between words on click, reset pos = 0 synchronously inside useLayoutEffect with top = outgoing word and bottom = incoming word so letters transform smoothly with zero 1-frame flash; once settled at pos = 1 (top clipped off-screen), silently normalize top to the settled word in #B8B8B8 so hover-out rolls back down seamlessly.
+2. Physics & Behavior
+- Wave direction: `clientX < rect.left + rect.width / 2 ? "ltr" : "rtl"`.
+- Single rAF (`dt <= 32ms`, settles `<.002`/`<.015`) drives char springs (`k=310, zeta=.72`) staggered `26ms` enter / `22ms` exit; init in `useLayoutEffect`.
+- Word swap: reset `pos=0` in `useLayoutEffect` (`top=outgoing`, `bottom=incoming`), roll to `1`, then normalize `top=settledWord` so leave rolls back; auto-relax `1050ms` unhovered. Ref: `wave()`, `swapNext()`, `reset()`.
+- A11y: `aria-label`, `sr-only role="status"` on manual swap, instant snap on `prefers-reduced-motion`.
 
-3. Accessibility & Reduced Motion
-- Give the interactive trigger a clear aria-label and announce manual word switches via a dedicated sr-only role="status" aria-live="polite" node. Under prefers-reduced-motion: reduce, jump progress immediately without oscillation.
-
-4. Check
-- Sweeping the cursor from the left ripples letters left-to-right into crisp white with subtle spring overshoot; sweeping from the right ripples right-to-left; clicking flips letters smoothly into the next word from the clicked side with zero flicker.
+3. Verify
+- Left hover ripples LTR, right reverses RTL; click swaps words from clicked side with zero 1-frame flash; focus ring stays unclipped.

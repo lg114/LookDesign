@@ -1,27 +1,18 @@
-Build a standalone borderless Collapsible Sidebar component with a top brand header and a right-anchored squircle chevron toggle (< / >) that smoothly springs between expanded (192px) and collapsed icon-rail (50px) widths via a 2nd-order spring. All icons use lucide-react (ChevronLeft, Home, Inbox, Heart, Calendar, Settings). Leading nav icons stay optically locked inside a fixed 32px slot while a sliding active indicator tracks the selected row in both states. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+Build a borderless Collapsible Sidebar (`react` + Tailwind + `lucide-react`: `ChevronLeft`, `Home`, `Inbox`, `Heart`, `Calendar`, `Settings`; zero external CSS) springing `192px <-> 50px` with zero icon shift and a sliding active pill.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, navigation items/routes, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless pure-tonal dark surfaces (#222222 sidebar, #303030 arrow button and sliding active pill) or bind to my theme tokens, (b) collapsed/expanded widths (default 50px ↔ 192px), brand name/mark, and navigation items, and (c) whether expanded/active states should be controlled or uncontrolled. Wait for my go-ahead.
+0. Setup
+- Inspect stack, nav items, theme tokens, and reduced-motion utilities.
+- Confirm before editing: tonal surfaces vs. theme tokens, widths (`50`/`192px`), brand/items, and controlled vs. uncontrolled state.
 
-1. Visual & Spatial Tokens (pure borderless tonal hierarchy, zero strokes/shadows)
-- Sidebar container (<aside>): flex shrink-0 flex-col gap-[10px] overflow-hidden rounded-[20px] bg-[#222222] p-[9px]; springs between width 50px (collapsed) and 192px (expanded).
-- Header row (relative flex h-[32px] w-full items-center):
-  - Brand avatar + title sit on the left (24×24 rounded-full #FAFAFA monogram circle with #141414 bold initial + semibold #FAFAFA label); they fade and scale subtly out before collapsing and reappear on expansion.
-  - Chevron toggle button (absolute top-0 right-0 h-[32px] w-[32px] rounded-[10px] bg-[#303030] hover:bg-[#3A3A3A]): anchored to the right edge so it sits at top-right when expanded and glides dead-center inside the 50px collapsed rail (9px + 32px + 9px = 50px). Its ChevronLeft icon rotates 0deg (<) ↔ 180deg (>) over 320ms cubic-bezier(0.22, 1, 0.36, 1).
-- Zero-shift nav rail & sliding active pill:
-  - Every nav button is h-[32px] w-full flex items-center overflow-hidden rounded-[10px] with a fixed 32×32px shrink-0 icon slot so icons never shift horizontally.
-  - A shared absolute background pill (bg-[#303030] rounded-[10px] h-[32px]) slides vertically via translate(0, activeIndex * 34px) and naturally morphs between a 32×32 square (collapsed) and full-width pill (expanded).
-- Choreographed label reveal:
-  - Opening: opacity 0 → 1 (200ms delay 55ms) & translateX -5px → 0 (240ms delay 45ms, cubic-bezier(0.22, 1, 0.36, 1)).
-  - Closing: fast fade-out (85ms opacity, 105ms transform, 0ms delay) so labels vanish cleanly before the rail narrows.
+1. Visuals & Tokens
+- `<aside>`: `rounded-[20px] p-[9px] gap-[10px] overflow-hidden`, Light `#F3F3F3` / Dark `#222222`, zero borders/shadows.
+- Header (`h-[32px]`): `24px` monogram circle (`#141414`/`#FAFAFA`, `11.5px font-bold`) + `12.5px font-semibold` brand; right-anchored `32x32px rounded-[10px]` toggle (`#E4E4E4`/`#303030`, hover `#DADADA`/`#3A3A3A`, `active:scale-[0.93]`) centers at `50px`. `ChevronLeft` (`14px`) rotates `0deg <-> 180deg` (`320ms cubic-bezier(.22,1,.36,1)`).
+- Nav (`gap-[2px]`, step `34px`): `32px` `rounded-[10px]` rows, fixed `32x32px` icon slot (`15px`), `12px` labels (`#141414`/`#FAFAFA` active, `#666`/`#8A8A8A` idle). Active pill (`#E4E4E4`/`#303030`) slides via `translate(0, activeIndex * 34px)` (`300ms`).
 
-2. 2nd-Order Spring Width Engine
-- Drive sidebar width via a single demand-driven rAF loop (dt clamped <= 0.032s) with stiffness = 360 and damping = 2 * sqrt(360) * 0.82 (~31.1).
-- Initialize sidebar width imperatively via useLayoutEffect (paired with a default Tailwind width class and zero JSX inline width style) so React re-renders never overwrite live rAF widths; sync prefers-reduced-motion inside useEffect (StrictMode-safe) and snap width immediately when enabled.
+2. Physics & Behavior
+- Demand-driven rAF (`dt <= 32ms`, settles `<0.06`/`<0.25`) writes `aside.style.width` (`k=360, zeta=0.82`); init in `useLayoutEffect`, never inline `width` in JSX.
+- Labels/brand: expand `opacity 200/210ms` (`55/60ms` delay) + `translateX -5/-6px->0 240/260ms` (`45ms` delay); collapse `85ms`/`105-110ms` `ease-out`.
+- A11y: `<aside>`, `<nav id>`, `aria-expanded` + `aria-controls`, `aria-current="page"`, collapsed-only `title`; snap under `prefers-reduced-motion`.
 
-3. Accessibility
-- Semantic <aside>, <nav id={navId}>, aria-expanded + aria-controls={navId} + title on the arrow toggle, aria-current="page" on the active navigation item, and aria-label plus collapsed-only title tooltips (title={expanded ? undefined : label}) on every nav button so icon-only collapsed mode stays clear on hover and screen readers.
-
-4. Check
-- Clicking the top-right arrow button rotates < into > and springs the sidebar smoothly between 192px and 50px; the toggle button glides into the centered top slot when collapsed; nav icons never shift horizontally; the active pill glides smoothly between rows in both collapsed and expanded states.
+3. Verify
+- Chevron rotates `<` to `>`, width springs `192 <-> 50px` centering toggle; icons stay locked; active pill glides in both states.

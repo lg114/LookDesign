@@ -1,25 +1,19 @@
-Build a smooth Word Roll typography component with an anchored static sentence phrase, a vertically feathered roller window, a physics-based spring roll transition (vertical overshoot on transform separated from monotonic opacity fade), and a dynamically measured adaptive width slot so surrounding words and punctuation glide seamlessly instead of snapping. Zero external CSS required; every parameter below matches the live demo verbatim.
+Build a Word Roll typography component (`react` only, zero external CSS): anchored phrase with a vertically feathered roller window, spring-eased vertical word swap (separated transform overshoot + monotonic opacity/blur fade), and adaptive measured slot width.
 
-0. Start from what exists
-- Inspect my project's stack (framework, font setup, existing hero/headline or badge copy, reduced-motion hooks) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) where to place the Word Roll and what prefix/words/suffix copy to display, and (b) whether it should auto-cycle, advance on click, or both. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, fonts, headline copy, reduced-motion); confirm `prefix`/`words`/`suffix` copy and auto-cycle (`intervalMs=2200`) vs click-to-advance before editing.
 
-1. Anchored Typography & Smooth Adaptive Width Slot
-- Render prefix, rolling slot, and suffix inside a single flex row (inline-flex items-center whitespace-nowrap) so text metrics align on one crisp shared baseline despite overflow-hidden on the roller slot:
-  - Static prefix/suffix: muted ink (e.g. text-[#858585] font-normal) so the rolling keyword pops clearly in crisp foreground ink (text-[#FAFAFA] font-medium).
-- Pre-measure every candidate word using invisible mirror spans inside the exact font/size context via useLayoutEffect, ResizeObserver, and document.fonts?.ready, adding a +0.5px rounding margin (Math.ceil(rect.width + 0.5)) so overflow-hidden never clips final glyph curves.
-- Transition the slot wrapper width smoothly over 380ms cubic-bezier(0.22, 1, 0.36, 1) (critical damping — no negative overshoot that could temporarily crop shrinking words).
+1. Visuals & Tokens
+- Flex row (`inline-flex items-center whitespace-nowrap`, `20px leading-[1.35] -0.02em`, `rounded-[14px] px-3 py-2`).
+- Prefix (`mr-[0.26em]`) / suffix: `#858585→#969696` dark / `#737373→#555` light. Active word: font-medium `#FAFAFA` / `#141414`.
+- Slot: `h-[1.9em] overflow-hidden`, vertical feather `mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%)` (`+ -webkit-`); outer `<button>` stays unmasked for `focus-visible`.
+- Adaptive width: mirror spans measured via `useLayoutEffect`, `ResizeObserver` (ignoring `w<=0`), and `document.fonts?.ready` (`Math.ceil(w + 0.5)`); width transitions `380ms cubic-bezier(0.22,1,0.36,1)`.
 
-2. Masked Vertical Spring Roll (Separated Transform & Opacity Curves)
-- Give the roller window h-[1.9em] with overflow-hidden and vertical edge feathering (mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%)). Keep the outer focusable <button> unmasked so :focus-visible outlines are never clipped by mask-image.
-- Mount only two spans during transition (exiting word absolute inset-0, incoming word relative h-full):
-  - Incoming word transform: translate(0, 88%) scale(0.96) -> translate(0, 0) scale(1) over 440ms using a multi-stop CSS linear() spring easing (peak 1.052 subtle overshoot, preceded by cubic-bezier(0.22, 1, 0.36, 1) fallback).
-  - Incoming word opacity & blur (separate non-overshooting animation!): opacity 0 -> 1 and blur(2px) -> 0px over 240ms cubic-bezier(0.22, 1, 0.36, 1) so opacity never overshoots or flickers.
-  - Exiting word: translate(0, 0) -> translate(0, -88%) scale(0.96), opacity 1 -> 0, blur 2px over 290ms cubic-bezier(0.32, 0, 0.2, 1), unmounted after 420ms.
+2. Physics & Behavior
+- 2D transforms (`translate(0, ±88%) scale(0.96)`), no static `will-change`; max 2 mounted spans during transition.
+- Enter: transform `440ms` via `linear(0, 0.089 3.6%, 0.305 7.7%, 0.816 16.5%, 1.01 21.8%, 1.052 27.6%, 1.032 35%, 1.002 47%, 0.996 58%, 1)` (`cubic-bezier(0.22,1,0.36,1)` fallback); separate opacity `0→1` & `blur(2→0px)` `240ms cubic-bezier(0.22,1,0.36,1)`.
+- Exit: `translate(0,-88%) scale(0.96)`, opacity `1→0`, `blur(0→2px)` `290ms cubic-bezier(0.32,0,0.2,1)`, unmounted at `420ms`.
+- A11y: auto-interval pauses on `document.hidden`; click advances (`active:scale-[0.985]`) + announces on `sr-only role="status" aria-live="polite"` (auto-ticks silent). `prefers-reduced-motion: reduce` disables animations/transitions & auto-roll while allowing click switches.
 
-3. Interactive Control & Reduced Motion
-- Advance automatically on an optional interval (pausing when document.hidden) and advance immediately on click with a gentle active:scale-[0.985] tap press; announce manual clicks via a dedicated sr-only role="status" aria-live="polite" node (without narrating automatic interval ticks).
-- Under prefers-reduced-motion: reduce, disable keyframe animations and width transitions and skip timed auto-rolling while allowing direct click switches in place.
-
-4. Check
-- Rolling from short to long words ("fluid" -> "effortless") smoothly glides the trailing punctuation with zero layout snap or letter clipping; fast repeated clicks stay cleanly aligned inside the feathered slot.
+3. Verify
+- Rolling short→long (`"fluid"→"effortless"`) smoothly glides punctuation with zero clipping; rapid clicks stay aligned.

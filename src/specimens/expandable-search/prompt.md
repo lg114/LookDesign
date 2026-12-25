@@ -1,26 +1,18 @@
-Build a minimal, borderless, pure-flat dark Expandable Search component: a quiet `40x40px` circular magnifying-glass button that springs smoothly into a `228px` rounded search pill (fluidly clamped on narrow containers). Clicking opens and focuses the input; typing pops in a circular `×` button that clears without collapsing; blurring while empty or pressing `Escape` retracts smoothly back into the circle. Zero external CSS or icon libraries required; imports only `react`.
+Build an Expandable Search pill (`react` only, zero external CSS): `40×40px` circular search button that springs into a `228px` search capsule (fluidly clamped), pops a circular `×` clear button while typing, and retracts on empty blur or `Escape`.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing header/search controls, theme tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the default `40x40px -> 228px` centered pill or anchor it flush-right inside a header toolbar, and (b) whether to keep the exact dark neutral tokens (`#222222` idle / `#2B2B2B` hover / `#242424` open with subtle `white/18` focus ring) or bind to my theme tokens. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, styling, search/header controls, reduced-motion); confirm centered pill (`40→228px`) vs flush-right anchor and neutral tokens (`#222/#2B2B2B/#242424` dark; `#EFEFEF/#E5E5E5` light) vs theme tokens before editing.
 
-1. Geometry & Visual Tokens (zero harsh borders, zero static `will-change`, 2D `translate` only)
-- Collapsed state: `40x40px` circle (`rounded-full bg-[#222222]`, hover `bg-[#2B2B2B]`), centered `16x16px` magnifying-glass SVG (`strokeWidth="1.9"`, `#E6E6E6 -> #FAFAFA`).
-- Expanded state: springs smoothly to `min(expandedWidth, containerWidth)` (default `228px`, `bg-[#242424]`, focus `shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]`). Because the trigger button itself is `40x40px`, the icon sits centered when collapsed and at exact natural `12px` left padding when expanded.
-- Input wrapper fades in as progress passes `0.16..0.78` (`opacity` + `translate(6px -> 0px, 0px)`).
-- Clear button: `22x22px` soft circle (`bg-white/[0.08]`, hover `bg-white/[0.16]`) with `9.5x9.5px` `×` SVG; pops in only when expanded and `query.length > 0`.
+1. Visuals & Tokens
+- Collapsed: `40×40px rounded-full`, `#222222` (hover `#2B2B2B`) dark / `#EFEFEF` (hover `#E5E5E5`) light; `16px` search SVG (`strokeWidth=1.9`, `#E6E6E6→#FAFAFA` / `#303030→#111`).
+- Expanded: `min(expandedWidth, avail)` (default `228px`, min `120px`), `#242424` (`inset 1px white/18` focus, `white/10` open) dark / `#EFEFEF` (`black/14` / `black/08`) light. `40px` trigger keeps icon at natural `12px` left padding.
+- Input (`13.5px -0.01em`, `#F2F2F2/#737373` dark; `#141414/#8A8A8A` light) reveals over `progress 0.16..0.78` (`op 0→1`, `translate(6→0px,0)`).
+- Clear `×`: `22px` circle (`white/08→16` dark; `black/07→14` light), `9.5px` SVG, pops when expanded & non-empty (`scale 0.62→1`).
 
-2. Interruptible 2nd-Order Spring Engine (stops at 0% CPU when settled)
-- Single demand-driven `rAF` loop (`dt <= 32ms`) drives:
-  - `progress` (`k=390, zeta=0.78`): expands/retracts capsule width smoothly with gentle overshoot.
-  - `scale` (`k=520, zeta=0.64`): subtle `0.93` press recoil on collapsed trigger down and soft bounce on click.
-  - `clearP` (`k=480, zeta=0.72`): pops the `×` clear circle (`scale 0.62 -> 1`, `opacity 0 -> 1`).
-- Always use 2D `translate(x, y)` (never `translate3d`) and `"none"` when settled at identity.
+2. Physics & Behavior
+- Single demand-driven rAF (`dt<=32ms`, 0% idle CPU), 2D transforms (`"none"` at identity), no static `will-change`, `ResizeObserver` ignores `clientWidth<=0`.
+- Springs (`k/zeta`): `progress` `390/0.78`, `scale` `520/0.64` (`0.93` press, `+1.6` open kick), `clearP` `480/0.72`.
+- Focus & A11y: `preventDefault` on clear `pointerdown` keeps focus; non-empty blur stays open; empty blur or `Escape` collapses (`Escape` refocuses trigger); `Enter` fires `onSubmit`. Controlled/uncontrolled `value`/`expanded`, `aria-expanded`, `sr-only role="status" aria-live="polite"`, snaps on `prefers-reduced-motion: reduce`.
 
-3. Interaction, Focus Safety, Accessibility & Reduced Motion
-- Clicking the clear `×` cancels `pointerdown` (`preventDefault`) so the input stays focused and expanded; blurring while non-empty keeps the capsule open so active queries stay visible; blurring while empty or pressing `Escape` retracts smoothly (returning focus to the trigger on `Escape`).
-- Supports controlled (`value`/`expanded`) and uncontrolled modes, `onSubmit` on `Enter`, `ResizeObserver` width clamping on narrow containers, and a non-focus-stealing preview handle (`previewOpen`, `setPreviewQuery`, `clearQuery`, `previewClose`) that remains clickable mid-demo.
-- Exposes `aria-expanded`, descriptive `aria-label`, polite `sr-only role="status" aria-live="polite"` announcements, and snaps immediately under `prefers-reduced-motion: reduce`.
-
-4. Check
-- At rest it reads as a single clean circular search button; clicking smoothly expands into a pill and focuses the input; typing pops in `×`; clicking `×` clears text without closing; blurring when empty or pressing `Esc` glides cleanly back into a circle; clicking mid-auto-demo immediately opens the real input without stealing focus beforehand.
+3. Verify
+- Rests as `40px` circle; click opens & focuses; typing pops `×`; `×` clears without closing; empty blur/`Esc` glides back to circle at 0% idle CPU.

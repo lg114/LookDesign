@@ -23,12 +23,10 @@ export interface SpecimenBenchHandle {
 const EAGER_MOUNT_COUNT = 16;
 
 const LIGHT_PROMPT_OVERRIDE = [
-  "THEME OVERRIDE — LIGHT MODE (active on LookDesign when copied):",
-  "- Adapt all dark hex tokens below to LookDesign's strictly neutral Light Mode palette (prefer Tailwind `dark:` pairs so dark mode stays supported when the host project uses it), keeping every geometry, spring constant, timing curve, and interaction detail unchanged:",
-  "  - Canvas / Stage: #FFFFFF card on #F5F5F5 page (strictly neutral R = G = B).",
-  "  - Ink (WCAG AA >= 4.5:1): primary #141414, body #333333, secondary #575757, muted #666666–#6E6E6E, focus outline black/35.",
-  "  - Surfaces & 4-tier Elevation: L0 embedded wells/controls pure flat #F4F4F4 / #EBEBEB / #E2E2E2 (no shadow/ring); L1 inputs & empty slots `ring-1 ring-inset ring-black/[0.08]` (focused `black/[0.16]`, no drop shadow); L2 sliding thumbs/knobs `bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)]`; L3 floating popovers/decks/sheets `bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)]`.",
-  "  - Inverted primary fills: #141414 surface with #FFFFFF ink. Light-mode semantic accents: green #16A34A / #166534, red #DC2626 / #B91C1C, rose #F43F6B, blue #2563EB. Avoid hardcoded dark RGB in rAF/JS — drive dynamic color interpolation with CSS custom properties + `color-mix()`.",
+  "THEME OVERRIDE — LIGHT MODE (use Tailwind `dark:` pairs to keep dual-theme support; keep all geometry, springs & timings unchanged):",
+  "- Canvas: #FFFFFF card on #F5F5F5 page (R=G=B). Ink (AA >= 4.5:1): #141414 primary, #333 body, #575757 secondary, #6E6E6E muted, black/35 focus.",
+  "- Elevation: L0 wells/controls flat #F4F4F4/#EBEBEB/#E2E2E2; L1 inputs `ring-1 ring-inset ring-black/[0.08]` (`/[0.16]` focused); L2 thumbs `#FFF ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)]`; L3 popovers/sheets `#FFF ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)]`.",
+  "- Inverted fill: #141414 bg / #FFF ink. Accents: green #16A34A/#166534, red #DC2626/#B91C1C, rose #F43F6B, blue #2563EB. Drive dynamic rAF colors via CSS vars + `color-mix()`.",
 ].join("\n");
 
 const LIGHT_PROMPT_SPECIAL: Partial<Record<string, string>> = {

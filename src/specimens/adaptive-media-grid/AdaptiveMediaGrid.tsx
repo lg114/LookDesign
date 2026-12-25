@@ -1,29 +1,16 @@
 "use client";
 
-import React, {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export type MediaGridCount = 1 | 2 | 3 | 4;
 
 export interface AdaptiveMediaTile {
   id: string;
   label: string;
-  /** Optional tile background CSS color (default `#232323`). */
   surface?: string;
-  /** Optional accent dot color (default `#E5E5E5`). */
   accent?: string;
-  /** Optional photo or artwork URL rendered full-bleed inside the tile. */
   imageUrl?: string;
-  /** Accessible alt text when `imageUrl` is provided (defaults to `label`). */
   imageAlt?: string;
-  /** Optional custom foreground or visual layer rendered inside the tile. */
   content?: React.ReactNode;
 }
 
@@ -34,50 +21,31 @@ export interface AdaptiveMediaGridHandle {
 }
 
 export interface AdaptiveMediaGridProps {
-  /** 1 to 4 media tiles rendered across adaptive grid compositions. */
   items?: readonly AdaptiveMediaTile[];
-  /** Controlled active tile count (`1..4`). */
   count?: MediaGridCount;
-  /** Initial uncontrolled tile count (default `3`, clamped to `items.length`). */
   defaultCount?: MediaGridCount;
   onCountChange?: (count: MediaGridCount) => void;
-  /** Fired when a secondary tile is promoted into the primary slot. */
   onHeroSwap?: (tile: AdaptiveMediaTile, previousSlot: number) => void;
-  /** Show the compact count selector pill bar beneath the stage (default `true`). */
   showControls?: boolean;
-  /** Show the bottom-left accent dot and label inside each tile (default `true`). */
   showLabels?: boolean;
   disabled?: boolean;
   className?: string;
   ref?: React.Ref<AdaptiveMediaGridHandle>;
 }
 
-interface TileRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+interface Spring {
+  v: number;
+  vel: number;
+  t: number;
 }
 
 interface TilePhysics {
-  x: number;
-  xVel: number;
-  targetX: number;
-  y: number;
-  yVel: number;
-  targetY: number;
-  w: number;
-  wVel: number;
-  targetW: number;
-  h: number;
-  hVel: number;
-  targetH: number;
-  scale: number;
-  scaleVel: number;
-  targetScale: number;
-  opacity: number;
-  opacityVel: number;
-  targetOpacity: number;
+  x: Spring;
+  y: Spring;
+  w: Spring;
+  h: Spring;
+  scale: Spring;
+  opacity: Spring;
   visible: boolean;
 }
 
@@ -88,89 +56,65 @@ const DEFAULT_ITEMS: readonly AdaptiveMediaTile[] = [
   { id: "frame-4", label: "Frame 4", surface: "var(--amg-s4)", accent: "var(--amg-a4)" },
 ];
 
-const DEFAULT_W = 256;
-const STAGE_H = 148;
-const GRID_GAP = 6;
+const DEFAULT_W = 256, STAGE_H = 148, GRID_GAP = 6;
 const COUNTS: readonly MediaGridCount[] = [1, 2, 3, 4];
+const THEME_VARS =
+  "[--amg-a1:#525252] [--amg-a2:#2563EB] [--amg-a3:#16A34A] [--amg-a4:#B4763E] [--amg-s1:#F0F0F0] [--amg-s2:#E8F0F8] [--amg-s3:#E7F3EC] [--amg-s4:#F3ECE4] dark:[--amg-a1:#E5E5E5] dark:[--amg-a2:#60A5FA] dark:[--amg-a3:#34D399] dark:[--amg-a4:#E2C9B0] dark:[--amg-s1:#232323] dark:[--amg-s2:#1E242B] dark:[--amg-s3:#1D2621] dark:[--amg-s4:#272220]";
 
 const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
-const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+const mkSp = (v: number): Spring => ({ v, vel: 0, t: v });
+const snapSp = (sp: Spring, val = sp.t) => { sp.v = sp.t = val; sp.vel = 0; };
+const isReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function stepSpring(
-  value: number,
-  velocity: number,
-  target: number,
-  stiffness: number,
-  damping: number,
-  dt: number
-): [number, number] {
-  const nextVel = velocity + ((target - value) * stiffness - velocity * damping) * dt;
-  return [value + nextVel * dt, nextVel];
+function stepSp(sp: Spring, k: number, c: number, dt: number, epsV: number, epsVel: number): boolean {
+  sp.vel += ((sp.t - sp.v) * k - sp.vel * c) * dt;
+  sp.v += sp.vel * dt;
+  if (Math.abs(sp.v - sp.t) < epsV && Math.abs(sp.vel) < epsVel) {
+    sp.v = sp.t;
+    sp.vel = 0;
+    return false;
+  }
+  return true;
 }
 
-function getLayoutRects(count: MediaGridCount, width: number, height: number): TileRect[] {
+function getLayoutRects(count: MediaGridCount, width: number, height: number) {
   const w = Math.max(120, width);
-  const h = height;
   const g = GRID_GAP;
-
-  if (count === 1) return [{ x: 0, y: 0, w, h }];
+  if (count === 1) return [{ x: 0, y: 0, w, h: height }];
   if (count === 2) {
-    const halfW = (w - g) * 0.5;
-    return [
-      { x: 0, y: 0, w: halfW, h },
-      { x: halfW + g, y: 0, w: halfW, h },
-    ];
+    const hw = (w - g) * 0.5;
+    return [{ x: 0, y: 0, w: hw, h: height }, { x: hw + g, y: 0, w: hw, h: height }];
   }
+  const hh = (height - g) * 0.5;
   if (count === 3) {
     const heroW = Math.round((w - g) * 0.58);
     const sideW = w - g - heroW;
-    const halfH = (h - g) * 0.5;
     return [
-      { x: 0, y: 0, w: heroW, h },
-      { x: heroW + g, y: 0, w: sideW, h: halfH },
-      { x: heroW + g, y: halfH + g, w: sideW, h: halfH },
+      { x: 0, y: 0, w: heroW, h: height },
+      { x: heroW + g, y: 0, w: sideW, h: hh },
+      { x: heroW + g, y: hh + g, w: sideW, h: hh },
     ];
   }
-  const halfW = (w - g) * 0.5;
-  const halfH = (h - g) * 0.5;
+  const hw = (w - g) * 0.5;
   return [
-    { x: 0, y: 0, w: halfW, h: halfH },
-    { x: halfW + g, y: 0, w: halfW, h: halfH },
-    { x: 0, y: halfH + g, w: halfW, h: halfH },
-    { x: halfW + g, y: halfH + g, w: halfW, h: halfH },
+    { x: 0, y: 0, w: hw, h: hh },
+    { x: hw + g, y: 0, w: hw, h: hh },
+    { x: 0, y: hh + g, w: hw, h: hh },
+    { x: hw + g, y: hh + g, w: hw, h: hh },
   ];
 }
 
-function createInitialPhysics(
-  count: MediaGridCount,
-  width: number,
-  tileCount: number
-): TilePhysics[] {
+function createInitialPhysics(count: MediaGridCount, width: number, tileCount: number): TilePhysics[] {
   const rects = getLayoutRects(count, width, STAGE_H);
   const fallback = getLayoutRects(tileCount as MediaGridCount, width, STAGE_H);
-
   return Array.from({ length: tileCount }, (_, idx) => {
     const visible = idx < count;
     const r = visible ? rects[idx] : (fallback[idx] ?? rects[0]);
     return {
-      x: r.x,
-      xVel: 0,
-      targetX: r.x,
-      y: r.y,
-      yVel: 0,
-      targetY: r.y,
-      w: r.w,
-      wVel: 0,
-      targetW: r.w,
-      h: r.h,
-      hVel: 0,
-      targetH: r.h,
-      scale: visible ? 1 : 0.84,
-      scaleVel: 0,
-      targetScale: visible ? 1 : 0.84,
-      opacity: visible ? 1 : 0,
-      opacityVel: 0,
-      targetOpacity: visible ? 1 : 0,
+      x: mkSp(r.x), y: mkSp(r.y), w: mkSp(r.w), h: mkSp(r.h),
+      scale: mkSp(visible ? 1 : 0.84),
+      opacity: mkSp(visible ? 1 : 0),
       visible,
     };
   });
@@ -188,294 +132,183 @@ export function AdaptiveMediaGrid({
   className = "w-[256px] max-w-full",
   ref,
 }: AdaptiveMediaGridProps) {
-  const tiles = useMemo(
-    () => (items && items.length > 0 ? items.slice(0, 4) : DEFAULT_ITEMS),
-    [items]
-  );
+  const tiles = useMemo(() => (items && items.length > 0 ? items.slice(0, 4) : DEFAULT_ITEMS), [items]);
   const maxCount = tiles.length as MediaGridCount;
-  const clampedDefaultCount = clamp(defaultCount, 1, maxCount) as MediaGridCount;
+  const clampedDefault = clamp(defaultCount, 1, maxCount) as MediaGridCount;
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const countBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const countPillRef = useRef<HTMLSpanElement | null>(null);
-
-  const [order, setOrder] = useState<number[]>(() => tiles.map((_, idx) => idx));
-  const orderRef = useRef<number[]>(order);
-  const [internalCount, setInternalCount] = useState<MediaGridCount>(clampedDefaultCount);
-  const count = clamp(
-    controlledCount !== undefined ? controlledCount : internalCount,
-    1,
-    maxCount
-  ) as MediaGridCount;
-
+  const [order, setOrder] = useState<number[]>(() => tiles.map((_, i) => i));
+  const [internalCount, setInternalCount] = useState<MediaGridCount>(clampedDefault);
   const [liveStatus, setLiveStatus] = useState("");
+  const count = clamp(controlledCount ?? internalCount, 1, maxCount) as MediaGridCount;
 
-  const tilesRef = useRef(tiles);
-  const countRef = useRef<MediaGridCount>(count);
-  const prevControlledCountRef = useRef(controlledCount);
-  const onCountChangeRef = useRef(onCountChange);
-  const onHeroSwapRef = useRef(onHeroSwap);
-  const prevDisabledRef = useRef(disabled);
-  const promotedIdxRef = useRef(-1);
-  const stageWidthRef = useRef(DEFAULT_W);
+  const dom = useRef({
+    stage: null as HTMLDivElement | null,
+    tiles: [] as Array<HTMLButtonElement | null>,
+    countBtns: [] as Array<HTMLButtonElement | null>,
+    countPill: null as HTMLSpanElement | null,
+  });
 
-  const physicsRef = useRef<TilePhysics[]>(
-    createInitialPhysics(count, DEFAULT_W, tiles.length)
-  );
-  const pillRef = useRef({ x: 0, xVel: 0, targetX: 0, w: 28, wVel: 0, targetW: 28 });
-
-  const rafRef = useRef(0);
-  const lastTimeRef = useRef(0);
+  const rt = useRef({
+    tiles,
+    order,
+    count,
+    prevControlled: controlledCount,
+    prevDisabled: disabled,
+    onCountChange,
+    onHeroSwap,
+    promotedIdx: -1,
+    stageWidth: DEFAULT_W,
+    physics: createInitialPhysics(count, DEFAULT_W, tiles.length),
+    pillX: mkSp(0),
+    pillW: mkSp(28),
+    rafId: 0,
+    lastTime: 0,
+  });
 
   useEffect(() => {
-    tilesRef.current = tiles;
-    countRef.current = count;
-    onCountChangeRef.current = onCountChange;
-    onHeroSwapRef.current = onHeroSwap;
+    const s = rt.current;
+    s.tiles = tiles;
+    s.count = count;
+    s.onCountChange = onCountChange;
+    s.onHeroSwap = onHeroSwap;
   }, [tiles, count, onCountChange, onHeroSwap]);
 
-  const isReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   const paintAll = useCallback(() => {
-    const physics = physicsRef.current;
-    const total = tilesRef.current.length;
-    for (let i = 0; i < total; i++) {
-      const p = physics[i];
-      const el = tileRefs.current[i];
+    const s = rt.current;
+    for (let i = 0; i < s.tiles.length; i++) {
+      const p = s.physics[i];
+      const el = dom.current.tiles[i];
       if (!el || !p) continue;
-
-      el.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) scale(${p.scale.toFixed(4)})`;
-      el.style.width = `${Math.max(1, p.w).toFixed(2)}px`;
-      el.style.height = `${Math.max(1, p.h).toFixed(2)}px`;
-      el.style.opacity = clamp(p.opacity, 0, 1).toFixed(3);
-      el.style.zIndex = i === promotedIdxRef.current ? "30" : p.visible ? "15" : "5";
+      el.style.transform = `translate(${p.x.v.toFixed(2)}px, ${p.y.v.toFixed(2)}px) scale(${p.scale.v.toFixed(4)})`;
+      el.style.width = `${Math.max(1, p.w.v).toFixed(2)}px`;
+      el.style.height = `${Math.max(1, p.h.v).toFixed(2)}px`;
+      el.style.opacity = clamp(p.opacity.v, 0, 1).toFixed(3);
+      el.style.zIndex = i === s.promotedIdx ? "30" : p.visible ? "15" : "5";
     }
-
-    const pl = pillRef.current;
-    if (countPillRef.current) {
-      countPillRef.current.style.transform = `translate(${pl.x.toFixed(2)}px, 0)`;
-      countPillRef.current.style.width = `${Math.max(20, pl.w).toFixed(2)}px`;
+    if (dom.current.countPill) {
+      dom.current.countPill.style.transform = `translate(${s.pillX.v.toFixed(2)}px, 0)`;
+      dom.current.countPill.style.width = `${Math.max(20, s.pillW.v).toFixed(2)}px`;
     }
   }, []);
 
   const kickLoop = useCallback(() => {
-    if (rafRef.current !== 0) return;
-    lastTimeRef.current = 0;
+    const s = rt.current;
+    if (s.rafId !== 0) return;
+    s.lastTime = 0;
 
     const tick = (now: number) => {
-      const dt = stepDt(now, lastTimeRef.current);
-      lastTimeRef.current = now;
-
-      const physics = physicsRef.current;
-      const total = physics.length;
-      const pl = pillRef.current;
+      const dt = s.lastTime ? Math.min(0.032, (now - s.lastTime) / 1000) : 0.016;
+      s.lastTime = now;
 
       if (isReducedMotion()) {
-        for (let i = 0; i < total; i++) {
-          const p = physics[i];
-          p.x = p.targetX;
-          p.xVel = 0;
-          p.y = p.targetY;
-          p.yVel = 0;
-          p.w = p.targetW;
-          p.wVel = 0;
-          p.h = p.targetH;
-          p.hVel = 0;
-          p.scale = p.targetScale;
-          p.scaleVel = 0;
-          p.opacity = p.targetOpacity;
-          p.opacityVel = 0;
+        for (const p of s.physics) {
+          snapSp(p.x); snapSp(p.y); snapSp(p.w); snapSp(p.h); snapSp(p.scale); snapSp(p.opacity);
         }
-        pl.x = pl.targetX;
-        pl.xVel = 0;
-        pl.w = pl.targetW;
-        pl.wVel = 0;
-        promotedIdxRef.current = -1;
+        snapSp(s.pillX); snapSp(s.pillW);
+        s.promotedIdx = -1;
         paintAll();
-        rafRef.current = 0;
+        s.rafId = 0;
         return;
       }
 
       let anyMoving = false;
-
-      for (let i = 0; i < total; i++) {
-        const p = physics[i];
-        [p.x, p.xVel] = stepSpring(p.x, p.xVel, p.targetX, 330, 27, dt);
-        [p.y, p.yVel] = stepSpring(p.y, p.yVel, p.targetY, 330, 27, dt);
-        [p.w, p.wVel] = stepSpring(p.w, p.wVel, p.targetW, 330, 27, dt);
-        [p.h, p.hVel] = stepSpring(p.h, p.hVel, p.targetH, 330, 27, dt);
-        [p.scale, p.scaleVel] = stepSpring(p.scale, p.scaleVel, p.targetScale, 360, 26, dt);
-        [p.opacity, p.opacityVel] = stepSpring(p.opacity, p.opacityVel, p.targetOpacity, 310, 26, dt);
-
-        const settled =
-          Math.abs(p.x - p.targetX) < 0.12 &&
-          Math.abs(p.xVel) < 0.6 &&
-          Math.abs(p.y - p.targetY) < 0.12 &&
-          Math.abs(p.yVel) < 0.6 &&
-          Math.abs(p.w - p.targetW) < 0.12 &&
-          Math.abs(p.wVel) < 0.6 &&
-          Math.abs(p.h - p.targetH) < 0.12 &&
-          Math.abs(p.hVel) < 0.6 &&
-          Math.abs(p.scale - p.targetScale) < 0.002 &&
-          Math.abs(p.scaleVel) < 0.01 &&
-          Math.abs(p.opacity - p.targetOpacity) < 0.008 &&
-          Math.abs(p.opacityVel) < 0.04;
-
-        if (!settled) {
-          anyMoving = true;
-        } else {
-          p.x = p.targetX;
-          p.xVel = 0;
-          p.y = p.targetY;
-          p.yVel = 0;
-          p.w = p.targetW;
-          p.wVel = 0;
-          p.h = p.targetH;
-          p.hVel = 0;
-          p.scale = p.targetScale;
-          p.scaleVel = 0;
-          p.opacity = p.targetOpacity;
-          p.opacityVel = 0;
-          if (i === promotedIdxRef.current) {
-            promotedIdxRef.current = -1;
-          }
-        }
+      for (let i = 0; i < s.physics.length; i++) {
+        const p = s.physics[i];
+        const m =
+          Number(stepSp(p.x, 330, 27, dt, 0.12, 0.6)) |
+          Number(stepSp(p.y, 330, 27, dt, 0.12, 0.6)) |
+          Number(stepSp(p.w, 330, 27, dt, 0.12, 0.6)) |
+          Number(stepSp(p.h, 330, 27, dt, 0.12, 0.6)) |
+          Number(stepSp(p.scale, 360, 26, dt, 0.002, 0.01)) |
+          Number(stepSp(p.opacity, 310, 26, dt, 0.008, 0.04));
+        if (m) anyMoving = true;
+        else if (i === s.promotedIdx) s.promotedIdx = -1;
       }
 
-      [pl.x, pl.xVel] = stepSpring(pl.x, pl.xVel, pl.targetX, 380, 28, dt);
-      [pl.w, pl.wVel] = stepSpring(pl.w, pl.wVel, pl.targetW, 380, 28, dt);
-
-      if (
-        Math.abs(pl.x - pl.targetX) > 0.1 ||
-        Math.abs(pl.xVel) > 0.4 ||
-        Math.abs(pl.w - pl.targetW) > 0.1 ||
-        Math.abs(pl.wVel) > 0.4
-      ) {
-        anyMoving = true;
-      } else {
-        pl.x = pl.targetX;
-        pl.xVel = 0;
-        pl.w = pl.targetW;
-        pl.wVel = 0;
-      }
+      const pm = Number(stepSp(s.pillX, 380, 28, dt, 0.1, 0.4)) | Number(stepSp(s.pillW, 380, 28, dt, 0.1, 0.4));
+      if (pm) anyMoving = true;
 
       paintAll();
-
-      if (!anyMoving) {
-        rafRef.current = 0;
-        return;
-      }
-
-      rafRef.current = window.requestAnimationFrame(tick);
+      if (!anyMoving) { s.rafId = 0; return; }
+      s.rafId = window.requestAnimationFrame(tick);
     };
 
-    rafRef.current = window.requestAnimationFrame(tick);
+    s.rafId = window.requestAnimationFrame(tick);
   }, [paintAll]);
 
   const applyLayoutTargets = useCallback((nextCount: MediaGridCount, snapEntering = true) => {
-    const w = stageWidthRef.current;
-    const total = tilesRef.current.length;
+    const s = rt.current;
+    const total = s.tiles.length;
     const clampedNext = clamp(nextCount, 1, total) as MediaGridCount;
-    const rects = getLayoutRects(clampedNext, w, STAGE_H);
-    const currentOrder = orderRef.current;
-    const physics = physicsRef.current;
+    const rects = getLayoutRects(clampedNext, s.stageWidth, STAGE_H);
     const reduced = isReducedMotion();
 
     for (let slot = 0; slot < total; slot++) {
-      const tileIdx = currentOrder[slot];
-      const p = physics[tileIdx];
+      const p = s.physics[s.order[slot]];
       if (!p) continue;
-
       if (slot < clampedNext) {
         const r = rects[slot];
         if (!p.visible && snapEntering) {
-          p.x = r.x;
-          p.xVel = 0;
-          p.y = r.y;
-          p.yVel = 0;
-          p.w = r.w;
-          p.wVel = 0;
-          p.h = r.h;
-          p.hVel = 0;
-          p.scale = reduced ? 1 : 0.86;
-          p.scaleVel = 0;
-          p.opacity = reduced ? 1 : 0;
-          p.opacityVel = 0;
+          snapSp(p.x, r.x); snapSp(p.y, r.y); snapSp(p.w, r.w); snapSp(p.h, r.h);
+          snapSp(p.scale, reduced ? 1 : 0.86);
+          snapSp(p.opacity, reduced ? 1 : 0);
         }
         p.visible = true;
-        p.targetX = r.x;
-        p.targetY = r.y;
-        p.targetW = r.w;
-        p.targetH = r.h;
-        p.targetScale = 1;
-        p.targetOpacity = 1;
+        p.x.t = r.x; p.y.t = r.y; p.w.t = r.w; p.h.t = r.h;
+        p.scale.t = 1; p.opacity.t = 1;
       } else {
         p.visible = false;
-        p.targetScale = 0.86;
-        p.targetOpacity = 0;
+        p.scale.t = 0.86;
+        p.opacity.t = 0;
       }
     }
 
-    const btn = countBtnRefs.current[clampedNext - 1];
-    if (btn) {
-      pillRef.current.targetX = btn.offsetLeft;
-      pillRef.current.targetW = btn.offsetWidth;
+    const btn = dom.current.countBtns[clampedNext - 1];
+    if (btn && btn.offsetWidth > 0) {
+      s.pillX.t = btn.offsetLeft;
+      s.pillW.t = btn.offsetWidth;
     }
   }, []);
 
   useEffect(() => {
-    if (physicsRef.current.length !== tiles.length) {
-      const nextOrder = tiles.map((_, idx) => idx);
-      orderRef.current = nextOrder;
+    const s = rt.current;
+    if (s.physics.length !== tiles.length) {
+      const nextOrder = tiles.map((_, i) => i);
+      s.order = nextOrder;
       setOrder(nextOrder);
-      physicsRef.current = createInitialPhysics(countRef.current, stageWidthRef.current, tiles.length);
-      applyLayoutTargets(countRef.current, false);
+      s.physics = createInitialPhysics(s.count, s.stageWidth, tiles.length);
+      applyLayoutTargets(s.count, false);
       paintAll();
     }
   }, [tiles, applyLayoutTargets, paintAll]);
 
   useLayoutEffect(() => {
-    const el = stageRef.current;
-    if (el && el.clientWidth > 0) {
-      stageWidthRef.current = el.clientWidth;
+    const s = rt.current;
+    if (dom.current.stage && dom.current.stage.clientWidth > 0) {
+      s.stageWidth = dom.current.stage.clientWidth;
     }
-    const rects = getLayoutRects(countRef.current, stageWidthRef.current, STAGE_H);
-    const currentOrder = orderRef.current;
-    for (let slot = 0; slot < countRef.current; slot++) {
-      const p = physicsRef.current[currentOrder[slot]];
+    const rects = getLayoutRects(s.count, s.stageWidth, STAGE_H);
+    for (let slot = 0; slot < s.count; slot++) {
+      const p = s.physics[s.order[slot]];
       const r = rects[slot];
-      if (p && r) {
-        p.x = r.x;
-        p.targetX = r.x;
-        p.y = r.y;
-        p.targetY = r.y;
-        p.w = r.w;
-        p.targetW = r.w;
-        p.h = r.h;
-        p.targetH = r.h;
-      }
+      if (p && r) { snapSp(p.x, r.x); snapSp(p.y, r.y); snapSp(p.w, r.w); snapSp(p.h, r.h); }
     }
-    const btn = countBtnRefs.current[countRef.current - 1];
-    if (btn) {
-      pillRef.current.x = btn.offsetLeft;
-      pillRef.current.targetX = btn.offsetLeft;
-      pillRef.current.w = btn.offsetWidth;
-      pillRef.current.targetW = btn.offsetWidth;
+    const btn = dom.current.countBtns[s.count - 1];
+    if (btn && btn.offsetWidth > 0) {
+      snapSp(s.pillX, btn.offsetLeft);
+      snapSp(s.pillW, btn.offsetWidth);
     }
     paintAll();
   }, [paintAll]);
 
   useEffect(() => {
-    const el = stageRef.current;
+    const el = dom.current.stage;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width;
-      if (w && Math.abs(w - stageWidthRef.current) > 0.5) {
-        stageWidthRef.current = w;
-        applyLayoutTargets(countRef.current, false);
+      const w = entries[0]?.contentRect.width ?? 0;
+      if (w > 0 && Math.abs(w - rt.current.stageWidth) > 0.5) {
+        rt.current.stageWidth = w;
+        applyLayoutTargets(rt.current.count, false);
         kickLoop();
       }
     });
@@ -484,32 +317,31 @@ export function AdaptiveMediaGrid({
   }, [applyLayoutTargets, kickLoop]);
 
   useEffect(() => {
+    const s = rt.current;
     return () => {
-      if (rafRef.current !== 0) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      }
+      if (s.rafId !== 0) { window.cancelAnimationFrame(s.rafId); s.rafId = 0; }
     };
   }, []);
 
   const changeCount = useCallback(
     (next: MediaGridCount, announce = true) => {
-      const clampedNext = clamp(next, 1, tilesRef.current.length) as MediaGridCount;
-      countRef.current = clampedNext;
+      const s = rt.current;
+      const clampedNext = clamp(next, 1, s.tiles.length) as MediaGridCount;
+      s.count = clampedNext;
       if (controlledCount === undefined) setInternalCount(clampedNext);
       applyLayoutTargets(clampedNext, true);
       if (announce) setLiveStatus(`${clampedNext} ${clampedNext === 1 ? "tile" : "tiles"} layout`);
-      onCountChangeRef.current?.(clampedNext);
+      s.onCountChange?.(clampedNext);
       kickLoop();
     },
     [controlledCount, applyLayoutTargets, kickLoop]
   );
 
   useEffect(() => {
-    if (controlledCount !== undefined && controlledCount !== prevControlledCountRef.current) {
-      prevControlledCountRef.current = controlledCount;
-      const clamped = clamp(controlledCount, 1, tilesRef.current.length) as MediaGridCount;
-      countRef.current = clamped;
+    if (controlledCount !== undefined && controlledCount !== rt.current.prevControlled) {
+      rt.current.prevControlled = controlledCount;
+      const clamped = clamp(controlledCount, 1, rt.current.tiles.length) as MediaGridCount;
+      rt.current.count = clamped;
       applyLayoutTargets(clamped, true);
       kickLoop();
     }
@@ -517,23 +349,20 @@ export function AdaptiveMediaGrid({
 
   const promoteTileToHero = useCallback(
     (tileIdx: number, announce = true) => {
-      const currentOrder = orderRef.current;
-      const slot = currentOrder.indexOf(tileIdx);
-      if (slot <= 0 || slot >= countRef.current) return;
-
-      const nextOrder = [...currentOrder];
-      const prevHero = nextOrder[0];
+      const s = rt.current;
+      const slot = s.order.indexOf(tileIdx);
+      if (slot <= 0 || slot >= s.count) return;
+      const nextOrder = [...s.order];
+      nextOrder[slot] = nextOrder[0];
       nextOrder[0] = tileIdx;
-      nextOrder[slot] = prevHero;
-      orderRef.current = nextOrder;
+      s.order = nextOrder;
       setOrder(nextOrder);
-
-      promotedIdxRef.current = tileIdx;
-      applyLayoutTargets(countRef.current, false);
-      const promoted = tilesRef.current[tileIdx];
+      s.promotedIdx = tileIdx;
+      applyLayoutTargets(s.count, false);
+      const promoted = s.tiles[tileIdx];
       if (promoted) {
         if (announce) setLiveStatus(`Focused ${promoted.label}`);
-        onHeroSwapRef.current?.(promoted, slot);
+        s.onHeroSwap?.(promoted, slot);
       }
       kickLoop();
     },
@@ -542,18 +371,16 @@ export function AdaptiveMediaGrid({
 
   const resetGrid = useCallback(() => {
     setLiveStatus("");
-    const resetOrder = tilesRef.current.map((_, idx) => idx);
-    orderRef.current = resetOrder;
+    const resetOrder = rt.current.tiles.map((_, i) => i);
+    rt.current.order = resetOrder;
     setOrder(resetOrder);
-    changeCount(clampedDefaultCount, false);
-  }, [changeCount, clampedDefaultCount]);
+    changeCount(clampedDefault, false);
+  }, [changeCount, clampedDefault]);
 
   useEffect(() => {
-    const wasDisabled = prevDisabledRef.current;
-    prevDisabledRef.current = disabled;
-    if (!wasDisabled && disabled) {
-      resetGrid();
-    }
+    const wasDisabled = rt.current.prevDisabled;
+    rt.current.prevDisabled = disabled;
+    if (!wasDisabled && disabled) resetGrid();
   }, [disabled, resetGrid]);
 
   useImperativeHandle(
@@ -561,7 +388,7 @@ export function AdaptiveMediaGrid({
     () => ({
       changeCount: (next, announce = false) => changeCount(next, announce),
       promoteSlotToHero: (slotIndex: number, announce = false) => {
-        const targetIdx = orderRef.current[slotIndex];
+        const targetIdx = rt.current.order[slotIndex];
         if (targetIdx !== undefined) promoteTileToHero(targetIdx, announce);
       },
       reset: resetGrid,
@@ -569,14 +396,10 @@ export function AdaptiveMediaGrid({
     [changeCount, promoteTileToHero, resetGrid]
   );
 
-  const availableCounts = COUNTS.slice(0, maxCount);
-
   return (
-    <div
-      className={`relative flex flex-col items-center select-none [--amg-a1:#525252] [--amg-a2:#2563EB] [--amg-a3:#16A34A] [--amg-a4:#B4763E] [--amg-s1:#F0F0F0] [--amg-s2:#E8F0F8] [--amg-s3:#E7F3EC] [--amg-s4:#F3ECE4] dark:[--amg-a1:#E5E5E5] dark:[--amg-a2:#60A5FA] dark:[--amg-a3:#34D399] dark:[--amg-a4:#E2C9B0] dark:[--amg-s1:#232323] dark:[--amg-s2:#1E242B] dark:[--amg-s3:#1D2621] dark:[--amg-s4:#272220] ${className}`}
-    >
+    <div className={`relative flex flex-col items-center select-none ${THEME_VARS} ${className}`}>
       <div
-        ref={stageRef}
+        ref={(el) => { dom.current.stage = el; }}
         role="region"
         aria-label={`Adaptive media grid with ${count} ${count === 1 ? "tile" : "tiles"}. Click any secondary tile to swap it into the primary slot.`}
         className="relative h-[148px] w-full"
@@ -586,22 +409,16 @@ export function AdaptiveMediaGrid({
           const isVisible = slot >= 0 && slot < count;
           const isHero = idx === order[0];
           const canSwap = !disabled && isVisible && count >= 2 && !isHero;
-          const surface = tile.surface ?? "var(--amg-s1)";
-          const accent = tile.accent ?? "var(--amg-a1)";
 
           return (
             <button
               key={tile.id}
-              ref={(el) => {
-                tileRefs.current[idx] = el;
-              }}
+              ref={(el) => { dom.current.tiles[idx] = el; }}
               type="button"
               disabled={disabled || !isVisible}
               tabIndex={!disabled && isVisible ? 0 : -1}
               aria-hidden={!isVisible || undefined}
-              aria-label={
-                isHero ? `${tile.label}, primary frame` : `Promote ${tile.label} to primary frame`
-              }
+              aria-label={isHero ? `${tile.label}, primary frame` : `Promote ${tile.label} to primary frame`}
               onClick={(e) => {
                 e.stopPropagation();
                 if (disabled || !isVisible) return;
@@ -609,77 +426,51 @@ export function AdaptiveMediaGrid({
                 else if (count < maxCount) changeCount((count + 1) as MediaGridCount, true);
               }}
               className={`group absolute top-0 left-0 overflow-hidden rounded-[13px] text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black/40 motion-reduce:transition-none dark:focus-visible:outline-white/80 ${
-                canSwap
-                  ? "cursor-pointer"
-                  : !disabled && isVisible
-                    ? "cursor-default"
-                    : "pointer-events-none"
+                canSwap ? "cursor-pointer" : !disabled && isVisible ? "cursor-default" : "pointer-events-none"
               }`}
-              style={{ backgroundColor: surface }}
+              style={{ backgroundColor: tile.surface ?? "var(--amg-s1)" }}
             >
-              {tile.imageUrl ? (
+              {tile.imageUrl && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={tile.imageUrl}
-                    alt={tile.imageAlt ?? tile.label}
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                  />
-                  {showLabels ? (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[36px] bg-gradient-to-t from-black/55 to-transparent"
-                    />
-                  ) : null}
+                  <img src={tile.imageUrl} alt={tile.imageAlt ?? tile.label} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+                  {showLabels && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[36px] bg-gradient-to-t from-black/55 to-transparent" />}
                 </>
-              ) : null}
-
+              )}
               {tile.content}
-
-              {canSwap ? (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-150 [@media(hover:hover)]:group-hover:bg-black/[0.04] dark:bg-white/0 dark:[@media(hover:hover)]:group-hover:bg-white/[0.04]"
-                />
-              ) : null}
-
-              {showLabels ? (
+              {canSwap && (
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-150 [@media(hover:hover)]:group-hover:bg-black/[0.04] dark:bg-white/0 dark:[@media(hover:hover)]:group-hover:bg-white/[0.04]" />
+              )}
+              {showLabels && (
                 <span className="pointer-events-none absolute bottom-[8px] left-[9px] inline-flex items-center gap-[5px]">
-                  <span className="h-[5px] w-[5px] shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-                  <span
-                    className={`text-[10.5px] leading-none font-medium tracking-[-0.01em] ${
-                      tile.imageUrl ? "text-[#FAFAFA]" : "text-[#141414] dark:text-[#E8E8E8]"
-                    }`}
-                  >
+                  <span className="h-[5px] w-[5px] shrink-0 rounded-full" style={{ backgroundColor: tile.accent ?? "var(--amg-a1)" }} />
+                  <span className={`text-[10.5px] leading-none font-medium tracking-[-0.01em] ${tile.imageUrl ? "text-[#FAFAFA]" : "text-[#141414] dark:text-[#E8E8E8]"}`}>
                     {tile.label}
                   </span>
                 </span>
-              ) : null}
+              )}
             </button>
           );
         })}
       </div>
 
-      {showControls && maxCount > 1 ? (
+      {showControls && maxCount > 1 && (
         <div
           role="tablist"
           aria-label="Number of media frames"
           className="relative mt-[12px] inline-flex items-center gap-[2px] rounded-full bg-[#F2F2F2] p-[3px] dark:bg-[#1B1B1B]"
         >
           <span
-            ref={countPillRef}
+            ref={(el) => { dom.current.countPill = el; }}
             aria-hidden="true"
             className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-full bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:bg-[#2E2E2E] dark:ring-0 dark:shadow-none"
           />
-          {availableCounts.map((n, idx) => {
+          {COUNTS.slice(0, maxCount).map((n, idx) => {
             const isActive = n === count;
             return (
               <button
                 key={n}
-                ref={(el) => {
-                  countBtnRefs.current[idx] = el;
-                }}
+                ref={(el) => { dom.current.countBtns[idx] = el; }}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
@@ -687,8 +478,7 @@ export function AdaptiveMediaGrid({
                 disabled={disabled}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (disabled) return;
-                  changeCount(n, true);
+                  if (!disabled) changeCount(n, true);
                 }}
                 className={`relative z-10 h-[24px] w-[30px] rounded-full text-[11px] leading-none font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 motion-reduce:transition-none dark:focus-visible:outline-white/75 ${
                   disabled ? "pointer-events-none" : "cursor-pointer"
@@ -703,11 +493,9 @@ export function AdaptiveMediaGrid({
             );
           })}
         </div>
-      ) : null}
+      )}
 
-      <span role="status" aria-live="polite" className="sr-only">
-        {liveStatus}
-      </span>
+      <span role="status" aria-live="polite" className="sr-only">{liveStatus}</span>
     </div>
   );
 }

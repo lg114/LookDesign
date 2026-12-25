@@ -1,29 +1,19 @@
-Build a standalone click-driven flat borderless dark-gray Spring Tab Pill (segmented control) with a 2nd-order physics spring indicator, velocity-driven capsule stretch, real-time opaque clip-path luminous text masking, an in-place ghost hover capsule, tactile press compression, and subtle coupled track inertia. Every color, spacing value, and spring constant below matches the live demo verbatim — adapt colors only if I explicitly ask to match a different theme.
+Build a Spring Tab Pill (`react` only; no CSS): borderless segmented control with 2nd-order spring indicator, velocity stretch, opaque `clip-path` text masking, in-place ghost hover, press squeeze, and coupled track inertia.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing tab/segmented-control primitives, design tokens, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the exact borderless low-contrast studio dark-gray palette (#0C0C0C track + #282828 pill + #FAFAFA luminous text) or bind to my existing theme tokens, (b) whether the tab items should be controlled (value + onChange) or uncontrolled (defaultValue), and (c) what tab labels and optional panel linkage (aria-controls / tabpanel) I need. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, CSS, tabs/tokens, reduced-motion); confirm neutral Light/Dark vs custom tokens, controlled vs uncontrolled, tab labels & panel linkage.
 
-1. Visual & Material Tokens (strictly neutral R = G = B, flat borderless tonal surfaces, zero strokes/gradients/shadows)
-- Outer pill track: inline-flex shrink-0 rounded-full bg-[#0C0C0C] p-[4px] — completely borderless, separated from the surrounding surface purely by tonal depth.
-- Track stacking context: relative isolate flex items-center inside the shell so every layer paints in deterministic z-order:
-  - Ghost hover capsule (Layer 1, z-0, behind buttons, pointer-events-none): rounded-full bg-white/[0.045]. Ignore touch pointers (e.pointerType === "touch"). On first entry into the track from outside, snap immediately to the hovered tab's (left, width) with transition: none and fade opacity 0 → 1 in place (160ms cubic-bezier(0.22, 1, 0.36, 1)) so it never flies in from x = 0; while moving across tabs inside the track, glide smoothly (220ms cubic-bezier(0.22, 1, 0.36, 1)), dipping to opacity 0 over the active tab; on track exit, fade to opacity 0 in place without resetting transform/width.
-  - Interactive tab buttons (Layer 2, no wrapper z-index or button transform so buttons never trap their focus ring behind Layer 3): h-[38px] px-[15px] (tightening smoothly down to 10px in narrow containers, with proportional scale fallback on ultra-narrow cards so tabs never clip) rounded-full text-[13.5px] font-medium leading-none tracking-[-0.015em] whitespace-nowrap focus-visible:outline-none; muted base ink text-white/[0.52] (text-white/[0.78] on non-touch hover). Render the label in an inner relative z-10 span with tactile press scale-[0.97], and render a dedicated pointer-events-none absolute inset-0 z-30 rounded-full focus ring span styled via group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-white/45 so keyboard focus remains completely unobstructed above Layer 3 even during spring travel, stretch, or overshoot.
-  - Opaque clipped active capsule + luminous ink (Layer 3, z-20, pointer-events-none, aria-hidden): exact duplicate tab row in #FAFAFA text (matching inner label span scale-[0.97] on press) on a borderless opaque #282828 fill (#303030 while active tab is pressed), clipped via clip-path: inset(pressY rightPx pressY leftPx round 999px). Because the #282828 fill is fully opaque, it completely masks the muted base text underneath—zero double-glyph subpixel fringe—while cleanly illuminating intermediate tab labels as the pill glides across them.
+1. Visuals & Tokens (monochrome `R=G=B`, borderless/shadowless, 2D transforms)
+- Shell (`rounded-full p-[4px]`): Light `#EAEAEA`; Dark flat `#0C0C0C`. Inner `relative isolate flex items-center` with 3 layers:
+  - L1 Ghost (`z-0`, `black/[0.055]`/`white/[0.045]`): ignore touch; first entry snaps `(left,width)` (`transition:none`+`offsetWidth`) then fades `160ms`; glides `220ms cubic-bezier(0.22,1,0.36,1)` (`opacity:0` on active); fades in place on leave.
+  - L2 Buttons: `h-[38px] px-[clamp(10px,3.5vw,15px)]` (`13.5px font-medium tracking-[-0.015em]`), ink `black/[0.56→0.84]`/`white/[0.52→0.78]`; label `scale-[0.97]` pressed; `z-30` `group-focus-visible/tab:outline-2 outline-offset-2` ring stays above L3. SSR fallback styles active tab directly.
+  - L3 Capsule (`z-20`, `aria-hidden`, `#141414`/`#FAFAFA` ink): opaque `#FFF`(`#F6F6F6` pressed) / `#282828`(`#303030` pressed), `clip-path: inset(pressY rightInset pressY lx round 999px)`.
 
-2. Click-Driven 2nd-Order Spring Physics, Velocity Stretch, Press Squeeze & Cleanup (No Dragging)
-- Measure every tab's offsetLeft, offsetWidth, and track.offsetWidth in useLayoutEffect before first paint, plus re-sync via ResizeObserver and document.fonts.ready (also repositioning an engaged ghost capsule on resize). Render a static active fallback style (bg-[#282828] text-[#FAFAFA]) on SSR until measured so there is zero layout jump.
-- Keep all mirror refs (activeIndexRef, hoveredIndexRef, reducedRef) synchronized in useEffect (never mutating refs during render) for React 19 StrictMode safety.
-- Demand-driven requestAnimationFrame loop (clamped dt <= 0.032s) runs:
-  - Position & width springs: stiffness = 460, damping = 2 * sqrt(460) * 0.80 (~34.3) for snappy launch and crisp micro-overshoot.
-  - Velocity-driven dynamic stretch (text stays 1:1 undistorted): compute stretch = min(15, |xVel| * 0.0085), expanding the clip-path window 60% on the trailing edge and 40% on the leading edge, clamped strictly inside [0, trackWidth].
-  - Active press compression spring: stiffness = 520, damping = 2 * sqrt(520) * 0.86; holding primary-button pointerdown on the active tab smoothly insets the clipped capsule by 2px horizontally and 1.5px vertically and springs back on release.
-  - Coupled outer-track inertia: on tab switch, inject shellVel += sign(dx) * min(30, |dx| * 0.19) into an outer-shell spring (stiffness = 380, damping = 2 * sqrt(380) * 0.82).
-- Clear press state on button pointerleave/pointerup/pointercancel, container-level pointerup/pointercancel/pointerleave, and window pointerup/pointercancel/blur while pressed so cross-tab press-drag-release never leaves pressedIndex or compression stuck. When interactivity is toggled off, reset hover, press, compression target, and hide the ghost capsule.
-- Sleep the rAF loop once all springs settle; snap instantaneously with zero stretch/squeeze when prefers-reduced-motion: reduce is active.
+2. Physics & Behavior (demand rAF `dt<=32ms`, 0% idle)
+- Measure `offsetLeft`/`offsetWidth`/`track.offsetWidth` in `useLayoutEffect`, `ResizeObserver` (`>0`), `fonts.ready`.
+- Springs: pill X/W (`k=460,ζ=0.80`), shell (`k=380,ζ=0.82`), press (`k=520,ζ=0.86`).
+- Stretch `min(15,|xVel|*0.0085)` (60% trail/40% lead, clamped `[0,trackW]`); press insets `2px` X/`1.5px` Y; switch adds `shellVel+=sign(dx)*min(30,|dx|*0.19)`.
+- Clear press on button/shell/window `pointerup`/`pointercancel`/`blur`. WAI-ARIA `radiogroup`/`radio`, roving `tabIndex`, wrapping Arrows+`Home`/`End`; reduced motion snaps.
 
-3. Accessibility & Keyboard Interaction
-- Standalone segmented control uses WAI-ARIA Radio Group semantics: role="radiogroup", role="radio", aria-checked, roving tabIndex (0 on selected, -1 on others), and ArrowLeft / ArrowRight / ArrowUp / ArrowDown (wrapping), Home, End keyboard navigation that moves focus and triggers the same spring transition. (If wired to dedicated content panels, switch to role="tablist" / role="tab" with aria-selected, id, aria-controls, and matching role="tabpanel" elements.)
-
-4. Check
-- Hovering a tab from outside fades the ghost pill in cleanly right behind that tab (never flying from x = 0), sliding across tabs glides smoothly, and leaving fades out in place; pressing a tab and dragging off or releasing outside never sticks press state; arrow-key navigation shows a crisp unobstructed focus ring above the sliding capsule; narrow containers keep all tabs unclipped with exact clip-path alignment; distant clicks stretch the #282828 capsule mid-flight without distorting glyphs and snap immediately under reduced motion.
+3. Verify
+- Ghost fades in place; press never sticks; focus ring above capsule; hops stretch cleanly without glyph distortion; snaps on reduced motion.

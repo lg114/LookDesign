@@ -1,22 +1,9 @@
 "use client";
 
-import React, {
-  useCallback,
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
 
-export interface CookiePreferences {
-  essential: true;
-  analytics: boolean;
-  preferences: boolean;
-}
-
+export interface CookiePreferences { essential: true; analytics: boolean; preferences: boolean; }
 export type CookieConsentPhase = "banner" | "manage" | "saved";
 
 export interface CookieConsentPillHandle {
@@ -45,22 +32,16 @@ export interface CookieConsentLabels {
 }
 
 export interface CookieConsentPillProps {
-  /** Controlled visual phase (`"banner"` | `"manage"` | `"saved"`). */
   phase?: CookieConsentPhase;
-  /** Initial uncontrolled visual phase (default `"banner"`). */
   defaultPhase?: CookieConsentPhase;
   onPhaseChange?: (phase: CookieConsentPhase) => void;
-  /** Controlled analytics toggle state. */
   analytics?: boolean;
   defaultAnalytics?: boolean;
   onAnalyticsChange?: (enabled: boolean) => void;
-  /** Controlled preferences toggle state. */
   preferences?: boolean;
   defaultPreferences?: boolean;
   onPreferencesChange?: (enabled: boolean) => void;
-  /** Override UI copy for localization or custom terminology. */
   labels?: Partial<CookieConsentLabels>;
-  /** Allow clicking the saved pill to reopen preferences (default `true`). */
   reopenable?: boolean;
   onSave?: (prefs: CookiePreferences) => void;
   disabled?: boolean;
@@ -92,21 +73,14 @@ const PHASE_DIMS: Record<CookieConsentPhase, { w: number; h: number; r: number }
   saved: { w: 186, h: 46, r: 23 },
 };
 
-const MAX_STAGE_W = 256;
-const MAX_STAGE_H = 188;
-
-const SHELL_K = 330;
-const SHELL_DAMP = 2 * Math.sqrt(SHELL_K) * 0.8;
-const BITE_K = 480;
-const BITE_DAMP = 2 * Math.sqrt(BITE_K) * 0.68;
-const CHIP_K = 460;
-const CHIP_DAMP = 2 * Math.sqrt(CHIP_K) * 0.64;
-const CRUNCH_K = 520;
-const CRUNCH_DAMP = 2 * Math.sqrt(CRUNCH_K) * 0.58;
+const SHELL_K = 330, SHELL_DAMP = 2 * Math.sqrt(SHELL_K) * 0.8;
+const BITE_K = 480, BITE_DAMP = 2 * Math.sqrt(BITE_K) * 0.68;
+const CHIP_K = 460, CHIP_DAMP = 2 * Math.sqrt(CHIP_K) * 0.64;
+const CRUNCH_K = 520, CRUNCH_DAMP = 2 * Math.sqrt(CRUNCH_K) * 0.58;
 const CRUMB_GRAVITY = 420;
 
-const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
-const stepDt = (now: number, lastTs: number) => (lastTs ? Math.min(0.032, (now - lastTs) / 1000) : 0.016);
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const stepDt = (now: number, last: number) => (last ? Math.min(0.032, (now - last) / 1000) : 0.016);
 
 const CRUMB_SEEDS = [
   { x: 21, y: 7, vx: 38, vy: -32, color: "#DCBA8B", size: 3.1 },
@@ -114,10 +88,17 @@ const CRUMB_SEEDS = [
   { x: 19, y: 5, vx: 22, vy: -46, color: "#52321D", size: 2.2 },
 ] as const;
 
-const COOKIE_OUTER_PATH =
-  "M14 2.2 C17.4 2.1, 20.6 3.5, 22.9 6.0 C25.1 8.4, 26.0 11.4, 25.6 14.7 C25.3 18.0, 23.8 21.1, 21.3 23.2 C18.7 25.3, 15.6 26.0, 12.4 25.7 C9.1 25.4, 6.2 23.8, 4.3 21.3 C2.4 18.7, 1.9 15.5, 2.4 12.2 C2.9 9.0, 4.5 6.0, 7.1 4.1 C9.3 2.6, 11.6 2.3, 14 2.2 Z";
-const COOKIE_INNER_PATH =
-  "M14 3.9 C16.9 3.8, 19.6 5.0, 21.5 7.1 C23.4 9.1, 24.2 11.8, 23.9 14.5 C23.6 17.3, 22.3 19.9, 20.2 21.7 C18.0 23.5, 15.3 24.1, 12.6 23.8 C9.8 23.6, 7.3 22.2, 5.7 20.1 C4.1 17.9, 3.7 15.2, 4.1 12.4 C4.5 9.7, 5.9 7.2, 8.1 5.6 C10.0 4.3, 11.9 4.0, 14 3.9 Z";
+const BITE_CIRCLES = [
+  { cx: 21.4, cy: 5.0, maxR: 4.7 },
+  { cx: 24.4, cy: 8.8, maxR: 4.0 },
+  { cx: 25.2, cy: 13.0, maxR: 3.3 },
+] as const;
+
+const COOKIE_OUTER = "M14 2.2 C17.4 2.1, 20.6 3.5, 22.9 6.0 C25.1 8.4, 26.0 11.4, 25.6 14.7 C25.3 18.0, 23.8 21.1, 21.3 23.2 C18.7 25.3, 15.6 26.0, 12.4 25.7 C9.1 25.4, 6.2 23.8, 4.3 21.3 C2.4 18.7, 1.9 15.5, 2.4 12.2 C2.9 9.0, 4.5 6.0, 7.1 4.1 C9.3 2.6, 11.6 2.3, 14 2.2 Z";
+const COOKIE_INNER = "M14 3.9 C16.9 3.8, 19.6 5.0, 21.5 7.1 C23.4 9.1, 24.2 11.8, 23.9 14.5 C23.6 17.3, 22.3 19.9, 20.2 21.7 C18.0 23.5, 15.3 24.1, 12.6 23.8 C9.8 23.6, 7.3 22.2, 5.7 20.1 C4.1 17.9, 3.7 15.2, 4.1 12.4 C4.5 9.7, 5.9 7.2, 8.1 5.6 C10.0 4.3, 11.9 4.0, 14 3.9 Z";
+
+const BTN_SEC = "inline-flex h-[28px] items-center justify-center rounded-[9px] bg-[#E8E8E8] text-[11px] leading-none font-medium text-[#333333] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#282828] dark:text-[#D0D0D0] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#323232] dark:[@media(hover:hover)]:hover:text-white";
+const BTN_PRI = "inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#141414] text-[11px] leading-none font-semibold text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/45 [@media(hover:hover)]:hover:bg-[#262626] dark:bg-[#FAFAFA] dark:text-[#141414] dark:focus-visible:outline-white/60 dark:[@media(hover:hover)]:hover:bg-[#E8E8E8]";
 
 export function CookieConsentPill({
   phase: controlledPhase,
@@ -147,85 +128,50 @@ export function CookieConsentPill({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const shellRef = useRef<HTMLDivElement | null>(null);
-  const cookieSvgRef = useRef<SVGSVGElement | null>(null);
-  const biteCircleARef = useRef<SVGCircleElement | null>(null);
-  const biteCircleBRef = useRef<SVGCircleElement | null>(null);
-  const biteCircleCRef = useRef<SVGCircleElement | null>(null);
-  const chip2Ref = useRef<SVGGElement | null>(null);
-  const chip3Ref = useRef<SVGGElement | null>(null);
-  const crumbRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const resetBtnRef = useRef<HTMLButtonElement | null>(null);
-  const manageBtnRef = useRef<HTMLButtonElement | null>(null);
-
-  const reducedRef = useRef(false);
-  const onSaveRef = useRef(onSave);
-  const onPhaseChangeRef = useRef(onPhaseChange);
-  const onAnalyticsChangeRef = useRef(onAnalyticsChange);
-  const onPreferencesChangeRef = useRef(onPreferencesChange);
-  const wakeRef = useRef<() => void>(() => {});
-
-  const initialDims = PHASE_DIMS[phase];
-  const phys = useRef({
-    w: initialDims.w,
-    wVel: 0,
-    wTarget: initialDims.w,
-    h: initialDims.h,
-    hVel: 0,
-    hTarget: initialDims.h,
-    r: initialDims.r,
-    rVel: 0,
-    rTarget: initialDims.r,
-    bite: phase === "saved" ? 1 : 0,
-    biteVel: 0,
-    biteTarget: phase === "saved" ? 1 : 0,
-    crunchScale: 1,
-    crunchScaleVel: 0,
-    crunchRot: 0,
-    crunchRotVel: 0,
-    chip2: analytics ? 1 : 0,
-    chip2Vel: 0,
-    chip2Target: analytics ? 1 : 0,
-    chip3: preferences ? 1 : 0,
-    chip3Vel: 0,
-    chip3Target: preferences ? 1 : 0,
+  const domRef = useRef({
+    container: null as HTMLDivElement | null,
+    shell: null as HTMLDivElement | null,
+    cookieSvg: null as SVGSVGElement | null,
+    bites: [] as Array<SVGCircleElement | null>,
+    chip2: null as SVGGElement | null,
+    chip3: null as SVGGElement | null,
+    crumbs: [] as Array<HTMLSpanElement | null>,
+    resetBtn: null as HTMLButtonElement | null,
+    manageBtn: null as HTMLButtonElement | null,
   });
 
-  const crumbsRef = useRef(
-    CRUMB_SEEDS.map((s) => ({ active: false, x: s.x, y: s.y, vx: 0, vy: 0, op: 0 }))
-  );
+  const cbRef = useRef({ reduced: false, onSave, onPhaseChange, onAnalyticsChange, onPreferencesChange, wake: () => {} });
+
+  const init = PHASE_DIMS[phase];
+  const phys = useRef({
+    w: init.w, wVel: 0, wTarget: init.w,
+    h: init.h, hVel: 0, hTarget: init.h,
+    r: init.r, rVel: 0, rTarget: init.r,
+    bite: phase === "saved" ? 1 : 0, biteVel: 0, biteTarget: phase === "saved" ? 1 : 0,
+    crunchScale: 1, crunchScaleVel: 0, crunchRot: 0, crunchRotVel: 0,
+    chip2: analytics ? 1 : 0, chip2Vel: 0, chip2Target: analytics ? 1 : 0,
+    chip3: preferences ? 1 : 0, chip3Vel: 0, chip3Target: preferences ? 1 : 0,
+  });
+  const crumbsRef = useRef(CRUMB_SEEDS.map((s) => ({ active: false, x: s.x, y: s.y, vx: 0, vy: 0, op: 0 })));
 
   useEffect(() => {
-    onSaveRef.current = onSave;
-    onPhaseChangeRef.current = onPhaseChange;
-    onAnalyticsChangeRef.current = onAnalyticsChange;
-    onPreferencesChangeRef.current = onPreferencesChange;
+    Object.assign(cbRef.current, { onSave, onPhaseChange, onAnalyticsChange, onPreferencesChange });
   }, [onSave, onPhaseChange, onAnalyticsChange, onPreferencesChange]);
 
-  const updatePhase = useCallback(
-    (next: CookieConsentPhase) => {
-      if (controlledPhase === undefined) setInternalPhase(next);
-      onPhaseChangeRef.current?.(next);
-    },
-    [controlledPhase]
-  );
+  const updatePhase = useCallback((next: CookieConsentPhase) => {
+    if (controlledPhase === undefined) setInternalPhase(next);
+    cbRef.current.onPhaseChange?.(next);
+  }, [controlledPhase]);
 
-  const updateAnalytics = useCallback(
-    (next: boolean) => {
-      if (controlledAnalytics === undefined) setInternalAnalytics(next);
-      onAnalyticsChangeRef.current?.(next);
-    },
-    [controlledAnalytics]
-  );
+  const updateAnalytics = useCallback((next: boolean) => {
+    if (controlledAnalytics === undefined) setInternalAnalytics(next);
+    cbRef.current.onAnalyticsChange?.(next);
+  }, [controlledAnalytics]);
 
-  const updatePreferences = useCallback(
-    (next: boolean) => {
-      if (controlledPreferences === undefined) setInternalPreferences(next);
-      onPreferencesChangeRef.current?.(next);
-    },
-    [controlledPreferences]
-  );
+  const updatePreferences = useCallback((next: boolean) => {
+    if (controlledPreferences === undefined) setInternalPreferences(next);
+    cbRef.current.onPreferencesChange?.(next);
+  }, [controlledPreferences]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -236,15 +182,12 @@ export function CookieConsentPill({
   }, []);
 
   useEffect(() => {
-    const el = containerRef.current;
+    const el = domRef.current.container;
     if (!el || typeof ResizeObserver === "undefined") return;
-
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
       if (!rect || rect.width <= 0) return;
-      const wRatio = rect.width / MAX_STAGE_W;
-      const hRatio = rect.height > 0 ? rect.height / MAX_STAGE_H : 1;
-      const next = Math.round(clamp(Math.min(1, wRatio, hRatio), 0.72, 1) * 1000) / 1000;
+      const next = Math.round(clamp(Math.min(1, rect.width / 256, rect.height > 0 ? rect.height / 188 : 1), 0.72, 1) * 1000) / 1000;
       setStageScale((prev) => (Math.abs(prev - next) < 0.002 ? prev : next));
     });
     ro.observe(el);
@@ -253,149 +196,87 @@ export function CookieConsentPill({
 
   const paintVisuals = useCallback(() => {
     const p = phys.current;
-
-    if (shellRef.current) {
-      shellRef.current.style.width = `${Math.max(120, p.w).toFixed(2)}px`;
-      shellRef.current.style.height = `${Math.max(40, p.h).toFixed(2)}px`;
-      shellRef.current.style.borderRadius = `${Math.max(12, p.r).toFixed(2)}px`;
+    const d = domRef.current;
+    if (d.shell) {
+      d.shell.style.width = `${Math.max(120, p.w).toFixed(2)}px`;
+      d.shell.style.height = `${Math.max(40, p.h).toFixed(2)}px`;
+      d.shell.style.borderRadius = `${Math.max(12, p.r).toFixed(2)}px`;
     }
-
-    if (cookieSvgRef.current) {
-      cookieSvgRef.current.style.transform = `scale(${p.crunchScale.toFixed(4)}) rotate(${p.crunchRot.toFixed(2)}deg)`;
+    if (d.cookieSvg) {
+      d.cookieSvg.style.transform = `scale(${p.crunchScale.toFixed(4)}) rotate(${p.crunchRot.toFixed(2)}deg)`;
     }
-
     const bite = clamp(p.bite, 0, 1.15);
-    biteCircleARef.current?.setAttribute("r", (bite * 4.7).toFixed(2));
-    biteCircleBRef.current?.setAttribute("r", (bite * 4.0).toFixed(2));
-    biteCircleCRef.current?.setAttribute("r", (bite * 3.3).toFixed(2));
+    BITE_CIRCLES.forEach((b, i) => d.bites[i]?.setAttribute("r", (bite * b.maxR).toFixed(2)));
 
-    if (chip2Ref.current) {
-      const s2 = clamp(p.chip2, 0, 1.15);
-      chip2Ref.current.style.transform = `scale(${s2.toFixed(3)})`;
-      chip2Ref.current.style.opacity = clamp(s2 * 1.4, 0, 1).toFixed(3);
-    }
-    if (chip3Ref.current) {
-      const s3 = clamp(p.chip3, 0, 1.15);
-      chip3Ref.current.style.transform = `scale(${s3.toFixed(3)})`;
-      chip3Ref.current.style.opacity = clamp(s3 * 1.4, 0, 1).toFixed(3);
-    }
+    const paintChip = (el: SVGGElement | null, val: number) => {
+      if (!el) return;
+      const s = clamp(val, 0, 1.15);
+      el.style.transform = `scale(${s.toFixed(3)})`;
+      el.style.opacity = clamp(s * 1.4, 0, 1).toFixed(3);
+    };
+    paintChip(d.chip2, p.chip2);
+    paintChip(d.chip3, p.chip3);
 
-    const crumbs = crumbsRef.current;
-    for (let i = 0; i < crumbs.length; i++) {
-      const el = crumbRefs.current[i];
-      if (!el) continue;
-      const c = crumbs[i];
+    crumbsRef.current.forEach((c, i) => {
+      const el = d.crumbs[i];
+      if (!el) return;
       el.style.transform = `translate(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px)`;
       el.style.opacity = clamp(c.op, 0, 1).toFixed(3);
-    }
+    });
   }, []);
 
-  const snapAllToTargets = useCallback(() => {
+  const snapAll = useCallback(() => {
     const p = phys.current;
-    p.w = p.wTarget;
-    p.wVel = 0;
-    p.h = p.hTarget;
-    p.hVel = 0;
-    p.r = p.rTarget;
-    p.rVel = 0;
-    p.bite = p.biteTarget;
-    p.biteVel = 0;
-    p.crunchScale = 1;
-    p.crunchScaleVel = 0;
-    p.crunchRot = 0;
-    p.crunchRotVel = 0;
-    p.chip2 = p.chip2Target;
-    p.chip2Vel = 0;
-    p.chip3 = p.chip3Target;
-    p.chip3Vel = 0;
-    for (const c of crumbsRef.current) {
-      c.active = false;
-      c.op = 0;
-    }
+    p.w = p.wTarget; p.wVel = 0; p.h = p.hTarget; p.hVel = 0; p.r = p.rTarget; p.rVel = 0;
+    p.bite = p.biteTarget; p.biteVel = 0; p.crunchScale = 1; p.crunchScaleVel = 0; p.crunchRot = 0; p.crunchRotVel = 0;
+    p.chip2 = p.chip2Target; p.chip2Vel = 0; p.chip3 = p.chip3Target; p.chip3Vel = 0;
+    crumbsRef.current.forEach((c) => { c.active = false; c.op = 0; });
     paintVisuals();
   }, [paintVisuals]);
 
-  const spawnCrumbs = useCallback(() => {
-    if (reducedRef.current) return;
-    const crumbs = crumbsRef.current;
-    for (let i = 0; i < CRUMB_SEEDS.length; i++) {
-      const seed = CRUMB_SEEDS[i];
-      crumbs[i] = { active: true, x: seed.x, y: seed.y, vx: seed.vx, vy: seed.vy, op: 1 };
-    }
-  }, []);
-
-  useLayoutEffect(() => {
-    paintVisuals();
-  }, [paintVisuals]);
+  useLayoutEffect(() => { paintVisuals(); }, [paintVisuals]);
 
   useEffect(() => {
-    reducedRef.current = reducedMotion;
-    if (reducedMotion) snapAllToTargets();
-  }, [reducedMotion, snapAllToTargets]);
+    cbRef.current.reduced = reducedMotion;
+    if (reducedMotion) snapAll();
+  }, [reducedMotion, snapAll]);
 
-  useEffect(() => {
-    if (disabled) setLiveMessage("");
-  }, [disabled]);
+  useEffect(() => { if (disabled) setLiveMessage(""); }, [disabled]);
 
   useEffect(() => {
     const dims = PHASE_DIMS[phase];
     const p = phys.current;
-    const prevBiteTarget = p.biteTarget;
-
-    p.wTarget = dims.w;
-    p.hTarget = dims.h;
-    p.rTarget = dims.r;
+    const prevBite = p.biteTarget;
+    p.wTarget = dims.w; p.hTarget = dims.h; p.rTarget = dims.r;
     p.biteTarget = phase === "saved" ? 1 : 0;
     p.chip2Target = analytics ? 1 : 0;
     p.chip3Target = preferences ? 1 : 0;
 
-    if (p.biteTarget === 1 && prevBiteTarget === 0 && !reducedMotion) {
-      p.crunchScale = 0.86;
-      p.crunchScaleVel = 1.9;
-      p.crunchRot = -11;
-      p.crunchRotVel = 72;
-      spawnCrumbs();
+    if (p.biteTarget === 1 && prevBite === 0 && !reducedMotion) {
+      p.crunchScale = 0.86; p.crunchScaleVel = 1.9; p.crunchRot = -11; p.crunchRotVel = 72;
+      CRUMB_SEEDS.forEach((s, i) => { crumbsRef.current[i] = { active: true, x: s.x, y: s.y, vx: s.vx, vy: s.vy, op: 1 }; });
     }
-
-    if (reducedMotion) {
-      snapAllToTargets();
-      return;
-    }
-    wakeRef.current();
-  }, [phase, analytics, preferences, reducedMotion, snapAllToTargets, spawnCrumbs]);
+    if (reducedMotion) { snapAll(); return; }
+    cbRef.current.wake();
+  }, [phase, analytics, preferences, reducedMotion, snapAll]);
 
   useEffect(() => {
-    let rafId = 0;
-    let lastTs = 0;
+    let rafId = 0, lastTs = 0;
 
     const tick = (now: number) => {
       rafId = 0;
       const dt = stepDt(now, lastTs);
       lastTs = now;
-
-      if (reducedRef.current) {
-        snapAllToTargets();
-        lastTs = 0;
-        return;
-      }
+      if (cbRef.current.reduced) { snapAll(); lastTs = 0; return; }
 
       const p = phys.current;
       let active = false;
-
-      const step = (
-        val: number,
-        vel: number,
-        target: number,
-        k: number,
-        damp: number,
-        posEps: number,
-        velEps: number
-      ): [number, number] => {
-        const nextVel = vel + ((target - val) * k - vel * damp) * dt;
-        const nextVal = val + nextVel * dt;
-        if (Math.abs(target - nextVal) < posEps && Math.abs(nextVel) < velEps) return [target, 0];
+      const step = (v: number, vel: number, t: number, k: number, damp: number, pe: number, ve: number): [number, number] => {
+        const nv = vel + ((t - v) * k - vel * damp) * dt;
+        const next = v + nv * dt;
+        if (Math.abs(t - next) < pe && Math.abs(nv) < ve) return [t, 0];
         active = true;
-        return [nextVal, nextVel];
+        return [next, nv];
       };
 
       [p.w, p.wVel] = step(p.w, p.wVel, p.wTarget, SHELL_K, SHELL_DAMP, 0.08, 0.5);
@@ -409,16 +290,10 @@ export function CookieConsentPill({
 
       for (const c of crumbsRef.current) {
         if (!c.active) continue;
-        c.vy += CRUMB_GRAVITY * dt;
-        c.x += c.vx * dt;
-        c.y += c.vy * dt;
+        c.vy += CRUMB_GRAVITY * dt; c.x += c.vx * dt; c.y += c.vy * dt;
         c.op = Math.max(0, c.op - dt * 2.35);
-        if (c.op > 0.01) {
-          active = true;
-        } else {
-          c.active = false;
-          c.op = 0;
-        }
+        if (c.op > 0.01) active = true;
+        else { c.active = false; c.op = 0; }
       }
 
       paintVisuals();
@@ -426,119 +301,50 @@ export function CookieConsentPill({
       else lastTs = 0;
     };
 
-    wakeRef.current = () => {
-      if (!rafId) {
-        lastTs = performance.now();
-        rafId = requestAnimationFrame(tick);
-      }
+    const cb = cbRef.current;
+    cb.wake = () => {
+      if (!rafId) { lastTs = performance.now(); rafId = requestAnimationFrame(tick); }
     };
-
-    return () => {
-      wakeRef.current = () => {};
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [paintVisuals, snapAllToTargets]);
+    return () => { cb.wake = () => {}; if (rafId) cancelAnimationFrame(rafId); };
+  }, [paintVisuals, snapAll]);
 
   useImperativeHandle(
     ref,
     () => ({
-      setPhase: (next: CookieConsentPhase) => updatePhase(next),
-      setAnalytics: (next: boolean) => updateAnalytics(next),
-      setPreferences: (next: boolean) => updatePreferences(next),
-      reset: () => {
-        updatePhase(defaultPhase);
-        updateAnalytics(defaultAnalytics);
-        updatePreferences(defaultPreferences);
-      },
+      setPhase: updatePhase,
+      setAnalytics: updateAnalytics,
+      setPreferences: updatePreferences,
+      reset: () => { updatePhase(defaultPhase); updateAnalytics(defaultAnalytics); updatePreferences(defaultPreferences); },
     }),
     [defaultPhase, defaultAnalytics, defaultPreferences, updatePhase, updateAnalytics, updatePreferences]
   );
 
   const text: CookieConsentLabels = labels ? { ...DEFAULT_LABELS, ...labels } : DEFAULT_LABELS;
   const enabledCount = 1 + (analytics ? 1 : 0) + (preferences ? 1 : 0);
-  const isBanner = phase === "banner";
-  const isManage = phase === "manage";
-  const isSaved = phase === "saved";
+  const isBanner = phase === "banner", isManage = phase === "manage", isSaved = phase === "saved";
+  const headerTitle = isSaved ? (enabledCount === 1 ? text.essentialOnly : text.formatSavedTitle(enabledCount, 3)) : isManage ? text.manageTitle : text.bannerTitle;
+  const headerSub = isManage ? text.formatManageSubtitle(enabledCount, 3) : enabledCount === 1 ? text.essentialOnly : text.formatBannerSubtitle(enabledCount, 3);
+  const cursorCls = disabled ? "pointer-events-none" : "cursor-pointer";
 
-  const headerTitle = isSaved
-    ? enabledCount === 1
-      ? text.essentialOnly
-      : text.formatSavedTitle(enabledCount, 3)
-    : isManage
-      ? text.manageTitle
-      : text.bannerTitle;
-
-  const headerSub = isManage
-    ? text.formatManageSubtitle(enabledCount, 3)
-    : enabledCount === 1
-      ? text.essentialOnly
-      : text.formatBannerSubtitle(enabledCount, 3);
-
-  const savePreferences = (
-    nextAnalytics: boolean,
-    nextPreferences: boolean,
-    { focusReset = false } = {}
-  ) => {
-    updateAnalytics(nextAnalytics);
-    updatePreferences(nextPreferences);
-    updatePhase("saved");
-    onSaveRef.current?.({ essential: true, analytics: nextAnalytics, preferences: nextPreferences });
-    const count = 1 + (nextAnalytics ? 1 : 0) + (nextPreferences ? 1 : 0);
-    setLiveMessage(
-      count === 1 ? "Cookie preferences saved: essential only" : `Cookie preferences saved: ${count} of 3 enabled`
-    );
-    if (focusReset && reopenable) {
-      requestAnimationFrame(() => resetBtnRef.current?.focus());
-    }
+  const savePreferences = (nextA: boolean, nextP: boolean, focusReset = false) => {
+    updateAnalytics(nextA); updatePreferences(nextP); updatePhase("saved");
+    cbRef.current.onSave?.({ essential: true, analytics: nextA, preferences: nextP });
+    const count = 1 + (nextA ? 1 : 0) + (nextP ? 1 : 0);
+    setLiveMessage(count === 1 ? "Cookie preferences saved: essential only" : `Cookie preferences saved: ${count} of 3 enabled`);
+    if (focusReset && reopenable) requestAnimationFrame(() => domRef.current.resetBtn?.focus());
   };
 
   const optionalRows = [
-    {
-      key: "analytics",
-      testId: "cookie-toggle-analytics",
-      label: text.analyticsTitle,
-      checked: analytics,
-      onToggle: () => {
-        const next = !analytics;
-        updateAnalytics(next);
-        setLiveMessage(`${text.analyticsTitle} ${next ? "enabled" : "disabled"}`);
-      },
-    },
-    {
-      key: "preferences",
-      testId: "cookie-toggle-preferences",
-      label: text.preferencesTitle,
-      checked: preferences,
-      onToggle: () => {
-        const next = !preferences;
-        updatePreferences(next);
-        setLiveMessage(`${text.preferencesTitle} ${next ? "enabled" : "disabled"}`);
-      },
-    },
+    { key: "analytics", testId: "cookie-toggle-analytics", label: text.analyticsTitle, checked: analytics, onToggle: () => { updateAnalytics(!analytics); setLiveMessage(`${text.analyticsTitle} ${!analytics ? "enabled" : "disabled"}`); } },
+    { key: "preferences", testId: "cookie-toggle-preferences", label: text.preferencesTitle, checked: preferences, onToggle: () => { updatePreferences(!preferences); setLiveMessage(`${text.preferencesTitle} ${!preferences ? "enabled" : "disabled"}`); } },
   ] as const;
 
   return (
-    <div
-      ref={containerRef}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none ${className}`}
-    >
-      <div
-        className="relative flex items-center justify-center"
-        style={
-          stageScale < 1
-            ? { transform: `scale(${stageScale.toFixed(4)})`, transformOrigin: "center center" }
-            : undefined
-        }
-      >
-        <div
-          ref={shellRef}
-          data-testid="cookie-consent-pill"
-          data-phase={phase}
-          data-enabled-count={enabledCount}
-          className="relative h-[92px] w-[256px] overflow-hidden rounded-[18px] bg-[#F4F4F4] dark:bg-[#1E1E1E]"
-        >
+    <div ref={(el) => { domRef.current.container = el; }} className={`relative flex h-full w-full items-center justify-center overflow-hidden px-3 py-2 select-none ${className}`}>
+      <div className="relative flex items-center justify-center" style={stageScale < 1 ? { transform: `scale(${stageScale.toFixed(4)})`, transformOrigin: "center center" } : undefined}>
+        <div ref={(el) => { domRef.current.shell = el; }} data-testid="cookie-consent-pill" data-phase={phase} data-enabled-count={enabledCount} className="relative h-[92px] w-[256px] overflow-hidden rounded-[18px] bg-[#F4F4F4] dark:bg-[#1E1E1E]">
           <button
-            ref={resetBtnRef}
+            ref={(el) => { domRef.current.resetBtn = el; }}
             type="button"
             data-testid="cookie-reopen"
             aria-label={`${headerTitle}. Click to change cookie preferences.`}
@@ -546,182 +352,66 @@ export function CookieConsentPill({
             tabIndex={!disabled && isSaved && reopenable ? 0 : -1}
             onClick={(e) => {
               if (disabled || !isSaved || !reopenable) return;
-              e.stopPropagation();
-              updatePhase("banner");
-              setLiveMessage("Cookie preferences reopened");
-              if (e.detail === 0) {
-                requestAnimationFrame(() => manageBtnRef.current?.focus());
-              }
+              e.stopPropagation(); updatePhase("banner"); setLiveMessage("Cookie preferences reopened");
+              if (e.detail === 0) requestAnimationFrame(() => domRef.current.manageBtn?.focus());
             }}
-            className={`absolute inset-0 z-30 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
-              !disabled && isSaved && reopenable
-                ? "cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.03] dark:[@media(hover:hover)]:hover:bg-white/[0.03]"
-                : "pointer-events-none"
-            }`}
+            className={`absolute inset-0 z-30 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${!disabled && isSaved && reopenable ? "cursor-pointer transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.03] dark:[@media(hover:hover)]:hover:bg-white/[0.03]" : "pointer-events-none"}`}
           />
 
           <div className="relative z-10 flex h-[46px] w-full items-center gap-2.5 px-3.5">
             <div className="relative flex h-[28px] w-[28px] shrink-0 items-center justify-center">
-              <svg
-                ref={cookieSvgRef}
-                viewBox="0 0 28 28"
-                className="h-[28px] w-[28px] overflow-visible"
-                aria-hidden="true"
-              >
+              <svg ref={(el) => { domRef.current.cookieSvg = el; }} viewBox="0 0 28 28" className="h-[28px] w-[28px] overflow-visible" aria-hidden="true">
                 <defs>
                   <mask id={biteMaskId}>
                     <rect x="0" y="0" width="28" height="28" fill="#ffffff" />
-                    <circle ref={biteCircleARef} cx="21.4" cy="5.0" r="0" fill="#000000" />
-                    <circle ref={biteCircleBRef} cx="24.4" cy="8.8" r="0" fill="#000000" />
-                    <circle ref={biteCircleCRef} cx="25.2" cy="13.0" r="0" fill="#000000" />
+                    {BITE_CIRCLES.map((b, i) => (
+                      <circle key={i} ref={(el) => { domRef.current.bites[i] = el; }} cx={b.cx} cy={b.cy} r="0" fill="#000000" />
+                    ))}
                   </mask>
                 </defs>
-
                 <g mask={`url(#${biteMaskId})`}>
-                  <path d={COOKIE_OUTER_PATH} fill="#B88B56" />
-                  <path d={COOKIE_INNER_PATH} fill="#DCBA8B" />
+                  <path d={COOKIE_OUTER} fill="#B88B56" />
+                  <path d={COOKIE_INNER} fill="#DCBA8B" />
                   <circle cx="15.2" cy="13.2" r="0.85" fill="#C49A67" />
                   <circle cx="8.2" cy="13.6" r="0.7" fill="#C49A67" />
                   <circle cx="14.2" cy="21.6" r="0.75" fill="#C49A67" />
-
-                  <rect
-                    x="7.6"
-                    y="15.2"
-                    width="4.2"
-                    height="3.6"
-                    rx="1.5"
-                    fill="#3B2314"
-                    transform="rotate(-14 9.7 17)"
-                  />
-
-                  <g ref={chip2Ref} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
-                    <rect
-                      x="8.7"
-                      y="7.1"
-                      width="3.9"
-                      height="3.4"
-                      rx="1.4"
-                      fill="#3B2314"
-                      transform="rotate(18 10.65 8.8)"
-                    />
+                  <rect x="7.6" y="15.2" width="4.2" height="3.6" rx="1.5" fill="#3B2314" transform="rotate(-14 9.7 17)" />
+                  <g ref={(el) => { domRef.current.chip2 = el; }} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
+                    <rect x="8.7" y="7.1" width="3.9" height="3.4" rx="1.4" fill="#3B2314" transform="rotate(18 10.65 8.8)" />
                   </g>
-
-                  <g ref={chip3Ref} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
-                    <rect
-                      x="15.2"
-                      y="16.2"
-                      width="4.1"
-                      height="3.5"
-                      rx="1.45"
-                      fill="#3B2314"
-                      transform="rotate(24 17.25 17.95)"
-                    />
+                  <g ref={(el) => { domRef.current.chip3 = el; }} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
+                    <rect x="15.2" y="16.2" width="4.1" height="3.5" rx="1.45" fill="#3B2314" transform="rotate(24 17.25 17.95)" />
                   </g>
                 </g>
               </svg>
 
-              {CRUMB_SEEDS.map((seed, idx) => (
-                <span
-                  key={idx}
-                  ref={(el) => {
-                    crumbRefs.current[idx] = el;
-                  }}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0 rounded-[40%] opacity-0"
-                  style={{
-                    width: `${seed.size}px`,
-                    height: `${seed.size}px`,
-                    backgroundColor: seed.color,
-                  }}
-                />
+              {CRUMB_SEEDS.map((s, idx) => (
+                <span key={idx} ref={(el) => { domRef.current.crumbs[idx] = el; }} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 rounded-[40%] opacity-0" style={{ width: `${s.size}px`, height: `${s.size}px`, backgroundColor: s.color }} />
               ))}
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[12.5px] leading-[1.2] font-semibold tracking-[-0.015em] text-[#141414] dark:text-[#F5F5F5]">
-                {headerTitle}
-              </span>
-              {!isSaved ? (
-                <span className="mt-[2px] truncate text-[10.5px] leading-[1.15] font-normal text-[#6E6E6E] tabular-nums dark:text-[#858585]">
-                  {headerSub}
-                </span>
-              ) : null}
+              <span className="truncate text-[12.5px] leading-[1.2] font-semibold tracking-[-0.015em] text-[#141414] dark:text-[#F5F5F5]">{headerTitle}</span>
+              {!isSaved && <span className="mt-[2px] truncate text-[10.5px] leading-[1.15] font-normal text-[#6E6E6E] tabular-nums dark:text-[#858585]">{headerSub}</span>}
             </div>
           </div>
 
-          <div
-            aria-hidden={!isBanner}
-            className={`absolute top-[46px] left-0 flex h-[46px] w-[256px] items-center gap-[6px] px-3.5 pb-3 transition-[opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              isBanner
-                ? "pointer-events-auto translate-y-0 opacity-100"
-                : "pointer-events-none translate-y-[4px] opacity-0"
-            }`}
-          >
-            <button
-              ref={manageBtnRef}
-              type="button"
-              data-testid="cookie-manage"
-              disabled={disabled || !isBanner}
-              tabIndex={!disabled && isBanner ? 0 : -1}
-              onClick={(e) => {
-                if (disabled || !isBanner) return;
-                e.stopPropagation();
-                updatePhase("manage");
-                setLiveMessage("Opened cookie settings");
-              }}
-              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#E8E8E8] text-[11px] leading-none font-medium text-[#333333] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#282828] dark:text-[#D0D0D0] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#323232] dark:[@media(hover:hover)]:hover:text-white ${
-                disabled ? "pointer-events-none" : "cursor-pointer"
-              }`}
-            >
+          <div aria-hidden={!isBanner} className={`absolute top-[46px] left-0 flex h-[46px] w-[256px] items-center gap-[6px] px-3.5 pb-3 transition-[opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isBanner ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-[4px] opacity-0"}`}>
+            <button ref={(el) => { domRef.current.manageBtn = el; }} type="button" data-testid="cookie-manage" disabled={disabled || !isBanner} tabIndex={!disabled && isBanner ? 0 : -1} onClick={(e) => { if (disabled || !isBanner) return; e.stopPropagation(); updatePhase("manage"); setLiveMessage("Opened cookie settings"); }} className={`${BTN_SEC} flex-1 ${cursorCls}`}>
               {text.manageButton}
             </button>
-            <button
-              type="button"
-              data-testid="cookie-essential"
-              disabled={disabled || !isBanner}
-              tabIndex={!disabled && isBanner ? 0 : -1}
-              onClick={(e) => {
-                if (disabled || !isBanner) return;
-                e.stopPropagation();
-                savePreferences(false, false, { focusReset: e.detail === 0 });
-              }}
-              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#E8E8E8] text-[11px] leading-none font-medium text-[#333333] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#282828] dark:text-[#D0D0D0] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#323232] dark:[@media(hover:hover)]:hover:text-white ${
-                disabled ? "pointer-events-none" : "cursor-pointer"
-              }`}
-            >
+            <button type="button" data-testid="cookie-essential" disabled={disabled || !isBanner} tabIndex={!disabled && isBanner ? 0 : -1} onClick={(e) => { if (disabled || !isBanner) return; e.stopPropagation(); savePreferences(false, false, e.detail === 0); }} className={`${BTN_SEC} flex-1 ${cursorCls}`}>
               {text.essentialButton}
             </button>
-            <button
-              type="button"
-              data-testid="cookie-accept"
-              disabled={disabled || !isBanner}
-              tabIndex={!disabled && isBanner ? 0 : -1}
-              onClick={(e) => {
-                if (disabled || !isBanner) return;
-                e.stopPropagation();
-                savePreferences(true, true, { focusReset: e.detail === 0 });
-              }}
-              className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#141414] text-[11px] leading-none font-semibold text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/45 [@media(hover:hover)]:hover:bg-[#262626] dark:bg-[#FAFAFA] dark:text-[#141414] dark:focus-visible:outline-white/60 dark:[@media(hover:hover)]:hover:bg-[#E8E8E8] ${
-                disabled ? "pointer-events-none" : "cursor-pointer"
-              }`}
-            >
+            <button type="button" data-testid="cookie-accept" disabled={disabled || !isBanner} tabIndex={!disabled && isBanner ? 0 : -1} onClick={(e) => { if (disabled || !isBanner) return; e.stopPropagation(); savePreferences(true, true, e.detail === 0); }} className={`${BTN_PRI} ${cursorCls}`}>
               {text.acceptButton}
             </button>
           </div>
 
-          <div
-            aria-hidden={!isManage}
-            className={`absolute top-[46px] left-0 flex w-[256px] flex-col px-3.5 pb-3 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              isManage
-                ? "pointer-events-auto translate-y-0 opacity-100 delay-[55ms]"
-                : "pointer-events-none translate-y-[6px] opacity-0 delay-0"
-            }`}
-          >
+          <div aria-hidden={!isManage} className={`absolute top-[46px] left-0 flex w-[256px] flex-col px-3.5 pb-3 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isManage ? "pointer-events-auto translate-y-0 opacity-100 delay-[55ms]" : "pointer-events-none translate-y-[6px] opacity-0 delay-0"}`}>
             <div className="flex flex-col gap-[6px] pt-0.5 pb-3">
               <div className="flex h-[28px] items-center justify-between rounded-[9px] bg-[#EAEAEA] px-2.5 dark:bg-[#242424]">
-                <span className="text-[11.5px] leading-none font-medium text-[#333333] dark:text-[#D4D4D4]">
-                  {text.essentialTitle}
-                </span>
+                <span className="text-[11.5px] leading-none font-medium text-[#333333] dark:text-[#D4D4D4]">{text.essentialTitle}</span>
                 <span className="inline-flex items-center gap-1 text-[10px] leading-none font-medium text-[#666666] dark:text-[#7E7E7E]">
                   <Lock className="h-[10px] w-[10px]" strokeWidth={2} aria-hidden="true" />
                   <span>{text.essentialBadge}</span>
@@ -737,72 +427,22 @@ export function CookieConsentPill({
                   data-testid={row.testId}
                   disabled={disabled || !isManage}
                   tabIndex={!disabled && isManage ? 0 : -1}
-                  onClick={(e) => {
-                    if (disabled || !isManage) return;
-                    e.stopPropagation();
-                    row.onToggle();
-                  }}
-                  className={`flex h-[28px] w-full items-center justify-between rounded-[9px] bg-[#EAEAEA] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#E2E2E2] dark:bg-[#242424] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#2A2A2A] ${
-                    disabled ? "pointer-events-none" : "cursor-pointer"
-                  }`}
+                  onClick={(e) => { if (disabled || !isManage) return; e.stopPropagation(); row.onToggle(); }}
+                  className={`flex h-[28px] w-full items-center justify-between rounded-[9px] bg-[#EAEAEA] px-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#E2E2E2] dark:bg-[#242424] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#2A2A2A] ${cursorCls}`}
                 >
-                  <span className="text-[11.5px] leading-none font-medium text-[#1A1A1A] dark:text-[#E5E5E5]">
-                    {row.label}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`relative inline-flex h-[16px] w-[28px] items-center rounded-full p-[2px] transition-colors duration-180 ${
-                      row.checked
-                        ? "bg-[#141414] dark:bg-[#FAFAFA]"
-                        : "bg-[#CCCCCC] dark:bg-[#3A3A3A]"
-                    }`}
-                  >
-                    <span
-                      className={`h-[12px] w-[12px] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                        row.checked
-                          ? "bg-white dark:bg-[#141414]"
-                          : "bg-white dark:bg-[#9A9A9A]"
-                      }`}
-                      style={{
-                        transform: row.checked ? "translate(12px, 0)" : "translate(0px, 0)",
-                      }}
-                    />
+                  <span className="text-[11.5px] leading-none font-medium text-[#1A1A1A] dark:text-[#E5E5E5]">{row.label}</span>
+                  <span aria-hidden="true" className={`relative inline-flex h-[16px] w-[28px] items-center rounded-full p-[2px] transition-colors duration-180 ${row.checked ? "bg-[#141414] dark:bg-[#FAFAFA]" : "bg-[#CCCCCC] dark:bg-[#3A3A3A]"}`}>
+                    <span className={`h-[12px] w-[12px] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${row.checked ? "bg-white dark:bg-[#141414]" : "bg-white dark:bg-[#9A9A9A]"}`} style={{ transform: row.checked ? "translate(12px, 0)" : "translate(0px, 0)" }} />
                   </span>
                 </button>
               ))}
             </div>
 
             <div className="flex items-center gap-[6px]">
-              <button
-                type="button"
-                data-testid="cookie-back"
-                disabled={disabled || !isManage}
-                tabIndex={!disabled && isManage ? 0 : -1}
-                onClick={(e) => {
-                  if (disabled || !isManage) return;
-                  e.stopPropagation();
-                  updatePhase("banner");
-                }}
-                className={`inline-flex h-[28px] items-center justify-center rounded-[9px] bg-[#E8E8E8] px-3 text-[11px] leading-none font-medium text-[#3A3A3A] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/35 [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] dark:bg-[#282828] dark:text-[#C8C8C8] dark:focus-visible:outline-white/45 dark:[@media(hover:hover)]:hover:bg-[#323232] dark:[@media(hover:hover)]:hover:text-white ${
-                  disabled ? "pointer-events-none" : "cursor-pointer"
-                }`}
-              >
+              <button type="button" data-testid="cookie-back" disabled={disabled || !isManage} tabIndex={!disabled && isManage ? 0 : -1} onClick={(e) => { if (disabled || !isManage) return; e.stopPropagation(); updatePhase("banner"); }} className={`${BTN_SEC} px-3 text-[#3A3A3A] dark:text-[#C8C8C8] ${cursorCls}`}>
                 {text.backButton}
               </button>
-              <button
-                type="button"
-                data-testid="cookie-save"
-                disabled={disabled || !isManage}
-                tabIndex={!disabled && isManage ? 0 : -1}
-                onClick={(e) => {
-                  if (disabled || !isManage) return;
-                  e.stopPropagation();
-                  savePreferences(analytics, preferences, { focusReset: e.detail === 0 });
-                }}
-                className={`inline-flex h-[28px] flex-1 items-center justify-center rounded-[9px] bg-[#141414] text-[11px] leading-none font-semibold text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black/45 [@media(hover:hover)]:hover:bg-[#262626] dark:bg-[#FAFAFA] dark:text-[#141414] dark:focus-visible:outline-white/60 dark:[@media(hover:hover)]:hover:bg-[#E8E8E8] ${
-                  disabled ? "pointer-events-none" : "cursor-pointer"
-                }`}
-              >
+              <button type="button" data-testid="cookie-save" disabled={disabled || !isManage} tabIndex={!disabled && isManage ? 0 : -1} onClick={(e) => { if (disabled || !isManage) return; e.stopPropagation(); savePreferences(analytics, preferences, e.detail === 0); }} className={`${BTN_PRI} ${cursorCls}`}>
                 {text.saveButton}
               </button>
             </div>
@@ -810,9 +450,7 @@ export function CookieConsentPill({
         </div>
       </div>
 
-      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {liveMessage}
-      </span>
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">{liveMessage}</span>
     </div>
   );
 }

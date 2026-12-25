@@ -1,22 +1,19 @@
-Build a minimal, tactile Chapter Scrub Bar component: a whisper-thin `4px` segmented progress bar divided by 3 chapter cut points (`3.5px` gaps) with tabular timestamps (`01:14` / `03:40`), compact play/pause, and prev/next chapter steppers. Hovering or dragging elastically thickens the track with a smooth per-segment height spring wave on the active chapter, pops out a morphing playhead thumb + floating chapter preview pill with an anchored caret, applies physical magnetic detent snapping with hysteresis that morphs the circular thumb into a crisp timeline needle right inside the chapter gap, and supports Apple-style vertical fine-precision scrubbing. Zero external icon libraries required; imports only `react`.
+Build a Chapter Scrub Bar (`react` only, zero external CSS): `4px` segmented rail (`3.5px` gaps), per-segment hover swell, morphing circle-to-needle playhead, floating preview pill + caret, magnetic chapter detents, and vertical fine-scrubbing.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing audio/video player controls, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to keep the built-in Play/Pause + prev/next chapter footer row or render the bare scrub bar + floating preview pill for embedding in an existing player, and (b) whether to keep the 4 default chapters (`220s`) or wire to my media element's `currentTime`, `duration`, and chapter cues. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, styling, media controls, reduced-motion); confirm footer Play/Pause+steppers vs bare rail and default 4 chapters (`220s`: `0/52/108/164s`) vs media element wiring before editing.
 
-1. Geometry & Visual Tokens (zero harsh borders, zero static `will-change`, 2D `translate` only)
-- Segmented chapter rail (`max-w-[304px]` fluid width, `28px` vertical hit target, `3.5px` chapter gaps): resting height `4px` (`rounded-full bg-[#262626]` dark / `bg-[#E5E5E5]` light), active fill `#F5F5F5` dark / `#141414` light, hover-ahead ghost fill `white/16` dark / `black/13` light. Exact gap-aware `timeToTrackPx` / `trackPxToTime` mapping aligns playhead and cut points to the sub-pixel. On hover/drag the rail springs smoothly to `8.4px–9.1px`, while each segment runs its own spring (`k=460, zeta=0.76`) to swell an extra `+2.5px` when hovered.
-- Morphing playhead thumb: `13x13px` circle (`bg-[#FFFFFF] ring-[2px] ring-[#141414]` dark; `bg-[#141414] ring-[2px] ring-[#FFFFFF]` light), scaled `0 -> 1` on hover. When magnetically latched onto a chapter boundary, springs smoothly into a crisp `4.5x17px` vertical timeline needle centered dead-center inside the chapter gap (`k=560, zeta=0.72`).
-- Shared floating preview pill + anchored caret: `29px` height (`rounded-full bg-[#242424] px-2.5`, pure flat zero shadow in dark mode; `bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)]` in light mode). Displays `[chapter badge 02/03/04 when snapped] Chapter Title · MM:SS [Fine when precision scrubbing]` with directional `±5px` title cross-slide; clamps within track bounds while its `6x6px` caret stays locked over the pointer.
+1. Visuals & Tokens
+- Rail: `max-w-[304px]`, `28px` hit target, `3.5px` gaps, `4px` rest → `8.4–9.1px` hover/drag + `2.5px` hovered-segment boost, `rounded-full`. Dark `#262626` track / `#F5F5F5` fill / `white/16` ghost; Light `#E5E5E5` / `#141414` / `black/13`. Gap-aware `timeToTrackPx`/`trackPxToTime`.
+- Playhead: `13×13px` circle (`#FFF` ring `2px #141414` dark; `#141414` ring `2px #FFF` light), scales `0→1`; morphs to `4.5×17px` gap-centered needle when snapped.
+- Pill (`h-[29px] rounded-full px-2.5`) + `6×6px` caret: flat `#242424` dark; `#FFF ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)]` light. Shows `[02..04] Title · MM:SS [Fine]`, `±5px` `160ms` slide; clamps to rail while caret tracks pointer.
+- Footer: `22px` Play/Pause (`#222`/`#EFEFEF`), `11px` mono tabular timestamps, `18px` chevrons, `11.5px` title (`±5px` vertical `180ms`).
 
-2. Magnetic Chapter Detents, Fine Scrubbing & 2nd-Order Spring Engine (0% CPU when settled)
-- Magnetic snapping with hysteresis: dragging within `10px` of an interior chapter gap locks cleanly onto that chapter's exact start timestamp, morphs the thumb into the detent needle, displays the chapter index chip in the pill, and fires a crisp detent impulse (`vKick = 13.5` on `k=640, zeta=0.54`). Pulling away applies `0.12x` light resistance up to `15px` before breaking free smoothly into 1:1 tracking.
-- Vertical fine-precision scrubbing: pulling `>38px` vertically above or below the rail while dragging switches smoothly into `0.35x` speed scrubbing and reveals a compact `Fine` pill tag.
-- Single demand-driven `rAF` loop (`dt <= 32ms`) drives `hoverP`, `dragP`, `snapP`, per-segment `segBoost`, `playSec`, `pillX` / `caretX` / `pillW`, `kick`, and optional `1x` live playback. Pure 2D `translate(x, y)` only; `ResizeObserver` ignores `<= 0` widths.
+2. Physics & Behavior
+- Single demand-driven rAF (`dt<=32ms`, 0% idle CPU), 2D transforms only, no static `will-change`, `ResizeObserver` ignores `w<=0`.
+- Springs (`k/zeta`): hover `420/0.78`, drag `480/0.76`, seg `460/0.76`, snap `560/0.72`, pos `540/0.85`, pill `480/0.82`, kick `640/0.54` (`v=13.5`).
+- Detents: capture `<=10px`, `0.12x` resistance to `15px` release, commits exact chapter start. Fine scrub: `|dy|>38px` → `0.35x` rate + `Fine` tag.
+- A11y: `setPointerCapture`, `role="slider"`, `ArrowLeft/Right` (`±5s`), `Shift+Arrows` (chapter), `Home/End`, `Space`, instant snap on `prefers-reduced-motion: reduce`.
 
-3. Interaction, Keyboard Accessibility & Reduced Motion
-- Uses `setPointerCapture` for uninterrupted dragging; releasing while latched commits the exact chapter start timestamp.
-- Full `role="slider"` semantics (`aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`), plus prev/next chapter buttons in the footer row. Supports `ArrowLeft`/`ArrowRight` (`±5s`), `Shift+ArrowLeft`/`Shift+ArrowRight` (chapter jump with detent kick), `Home`/`End`, and `Space` (play/pause). Snaps immediately under `prefers-reduced-motion: reduce`.
-
-4. Check
-- At rest it reads as an ultra-clean `4px` segmented bar with timestamps; sweeping across segments produces a liquid per-segment swell wave; dragging across chapter gaps morphs the circular thumb into a crisp timeline needle with an unmistakable magnetic catch and chapter index chip; dragging vertically away engages `Fine` precision scrubbing; clicking Play or chapter chevrons advances smoothly and idles at 0% CPU.
+3. Verify
+- `4px` segmented rest; smooth segment swell; magnetic needle snap + badge; `0.35x` Fine vertical scrub; playback, keyboard, and 0% idle CPU.

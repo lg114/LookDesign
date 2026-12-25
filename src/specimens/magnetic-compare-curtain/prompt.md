@@ -1,22 +1,21 @@
-Build a borderless, pure-flat dark Magnetic Compare Curtain layout (`Before / After` split comparison slider) accepting arbitrary `before` and `after` React slots with pixel-sharp `clip-path` slicing, a crisp vertical divider hairline with a tactile circular grab handle that widens and gently squishes while held, soft magnetic detent wells around `0%`, `50%`, and `100%` with velocity-projected snapping on release, corner labels that fade smoothly as the curtain passes over them, and double-click centering back to `50%`. Zero external CSS or icon libraries required; imports only `react`.
+Build a Magnetic Compare Curtain (`Before / After` split slider; `react` only, no external CSS): subpixel-sealed `clip-path` slicing, squishing handle, magnetic detents `[0, 0.5, 1]`, fading labels, and double-click centering.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing media/image/UI comparison views, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to pass real photos (`<img>`) or React UI layers into `before`/`after`, and (b) whether the divider should snap magnetically to `[0, 0.5, 1]` or move completely freehand. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, Tailwind, media/UI slots, reduced-motion); summarize briefly.
+- Ask: (a) images vs React UI layers in `before`/`after`; (b) magnetic detents `[0, 0.5, 1]` (Recommended) vs freehand drag.
 
-1. Pure-Flat Composable Curtain Shell & Smart Corner Labels (zero borders/shadows)
-- Outer container (`w-[256px] max-w-full h-[164px]`, `touchAction: "none"`) wrapping an inner `rounded-[18px] bg-[#181818] overflow-hidden` media frame (so the circular knob stays unclipped at `0%`/`100%` while the vertical seam stays cleanly clipped inside the corners):
-  - Complementary subpixel-sealed clipping (zero bleed at any DPR): `after` layer uses `inset(0 0 0 calc(pct% - 0.5px))` and `before` layer uses `inset(0 calc((100 - pct)% - 0.5px) 0 0)` underneath the opaque `1.75px #FAFAFA` divider line; hide the fully obscured layer (`visibility: hidden`, active layer `clipPath: none`) at `0%` and `100%`.
-  - Optional `beforeLabel` / `afterLabel` corner pills (`bg-black/55 rounded-full text-[9.5px] font-medium text-[#DFDFDF]`) fade cleanly to `opacity: 0` as the split line approaches each edge (`0.16..0.30` left, `0.70..0.84` right).
-  - Vertical divider (`1.75px #FAFAFA`) positioned via `translate(xPx, 0)` (fading gracefully within `3.5%` of extreme corners) paired with an unclipped centered `24×24px` circular grab handle (`bg-[#FAFAFA] text-[#141414]`) containing crisp opposing `‹ ›` SVG chevrons.
+1. Visuals & Tokens
+- Outer (`256×164`, `max-w-full`, `touchAction: "none"`) wraps inner `rounded-[18px] overflow-hidden` frame (`#F3F3F3`/`#181818`) so handle stays unclipped at `0%`/`100%`.
+- Subpixel-sealed clip: `after` `inset(0 0 0 calc(pct% - 0.5px))`, `before` `inset(0 calc((100 - pct)% - 0.5px) 0 0)`; hide obscured layer (`visibility: hidden`, active `clipPath: none`) at `<=0.001`/`>=0.999`.
+- Corner pills (`10px`, `bg-black/55 text-[9.5px] #DFDFDF`): fade `0.16..0.30` left / `0.70..0.84` right.
+- Divider (`1.75px`, `#FFFFFF` glow Light / `#FAFAFA` flat Dark, fades within `3.5%` of edges) + unclipped `24×24` handle (`#FFFFFF` ring/shadow Light, `#FAFAFA` flat Dark, `#141414` `‹ ›`).
 
-2. Magnetic Detents, Tactile Handle Squish & Accessibility
-- Single demand-driven rAF loop (clamped `dt <= 32ms`, stops at 0% CPU once settled; zero `will-change` bloat or infinite CSS animations):
-  - Split position spring: `k=680, zeta=0.90` while dragging; `k=340, zeta=0.82` on release, tap-jump, double-click, or keyboard step.
-  - Handle hold squish spring (`k=480, zeta=0.68`): pressing scales knob to `scale(1.20, 0.86)` and widens the hairline slightly (`scaleX(1.45)`).
-  - Soft drag wells (`radius 0.042` around `0.5`, `0.028` around `0`/`1`, `55%` pull factor); on release, project `pos + vel * 0.085` and snap cleanly to any detent within `0.11`, otherwise settle freely where released.
-- Double-click anywhere smoothly springs to `0.5`. Full keyboard support on the `role="slider"` handle (`ArrowLeft/Right` ±5%, `Shift` ±1%, `Home`/`End`, `Enter`/`Space` → `50%`) with proper `aria-valuemin`/`aria-valuemax`/`aria-valuenow`/`aria-valuetext` and `prefers-reduced-motion: reduce` instant snapping.
-- Expose imperative `ref` handle (`setPosition`, `reset`). Initialize clip path, divider transform, and label opacity in `useLayoutEffect`.
+2. Physics & Behavior
+- Single `rAF` (`dt<=32ms`, 0% CPU, 2D `translate`, `useLayoutEffect` init, `ResizeObserver` `<=0` guard):
+  - Split: `k=680 ζ=0.90` drag; `k=340 ζ=0.82` release/jump/keys.
+  - Press (`k=480 ζ=0.68`): knob `scale(1+0.2p, 1-0.14p)`, line `scaleX(1+0.45p)`.
+- Magnetic wells (`r=0.042` at `0.5`, `0.028` at `0`/`1`, `55%` pull); release projects `pos + vel*0.085` (vel decays over `75ms` idle) snapping within `0.11`. Double-click springs to `0.5`.
+- `role="slider"` (`aria-valuemin/max/now/text`): `ArrowLeft/Right` ±5% (`Shift` ±1%), `Home`/`End`, `Enter`/`Space`→`50%`; `prefers-reduced-motion` snaps; `ref` (`setPosition`, `reset`).
 
-3. Check
-- Dragging the curtain smoothly reveals `before` and `after` with crisp pixel alignment and no layout shift; holding widens and subtly squishes the handle; flicking near `0%`, `50%`, or `100%` snaps magnetically; double-clicking springs smoothly back to `50%`.
+3. Verify
+- Seam-free slicing; hold squishes knob & widens line; flick near `0%`/`50%`/`100%` snaps; double-click centers; keyboard & Light/Dark work.

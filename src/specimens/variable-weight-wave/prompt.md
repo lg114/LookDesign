@@ -1,23 +1,18 @@
-Build a standalone Variable Weight Wave typography component that smoothly animates per-character variable-font weight ("wght" 260 → 880), monochrome luminance (#8C8C8C → #FAFAFA), and subtle optical lift (0 → -2.5px) via per-letter 2nd-order springs driven by pointer hover proximity and click/tap outward traveling ripples. Zero external CSS keyframes required; works with any variable sans-serif font (e.g. Google Sans Flex Variable, Inter Variable, Plus Jakarta Sans Variable).
+Borderless Variable Weight Wave typography (React only; zero external CSS): animates per-letter `"wght"` (260->880), luminance, and lift (0->-2.5px) via 2nd-order springs on hover and click ripples.
 
-0. Start from what exists
-- Inspect my project's stack (framework, CSS setup, loaded variable font families and their supported wght range, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) which variable sans-serif font in my project to bind (or whether to load Google Sans Flex Variable / Inter Variable), (b) the display word/text and font size, and (c) whether to keep the exact monochrome darkroom palette (#8C8C8C → #FAFAFA) or bind to my existing text tokens. Wait for my go-ahead.
+## 0. Setup
+Inspect stack, loaded variable sans-serif fonts & `wght` range, reduced-motion hooks. Confirm font family (Google Sans Flex / Inter Variable), display word/size, and theme adaptation.
 
-1. Visual & Typographic Tokens (strictly monochrome, pure borderless sculptural sans-serif)
-- Display typography: single centered word (e.g. "Kinetic"), leading-none, tracking-[-0.03em], font-family bound to a true variable sans-serif supporting continuous wght interpolation. Keep the surface completely borderless and unadorned (no borders, inner highlights, or background fills).
-- Resting state (intensity 0): font-variation-settings "wght" 260, neutral gray #8C8C8C, translateY 0px.
-- Wave crest (intensity 1): font-variation-settings "wght" 880, luminous white #FAFAFA, subtle optical lift translateY(-2.5px).
-- Accessibility: wrap the word in a single focusable <button type="button"> with aria-label containing the full readable word and aria-hidden="true" on the per-letter <span> container so screen readers never spell the word letter by letter. Focus outline: focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/40 rounded-[12px].
+## 1. Visuals & Tokens
+- **Element**: borderless `<button type="button">` (`px-3 py-2 rounded-[12px] text-[48px] leading-none tracking-[-0.03em]`), single `aria-label` for full word, `aria-hidden` on per-letter container.
+- **Tones** (`color-mix(in srgb)`): L `--wave-rest:#737373` -> `--wave-peak:#141414`; D `--wave-rest:#8C8C8C` -> `--wave-peak:#FAFAFA`.
+- **Imperative styles**: omit `fontVariationSettings`, `fontWeight`, `color`, `transform` from JSX; init in `useLayoutEffect` and update char refs (`"wght" 260..880`, `translate(0,-2.5px*intensity)`).
 
-2. Glyph-Center Pointer Mapping, Imperative Style Ownership, Outward Ripples & 2nd-Order Springs
-- Accurate glyph-center coordinate mapping: on pointer move and click, measure each character <span>'s actual horizontal center (rect.left + rect.width / 2 via getBoundingClientRect()) and compute the continuous letter coordinate with piecewise linear interpolation between adjacent centers, smoothly clamping to [0, chars.length - 1] beyond the first and last letter centers (falling back to the parent button's rect only if spans measure zero width). This ensures proportional narrow glyphs like "i" track with pinpoint peak alignment and accurate click-ripple origins.
-- Imperative style ownership (no re-render flash): omit fontVariationSettings, fontWeight, and color from each character <span>'s JSX style prop. Initialize and synchronize styles before first paint inside useLayoutEffect via applyCharStyle / syncStaticReduced so parent re-renders never overwrite live animating glyphs back to resting weight/color, while keeping first paint jump-free and reduced-motion toggles immediate.
-- Desktop non-touch hover wave (ignore e.pointerType === "touch"): Gaussian bell curve exp(-d^2 / (2 * sigma^2)) with sigma = 1.15 letters.
-- Click/tap traveling ripple (desktop + touch): clicking any letter launches an outward traveling wave (speed = 7.5 letters/sec, Gaussian front width sigma = 0.85, duration = 760ms, envelope (1 - progress)^0.75) radiating from the clicked letter; keyboard Enter/Space (e.detail === 0) launches a full left-to-right sweep from origin -0.5. Support up to 4 overlapping ripples.
-- Per-character 2nd-order spring simulation (demand-driven rAF, dt clamped <= 0.032s): stiffness = 220, damping = 2 * sqrt(220) * 0.78, updating fontVariationSettings, fontWeight, color, and transform directly on refs; sleep automatically when settled.
-- Background-tab protection & React 19 StrictMode safety: guard the rAF loop with document.hidden and a visibilitychange listener so hidden tabs cancel rAF immediately and resume cleanly on return (if adding an idle auto-sweep demo, also pause phase advancement while hidden and shift its start timestamp by the hidden duration on resume). Never mutate refs or call performance.now() during render — subscribe to prefers-reduced-motion: reduce, mirror refs inside useEffect, and sync per-character spring arrays inside useLayoutEffect.
-- Under prefers-reduced-motion: reduce, clear transient hover/ripple state and render a static crisp mid-weight (~500) in #FAFAFA with zero continuous animation.
+## 2. Physics & Behavior
+- **Springs** (1 rAF, dt<=32ms, 0% idle CPU): per-char k=220, c=2*sqrt(220)*0.78, settles <0.002 & <0.01. Pause on `document.hidden`/`visibilitychange`.
+- **Glyph-center mapping**: measure each char center via `getBoundingClientRect()` and piecewise-linearly interpolate pointer X between adjacent centers (clamped [0, len-1], fallback to button rect if zero width).
+- **Hover & ripples**: non-touch hover uses Gaussian `exp(-d^2/(2*1.15^2))`. Click/tap launches up to 4 ripples (speed 7.5 letters/s, sigma 0.85, 760ms, envelope `(1-p)^0.75`); Enter/Space (`e.detail===0`) sweeps from -0.5.
+- **Reduced motion**: clears transient state and renders static mid-weight `round((min+max)*0.45)` in `--wave-peak`.
 
-3. Check
-- Hovering across proportional letters (including narrow "i") centers the Gaussian weight + brightness crest accurately under the cursor; parent re-renders never flash moving letters back to resting weight/color; clicking/tapping any letter ripples weight cleanly outward from that exact glyph; keyboard Enter/Space sweeps left to right; hidden tabs pause rAF cleanly and resume without jumps; prefers-reduced-motion toggles reactively; screen readers announce the full word cleanly.
+## 3. Verify
+Hover centers weight/brightness over narrow glyphs like "i"; click ripples outward from that glyph; Enter/Space sweeps L->R; hidden tabs pause cleanly.

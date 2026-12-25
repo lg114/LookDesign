@@ -1,21 +1,19 @@
-Build a borderless, pure-flat dark Magnetic Dropzone component where dragging a file close magnetically pulls the dropzone well inward (scale 1 -> 0.972), brightens its dashed SVG perimeter (#383838 -> #D4D4D4), leans a custom articulated pure-flat SVG folder toward the approaching pointer, and hinges open the folder's front flap while its inner paper sheet peeks up ready to catch the file. Dropping elastically absorbs the file with a crisp folder squash-and-stretch snap, then turns the dropzone's own rounded-[18px] perimeter into a clockwise white Perimeter Orbit progress stroke starting from top-center (0% -> 100%) around a calm unified file card; upon closing the 360deg loop, the perimeter flashes softly emerald (#34D399) and fades out while a 14×14px emerald check badge pops onto the corner of the file icon with zero layout jump. Zero external CSS required; every token and spring constant below matches the live demo verbatim.
+Build a Magnetic Dropzone (`react`, `lucide-react`; no external CSS): pointer proximity pulls the well inward, leans/opens an SVG folder, squashes on drop, and sweeps a clockwise Perimeter Orbit progress stroke.
 
-0. Start from what exists
-- Inspect my project's stack (framework, styling setup, existing file upload API/hook, accepted MIME types/size limits, and reduced-motion utilities) and summarize briefly what you found.
-- Before editing, ask me one at a time (marking the recommended option): (a) whether to connect to an actual upload handler (onUpload with real progress) or simulate local completion for prototyping, and (b) whether to accept single-file or multi-file drops. Wait for my go-ahead.
+0. Setup
+- Inspect stack (framework, Tailwind, upload API, MIME/size rules, reduced-motion); summarize briefly.
+- Ask: (a) real upload progress vs local simulation (Recommended); (b) single (Recommended) vs multi-file.
 
-1. Pure-Flat Dropzone Well, Articulated Folder & Perimeter Orbit Progress (zero drop shadows or inset highlights)
-- Dropzone well (w-[248px] max-w-full, h-[126px], rounded-[18px], bg-[#1B1B1B] -> #232323 when engaged):
-  - Inline SVG (viewBox 0 0 248 126, preserveAspectRatio="none", vectorEffect="non-scaling-stroke") layers:
-    - Base dashed rect (strokeWidth 1.25, strokeDasharray "5 5", stroke #383838 -> #D4D4D4 on magnetic pull, dimmed to 0.24 opacity while uploading/done).
-    - Top-center clockwise solid orbit <path pathLength={100}> (strokeWidth 1.75, strokeLinecap="round", strokeDasharray 100, strokeDashoffset = 100 * (1 - progress)): sweeps pure white (#FAFAFA) from 0% to 100%, then flashes emerald (#34D399) and fades cleanly out on loop closure.
-  - Centerpiece articulated SVG folder (54×46): back plate (#313131), inner paper (#DEDEDE lifting -5.2px), and hinged front flap (#444444 -> #545454 armed, pivoting via SVG skewX(-8.5 * m) scale(1, 1 - 0.24 * m) around y=43).
-  - Unified uploading -> done file card (zero structure jump!): mounts immediately once upload begins (#212121 -> #252525 on done) with the file's own 30×30px icon badge (subtle pulse while uploading), filename (#F2F2F2), tabular "Uploading · 0–100%" -> "Uploaded · size", spring-popped 14×14px emerald check badge (#22C55E) on the icon's bottom-right corner, and a quiet 24×24px X remove button fading in upon completion.
+1. Visuals & Tokens
+- Well (`248×126`, `rounded-[18px]`, flat): Light `#F4F4F4→#EBEBEB`, Dark `#1B1B1B→#232323`.
+- Perimeter SVG (`0 0 248 126`, `non-scaling-stroke`): dashed `rect` (`rx=17`, `1.25px`, `5 5`, `#CFCFCF→#262626` / `#383838→#D4D4D4`, op `0.24` uploading/done); top-center clockwise orbit `path` (`pathLength=100`, `1.75px`, `#141414→#16A34A` / `#FAFAFA→#34D399` flash+fade).
+- Folder (`54×46`): back `#CCCCCC`/`#313131`, paper `#FFFFFF`/`#DEDEDE` (`-5.2m`), flap `#B8B8B8→#A3A3A3` / `#444444→#545454` (`skewX(-8.5m) scale(1,1-0.24m)` at `y=43`).
+- File card (`rounded-[13px]`): Light `#FAFAFA→#FFFFFF` (`ring-black/[0.06]`), Dark `#212121→#252525`; `30×30` icon (`#EFEFEF`/`#303030`, pulse uploading), `12px` name (`#141414`/`#F2F2F2`), `10.5px` tabular status, `14×14` check (`#16A34A`/`#22C55E`), `24×24` `X` remove.
 
-2. Magnetic Proximity Physics, Perimeter Closure & Accessibility
-- Single demand-driven rAF loop drives magnetic pull (k=360 c=26), well inward brace scale (k=380 c=26), folder cursor-lean X/Y (k=280 c=22), elastic swallow squash-and-stretch (folderSX/SY k=460 c=21 with impulse +3.2 / -2.8), draggable chip springs (k=340 c=26), clockwise orbit strokeDashoffset & live percentage text, closure emerald flash fadeout, and done check badge spring pop (k=420 c=20; dt clamped <= 32ms; stops cleanly at 0% CPU when settled). Initialize imperative transforms/attributes in useLayoutEffect with zero JSX inline style or Tailwind v4 scale-0 conflicts.
-- Native OS drag-and-drop + hidden `<input type="file">` click-to-browse + optional draggable mini file chip (`showDemoChip`, plus `hideIdleChip` to keep the chip hidden at rest and reveal it floating above the centered well only during drag/demo) with pointer capture and live distance-based magnetic falloff.
-- Keyboard & a11y: Enter/Space triggers file selection/upload, sr-only role="status" aria-live="polite" announces state changes, and prefers-reduced-motion disables oscillation cleanly.
+2. Physics & Behavior
+- Single `rAF` (`dt<=32ms`, 0% CPU settled, 2D only, `useLayoutEffect` init): `magnet` (`k=360 c=26`), `wellScale` `1→0.972` (`k=380 c=26`), `leanX/Y` ±5/±3.5 (`k=280 c=22`), `folderSX/SY` (`k=460 c=21`, `+3.2/-2.8`), chip (`k=340 c=26`), `checkScale` (`k=420 c=20`, `0.42`, `v=7.8`).
+- Phases: `idle → absorbing (250/50ms) → uploading (1040/320ms) → done` (orbit fade `2.15/s`).
+- OS drag/drop, hidden `<input type="file">`, optional demo chip (`showDemoChip`/`hideIdleChip`, pointer capture), Enter/Space, `sr-only role="status"`, `prefers-reduced-motion` snap.
 
-3. Check
-- Dragging a file near the well pulls it inward, opens the folder flap, and leans toward the pointer; dropping snaps the folder shut and sweeps a crisp white Perimeter Orbit clockwise around all 4 rounded corners from top-center; closing the loop flashes emerald, pops the green check onto the file icon, and exposes the quiet X remove button with zero layout shift.
+3. Verify
+- Proximity pulls well/folder; drop squashes, orbits 0→100%, flashes emerald, pops check, shows remove with zero shift in Light/Dark.
