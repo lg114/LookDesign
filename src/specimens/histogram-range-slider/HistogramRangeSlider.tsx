@@ -44,12 +44,13 @@ const MERGE_EXIT_GAP = 16;
 const mkCfg = (k: number, z: number) => ({ k, d: 2 * Math.sqrt(k) * z });
 const SP = {
   thumb: mkCfg(420, 0.84),
-  drag: mkCfg(760, 0.92),
+  drag: mkCfg(780, 0.92),
   scale: mkCfg(560, 0.72),
-  merge: mkCfg(440, 0.82),
+  merge: mkCfg(480, 0.76),
   bump: mkCfg(520, 0.58),
   count: mkCfg(340, 0.9),
-  barPop: mkCfg(380, 0.72),
+  barPop: mkCfg(380, 0.74),
+  rail: mkCfg(460, 0.8),
 };
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -124,6 +125,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
 
     const [ariaRange, setAriaRange] = useState<RangeTuple>(initPair);
     const [activeMode, setActiveMode] = useState<DragMode | null>(null);
+    const [focusSide, setFocusSide] = useState<"lo" | "hi" | null>(null);
     const [liveStatus, setLiveStatus] = useState("");
 
     const dom = useRef({
@@ -135,10 +137,13 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       barWraps: [] as Array<HTMLDivElement | null>,
       barFills: [] as Array<HTMLDivElement | null>,
       activeTrack: null as HTMLDivElement | null,
+      activeBar: null as HTMLDivElement | null,
       loThumb: null as HTMLButtonElement | null,
       hiThumb: null as HTMLButtonElement | null,
       loKnob: null as HTMLSpanElement | null,
       hiKnob: null as HTMLSpanElement | null,
+      loDot: null as HTMLSpanElement | null,
+      hiDot: null as HTMLSpanElement | null,
     });
 
     const sp = useRef({
@@ -146,11 +151,14 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       hi: { p: initHiN, v: 0, t: initHiN } as Spring1D,
       loScale: { p: 1, v: 0, t: 1 } as Spring1D,
       hiScale: { p: 1, v: 0, t: 1 } as Spring1D,
+      loDot: { p: 1, v: 0, t: 1 } as Spring1D,
+      hiDot: { p: 1, v: 0, t: 1 } as Spring1D,
       loBump: { p: 0, v: 0, t: 0 } as Spring1D,
       hiBump: { p: 0, v: 0, t: 0 } as Spring1D,
       merge: { p: 0, v: 0, t: 0 } as Spring1D,
       loLift: { p: 0, v: 0, t: 0 } as Spring1D,
       hiLift: { p: 0, v: 0, t: 0 } as Spring1D,
+      railThick: { p: 0, v: 0, t: 0 } as Spring1D,
       count: { p: initCount, v: 0, t: initCount } as Spring1D,
       barPop: safeBins.map(() => ({ p: 0, v: 0, t: 0 }) as Spring1D),
     });
@@ -165,6 +173,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       panOriginX: 0,
       panStartLo: initPair[0],
       panStartHi: initPair[1],
+      hoverBarIdx: -1,
       lastBumpAt: 0,
       lastLoText: "",
       lastHiText: "",
@@ -180,6 +189,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       min,
       max: safeMax,
       span,
+      safeGap,
       unitLabel,
       formatValue,
       onChange,
@@ -194,6 +204,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
         min,
         max: safeMax,
         span,
+        safeGap,
         unitLabel,
         formatValue,
         onChange,
@@ -202,7 +213,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       if (sp.current.barPop.length !== safeBins.length) {
         sp.current.barPop = safeBins.map(() => ({ p: 0, v: 0, t: 0 }));
       }
-    }, [disabled, safeBins, min, safeMax, span, unitLabel, formatValue, onChange, onCommit]);
+    }, [disabled, safeBins, min, safeMax, span, safeGap, unitLabel, formatValue, onChange, onCommit]);
 
     const applyFrame = useCallback(() => {
       const d = dom.current, s = sp.current, r = rt.current;
@@ -214,11 +225,11 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       const loPx = THUMB_R + loN * usable + s.loBump.p;
       const hiPx = THUMB_R + hiN * usable + s.hiBump.p;
 
-      // Update display texts only when rounded values actually change (zero layout thrash)
-      const dispLo = r.min + Math.round((loN * r.span) / safeStep) * safeStep;
-      const dispHi = r.min + Math.round((hiN * r.span) / safeStep) * safeStep;
-      const loText = r.formatValue(clamp(dispLo, r.min, r.max));
-      const hiText = r.formatValue(clamp(dispHi, r.min, r.max));
+      // Never allow spring overshoot to flash lo >= hi inside the pills
+      const rawHi = clamp(r.min + Math.round((hiN * r.span) / safeStep) * safeStep, r.min + r.safeGap, r.max);
+      const rawLo = clamp(r.min + Math.round((loN * r.span) / safeStep) * safeStep, r.min, rawHi - r.safeGap);
+      const loText = r.formatValue(rawLo);
+      const hiText = r.formatValue(rawHi);
       const mergedText = `${loText}–${hiText}`;
 
       if (d.loTip && loText !== r.lastLoText) {
@@ -250,7 +261,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
         }
       }
 
-      // Edge-clamped bubble anchors + hysteresis collision detection
+      // Edge-clamped bubble anchors + hysteresis collision fusion
       const loTipX = clamp(loPx, r.loTipW * 0.5, w - r.loTipW * 0.5);
       const hiTipX = clamp(hiPx, r.hiTipW * 0.5, w - r.hiTipW * 0.5);
       const edgeGap = (hiTipX - r.hiTipW * 0.5) - (loTipX + r.loTipW * 0.5);
@@ -261,62 +272,74 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
         if (r.reduced) { s.merge.p = s.merge.t; s.merge.v = 0; }
       }
 
-      const m = clamp(s.merge.p, 0, 1);
+      const m = clamp(s.merge.p, 0, 1.15);
+      const mC = clamp(m, 0, 1);
       const midTipX = clamp((loPx + hiPx) * 0.5, r.mergedTipW * 0.5, w - r.mergedTipW * 0.5);
-      const sepOp = clamp(1 - m * 1.48, 0, 1);
-      const sepSc = lerp(1, 0.84, m);
-      const mOp = clamp((m - 0.18) / 0.82, 0, 1);
-      const mSc = lerp(0.84, 1, clamp((m - 0.1) / 0.9, 0, 1));
+      const sepOp = clamp(1 - mC * 1.65, 0, 1);
+      const sepSc = lerp(1, 0.86, mC);
+      const mOp = clamp((mC - 0.16) / 0.84, 0, 1);
+      const mScX = lerp(0.76, 1, clamp((m - 0.08) / 0.92, 0, 1.08));
+      const mScY = lerp(0.9, 1, clamp((m - 0.08) / 0.92, 0, 1.04));
       const mLift = Math.max(s.loLift.p, s.hiLift.p);
 
+      // Pull lo/hi pills directly into the left/right halves of the fused capsule
       if (d.loTip) {
-        const tx = lerp(loTipX, midTipX, m * 0.85);
+        const tx = lerp(loTipX, midTipX - r.mergedTipW * 0.22, mC);
         d.loTip.style.transform = `translate(${tx.toFixed(2)}px, ${(-s.loLift.p * 2.5).toFixed(2)}px) translateX(-50%) scale(${sepSc.toFixed(4)})`;
         d.loTip.style.opacity = sepOp.toFixed(3);
       }
       if (d.hiTip) {
-        const tx = lerp(hiTipX, midTipX, m * 0.85);
+        const tx = lerp(hiTipX, midTipX + r.mergedTipW * 0.22, mC);
         d.hiTip.style.transform = `translate(${tx.toFixed(2)}px, ${(-s.hiLift.p * 2.5).toFixed(2)}px) translateX(-50%) scale(${sepSc.toFixed(4)})`;
         d.hiTip.style.opacity = sepOp.toFixed(3);
       }
       if (d.mergedTip) {
-        d.mergedTip.style.transform = `translate(${midTipX.toFixed(2)}px, ${(-mLift * 2.5).toFixed(2)}px) translateX(-50%) scale(${mSc.toFixed(4)})`;
+        d.mergedTip.style.transform = `translate(${midTipX.toFixed(2)}px, ${(-mLift * 2.5).toFixed(2)}px) translateX(-50%) scale(${mScX.toFixed(4)}, ${mScY.toFixed(4)})`;
         d.mergedTip.style.opacity = mOp.toFixed(3);
       }
 
-      // Per-bar fractional coverage + spring sweep micro-lift
+      // Per-bar fractional coverage + hover preview + sweep micro-bounce
       const n = r.bins.length;
       const bw = 1 / n;
       for (let i = 0; i < n; i++) {
         const b0 = i * bw, b1 = b0 + bw;
         const cov = clamp((Math.min(b1, hiN) - Math.max(b0, loN)) / bw, 0, 1);
+        const isHover = !r.dragging && r.hoverBarIdx === i;
         const fillEl = d.barFills[i];
-        if (fillEl) fillEl.style.opacity = cov.toFixed(3);
+        if (fillEl) fillEl.style.opacity = Math.max(cov, isHover ? 0.24 : 0).toFixed(3);
         const wrapEl = d.barWraps[i];
         if (wrapEl) {
           const pop = clamp(s.barPop[i]?.p ?? 0, 0, 1.5);
-          wrapEl.style.transform = pop > 0.002 ? `scaleY(${(1 + pop * 0.12).toFixed(4)})` : "scaleY(1)";
+          const scY = 1 + pop * 0.12 + (isHover ? 0.06 : 0);
+          wrapEl.style.transform = scY > 1.001 ? `scaleY(${scY.toFixed(4)})` : "scaleY(1)";
         }
       }
 
-      // Active rail fill segment
+      // Active rail fill segment + discoverable hover/pan thickness boost
       if (d.activeTrack) {
         const segW = Math.max(0, hiPx - loPx);
         d.activeTrack.style.transform = `translate(${loPx.toFixed(2)}px, 0px)`;
         d.activeTrack.style.width = `${segW.toFixed(2)}px`;
       }
+      if (d.activeBar) {
+        const th = 1 + clamp(s.railThick.p, 0, 1.2) * 0.68;
+        d.activeBar.style.transform = `scaleY(${th.toFixed(4)})`;
+      }
 
-      // Sculpted thumbs
+      // Sculpted thumbs & mechanical inner center dots
       if (d.loThumb) d.loThumb.style.transform = `translate(${(loPx - 18).toFixed(2)}px, 0px)`;
       if (d.hiThumb) d.hiThumb.style.transform = `translate(${(hiPx - 18).toFixed(2)}px, 0px)`;
       if (d.loKnob) d.loKnob.style.transform = `scale(${s.loScale.p.toFixed(4)})`;
       if (d.hiKnob) d.hiKnob.style.transform = `scale(${s.hiScale.p.toFixed(4)})`;
+      if (d.loDot) d.loDot.style.transform = `scale(${s.loDot.p.toFixed(4)})`;
+      if (d.hiDot) d.hiDot.style.transform = `scale(${s.hiDot.p.toFixed(4)})`;
     }, [safeStep]);
 
     const snapAll = useCallback(() => {
       const s = sp.current;
       const list: Spring1D[] = [
-        s.lo, s.hi, s.loScale, s.hiScale, s.loBump, s.hiBump, s.merge, s.loLift, s.hiLift, s.count,
+        s.lo, s.hi, s.loScale, s.hiScale, s.loDot, s.hiDot,
+        s.loBump, s.hiBump, s.merge, s.loLift, s.hiLift, s.railThick, s.count,
         ...s.barPop,
       ];
       for (const a of list) { a.p = a.t; a.v = 0; }
@@ -410,9 +433,13 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       }
       r.dragging = false;
       r.pointerId = -1;
+      r.hoverBarIdx = -1;
       setActiveMode(null);
+      setFocusSide(null);
       s.loScale.t = 1; s.hiScale.t = 1;
+      s.loDot.t = 1; s.hiDot.t = 1;
       s.loLift.t = 0; s.hiLift.t = 0;
+      s.railThick.t = 0;
       if (r.reduced) snapAll();
       else r.wake();
     }, [disabled, snapAll]);
@@ -433,11 +460,14 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
         if (stepSpring(s.hi, posCfg, dt, 0.0005, 0.004)) moving = true;
         if (stepSpring(s.loScale, SP.scale, dt, 0.001, 0.008)) moving = true;
         if (stepSpring(s.hiScale, SP.scale, dt, 0.001, 0.008)) moving = true;
+        if (stepSpring(s.loDot, SP.scale, dt, 0.002, 0.01)) moving = true;
+        if (stepSpring(s.hiDot, SP.scale, dt, 0.002, 0.01)) moving = true;
         if (stepSpring(s.loBump, SP.bump, dt, 0.04, 0.25)) moving = true;
         if (stepSpring(s.hiBump, SP.bump, dt, 0.04, 0.25)) moving = true;
         if (stepSpring(s.merge, SP.merge, dt, 0.002, 0.01)) moving = true;
         if (stepSpring(s.loLift, SP.scale, dt, 0.002, 0.01)) moving = true;
         if (stepSpring(s.hiLift, SP.scale, dt, 0.002, 0.01)) moving = true;
+        if (stepSpring(s.railThick, SP.rail, dt, 0.002, 0.01)) moving = true;
         if (stepSpring(s.count, SP.count, dt, 0.08, 0.4)) moving = true;
         for (let i = 0; i < s.barPop.length; i++) {
           if (stepSpring(s.barPop[i], SP.barPop, dt, 0.002, 0.01)) moving = true;
@@ -454,19 +484,25 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
     useImperativeHandle(ref, () => ({
       setRange: (next, opts) => {
         const mode = opts?.highlight ?? null;
+        const s = sp.current;
         setActiveMode(mode);
-        sp.current.loLift.t = mode === "lo" || mode === "range" ? 1 : 0;
-        sp.current.hiLift.t = mode === "hi" || mode === "range" ? 1 : 0;
-        sp.current.loScale.t = mode === "lo" ? 1.12 : 1;
-        sp.current.hiScale.t = mode === "hi" ? 1.12 : 1;
+        s.loLift.t = mode === "lo" || mode === "range" ? 1 : 0;
+        s.hiLift.t = mode === "hi" || mode === "range" ? 1 : 0;
+        s.loScale.t = mode === "lo" ? 1.12 : mode === "range" ? 1.06 : 1;
+        s.hiScale.t = mode === "hi" ? 1.12 : mode === "range" ? 1.06 : 1;
+        s.loDot.t = mode === "lo" || mode === "range" ? 1.28 : 1;
+        s.hiDot.t = mode === "hi" || mode === "range" ? 1.28 : 1;
+        s.railThick.t = mode === "range" ? 1 : 0;
         applyRange(next[0], next[1], { notify: false, commit: false });
       },
       reset: () => {
+        const s = sp.current;
         setActiveMode(null);
-        sp.current.loLift.t = 0;
-        sp.current.hiLift.t = 0;
-        sp.current.loScale.t = 1;
-        sp.current.hiScale.t = 1;
+        setFocusSide(null);
+        s.loLift.t = 0; s.hiLift.t = 0;
+        s.loScale.t = 1; s.hiScale.t = 1;
+        s.loDot.t = 1; s.hiDot.t = 1;
+        s.railThick.t = 0;
         applyRange(defaultValue[0], defaultValue[1], { notify: false, commit: false });
       },
     }), [applyRange, defaultValue]);
@@ -488,14 +524,18 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       r.panOriginX = e.clientX;
       r.panStartLo = r.pair[0];
       r.panStartHi = r.pair[1];
+      r.hoverBarIdx = -1;
       r.prevBarIdx = -1;
       setActiveMode(mode);
       try { dom.current.stage?.setPointerCapture(e.pointerId); } catch {}
 
-      s.loScale.t = mode === "lo" ? 1.16 : mode === "range" ? 1.08 : 1;
-      s.hiScale.t = mode === "hi" ? 1.16 : mode === "range" ? 1.08 : 1;
+      s.loScale.t = mode === "lo" ? 1.16 : mode === "range" ? 1.07 : 1;
+      s.hiScale.t = mode === "hi" ? 1.16 : mode === "range" ? 1.07 : 1;
+      s.loDot.t = mode === "lo" || mode === "range" ? 1.35 : 1;
+      s.hiDot.t = mode === "hi" || mode === "range" ? 1.35 : 1;
       s.loLift.t = mode === "lo" || mode === "range" ? 1 : 0;
       s.hiLift.t = mode === "hi" || mode === "range" ? 1 : 0;
+      s.railThick.t = mode === "range" ? 1 : 0;
 
       if (snapToPointer && mode !== "range") {
         const u = clamp(normFromClientX(e.clientX), 0, 1);
@@ -522,7 +562,6 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       const hiN = (r.pair[1] - r.min) / r.span;
       const distLo = Math.abs(u - loN);
       const distHi = Math.abs(u - hiN);
-      // Break ties naturally toward whichever side of the pair the pointer lies on
       const pick: DragMode = distLo < distHi ? "lo" : distHi < distLo ? "hi" : u <= loN ? "lo" : "hi";
       startDrag(pick, e, true);
     };
@@ -571,10 +610,10 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       r.dragging = false;
       r.pointerId = -1;
       setActiveMode(null);
-      s.loScale.t = 1;
-      s.hiScale.t = 1;
-      s.loLift.t = 0;
-      s.hiLift.t = 0;
+      s.loScale.t = 1; s.hiScale.t = 1;
+      s.loDot.t = 1; s.hiDot.t = 1;
+      s.loLift.t = 0; s.hiLift.t = 0;
+      s.railThick.t = 0;
       applyRange(r.pair[0], r.pair[1], { notify: false, commit: true });
     };
 
@@ -612,9 +651,9 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
       applyRange(nextLo, nextHi, { notify: true, commit: true, pulseBar: Math.floor(u * r.bins.length) });
     };
 
-    const loActive = activeMode === "lo" || activeMode === "range";
-    const hiActive = activeMode === "hi" || activeMode === "range";
-    const anyActive = activeMode !== null;
+    const loActive = activeMode === "lo" || activeMode === "range" || focusSide === "lo";
+    const hiActive = activeMode === "hi" || activeMode === "range" || focusSide === "hi";
+    const anyActive = activeMode !== null || focusSide !== null;
 
     const tipCls = (active: boolean) =>
       `pointer-events-none absolute top-0 left-0 inline-flex h-[21px] items-center whitespace-nowrap rounded-[6px] px-[7px] text-[10.5px] leading-none font-medium tabular-nums transition-colors duration-150 ${
@@ -623,15 +662,13 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
           : "bg-[#EFEFEF] text-[#262626] dark:bg-[#242424] dark:text-[#D4D4D4]"
       }`;
 
-    const midVal = Math.round(min + span * 0.5);
-
     return (
       <div
         data-testid="histogram-range-slider"
         className={`flex w-[264px] max-w-full flex-col select-none ${className}`}
       >
         {/* Minimal header: label + live matching count */}
-        <div className="mb-[10px] flex items-baseline justify-between px-[2px]">
+        <div className="mb-[8px] flex items-baseline justify-between px-[2px]">
           <span className="text-[11.5px] leading-none font-medium tracking-[-0.01em] text-[#737373] dark:text-[#7C7C7C]">
             {label}
           </span>
@@ -649,18 +686,38 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
           onPointerMove={handleStageMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
+          onDoubleClick={(e) => {
+            if (disabled) return;
+            e.stopPropagation();
+            applyRange(defaultValue[0], defaultValue[1], { notify: true, commit: true });
+          }}
           className={`relative touch-none ${disabled ? "pointer-events-none" : "cursor-pointer"}`}
         >
-          {/* Floating value callouts lane (merge seamlessly before colliding) */}
+          {/* Floating value callouts lane (fuse seamlessly before colliding) */}
           <div aria-hidden="true" className="relative mb-[7px] h-[21px] w-full">
             <span ref={(el) => { dom.current.loTip = el; }} className={tipCls(loActive)} />
             <span ref={(el) => { dom.current.hiTip = el; }} className={tipCls(hiActive)} />
             <span ref={(el) => { dom.current.mergedTip = el; }} className={`${tipCls(anyActive)} opacity-0`} />
           </div>
 
-          {/* 28-bar distribution histogram */}
+          {/* 28-bar distribution histogram (mid-tone active layer keeps foreground rail crisp) */}
           <div
             aria-hidden="true"
+            onPointerMove={(e) => {
+              if (disabled || e.pointerType === "touch" || rt.current.dragging) return;
+              const u = clamp(normFromClientX(e.clientX), 0, 0.9999);
+              const idx = Math.floor(u * rt.current.bins.length);
+              if (idx !== rt.current.hoverBarIdx) {
+                rt.current.hoverBarIdx = idx;
+                applyFrame();
+              }
+            }}
+            onPointerLeave={() => {
+              if (rt.current.hoverBarIdx !== -1) {
+                rt.current.hoverBarIdx = -1;
+                applyFrame();
+              }
+            }}
             className="flex w-full items-end gap-[2px] px-[9px]"
             style={{ height: HIST_H }}
           >
@@ -670,12 +727,12 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
                 <div
                   key={i}
                   ref={(el) => { dom.current.barWraps[i] = el; }}
-                  className="relative flex-1 origin-bottom rounded-t-[2px] bg-[#E6E6E6] dark:bg-[#242424]"
+                  className="relative flex-1 origin-bottom rounded-t-[2.5px] bg-[#E8E8E8] dark:bg-[#232323]"
                   style={{ height: barH }}
                 >
                   <div
                     ref={(el) => { dom.current.barFills[i] = el; }}
-                    className="absolute inset-0 rounded-t-[2px] bg-[#1A1A1A] opacity-0 dark:bg-[#E8E8E8]"
+                    className="absolute inset-0 rounded-t-[2.5px] bg-[#3A3A3A] opacity-0 dark:bg-[#A6A6A6]"
                   />
                 </div>
               );
@@ -683,21 +740,40 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
           </div>
 
           {/* Dual-thumb rail */}
-          <div className="relative mt-[3px] flex h-[28px] w-full items-center">
+          <div className="relative mt-[4px] flex h-[28px] w-full items-center">
             {/* Base track */}
             <div className="mx-[9px] h-[3px] w-full rounded-full bg-[#E5E5E5] dark:bg-[#262626]" />
 
-            {/* Draggable active range segment (pan whole window) */}
+            {/* Draggable active range segment (thickens on hover to telegraph window panning) */}
             <div
               ref={(el) => { dom.current.activeTrack = el; }}
+              onPointerEnter={(e) => {
+                if (disabled || e.pointerType === "touch" || rt.current.dragging) return;
+                const gapPx = ((rt.current.pair[1] - rt.current.pair[0]) / rt.current.span) * (rt.current.trackW - THUMB_R * 2);
+                if (gapPx < 28) return;
+                sp.current.railThick.t = 1;
+                sp.current.loScale.t = 1.05;
+                sp.current.hiScale.t = 1.05;
+                rt.current.wake();
+              }}
+              onPointerLeave={() => {
+                if (rt.current.dragging) return;
+                sp.current.railThick.t = 0;
+                sp.current.loScale.t = 1;
+                sp.current.hiScale.t = 1;
+                rt.current.wake();
+              }}
               onPointerDown={(e) => {
                 const gapPx = ((rt.current.pair[1] - rt.current.pair[0]) / rt.current.span) * (rt.current.trackW - THUMB_R * 2);
-                if (gapPx < 28) return; // let thumb hit targets handle narrow ranges
+                if (gapPx < 28) return;
                 startDrag("range", e, false);
               }}
               className="absolute top-[4px] left-0 z-10 flex h-[20px] cursor-grab items-center active:cursor-grabbing"
             >
-              <div className="h-[3px] w-full rounded-full bg-[#141414] dark:bg-[#F0F0F0]" />
+              <div
+                ref={(el) => { dom.current.activeBar = el; }}
+                className="h-[3px] w-full origin-center rounded-full bg-[#141414] dark:bg-[#F2F2F2]"
+              />
             </div>
 
             {/* Min thumb */}
@@ -715,12 +791,24 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
               onPointerEnter={(e) => {
                 if (disabled || e.pointerType === "touch" || rt.current.dragging) return;
                 sp.current.loScale.t = 1.1;
+                sp.current.loLift.t = 0.7;
                 rt.current.wake();
               }}
               onPointerLeave={() => {
                 if (rt.current.dragging) return;
                 sp.current.loScale.t = 1;
+                sp.current.loLift.t = 0;
                 rt.current.wake();
+              }}
+              onFocus={() => {
+                if (disabled) return;
+                setFocusSide("lo");
+                sp.current.loLift.t = 0.85;
+                rt.current.wake();
+              }}
+              onBlur={() => {
+                setFocusSide((prev) => (prev === "lo" ? null : prev));
+                if (!rt.current.dragging) { sp.current.loLift.t = 0; rt.current.wake(); }
               }}
               onKeyDown={(e) => handleThumbKey("lo", e)}
               className="group/thumb absolute top-[-4px] left-0 z-20 flex h-[36px] w-[36px] cursor-grab items-center justify-center rounded-full outline-none active:cursor-grabbing"
@@ -729,7 +817,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
                 ref={(el) => { dom.current.loKnob = el; }}
                 className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#FFFFFF] ring-1 ring-black/[0.14] shadow-[0_1px_3px_rgba(0,0,0,0.16)] group-focus-visible/thumb:outline-2 group-focus-visible/thumb:outline-offset-2 group-focus-visible/thumb:outline-black/40 dark:bg-[#F2F2F2] dark:ring-0 dark:shadow-none dark:group-focus-visible/thumb:outline-white/55"
               >
-                <span className="h-[4px] w-[4px] rounded-full bg-[#171717]" />
+                <span ref={(el) => { dom.current.loDot = el; }} className="h-[4px] w-[4px] rounded-full bg-[#171717]" />
               </span>
             </button>
 
@@ -748,12 +836,24 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
               onPointerEnter={(e) => {
                 if (disabled || e.pointerType === "touch" || rt.current.dragging) return;
                 sp.current.hiScale.t = 1.1;
+                sp.current.hiLift.t = 0.7;
                 rt.current.wake();
               }}
               onPointerLeave={() => {
                 if (rt.current.dragging) return;
                 sp.current.hiScale.t = 1;
+                sp.current.hiLift.t = 0;
                 rt.current.wake();
+              }}
+              onFocus={() => {
+                if (disabled) return;
+                setFocusSide("hi");
+                sp.current.hiLift.t = 0.85;
+                rt.current.wake();
+              }}
+              onBlur={() => {
+                setFocusSide((prev) => (prev === "hi" ? null : prev));
+                if (!rt.current.dragging) { sp.current.hiLift.t = 0; rt.current.wake(); }
               }}
               onKeyDown={(e) => handleThumbKey("hi", e)}
               className="group/thumb absolute top-[-4px] left-0 z-20 flex h-[36px] w-[36px] cursor-grab items-center justify-center rounded-full outline-none active:cursor-grabbing"
@@ -762,7 +862,7 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
                 ref={(el) => { dom.current.hiKnob = el; }}
                 className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#FFFFFF] ring-1 ring-black/[0.14] shadow-[0_1px_3px_rgba(0,0,0,0.16)] group-focus-visible/thumb:outline-2 group-focus-visible/thumb:outline-offset-2 group-focus-visible/thumb:outline-black/40 dark:bg-[#F2F2F2] dark:ring-0 dark:shadow-none dark:group-focus-visible/thumb:outline-white/55"
               >
-                <span className="h-[4px] w-[4px] rounded-full bg-[#171717]" />
+                <span ref={(el) => { dom.current.hiDot = el; }} className="h-[4px] w-[4px] rounded-full bg-[#171717]" />
               </span>
             </button>
           </div>
@@ -771,10 +871,9 @@ export const HistogramRangeSlider = forwardRef<HistogramRangeSliderHandle, Histo
         {/* Quiet scale endpoints */}
         <div
           aria-hidden="true"
-          className="mt-[2px] flex items-center justify-between px-[5px] text-[10px] leading-none tabular-nums text-[#8F8F8F] dark:text-[#666666]"
+          className="mt-[2px] flex items-center justify-between px-[5px] text-[9.5px] leading-none tabular-nums text-[#A3A3A3] dark:text-[#555555]"
         >
           <span>{formatValue(min)}</span>
-          <span>{formatValue(midVal)}</span>
           <span>{formatValue(safeMax)}</span>
         </div>
 
