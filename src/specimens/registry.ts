@@ -67,6 +67,7 @@ import { meta as middleEllipsisRevealMeta } from "@/specimens/middle-ellipsis-re
 import { meta as tactileSelectDropdownMeta } from "@/specimens/tactile-select-dropdown/meta";
 import { meta as opticalSpecLoupeMeta } from "@/specimens/optical-spec-loupe/meta";
 import { meta as rangeScrubSparklineMeta } from "@/specimens/range-scrub-sparkline/meta";
+import { meta as ghostTextAutocompleteMeta } from "@/specimens/ghost-text-autocomplete/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -346,6 +347,10 @@ export const SPECIMEN_REGISTRY = {
   "range-scrub-sparkline": {
     meta: rangeScrubSparklineMeta,
     component: () => import("@/specimens/range-scrub-sparkline/Demo").then((m) => m.Demo),
+  },
+  "ghost-text-autocomplete": {
+    meta: ghostTextAutocompleteMeta,
+    component: () => import("@/specimens/ghost-text-autocomplete/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
