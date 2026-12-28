@@ -69,6 +69,7 @@ import { meta as opticalSpecLoupeMeta } from "@/specimens/optical-spec-loupe/met
 import { meta as rangeScrubSparklineMeta } from "@/specimens/range-scrub-sparkline/meta";
 import { meta as ghostTextAutocompleteMeta } from "@/specimens/ghost-text-autocomplete/meta";
 import { meta as fanningFolderPeekMeta } from "@/specimens/fanning-folder-peek/meta";
+import { meta as radialBloomMenuMeta } from "@/specimens/radial-bloom-menu/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -356,6 +357,10 @@ export const SPECIMEN_REGISTRY = {
   "fanning-folder-peek": {
     meta: fanningFolderPeekMeta,
     component: () => import("@/specimens/fanning-folder-peek/Demo").then((m) => m.Demo),
+  },
+  "radial-bloom-menu": {
+    meta: radialBloomMenuMeta,
+    component: () => import("@/specimens/radial-bloom-menu/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
