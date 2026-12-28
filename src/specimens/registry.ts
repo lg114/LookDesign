@@ -68,6 +68,7 @@ import { meta as tactileSelectDropdownMeta } from "@/specimens/tactile-select-dr
 import { meta as opticalSpecLoupeMeta } from "@/specimens/optical-spec-loupe/meta";
 import { meta as rangeScrubSparklineMeta } from "@/specimens/range-scrub-sparkline/meta";
 import { meta as ghostTextAutocompleteMeta } from "@/specimens/ghost-text-autocomplete/meta";
+import { meta as fanningFolderPeekMeta } from "@/specimens/fanning-folder-peek/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -351,6 +352,10 @@ export const SPECIMEN_REGISTRY = {
   "ghost-text-autocomplete": {
     meta: ghostTextAutocompleteMeta,
     component: () => import("@/specimens/ghost-text-autocomplete/Demo").then((m) => m.Demo),
+  },
+  "fanning-folder-peek": {
+    meta: fanningFolderPeekMeta,
+    component: () => import("@/specimens/fanning-folder-peek/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
