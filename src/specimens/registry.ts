@@ -70,6 +70,7 @@ import { meta as rangeScrubSparklineMeta } from "@/specimens/range-scrub-sparkli
 import { meta as ghostTextAutocompleteMeta } from "@/specimens/ghost-text-autocomplete/meta";
 import { meta as fanningFolderPeekMeta } from "@/specimens/fanning-folder-peek/meta";
 import { meta as radialBloomMenuMeta } from "@/specimens/radial-bloom-menu/meta";
+import { meta as histogramRangeSliderMeta } from "@/specimens/histogram-range-slider/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -361,6 +362,10 @@ export const SPECIMEN_REGISTRY = {
   "radial-bloom-menu": {
     meta: radialBloomMenuMeta,
     component: () => import("@/specimens/radial-bloom-menu/Demo").then((m) => m.Demo),
+  },
+  "histogram-range-slider": {
+    meta: histogramRangeSliderMeta,
+    component: () => import("@/specimens/histogram-range-slider/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
