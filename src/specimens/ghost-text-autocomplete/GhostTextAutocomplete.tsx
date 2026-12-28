@@ -22,11 +22,11 @@ interface Spring1D { p: number; v: number; t: number; }
 interface CharBox { left: number; right: number; top: number; height: number; }
 interface WaveState { chars: string[]; startTs: number; durMs: number; }
 
-const DEFAULT_INITIAL = "Good interfaces feel ";
+const DEFAULT_INITIAL = "Great software feels ";
 const DEFAULT_SUGGESTIONS: readonly string[] = [
-  "quietly inevitable",
-  ", responding at the speed of thought",
-  " without asking for attention.",
+  "calm and direct",
+  ", never rushing",
+  " and never in the way.",
 ];
 const FALLBACK_CONTINUATIONS: readonly string[] = [
   " with quiet precision.",
@@ -70,8 +70,6 @@ function splitGhostWords(ghost: string): string[] {
   return out;
 }
 
-const ghostWordCount = (ghost: string) => splitGhostWords(ghost).length;
-
 /** Groups characters into word tokens so line breaks only occur between words while each char animates. */
 function tokenizeWords(chars: readonly string[]) {
   const groups: { text: string; start: number; space: boolean }[] = [];
@@ -112,8 +110,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
     const [stageIdx, setStageIdx] = useState(0);
     const [ghost, setGhost] = useState(safeSuggestions[0]);
     const [customMode, setCustomMode] = useState(false);
-    const [focused, setFocused] = useState(false);
-    const [hoverWord, setHoverWord] = useState(false);
     const [waveChars, setWaveChars] = useState<string[]>([]);
     const [liveStatus, setLiveStatus] = useState("");
 
@@ -124,8 +120,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       caretAnchor: null as HTMLSpanElement | null,
       ghostWordEls: [] as Array<HTMLSpanElement | null>,
       tabKey: null as HTMLButtonElement | null,
-      wordBtn: null as HTMLButtonElement | null,
-      wordKbd: null as HTMLElement | null,
       charEls: [] as Array<HTMLSpanElement | null>,
     });
 
@@ -134,8 +128,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       tabScale: { p: 1, v: 0, t: 1 },
       tabFlash: { p: 0, v: 0, t: 0 },
       tabVis: { p: 1, v: 0, t: 1 },
-      wordScale: { p: 1, v: 0, t: 1 },
-      wordFlash: { p: 0, v: 0, t: 0 },
     });
 
     const rt = useRef({
@@ -151,7 +143,7 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       composing: false,
       wave: null as WaveState | null,
       charBoxes: [] as Array<CharBox | null>,
-      restCaret: { x: 0, y: 0, h: 17, valid: false },
+      restCaret: { x: 0, y: 0, h: 20, valid: false },
       nextTimer: null as number | null,
       idleTimer: null as number | null,
       wake: () => {},
@@ -164,8 +156,7 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
     }, []);
 
     const measureCaretAndChars = useCallback(() => {
-      const d = dom.current, r = rt.current;
-      const ed = d.editor;
+      const d = dom.current, r = rt.current, ed = d.editor;
       if (!ed) return;
       const er = ed.getBoundingClientRect();
       if (er.width <= 0 || er.height <= 0) return;
@@ -197,15 +188,13 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       const d = dom.current, s = sp.current, r = rt.current;
       const gp = clamp(s.ghostP.p, 0, 1);
 
-      // Reading-order word-by-word mist unfurl (pure inline spans, 0px multi-line wrap shift)
+      // Reading-order word-by-word mist unfurl (pure inline spans, 0px wrap shift)
       const gEls = d.ghostWordEls;
       const gLen = gEls.length;
       for (let i = 0; i < gLen; i++) {
         const el = gEls[i];
         if (!el) continue;
-        const step = 0.14;
-        const win = 0.52;
-        const span = win + Math.max(0, gLen - 1) * step;
+        const step = 0.14, win = 0.52, span = win + Math.max(0, gLen - 1) * step;
         const u = clamp((gp * span - i * step) / win, 0, 1);
         const eased = u * u * (3 - 2 * u);
         el.style.opacity = eased.toFixed(3);
@@ -225,16 +214,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
         d.tabKey.style.color = fl < 0.01 ? "" : `color-mix(in srgb, var(--gt-bg) ${(fl * 100).toFixed(1)}%, var(--gt-key-fg))`;
       }
 
-      if (d.wordBtn) {
-        const ws = s.wordScale.p;
-        d.wordBtn.style.transform = Math.abs(ws - 1) < 0.001 ? "none" : `scale(${ws.toFixed(4)})`;
-      }
-      if (d.wordKbd) {
-        const wf = clamp(s.wordFlash.p, 0, 1);
-        d.wordKbd.style.backgroundColor = wf < 0.01 ? "" : `color-mix(in srgb, var(--gt-ink) ${(wf * 100).toFixed(1)}%, var(--gt-key-bg))`;
-        d.wordKbd.style.color = wf < 0.01 ? "" : `color-mix(in srgb, var(--gt-bg) ${(wf * 100).toFixed(1)}%, var(--gt-key-fg))`;
-      }
-
       const w = r.wave;
       if (w) {
         const t = clamp((now - w.startTs) / w.durMs, 0, 1);
@@ -250,7 +229,7 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
           const crest = Math.exp(-Math.pow((front - i - 0.9) / 2.2, 2));
           el.style.color = ink >= 0.995 ? "var(--gt-ink)" : `color-mix(in srgb, var(--gt-ink) ${(ink * 100).toFixed(1)}%, var(--gt-ghost))`;
           el.style.backgroundColor = crest < 0.025 ? "transparent" : `color-mix(in srgb, var(--gt-ink) ${(crest * 13).toFixed(1)}%, transparent)`;
-          el.style.transform = crest < 0.02 ? "none" : `translate(0px, ${(-1.7 * crest).toFixed(2)}px)`;
+          el.style.transform = crest < 0.02 ? "none" : `translate(0px, ${(-1.8 * crest).toFixed(2)}px)`;
         }
 
         // Gliding physics caret surfs the exact leading edge across characters & line wraps
@@ -273,7 +252,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
         return t < 1;
       }
 
-      // Rest caret anchored precisely between committed & ghost text
       if (d.caret && r.restCaret.valid) {
         d.caret.style.height = `${r.restCaret.h.toFixed(1)}px`;
         d.caret.style.transform = `translate(${r.restCaret.x.toFixed(2)}px, ${r.restCaret.y.toFixed(2)}px)`;
@@ -293,36 +271,34 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       setWaveChars([]);
     }, []);
 
+    const revealGhost = useCallback((nextText: string) => {
+      const r = rt.current;
+      r.ghost = nextText;
+      setGhost(nextText);
+      if (!nextText) return;
+      if (r.reduced) {
+        sp.current.ghostP = { p: 1, v: 0, t: 1 };
+        sp.current.tabVis = { p: 1, v: 0, t: 1 };
+        applyVisuals(performance.now());
+      } else {
+        sp.current.ghostP = { p: 0, v: 0.35, t: 1 };
+        sp.current.tabVis = { p: 0, v: 0.5, t: 1 };
+        sp.current.tabScale = { p: 1, v: 0, t: 1 };
+        sp.current.tabFlash = { p: 0, v: 0, t: 0 };
+        r.wake();
+      }
+    }, [applyVisuals]);
+
     const scheduleStageGhost = useCallback((nextIdx: number) => {
       const r = rt.current;
       clearTimers();
       const nextText = r.safeSuggestions[nextIdx] ?? "";
       r.stageIdx = nextIdx;
       setStageIdx(nextIdx);
-      if (!nextText) {
-        r.ghost = "";
-        setGhost("");
-        return;
-      }
-      const reveal = () => {
-        r.nextTimer = null;
-        r.ghost = nextText;
-        setGhost(nextText);
-        if (r.reduced) {
-          sp.current.ghostP = { p: 1, v: 0, t: 1 };
-          sp.current.tabVis = { p: 1, v: 0, t: 1 };
-          applyVisuals(performance.now());
-        } else {
-          sp.current.ghostP = { p: 0, v: 0.35, t: 1 };
-          sp.current.tabVis = { p: 0, v: 0.5, t: 1 };
-          sp.current.tabScale = { p: 1, v: 0, t: 1 };
-          sp.current.tabFlash = { p: 0, v: 0, t: 0 };
-          r.wake();
-        }
-      };
-      if (r.reduced) reveal();
-      else r.nextTimer = window.setTimeout(reveal, 110);
-    }, [applyVisuals, clearTimers]);
+      if (!nextText) { r.ghost = ""; setGhost(""); return; }
+      if (r.reduced) revealGhost(nextText);
+      else r.nextTimer = window.setTimeout(() => { r.nextTimer = null; revealGhost(nextText); }, 110);
+    }, [clearTimers, revealGhost]);
 
     const acceptChunk = useCallback((mode: "all" | "word") => {
       const r = rt.current;
@@ -339,8 +315,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
           sp.current.tabFlash = { p: 1, v: 0, t: 0 };
           sp.current.tabVis = { p: 1, v: 0, t: 0 };
         } else {
-          sp.current.wordScale = { p: 0.88, v: -1.4, t: 1 };
-          sp.current.wordFlash = { p: 1, v: 0, t: 0 };
           sp.current.tabVis.t = remainder ? 1 : 0;
         }
       }
@@ -348,7 +322,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       const fullNext = r.committed + accepted;
       r.ghost = remainder;
       setGhost(remainder);
-      if (!remainder) setHoverWord(false);
       r.onAccept?.(accepted, fullNext);
       r.onTextChange?.(fullNext);
       setLiveStatus(`Accepted: ${accepted.trim()}`);
@@ -363,7 +336,7 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       }
 
       const chars = Array.from(accepted);
-      const durMs = clamp(210 + chars.length * 13, 230, 470);
+      const durMs = clamp(220 + chars.length * 14, 240, 480);
       dom.current.charEls.length = 0;
       r.wave = { chars, startTs: performance.now(), durMs };
       setWaveChars(chars);
@@ -383,7 +356,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       if (!r.ghost) return;
       r.ghost = "";
       setGhost("");
-      setHoverWord(false);
       sp.current.ghostP.t = 0;
       sp.current.tabVis.t = 0;
       setLiveStatus("Suggestion dismissed");
@@ -398,26 +370,13 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       r.committed = r.initialText;
       r.stageIdx = 0;
       r.customMode = false;
-      r.ghost = r.safeSuggestions[0] ?? "";
       setWaveChars([]);
       setCommitted(r.initialText);
       setStageIdx(0);
       setCustomMode(false);
-      setHoverWord(false);
-      setGhost(r.ghost);
       setLiveStatus("Reset");
-      if (r.reduced) {
-        sp.current.ghostP = { p: 1, v: 0, t: 1 };
-        sp.current.tabVis = { p: 1, v: 0, t: 1 };
-        applyVisuals(performance.now());
-      } else {
-        sp.current.ghostP = { p: 0, v: 0.35, t: 1 };
-        sp.current.tabVis = { p: 0, v: 0.5, t: 1 };
-        sp.current.tabScale = { p: 1, v: 0, t: 1 };
-        sp.current.tabFlash = { p: 0, v: 0, t: 0 };
-        r.wake();
-      }
-    }, [applyVisuals, clearTimers]);
+      revealGhost(r.safeSuggestions[0] ?? "");
+    }, [clearTimers, revealGhost]);
 
     useLayoutEffect(() => {
       const r = rt.current;
@@ -428,7 +387,7 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
     }, [safeSuggestions, initialText, onAccept, onTextChange]);
 
     useLayoutEffect(() => {
-      dom.current.ghostWordEls.length = ghost ? ghostWordCount(ghost) : 0;
+      dom.current.ghostWordEls.length = splitGhostWords(ghost).length;
       measureCaretAndChars();
       applyVisuals(performance.now());
     }, [committed, waveChars, ghost, measureCaretAndChars, applyVisuals]);
@@ -458,8 +417,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
           sp.current.tabScale = { p: 1, v: 0, t: 1 };
           sp.current.tabFlash = { p: 0, v: 0, t: 0 };
           sp.current.tabVis = { p: 1, v: 0, t: 1 };
-          sp.current.wordScale = { p: 1, v: 0, t: 1 };
-          sp.current.wordFlash = { p: 0, v: 0, t: 0 };
           measureCaretAndChars();
           applyVisuals(performance.now());
         }
@@ -485,8 +442,6 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
           stepSpring(s.tabScale, SP.key, dt, 0.001, 0.008),
           stepSpring(s.tabFlash, SP.flash, dt, 0.004, 0.02),
           stepSpring(s.tabVis, SP.keyVis, dt, 0.003, 0.015),
-          stepSpring(s.wordScale, SP.key, dt, 0.001, 0.008),
-          stepSpring(s.wordFlash, SP.flash, dt, 0.004, 0.02),
         ].some(Boolean);
         const waveMoving = applyVisuals(now);
         if (!waveMoving && r.wave) flushWave();
@@ -538,22 +493,7 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
       setGhost("");
       const candidate = pickFallbackGhost(nextVal);
       if (candidate) {
-        r.idleTimer = window.setTimeout(() => {
-          r.idleTimer = null;
-          r.ghost = candidate;
-          setGhost(candidate);
-          if (r.reduced) {
-            sp.current.ghostP = { p: 1, v: 0, t: 1 };
-            sp.current.tabVis = { p: 1, v: 0, t: 1 };
-            applyVisuals(performance.now());
-          } else {
-            sp.current.ghostP = { p: 0, v: 0.35, t: 1 };
-            sp.current.tabVis = { p: 0, v: 0.5, t: 1 };
-            sp.current.tabScale = { p: 1, v: 0, t: 1 };
-            sp.current.tabFlash = { p: 0, v: 0, t: 0 };
-            r.wake();
-          }
-        }, 320);
+        r.idleTimer = window.setTimeout(() => { r.idleTimer = null; revealGhost(candidate); }, 320);
       }
     };
 
@@ -568,209 +508,140 @@ export const GhostTextAutocomplete = forwardRef<GhostTextAutocompleteHandle, Gho
     const fullTextValue = committed + waveChars.join("");
     const wordGroups = tokenizeWords(waveChars);
     const ghostChunks = splitGhostWords(ghost);
-    const completedStages = customMode ? 0 : Math.min(stageIdx, safeSuggestions.length);
-    const isAllComplete = !customMode && completedStages >= safeSuggestions.length && !ghost && waveChars.length === 0;
-    const isModified = fullTextValue !== initialText || isAllComplete || !ghost;
+    const isFinished = !ghost && waveChars.length === 0 && (fullTextValue !== initialText || (!customMode && stageIdx >= safeSuggestions.length));
 
     return (
       <div
+        ref={(el) => { dom.current.editor = el; }}
         data-testid="ghost-text-autocomplete"
         data-ghost-interactive=""
-        className={`flex w-[294px] max-w-full flex-col rounded-[16px] px-[15px] pt-[14px] pb-[11px] transition-[background-color,box-shadow] duration-200 select-none [--gt-bg:#FFFFFF] [--gt-ghost:#A3A3A3] [--gt-ink:#141414] [--gt-key-bg:#EAEAEA] [--gt-key-fg:#575757] dark:[--gt-bg:#141414] dark:[--gt-ghost:#555555] dark:[--gt-ink:#FAFAFA] dark:[--gt-key-bg:#2B2B2B] dark:[--gt-key-fg:#9E9E9E] ${
-          focused
-            ? "bg-[#FFFFFF] ring-1 ring-inset ring-black/[0.14] shadow-[0_6px_20px_-6px_rgba(0,0,0,0.08)] dark:bg-[#222222] dark:ring-0 dark:shadow-none"
-            : "bg-[#F4F4F4] ring-1 ring-inset ring-black/[0.05] dark:bg-[#1C1C1C] dark:ring-0"
+        onClick={() => { if (!disabled) focusInput(); }}
+        className={`relative min-h-[84px] w-[286px] max-w-full rounded-[10px] text-[18px] leading-[1.52] font-normal tracking-[-0.02em] select-none [--gt-bg:#FFFFFF] [--gt-ghost:#A8A8A8] [--gt-ink:#141414] [--gt-key-bg:#EFEFEF] [--gt-key-fg:#666666] dark:[--gt-bg:#141414] dark:[--gt-ghost:#525252] dark:[--gt-ink:#FAFAFA] dark:[--gt-key-bg:#242424] dark:[--gt-key-fg:#969696] ${
+          disabled ? "pointer-events-none" : "cursor-text"
         } ${className}`}
       >
         <style>{`@keyframes ld-gt-caret{0%,45%{opacity:1}55%,100%{opacity:0}}.ld-gt-caret{animation:ld-gt-caret 1.05s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.ld-gt-caret{animation:none!important}}`}</style>
 
-        <div
-          ref={(el) => { dom.current.editor = el; }}
-          onClick={() => { if (!disabled) focusInput(); }}
-          className={`relative min-h-[76px] text-[15px] leading-[1.6] font-normal tracking-[-0.015em] ${
-            disabled ? "pointer-events-none" : "cursor-text"
+        <textarea
+          ref={(el) => { dom.current.input = el; }}
+          value={fullTextValue}
+          disabled={disabled}
+          rows={1}
+          spellCheck={false}
+          aria-label="Ghost-text autocomplete editor"
+          aria-describedby={hintId}
+          onCompositionStart={() => { rt.current.composing = true; }}
+          onCompositionEnd={() => { rt.current.composing = false; }}
+          onChange={(e) => handleInputChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (disabled || rt.current.composing || e.nativeEvent.isComposing) return;
+            if (e.key === "Tab" && rt.current.ghost) {
+              e.preventDefault();
+              acceptChunk("all");
+            } else if (e.key === "ArrowRight" && rt.current.ghost && e.currentTarget.selectionStart === e.currentTarget.value.length) {
+              e.preventDefault();
+              acceptChunk("word");
+            } else if (e.key === "Escape" && rt.current.ghost) {
+              e.preventDefault();
+              dismiss();
+            } else if (e.key === "Enter" && isFinished) {
+              e.preventDefault();
+              reset();
+            }
+          }}
+          className="sr-only"
+        />
+
+        <span
+          ref={(el) => { dom.current.caret = el; }}
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-0 left-0 z-10 w-[1.75px] rounded-full bg-[var(--gt-ink)] ${
+            waveChars.length > 0 ? "opacity-100" : "ld-gt-caret"
           }`}
-        >
-          <textarea
-            ref={(el) => { dom.current.input = el; }}
-            value={fullTextValue}
-            disabled={disabled}
-            rows={1}
-            spellCheck={false}
-            aria-label="Smart autocomplete editor"
-            aria-describedby={hintId}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onCompositionStart={() => { rt.current.composing = true; }}
-            onCompositionEnd={() => { rt.current.composing = false; }}
-            onChange={(e) => handleInputChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (disabled || rt.current.composing || e.nativeEvent.isComposing) return;
-              if (e.key === "Tab" && rt.current.ghost) {
-                e.preventDefault();
-                acceptChunk("all");
-              } else if (e.key === "ArrowRight" && rt.current.ghost && e.currentTarget.selectionStart === e.currentTarget.value.length) {
-                e.preventDefault();
-                acceptChunk("word");
-              } else if (e.key === "Escape" && rt.current.ghost) {
-                e.preventDefault();
-                dismiss();
-              } else if (e.key === "Enter" && !rt.current.ghost && isAllComplete) {
-                e.preventDefault();
-                reset();
-              }
-            }}
-            className="sr-only"
-          />
+        />
 
-          <span
-            ref={(el) => { dom.current.caret = el; }}
-            aria-hidden="true"
-            className={`pointer-events-none absolute top-0 left-0 z-10 w-[1.5px] rounded-full bg-[var(--gt-ink)] ${
-              waveChars.length > 0 ? "opacity-100" : "ld-gt-caret"
-            }`}
-          />
-
-          <p className="m-0 break-words whitespace-pre-wrap">
-            <span className="text-[var(--gt-ink)]">{committed}</span>
-            {wordGroups.map((g) =>
-              g.space ? (
-                <span key={g.start} ref={(el) => { dom.current.charEls[g.start] = el; }} className="rounded-[2px] whitespace-pre text-[var(--gt-ghost)]">
-                  {g.text}
-                </span>
-              ) : (
-                <span key={g.start} className="inline-block whitespace-nowrap">
-                  {Array.from(g.text).map((ch, k) => (
-                    <span
-                      key={g.start + k}
-                      ref={(el) => { dom.current.charEls[g.start + k] = el; }}
-                      className="inline-block rounded-[2px] text-[var(--gt-ghost)]"
-                    >
-                      {ch}
-                    </span>
-                  ))}
-                </span>
-              )
-            )}
-            <span ref={(el) => { dom.current.caretAnchor = el; }} aria-hidden="true" className="inline-block h-[1.12em] w-0 align-[-0.17em]" />
-            {ghostChunks.length > 0 ? (
-              <span
-                onClick={(e) => {
-                  if (disabled) return;
-                  e.stopPropagation();
-                  focusInput();
-                  acceptChunk("all");
-                }}
-                className="inline cursor-pointer text-[var(--gt-ghost)] transition-colors duration-150 [@media(hover:hover)]:hover:text-[#737373] dark:[@media(hover:hover)]:hover:text-[#787878]"
-              >
-                {ghostChunks.map((chunk, idx) => (
+        <p className="m-0 break-words whitespace-pre-wrap">
+          <span className="text-[var(--gt-ink)]">{committed}</span>
+          {wordGroups.map((g) =>
+            g.space ? (
+              <span key={g.start} ref={(el) => { dom.current.charEls[g.start] = el; }} className="rounded-[2px] whitespace-pre text-[var(--gt-ghost)]">
+                {g.text}
+              </span>
+            ) : (
+              <span key={g.start} className="inline-block whitespace-nowrap">
+                {Array.from(g.text).map((ch, k) => (
                   <span
-                    key={`${stageIdx}-${idx}-${chunk}`}
-                    ref={(el) => { dom.current.ghostWordEls[idx] = el; }}
-                    className={
-                      idx === 0 && hoverWord
-                        ? "rounded-[3px] bg-black/[0.06] text-[#525252] underline decoration-black/25 underline-offset-[3px] transition-colors duration-150 dark:bg-white/[0.08] dark:text-[#A3A3A3] dark:decoration-white/30"
-                        : "transition-colors duration-150"
-                    }
+                    key={g.start + k}
+                    ref={(el) => { dom.current.charEls[g.start + k] = el; }}
+                    className="inline-block rounded-[2px] text-[var(--gt-ghost)]"
                   >
-                    {chunk}
+                    {ch}
                   </span>
                 ))}
               </span>
-            ) : null}
-            {ghost || waveChars.length > 0 ? (
-              <button
-                ref={(el) => { dom.current.tabKey = el; }}
-                type="button"
-                tabIndex={-1}
-                disabled={disabled || !ghost}
-                aria-label="Accept full suggestion"
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  if (disabled || !ghost) return;
-                  e.stopPropagation();
-                  focusInput();
-                  acceptChunk("all");
-                }}
-                className={`ml-[6px] inline-flex h-[19px] -translate-y-[1px] items-center justify-center rounded-[5px] bg-[var(--gt-key-bg)] px-[5.5px] align-baseline font-mono text-[10px] leading-none font-medium text-[var(--gt-key-fg)] ring-1 ring-black/[0.07] transition-colors duration-150 dark:ring-0 ${
-                  ghost
-                    ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#E0E0E0] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#363636] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
-                    : "pointer-events-none"
-                }`}
-              >
-                Tab
-              </button>
-            ) : null}
-          </p>
-        </div>
-
-        <div className="mt-[10px] flex h-[22px] items-center justify-between gap-2">
-          <div className="flex items-center gap-[6px]">
-            {ghost ? (
-              <button
-                ref={(el) => { dom.current.wordBtn = el; }}
-                type="button"
-                disabled={disabled}
-                aria-label="Accept next word"
-                onPointerEnter={(e) => { if (e.pointerType !== "touch") setHoverWord(true); }}
-                onPointerLeave={() => setHoverWord(false)}
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  if (disabled) return;
-                  e.stopPropagation();
-                  focusInput();
-                  acceptChunk("word");
-                }}
-                className="inline-flex h-[22px] cursor-pointer items-center gap-[4px] rounded-[6px] px-[4px] text-[11px] leading-none font-medium text-[#666666] transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.05] [@media(hover:hover)]:hover:text-[#141414] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:text-[#8A8A8A] dark:[@media(hover:hover)]:hover:bg-white/[0.07] dark:[@media(hover:hover)]:hover:text-[#FAFAFA] dark:focus-visible:outline-white/45"
-              >
-                <kbd
-                  ref={(el) => { dom.current.wordKbd = el; }}
-                  className="inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-[4px] bg-[var(--gt-key-bg)] px-[3.5px] font-mono text-[10px] leading-none text-[var(--gt-key-fg)] ring-1 ring-black/[0.06] dark:ring-0"
-                >
-                  →
-                </kbd>
-                <span>Word</span>
-              </button>
-            ) : null}
-
-            {isModified ? (
-              <button
-                type="button"
-                disabled={disabled}
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  if (disabled) return;
-                  e.stopPropagation();
-                  reset();
-                }}
-                className="inline-flex h-[22px] cursor-pointer items-center gap-[4px] rounded-[6px] px-[5px] text-[11px] leading-none font-medium text-[#666666] transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.05] [@media(hover:hover)]:hover:text-[#141414] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:text-[#8A8A8A] dark:[@media(hover:hover)]:hover:bg-white/[0.07] dark:[@media(hover:hover)]:hover:text-[#FAFAFA] dark:focus-visible:outline-white/45"
-              >
-                <span>{isAllComplete ? "Replay" : "Reset"}</span>
-              </button>
-            ) : null}
-          </div>
-
-          {!customMode ? (
-            <div aria-hidden="true" className="flex items-center gap-[5px] pr-[2px]">
-              {safeSuggestions.map((_, i) => {
-                const done = i < completedStages;
-                const active = i === completedStages && Boolean(ghost);
-                return (
-                  <span
-                    key={i}
-                    className={`h-[4.5px] rounded-full transition-all duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                      done
-                        ? "w-[4.5px] bg-[#141414] dark:bg-[#FAFAFA]"
-                        : active
-                          ? "w-[12px] bg-[#141414]/32 dark:bg-[#FAFAFA]/38"
-                          : "w-[4.5px] bg-black/[0.12] dark:bg-white/[0.14]"
-                    }`}
-                  />
-                );
-              })}
-            </div>
+            )
+          )}
+          <span ref={(el) => { dom.current.caretAnchor = el; }} aria-hidden="true" className="inline-block h-[1.12em] w-0 align-[-0.17em]" />
+          {ghostChunks.length > 0 ? (
+            <span
+              onClick={(e) => {
+                if (disabled) return;
+                e.stopPropagation();
+                focusInput();
+                acceptChunk("all");
+              }}
+              className="inline cursor-pointer text-[var(--gt-ghost)] transition-colors duration-150 [@media(hover:hover)]:hover:text-[#787878] dark:[@media(hover:hover)]:hover:text-[#767676]"
+            >
+              {ghostChunks.map((chunk, idx) => (
+                <span key={`${stageIdx}-${idx}-${chunk}`} ref={(el) => { dom.current.ghostWordEls[idx] = el; }}>
+                  {chunk}
+                </span>
+              ))}
+            </span>
           ) : null}
-        </div>
+          {ghost || waveChars.length > 0 ? (
+            <button
+              ref={(el) => { dom.current.tabKey = el; }}
+              type="button"
+              tabIndex={-1}
+              disabled={disabled || !ghost}
+              aria-label="Accept suggestion"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                if (disabled || !ghost) return;
+                e.stopPropagation();
+                focusInput();
+                acceptChunk("all");
+              }}
+              className={`ml-[7px] inline-flex h-[20px] -translate-y-[1.5px] items-center justify-center rounded-[5px] bg-[var(--gt-key-bg)] px-[6px] align-baseline font-mono text-[10.5px] leading-none font-medium text-[var(--gt-key-fg)] ring-1 ring-black/[0.07] transition-colors duration-150 dark:ring-0 ${
+                ghost
+                  ? "cursor-pointer [@media(hover:hover)]:hover:bg-[#E4E4E4] [@media(hover:hover)]:hover:text-[#141414] dark:[@media(hover:hover)]:hover:bg-[#303030] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
+                  : "pointer-events-none"
+              }`}
+            >
+              Tab
+            </button>
+          ) : isFinished ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={disabled}
+              aria-label="Replay suggestion"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                if (disabled) return;
+                e.stopPropagation();
+                reset();
+              }}
+              className="ml-[7px] inline-flex h-[20px] w-[20px] -translate-y-[1.5px] cursor-pointer items-center justify-center rounded-[5px] bg-[var(--gt-key-bg)] align-baseline text-[var(--gt-key-fg)] ring-1 ring-black/[0.07] transition-colors duration-150 [@media(hover:hover)]:hover:bg-[#E4E4E4] [@media(hover:hover)]:hover:text-[#141414] dark:ring-0 dark:[@media(hover:hover)]:hover:bg-[#303030] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]"
+            >
+              <svg viewBox="0 0 12 12" className="h-[10.5px] w-[10.5px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2.5 5.2A3.7 3.7 0 1 1 3.3 8.4" />
+                <path d="M2.4 2.7v2.6H5" />
+              </svg>
+            </button>
+          ) : null}
+        </p>
 
         <span id={hintId} className="sr-only">
           Press Tab to accept the full ghost completion, Right Arrow to accept one word, or Escape to dismiss.
