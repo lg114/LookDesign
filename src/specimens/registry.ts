@@ -71,6 +71,7 @@ import { meta as ghostTextAutocompleteMeta } from "@/specimens/ghost-text-autoco
 import { meta as fanningFolderPeekMeta } from "@/specimens/fanning-folder-peek/meta";
 import { meta as radialBloomMenuMeta } from "@/specimens/radial-bloom-menu/meta";
 import { meta as histogramRangeSliderMeta } from "@/specimens/histogram-range-slider/meta";
+import { meta as confettiButtonMeta } from "@/specimens/confetti-button/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -366,6 +367,10 @@ export const SPECIMEN_REGISTRY = {
   "histogram-range-slider": {
     meta: histogramRangeSliderMeta,
     component: () => import("@/specimens/histogram-range-slider/Demo").then((m) => m.Demo),
+  },
+  "confetti-button": {
+    meta: confettiButtonMeta,
+    component: () => import("@/specimens/confetti-button/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
