@@ -3,8 +3,8 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-060",
   slug: "expandable-breadcrumb-path",
-  title: "Expandable Breadcrumb Path",
-  summary: "Collapsed breadcrumb trail whose hidden middle segments spring open horizontally with a shared gliding hover pill and smooth depth trimming.",
+  title: "Breadcrumb Path",
+  summary: "Spring-expanding middle breadcrumb trail.",
   tags: ["breadcrumb", "navigation", "layout", "typography", "spring", "expandable"],
   categories: ["layout", "typography"],
   autoPlay: true,

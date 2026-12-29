@@ -143,6 +143,7 @@ html.dark {
     margin: 0;
     height: 100dvh;
     overflow: hidden;
+    overflow-wrap: break-word;
   }
 
   :focus-visible {
@@ -170,8 +171,7 @@ html.dark {
   display: none;
 }
 
-/* Responsive specimen bench grid bound to viewport width so collapsing/expanding
-   the docked sidebar smoothly breathes card widths without ever jumping columns or flickering. */
+/* Responsive specimen bench grid with isolated per-card containment */
 .specimen-bench-container {
   container: bench / inline-size;
 }
@@ -180,13 +180,18 @@ html.dark {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-flow: row dense;
-  gap: 16px;
+  gap: 14px;
 }
 
+/* Above-the-fold cards keep pure layout/style/paint isolation with zero initial visibility delay */
 .specimen-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 308px;
   contain: layout style paint;
+}
+
+/* Strictly below-the-fold cards offload off-screen layout & paint via content-visibility: auto */
+.specimen-card-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 308px;
 }
 
 .specimen-media-frame {
@@ -198,7 +203,19 @@ html.dark {
   transform-origin: center center;
 }
 
-/* Prevent vertical clipping on tall specimens in narrow <=306px 4:3 cards without touching specimen internals */
+/* Preserve style/layout cache for far-offscreen mounted stages while skipping paint completely */
+.specimen-stage-hidden {
+  display: none;
+}
+
+@supports (content-visibility: hidden) {
+  .specimen-stage-hidden {
+    display: block;
+    content-visibility: hidden;
+  }
+}
+
+/* Container-query stage scaling guarantees zero clipping from 320px phones to 200% zoom */
 @container card (max-width: 306px) {
   [data-specimen-slug="collapsible-sidebar"] .specimen-stage,
   [data-specimen-slug="disclosure-accordion"] .specimen-stage {
@@ -206,10 +223,22 @@ html.dark {
   }
 }
 
-@media (min-width: 640px) {
+@container card (max-width: 278px) {
+  .specimen-stage {
+    transform: scale(0.88);
+  }
+}
+
+@container card (max-width: 244px) {
+  .specimen-stage {
+    transform: scale(0.8);
+  }
+}
+
+@media (min-width: 580px) {
   .specimen-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
+    gap: 16px;
   }
 
   .specimen-card-featured {
@@ -217,15 +246,15 @@ html.dark {
   }
 
   .specimen-card-featured .specimen-media-frame {
-    aspect-ratio: 2.75 / 1;
-    min-height: 220px;
+    aspect-ratio: 2.65 / 1;
+    min-height: 210px;
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 960px) {
   .specimen-bento {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    gap: 18px;
   }
 
   .specimen-card-featured .specimen-media-frame {
@@ -235,14 +264,14 @@ html.dark {
   }
 }
 
-@media (min-width: 1500px) {
+@media (min-width: 1440px) {
   .specimen-bento {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
   }
 }
 
-@media (min-width: 2048px) {
+@media (min-width: 1920px) {
   .specimen-bento {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 20px;

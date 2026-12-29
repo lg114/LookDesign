@@ -60,7 +60,9 @@ export function InlineRename({
     display: null as HTMLButtonElement | null,
   });
   const stateRef = useRef({
-    editDone: false, value, draft, onSave, reduced: false, disabled, saveTimer: null as number | null,
+    editDone: false, value, draft, onSave, reduced: false, disabled,
+    saveTimer: null as number | null,
+    focusRaf: 0,
   });
 
   useEffect(() => {
@@ -79,8 +81,12 @@ export function InlineRename({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => () => {
-    if (stateRef.current.saveTimer !== null) window.clearTimeout(stateRef.current.saveTimer);
+  useEffect(() => {
+    const s = stateRef.current;
+    return () => {
+      if (s.saveTimer !== null) window.clearTimeout(s.saveTimer);
+      if (s.focusRaf) cancelAnimationFrame(s.focusRaf);
+    };
   }, []);
 
   useEffect(() => {
@@ -152,7 +158,11 @@ export function InlineRename({
     s.editDone = true;
     setEditing(false); setPreviewEditing(false); setPreviewSelected(false); setErrorMsg(""); setDraft(s.value);
     setLiveStatus("Rename cancelled");
-    window.requestAnimationFrame(() => domRef.current.display?.focus({ preventScroll: true }));
+    if (s.focusRaf) cancelAnimationFrame(s.focusRaf);
+    s.focusRaf = window.requestAnimationFrame(() => {
+      s.focusRaf = 0;
+      domRef.current.display?.focus({ preventScroll: true });
+    });
   }, []);
 
   useImperativeHandle(

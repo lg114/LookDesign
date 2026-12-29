@@ -4,7 +4,7 @@ export const meta: Specimen = {
   id: "LD-050",
   slug: "flip-lid-trash",
   title: "Flip-Lid Trash",
-  summary: "Compact trash icon button whose hinged lid lifts on hover and snaps shut with a subtle crimson wash.",
+  summary: "Hinged trash icon with crimson snap feedback.",
   tags: ["delete", "trash", "remove", "icon-button", "micro-interaction"],
   categories: ["motion"],
   autoPlay: true,

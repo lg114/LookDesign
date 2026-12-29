@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export function useSpotlightPlayer({
   suspended,
@@ -16,24 +16,30 @@ export function useSpotlightPlayer({
   const [isTouch, setIsTouch] = useState(false);
 
   const autoPlaySet = useMemo(() => new Set(autoPlayIds), [autoPlayIds]);
-  const autoPlaySetRef = useRef(autoPlaySet);
+
+  const rt = useRef({
+    suspended,
+    isTouch,
+    autoPlaySet,
+    idleId: null as string | null,
+    hoveredId: null as string | null,
+    graceUntil: 0,
+    isScrolling: false,
+  });
+
+  useLayoutEffect(() => {
+    rt.current.suspended = suspended;
+    rt.current.isTouch = isTouch;
+    rt.current.autoPlaySet = autoPlaySet;
+    rt.current.idleId = idleId;
+    rt.current.hoveredId = hoveredId;
+  }, [suspended, isTouch, autoPlaySet, idleId, hoveredId]);
 
   const cards = useRef(new Map<string, HTMLElement>());
   const visible = useRef(new Set<string>());
   const ioRef = useRef<IntersectionObserver | null>(null);
-  const graceUntil = useRef(0);
-  const isScrolling = useRef(false);
   const scrollIdleTimer = useRef<number | null>(null);
-  const scrollTimer = useRef<number | null>(null);
-  const idleRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    autoPlaySetRef.current = autoPlaySet;
-  }, [autoPlaySet]);
-
-  useEffect(() => {
-    idleRef.current = idleId;
-  }, [idleId]);
+  const touchPickTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(hover: none), (pointer: coarse)");
@@ -43,138 +49,209 @@ export function useSpotlightPlayer({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  const pickNext = useCallback((exclude?: string | null) => {
-    const cands = [...visible.current].filter((id) => autoPlaySetRef.current.has(id));
-    if (!cands.length) return null;
+  const pickNext = useCallback((exclude?: string | null): string | null => {
+    const set = rt.current.autoPlaySet;
+    const cands: string[] = [];
+    visible.current.forEach((id) => {
+      if (set.has(id)) cands.push(id);
+    });
+    if (cands.length === 0) return null;
     const pool = cands.length > 1 && exclude ? cands.filter((id) => id !== exclude) : cands;
-    return pool[Math.floor(Math.random() * pool.length)];
+    return pool[Math.floor(Math.random() * pool.length)] ?? null;
   }, []);
 
-  const pickCenter = useCallback(() => {
-    const vh = window.innerHeight || 800;
-    const mid = vh / 2;
+  const pickCenter = useCallback((): string | null => {
+    const set = rt.current.autoPlaySet;
+    const container = scrollContainerRef?.current;
+    const bounds = container?.getBoundingClientRect();
+    const viewTop = bounds ? bounds.top : 0;
+    const viewBottom = bounds ? bounds.bottom : window.innerHeight || 800;
+    const mid = (viewTop + viewBottom) * 0.5;
+
     let best: string | null = null;
     let bestDist = Infinity;
     visible.current.forEach((id) => {
-      if (!autoPlaySetRef.current.has(id)) return;
+      if (!set.has(id)) return;
       const r = cards.current.get(id)?.getBoundingClientRect();
-      if (!r || r.bottom < 0 || r.top > vh) return;
-      const d = Math.abs((r.top + r.bottom) / 2 - mid);
+      if (!r || r.bottom < viewTop || r.top > viewBottom) return;
+      const d = Math.abs((r.top + r.bottom) * 0.5 - mid);
       if (d < bestDist) {
         bestDist = d;
         best = id;
       }
     });
     return best;
-  }, []);
+  }, [scrollContainerRef]);
 
   const syncIdle = useCallback(() => {
-    if (suspended || document.hidden) return;
-    setIdleId((p) =>
-      isTouch
+    const r = rt.current;
+    if (r.suspended || document.hidden) return;
+    // Clear stale hoveredId if the card scrolled out of view while pointer stayed still
+    if (r.hoveredId && !visible.current.has(r.hoveredId)) {
+      setHoveredId(null);
+    }
+    setIdleId((prev) =>
+      r.isTouch
         ? pickCenter()
-        : p && visible.current.has(p) && autoPlaySetRef.current.has(p)
-          ? p
+        : prev && visible.current.has(prev) && r.autoPlaySet.has(prev)
+          ? prev
           : pickNext(null)
     );
-  }, [suspended, isTouch, pickCenter, pickNext]);
+  }, [pickCenter, pickNext]);
 
+  // Single persistent IntersectionObserver per scroll container (never disconnects on state flips)
   useEffect(() => {
     const io = new IntersectionObserver(
       (entries) => {
+        let changed = false;
         for (const e of entries) {
           const id = (e.target as HTMLElement).dataset.specimenId;
           if (!id) continue;
-          if (e.isIntersecting && e.intersectionRatio >= 0.45) visible.current.add(id);
-          else visible.current.delete(id);
+          const isVis = e.isIntersecting && e.intersectionRatio >= 0.45;
+          if (isVis && !visible.current.has(id)) {
+            visible.current.add(id);
+            changed = true;
+          } else if (!isVis && visible.current.has(id)) {
+            visible.current.delete(id);
+            changed = true;
+          }
         }
-        syncIdle();
+        if (changed) syncIdle();
       },
       { root: scrollContainerRef?.current ?? null, threshold: [0, 0.45, 0.75] }
     );
     ioRef.current = io;
     cards.current.forEach((el) => io.observe(el));
 
-    const onVisible = () => {
-      if (!document.hidden) syncIdle();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
       io.disconnect();
       ioRef.current = null;
     };
   }, [scrollContainerRef, syncIdle]);
 
+  // Reconcile active selection when filtered catalog or suspension state changes
   useEffect(() => {
     setHoveredId((prev) => (prev && !autoPlaySet.has(prev) ? null : prev));
-    setIdleId((p) => (p && autoPlaySet.has(p) ? p : suspended ? null : isTouch ? pickCenter() : pickNext(null)));
+    if (suspended) {
+      setIdleId(null);
+      return;
+    }
+    setIdleId((prev) =>
+      prev && autoPlaySet.has(prev) && visible.current.has(prev)
+        ? prev
+        : isTouch
+          ? pickCenter()
+          : pickNext(null)
+    );
   }, [autoPlaySet, suspended, isTouch, pickCenter, pickNext]);
 
+  // Visibility-aware rotation timer (0% CPU when tab is hidden)
   useEffect(() => {
     if (suspended || isTouch || autoPlayIds.length <= 1) return;
-    const t = window.setInterval(() => {
-      if (document.hidden || performance.now() < graceUntil.current) return;
-      const next = pickNext(idleRef.current);
-      if (next && next !== idleRef.current) setIdleId(next);
-    }, 6500);
-    return () => window.clearInterval(t);
-  }, [suspended, isTouch, autoPlayIds.length, pickNext]);
+    let intervalId: number | null = null;
+
+    const start = () => {
+      if (intervalId !== null || document.hidden) return;
+      intervalId = window.setInterval(() => {
+        const r = rt.current;
+        if (document.hidden || r.hoveredId || performance.now() < r.graceUntil) return;
+        const next = pickNext(r.idleId);
+        if (next && next !== r.idleId) setIdleId(next);
+      }, 6500);
+    };
+
+    const stop = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        syncIdle();
+        start();
+      }
+    };
+
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [suspended, isTouch, autoPlayIds.length, pickNext, syncIdle]);
 
   useEffect(() => {
+    const r = rt.current;
     if (suspended) {
-      isScrolling.current = false;
+      r.isScrolling = false;
       return;
     }
     const scroller = scrollContainerRef?.current ?? window;
     const onScroll = () => {
-      isScrolling.current = true;
-      graceUntil.current = performance.now() + 1500;
-      if (scrollIdleTimer.current) window.clearTimeout(scrollIdleTimer.current);
+      r.isScrolling = true;
+      r.graceUntil = performance.now() + 1500;
+      if (scrollIdleTimer.current !== null) window.clearTimeout(scrollIdleTimer.current);
       scrollIdleTimer.current = window.setTimeout(() => {
-        isScrolling.current = false;
+        scrollIdleTimer.current = null;
+        r.isScrolling = false;
       }, 140);
 
-      if (isTouch) {
-        if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
-        scrollTimer.current = window.setTimeout(() => setIdleId(pickCenter()), 300);
+      if (r.isTouch) {
+        if (touchPickTimer.current !== null) window.clearTimeout(touchPickTimer.current);
+        touchPickTimer.current = window.setTimeout(() => {
+          touchPickTimer.current = null;
+          setIdleId(pickCenter());
+        }, 300);
       }
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       scroller.removeEventListener("scroll", onScroll);
-      if (scrollIdleTimer.current) window.clearTimeout(scrollIdleTimer.current);
-      if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
-      isScrolling.current = false;
+      if (scrollIdleTimer.current !== null) window.clearTimeout(scrollIdleTimer.current);
+      if (touchPickTimer.current !== null) window.clearTimeout(touchPickTimer.current);
+      scrollIdleTimer.current = null;
+      touchPickTimer.current = null;
+      r.isScrolling = false;
     };
-  }, [suspended, isTouch, scrollContainerRef, pickCenter]);
+  }, [suspended, scrollContainerRef, pickCenter]);
+
+  const registerCard = useCallback((id: string, node: HTMLElement | null) => {
+    const prev = cards.current.get(id);
+    if (prev && prev !== node) ioRef.current?.unobserve(prev);
+    if (node) {
+      node.dataset.specimenId = id;
+      cards.current.set(id, node);
+      ioRef.current?.observe(node);
+    } else {
+      cards.current.delete(id);
+      visible.current.delete(id);
+    }
+  }, []);
+
+  const onCardEnter = useCallback((id: string) => {
+    const r = rt.current;
+    if (!r.isTouch && !r.isScrolling) {
+      r.graceUntil = performance.now() + 2000;
+      setHoveredId(id);
+    }
+  }, []);
+
+  const onCardLeave = useCallback((id: string) => {
+    const r = rt.current;
+    if (!r.isTouch) {
+      r.graceUntil = performance.now() + 2000;
+      setHoveredId((p) => (p === id ? null : p));
+    }
+  }, []);
 
   return {
     activeId: suspended ? null : hoveredId ?? idleId,
-    registerCard: useCallback((id: string, node: HTMLElement | null) => {
-      const prev = cards.current.get(id);
-      if (prev) ioRef.current?.unobserve(prev);
-      if (node) {
-        node.dataset.specimenId = id;
-        cards.current.set(id, node);
-        ioRef.current?.observe(node);
-      } else {
-        cards.current.delete(id);
-        visible.current.delete(id);
-      }
-    }, []),
-    onCardEnter: useCallback((id: string) => {
-      if (!isTouch && !isScrolling.current) {
-        graceUntil.current = performance.now() + 2000;
-        setHoveredId(id);
-      }
-    }, [isTouch]),
-    onCardLeave: useCallback((id: string) => {
-      if (!isTouch) {
-        graceUntil.current = performance.now() + 2000;
-        setHoveredId((p) => (p === id ? null : p));
-      }
-    }, [isTouch]),
+    registerCard,
+    onCardEnter,
+    onCardLeave,
   };
 }

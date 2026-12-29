@@ -58,7 +58,7 @@ export function PromptBox({
   const inputId = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const timersRef = useRef({ launch: null as number | null, send: null as number | null });
+  const timersRef = useRef({ launch: null as number | null, send: null as number | null, focusRaf: 0 });
   const cbRef = useRef({ onSubmit, onStop, onInteract });
 
   const [value, setValue] = useState("");
@@ -74,6 +74,7 @@ export function PromptBox({
     const t = timersRef.current;
     if (t.launch !== null) { window.clearTimeout(t.launch); t.launch = null; }
     if (t.send !== null) { window.clearTimeout(t.send); t.send = null; }
+    if (t.focusRaf) { cancelAnimationFrame(t.focusRaf); t.focusRaf = 0; }
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
@@ -98,7 +99,12 @@ export function PromptBox({
     setLaunchedPrompt("");
     setLiveStatus(announce ? "Stopped" : "");
     cbRef.current.onStop?.();
-    if (focusInput) requestAnimationFrame(() => textareaRef.current?.focus());
+    if (focusInput) {
+      timersRef.current.focusRaf = requestAnimationFrame(() => {
+        timersRef.current.focusRaf = 0;
+        textareaRef.current?.focus();
+      });
+    }
   }, [clearTimers]);
 
   const beginSubmission = useCallback(

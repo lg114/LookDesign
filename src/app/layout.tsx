@@ -51,6 +51,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: "dark light",
   themeColor: "#0a0a0a",
+  viewportFit: "cover",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("lookdesign_theme_v1");var isLight=t==="light";document.documentElement.classList.toggle("dark",!isLight);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",isLight?"#f5f5f5":"#0a0a0a");}catch(e){}})();`;

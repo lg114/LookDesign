@@ -4,7 +4,7 @@ export const meta: Specimen = {
   id: "LD-052",
   slug: "skeleton-reveal",
   title: "Skeleton Reveal",
-  summary: "Zero-CLS skeleton card using CSS grid overlap, subtle shimmer sweep, and staggered content hand-off.",
+  summary: "Zero-CLS shimmer card with staggered reveal.",
   tags: ["skeleton", "loading", "shimmer", "placeholder", "reveal"],
   categories: ["component"],
   autoPlay: true,

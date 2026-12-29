@@ -175,7 +175,7 @@ export const CardLikeButton = memo(function CardLikeButton({
       }}
       aria-label={ariaLabel}
       aria-pressed={liked}
-      className={`relative inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-nav transition-[color,background-color,transform] duration-150 ease-out [@media(hover:hover)]:hover:bg-control enabled:active:scale-[0.92] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+      className={`relative inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-nav transition-[color,background-color,transform] duration-150 ease-out [@media(hover:hover)]:hover:bg-control enabled:active:scale-[0.92] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2 [@media(pointer:coarse)]:after:content-[''] ${
         liked ? "text-liked" : "text-ink-muted [@media(hover:hover)]:hover:text-liked"
       }`}
     >

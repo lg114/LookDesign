@@ -24,7 +24,6 @@ function parseIdSet(raw: string | null): Set<string> {
 }
 
 export function useLikes() {
-  // Empty during SSR to avoid hydration mismatch; hydrated on mount.
   const [likedSet, setLikedSet] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => {
@@ -47,7 +46,6 @@ export function useLikes() {
       if (next.has(specimenId)) {
         next.delete(specimenId);
       } else {
-        // Keep newest likes within MAX_LIKES cap
         const ordered = [specimenId, ...prev].slice(0, MAX_LIKES);
         next.clear();
         for (const id of ordered) next.add(id);
@@ -63,6 +61,8 @@ export function useLikes() {
 
   const isLiked = useCallback((specimenId: string) => likedSet.has(specimenId), [likedSet]);
 
-  const likedCount = likedSet.size;
-  return useMemo(() => ({ isLiked, toggleLike, likedCount }), [isLiked, toggleLike, likedCount]);
+  return useMemo(
+    () => ({ likedSet, isLiked, toggleLike, likedCount: likedSet.size }),
+    [likedSet, isLiked, toggleLike]
+  );
 }

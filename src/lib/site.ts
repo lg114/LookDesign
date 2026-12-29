@@ -7,6 +7,5 @@ export function getSiteUrl(): string {
 }
 
 export const SITE_NAME = "LookDesign";
-export const SITE_TITLE = "LookDesign — Interactive UI & Motion Demos";
-export const SITE_DESCRIPTION =
-  "A curated gallery of live interactive UI components, spring physics, and motion demos in light and dark mode.";
+export const SITE_TITLE = "LookDesign — Live UI Craft";
+export const SITE_DESCRIPTION = "Live UI & spring motion gallery.";

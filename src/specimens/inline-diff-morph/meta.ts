@@ -3,8 +3,8 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-048",
   slug: "inline-diff-morph",
-  title: "Inline Diff Morph",
-  summary: "Clickable floating sentence cycling original, word-level LCS diff, and revised states without jumps.",
+  title: "Inline Diff",
+  summary: "Zero-jump word-level LCS revision morph.",
   tags: ["diff", "redline", "ai-writing", "revision", "editor"],
   categories: ["typography"],
   autoPlay: true,

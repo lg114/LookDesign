@@ -2,11 +2,11 @@ import { ImageResponse } from "next/og";
 import { SPECIMENS } from "@/data/specimens";
 
 export const dynamic = "force-static";
-export const alt = "LookDesign — Interactive UI & Motion Demos";
+export const alt = "LookDesign — Live UI Craft";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const CATEGORIES = ["Motion", "Component", "Layout", "Typography"] as const;
+const CATEGORIES = ["Motion", "UI", "Layout", "Type"] as const;
 
 export default function OpenGraphImage() {
   const count = SPECIMENS.length;
@@ -62,7 +62,7 @@ export default function OpenGraphImage() {
                   backgroundColor: "#5B86FF",
                 }}
               />
-              <span>{`${count} Interactive Demos`}</span>
+              <span>{`${count} Live Demos`}</span>
             </div>
           </div>
 
@@ -114,7 +114,7 @@ export default function OpenGraphImage() {
                 maxWidth: "520px",
               }}
             >
-              Curated gallery of tactile UI components, spring physics, and motion craft.
+              Live UI & spring motion craft.
             </div>
           </div>
 

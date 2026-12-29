@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clamp, prefersReducedMotion } from "@/lib/motion";
 
 export function OverlayScrollbar({
@@ -13,87 +13,120 @@ export function OverlayScrollbar({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
   const hideTimer = useRef<number | null>(null);
-  const dragCleanupRef = useRef<(() => void) | null>(null);
-  const dragging = useRef(false);
-  const hovering = useRef(false);
+  const dragRef = useRef({
+    active: false,
+    pointerId: -1,
+    startY: 0,
+    startTop: 0,
+    maxTravel: 1,
+    maxScroll: 1,
+  });
+  const hoveringRef = useRef(false);
   const visibleRef = useRef(false);
 
   const [visible, setVisible] = useState(false);
   const [scrollable, setScrollable] = useState(false);
   const [active, setActive] = useState(false);
 
-  useEffect(() => {
-    visibleRef.current = visible;
-  }, [visible]);
-
-  const scheduleHide = useCallback((ms = 900) => {
-    if (hideTimer.current) window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => {
-      if (!hovering.current && !dragging.current) setVisible(false);
-    }, ms);
+  const showBar = useCallback(() => {
+    if (!visibleRef.current) {
+      visibleRef.current = true;
+      setVisible(true);
+    }
   }, []);
+
+  const hideBar = useCallback(() => {
+    if (visibleRef.current) {
+      visibleRef.current = false;
+      setVisible(false);
+    }
+  }, []);
+
+  const scheduleHide = useCallback(
+    (ms = 900) => {
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+      hideTimer.current = window.setTimeout(() => {
+        hideTimer.current = null;
+        if (!hoveringRef.current && !dragRef.current.active) hideBar();
+      }, ms);
+    },
+    [hideBar]
+  );
+
+  const updateThumbGeometry = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    const maxScroll = scrollHeight - clientHeight;
+    const canScroll = maxScroll > 2;
+    setScrollable((prev) => (prev === canScroll ? prev : canScroll));
+    if (!canScroll) {
+      dragRef.current.active = false;
+      setActive(false);
+      hideBar();
+      return;
+    }
+    const thumb = thumbRef.current;
+    if (!thumb) return;
+    const trackH = Math.max(0, clientHeight - insetY * 2);
+    const thumbH = clamp((clientHeight / scrollHeight) * trackH, 36, trackH);
+    const y = (maxScroll > 0 ? scrollTop / maxScroll : 0) * Math.max(0, trackH - thumbH);
+    thumb.style.height = `${thumbH.toFixed(2)}px`;
+    thumb.style.transform = `translate(0px, ${y.toFixed(2)}px)`;
+  }, [scrollRef, insetY, hideBar]);
+
+  // Synchronize thumb height/position the exact frame it mounts after `scrollable` becomes true
+  useLayoutEffect(() => {
+    if (scrollable) updateThumbGeometry();
+  }, [scrollable, updateThumbGeometry]);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     let rafId = 0;
-    let resizeDebounceId: number | null = null;
-
-    const syncThumb = () => {
-      rafId = 0;
-      const { scrollTop, scrollHeight, clientHeight } = el;
-      const maxScroll = scrollHeight - clientHeight;
-      const canScroll = maxScroll > 2;
-      setScrollable((p) => (p === canScroll ? p : canScroll));
-      if (!canScroll) {
-        dragCleanupRef.current?.();
-        setVisible(false);
-        return;
-      }
-      const trackH = Math.max(0, clientHeight - insetY * 2);
-      const thumbH = clamp((clientHeight / scrollHeight) * trackH, 36, trackH);
-      const y = (maxScroll > 0 ? scrollTop / maxScroll : 0) * Math.max(0, trackH - thumbH);
-      if (thumbRef.current) {
-        thumbRef.current.style.height = `${thumbH}px`;
-        thumbRef.current.style.transform = `translate3d(0, ${y}px, 0)`;
-      }
-    };
+    let resizeTimer: number | null = null;
 
     const requestSync = () => {
-      if (!rafId) rafId = requestAnimationFrame(syncThumb);
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          updateThumbGeometry();
+        });
+      }
     };
+
     const onResize = () => {
-      // Skip per-frame scrollHeight layout flushes while the scrollbar is hidden (e.g. during sidebar resize).
-      if (visibleRef.current || dragging.current || hovering.current) {
+      if (visibleRef.current || dragRef.current.active || hoveringRef.current) {
         requestSync();
         return;
       }
-      if (resizeDebounceId) window.clearTimeout(resizeDebounceId);
-      resizeDebounceId = window.setTimeout(() => {
-        resizeDebounceId = null;
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        resizeTimer = null;
         requestSync();
       }, 160);
     };
+
     const onScroll = () => {
       requestSync();
-      setVisible(true);
+      showBar();
       scheduleHide(900);
     };
 
-    syncThumb();
+    updateThumbGeometry();
     const ro = new ResizeObserver(onResize);
     ro.observe(el);
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      dragCleanupRef.current?.();
       el.removeEventListener("scroll", onScroll);
       ro.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
-      if (resizeDebounceId) window.clearTimeout(resizeDebounceId);
-      if (hideTimer.current) window.clearTimeout(hideTimer.current);
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+      hideTimer.current = null;
     };
-  }, [scrollRef, insetY, scheduleHide]);
+  }, [scrollRef, updateThumbGeometry, showBar, scheduleHide]);
 
   if (!scrollable) return null;
 
@@ -102,13 +135,17 @@ export function OverlayScrollbar({
       ref={trackRef}
       aria-hidden="true"
       onPointerEnter={() => {
-        hovering.current = true;
-        if (hideTimer.current) window.clearTimeout(hideTimer.current);
-        setVisible(true);
+        hoveringRef.current = true;
+        if (hideTimer.current !== null) {
+          window.clearTimeout(hideTimer.current);
+          hideTimer.current = null;
+        }
+        updateThumbGeometry();
+        showBar();
       }}
       onPointerLeave={() => {
-        hovering.current = false;
-        if (!dragging.current) scheduleHide(500);
+        hoveringRef.current = false;
+        if (!dragRef.current.active) scheduleHide(500);
       }}
       onPointerDown={(e) => {
         const el = scrollRef.current;
@@ -116,7 +153,7 @@ export function OverlayScrollbar({
         const thumb = thumbRef.current;
         if (!el || !track || !thumb || e.target === thumb) return;
         const tr = track.getBoundingClientRect();
-        const th = thumb.getBoundingClientRect().height;
+        const th = thumb.offsetHeight;
         const ratio = clamp((e.clientY - tr.top - th / 2) / Math.max(1, tr.height - th), 0, 1);
         el.scrollTo({
           top: ratio * (el.scrollHeight - el.clientHeight),
@@ -137,39 +174,57 @@ export function OverlayScrollbar({
           const el = scrollRef.current;
           const track = trackRef.current;
           const thumb = thumbRef.current;
-          if (!el || !track || !thumb) return;
+          if (!el || !track || !thumb || e.button !== 0) return;
           e.preventDefault();
           e.stopPropagation();
-          dragCleanupRef.current?.();
-          dragging.current = true;
+          try {
+            thumb.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore synthetic capture failures
+          }
+          dragRef.current = {
+            active: true,
+            pointerId: e.pointerId,
+            startY: e.clientY,
+            startTop: el.scrollTop,
+            maxTravel: Math.max(1, track.clientHeight - thumb.offsetHeight),
+            maxScroll: Math.max(1, el.scrollHeight - el.clientHeight),
+          };
           setActive(true);
-          setVisible(true);
-
-          const startY = e.clientY;
-          const startTop = el.scrollTop;
-          const maxTravel = Math.max(1, track.getBoundingClientRect().height - thumb.getBoundingClientRect().height);
-          const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
-          const onMove = (ev: PointerEvent) => {
-            el.scrollTop = startTop + ((ev.clientY - startY) / maxTravel) * maxScroll;
-          };
-          const endDrag = () => {
-            dragging.current = false;
-            setActive(false);
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", endDrag);
-            window.removeEventListener("pointercancel", endDrag);
-            dragCleanupRef.current = null;
-            if (!hovering.current) scheduleHide(700);
-          };
-          dragCleanupRef.current = endDrag;
-          window.addEventListener("pointermove", onMove);
-          window.addEventListener("pointerup", endDrag);
-          window.addEventListener("pointercancel", endDrag);
+          showBar();
         }}
-        className={`rounded-full transition-[width,background-color] duration-150 motion-reduce:transition-none ${
+        onPointerMove={(e) => {
+          const d = dragRef.current;
+          const el = scrollRef.current;
+          if (!d.active || e.pointerId !== d.pointerId || !el) return;
+          el.scrollTop = d.startTop + ((e.clientY - d.startY) / d.maxTravel) * d.maxScroll;
+        }}
+        onPointerUp={(e) => {
+          const d = dragRef.current;
+          if (!d.active || e.pointerId !== d.pointerId) return;
+          try {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+          } catch {
+            // Ignore release errors
+          }
+          d.active = false;
+          d.pointerId = -1;
+          setActive(false);
+          if (!hoveringRef.current) scheduleHide(700);
+        }}
+        onPointerCancel={(e) => {
+          const d = dragRef.current;
+          if (!d.active || e.pointerId !== d.pointerId) return;
+          d.active = false;
+          d.pointerId = -1;
+          setActive(false);
+          if (!hoveringRef.current) scheduleHide(700);
+        }}
+        className={`touch-none rounded-full transition-[width,background-color] duration-150 motion-reduce:transition-none ${
           active ? "w-[7px] bg-ink-secondary" : "w-[5px] bg-ink-muted/55 hover:w-[7px] hover:bg-ink-secondary/80"
         }`}
-        style={active ? { willChange: "transform" } : undefined}
       />
     </div>
   );

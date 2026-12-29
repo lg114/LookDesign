@@ -4,7 +4,7 @@ export const meta: Specimen = {
   id: "LD-004",
   slug: "like-burst",
   title: "Like Burst",
-  summary: "Like pill pairing a spring heart pop and rose starburst with a compact rolling K/M counter.",
+  summary: "Spring heart pop, starburst & K/M roll.",
   tags: ["like", "heart", "counter", "burst", "social"],
   categories: ["motion"],
   autoPlay: true,

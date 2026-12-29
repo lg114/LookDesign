@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { clamp, easeOutCubic, easeOutExpo, easeOutQuad } from "@/lib/motion";
 
 export interface BurstInstance {
@@ -53,16 +53,16 @@ export function HeartBurstLayer({
   onPrune: (cutoffTs: number) => void;
 }) {
   const burstsRef = useRef(bursts);
+  const configRef = useRef(config);
   const onPruneRef = useRef(onPrune);
   const domMapRef = useRef(new Map<number, BurstDomRefs>());
+  const rafIdRef = useRef(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     burstsRef.current = bursts;
-  }, [bursts]);
-
-  useEffect(() => {
+    configRef.current = config;
     onPruneRef.current = onPrune;
-  }, [onPrune]);
+  }, [bursts, config, onPrune]);
 
   // Clean up orphaned map entries whenever burst IDs are pruned
   useEffect(() => {
@@ -77,31 +77,39 @@ export function HeartBurstLayer({
     }
   }, [bursts]);
 
+  // Single uninterrupted demand-driven rAF loop: never drops overlapping rapid-click bursts on prune
   useEffect(() => {
     if (bursts.length === 0) return;
-    let rafId = 0;
-    const center = config.size / 2;
+    if (rafIdRef.current !== 0) return;
 
     const tick = (now: number) => {
+      rafIdRef.current = 0;
+      const cfg = configRef.current;
+      const center = cfg.size * 0.5;
+      const current = burstsRef.current;
+      if (current.length === 0) return;
+
+      let hasAlive = false;
       let hasExpired = false;
 
-      for (const burst of burstsRef.current) {
+      for (const burst of current) {
         const elapsed = now - burst.startTs;
-        if (elapsed >= config.burstDur) {
+        if (elapsed >= cfg.burstDur) {
           hasExpired = true;
           continue;
         }
+        hasAlive = true;
         const dom = domMapRef.current.get(burst.id);
         if (!dom) continue;
 
         if (dom.ring) {
-          const rt = clamp(elapsed / config.ringDur, 0, 1);
+          const rt = clamp(elapsed / cfg.ringDur, 0, 1);
           if (rt >= 1) {
             dom.ring.setAttribute("opacity", "0");
             dom.ring.setAttribute("stroke-width", "0");
           } else {
-            const r = config.ringStart + config.ringSpan * easeOutCubic(rt);
-            const sw = config.ringStroke * (1 - easeOutQuad(rt));
+            const r = cfg.ringStart + cfg.ringSpan * easeOutCubic(rt);
+            const sw = cfg.ringStroke * (1 - easeOutQuad(rt));
             const op = rt < 0.4 ? 0.78 : 0.78 * (1 - (rt - 0.4) / 0.6);
             dom.ring.setAttribute("r", r.toFixed(2));
             dom.ring.setAttribute("stroke-width", Math.max(0, sw).toFixed(2));
@@ -109,7 +117,7 @@ export function HeartBurstLayer({
           }
         }
 
-        const bt = clamp(elapsed / config.burstDur, 0, 1);
+        const bt = clamp(elapsed / cfg.burstDur, 0, 1);
         for (let i = 0; i < 6; i++) {
           const even = i % 2 === 0;
           const baseDeg = i * 60 + burst.rotationOffset;
@@ -124,10 +132,10 @@ export function HeartBurstLayer({
             if (lt <= 0 || lt >= 1) {
               ray.setAttribute("opacity", "0");
             } else {
-              const span = (even ? config.rayEndEven : config.rayEndOdd) - config.rayStart;
-              const rHead = config.rayStart + span * easeOutExpo(lt);
-              const rTail = config.rayStart + span * easeOutCubic(Math.max(0, (lt - 0.18) / 0.82));
-              const sw = (even ? config.rayStrokeEven : config.rayStrokeOdd) * (1 - lt * 0.72);
+              const span = (even ? cfg.rayEndEven : cfg.rayEndOdd) - cfg.rayStart;
+              const rHead = cfg.rayStart + span * easeOutExpo(lt);
+              const rTail = cfg.rayStart + span * easeOutCubic(Math.max(0, (lt - 0.18) / 0.82));
+              const sw = (even ? cfg.rayStrokeEven : cfg.rayStrokeOdd) * (1 - lt * 0.72);
               const op = lt < 0.68 ? 0.92 : 0.92 * (1 - (lt - 0.68) / 0.32);
               ray.setAttribute("x1", (center + cos * rTail).toFixed(2));
               ray.setAttribute("y1", (center + sin * rTail).toFixed(2));
@@ -149,8 +157,8 @@ export function HeartBurstLayer({
               mainDot.setAttribute("opacity", "0");
               mainDot.setAttribute("r", "0");
             } else {
-              const dist = config.dotStart + (even ? config.dotSpanEven : config.dotSpanOdd) * easeOutCubic(dtDot);
-              const radPx = (even ? config.dotRadEven : config.dotRadOdd) * (1 - easeOutQuad(dtDot));
+              const dist = cfg.dotStart + (even ? cfg.dotSpanEven : cfg.dotSpanOdd) * easeOutCubic(dtDot);
+              const radPx = (even ? cfg.dotRadEven : cfg.dotRadOdd) * (1 - easeOutQuad(dtDot));
               const op = dtDot < 0.55 ? 0.92 : 0.92 * (1 - (dtDot - 0.55) / 0.45);
               mainDot.setAttribute("cx", (center + Math.cos(dotRad) * dist).toFixed(2));
               mainDot.setAttribute("cy", (center + Math.sin(dotRad) * dist).toFixed(2));
@@ -168,8 +176,8 @@ export function HeartBurstLayer({
               subDot.setAttribute("r", "0");
             } else {
               const subRad = (dotDeg + (even ? -8 : 8)) * DEG_TO_RAD;
-              const dist = config.subStart + (even ? config.subSpanEven : config.subSpanOdd) * easeOutCubic(dtSub);
-              const radPx = config.subRad * (1 - easeOutQuad(dtSub));
+              const dist = cfg.subStart + (even ? cfg.subSpanEven : cfg.subSpanOdd) * easeOutCubic(dtSub);
+              const radPx = cfg.subRad * (1 - easeOutQuad(dtSub));
               const op = dtSub < 0.5 ? 0.72 : 0.72 * (1 - (dtSub - 0.5) / 0.5);
               subDot.setAttribute("cx", (center + Math.cos(subRad) * dist).toFixed(2));
               subDot.setAttribute("cy", (center + Math.sin(subRad) * dist).toFixed(2));
@@ -180,24 +188,28 @@ export function HeartBurstLayer({
         }
       }
 
-      if (hasExpired) {
-        onPruneRef.current(now - config.burstDur);
-        return;
-      }
-
-      rafId = requestAnimationFrame(tick);
+      if (hasExpired) onPruneRef.current(now - cfg.burstDur);
+      if (hasAlive) rafIdRef.current = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [bursts, config]);
+    rafIdRef.current = requestAnimationFrame(tick);
+  }, [bursts.length]);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== 0) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+    };
+  }, []);
 
   if (bursts.length === 0) return null;
 
   const setDomRef = (id: number, assign: (entry: BurstDomRefs) => void, mounting: boolean) => {
     let entry = domMapRef.current.get(id);
     if (!entry) {
-      if (!mounting) return; // Never re-create entries during unmount ref(null) cleanup
+      if (!mounting) return;
       entry = { ring: null, rays: [], mainDots: [], subDots: [] };
       domMapRef.current.set(id, entry);
     }

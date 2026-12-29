@@ -3,8 +3,8 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-021",
   slug: "morphing-action-pill",
-  title: "Morphing Action Pill",
-  summary: "Async submit pill morphing continuously across idle, circular spinner, success check, and error shake.",
+  title: "Action Pill",
+  summary: "Async pill morphing idle, spinner & check.",
   tags: ["button", "loading", "submit", "async", "morph"],
   categories: ["motion"],
   autoPlay: true,

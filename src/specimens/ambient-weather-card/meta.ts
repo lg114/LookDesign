@@ -3,8 +3,8 @@ import type { Specimen } from "@/specimens/types";
 export const meta: Specimen = {
   id: "LD-042",
   slug: "ambient-weather-card",
-  title: "Ambient Weather Card",
-  summary: "Composable SVG weather stage blending 6 atmospheric presets with odometer temperature transitions.",
+  title: "Weather Card",
+  summary: "6 atmospheric SVG skies with odometer temp.",
   tags: ["weather", "card", "svg", "odometer", "ambient"],
   categories: ["component"],
   autoPlay: true,

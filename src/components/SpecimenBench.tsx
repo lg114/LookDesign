@@ -11,6 +11,8 @@ import React, {
 } from "react";
 import { Check, Code2, Terminal } from "lucide-react";
 import { getCachedSpecimenDocs, loadSpecimenDocs, type Specimen } from "@/data/specimens";
+import { copyTextToClipboard, formatPromptForCurrentTheme } from "@/lib/clipboard";
+import { COPY } from "@/lib/copy";
 import { SpecimenPreview } from "@/components/SpecimenPreview";
 import { CardLikeButton } from "@/components/CardLikeButton";
 
@@ -20,57 +22,23 @@ export interface SpecimenBenchHandle {
   captureBeforeFilter: (mode?: FilterTransitionMode) => void;
 }
 
-const EAGER_MOUNT_COUNT = 16;
+const EAGER_MOUNT_COUNT = 8;
 
-const LIGHT_PROMPT_OVERRIDE = [
-  "THEME OVERRIDE — LIGHT MODE (use Tailwind `dark:` pairs to keep dual-theme support; keep all geometry, springs & timings unchanged):",
-  "- Canvas: #FFFFFF card on #F5F5F5 page (R=G=B). Ink (AA >= 4.5:1): #141414 primary, #333 body, #575757 secondary, #6E6E6E muted, black/35 focus.",
-  "- Elevation: L0 wells/controls flat #F4F4F4/#EBEBEB/#E2E2E2; L1 inputs `ring-1 ring-inset ring-black/[0.08]` (`/[0.16]` focused); L2 thumbs `#FFF ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.08)]`; L3 popovers/sheets `#FFF ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)]`.",
-  "- Inverted fill: #141414 bg / #FFF ink. Accents: green #16A34A/#166534, red #DC2626/#B91C1C, rose #F43F6B, blue #2563EB. Drive dynamic rAF colors via CSS vars + `color-mix()`.",
-].join("\n");
+interface VisibilityState {
+  mounted: ReadonlySet<string>;
+  visible: ReadonlySet<string>;
+  observed: ReadonlySet<string>;
+}
 
-const LIGHT_PROMPT_SPECIAL: Partial<Record<string, string>> = {
-  "ambient-weather-card":
-    "  - Specimen-specific Light Mode sky: keep white typography and luminous particles over crisp daytime sky backdrops (Clear #2E7AD1, Cloudy #566F8A, Rain #405670, Snow #4E6C8C, Fog #5E6C7A, Storm #2E3852) with sunlit light clouds and frosted controls (`bg-black/20`, active pill `bg-white/[0.24]`).",
-  "theme-eclipse-toggle":
-    "  - Specimen-specific Light Mode preview: rest in the light state (sun icon on soft #EFEFEF circular button over #FFFFFF stage) and launch a #141414 dark eclipse wave outward on toggle.",
+const INITIAL_VIS: VisibilityState = {
+  mounted: new Set(),
+  visible: new Set(),
+  observed: new Set(),
 };
-
-function formatPromptForCurrentTheme(prompt: string, slug: string): string {
-  if (typeof document === "undefined" || document.documentElement.classList.contains("dark")) {
-    return prompt;
-  }
-  const extra = LIGHT_PROMPT_SPECIAL[slug];
-  const header = extra ? `${LIGHT_PROMPT_OVERRIDE}\n${extra}` : LIGHT_PROMPT_OVERRIDE;
-  return `${header}\n\n---\n\n${prompt}`;
-}
-
-async function copyTextToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to legacy copy command
-  }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.readOnly = true;
-    ta.style.cssText = "position:fixed;inset:0;opacity:0;pointer-events:none";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch {
-    return false;
-  }
-}
 
 const SpecimenCard = memo(function SpecimenCard({
   specimen,
+  isDeferred,
   isPlaying,
   shouldMount,
   stageVisible,
@@ -84,6 +52,7 @@ const SpecimenCard = memo(function SpecimenCard({
   onCardLeave,
 }: {
   specimen: Specimen;
+  isDeferred: boolean;
   isPlaying: boolean;
   shouldMount: boolean;
   stageVisible: boolean;
@@ -98,18 +67,20 @@ const SpecimenCard = memo(function SpecimenCard({
 }) {
   const articleRef = useRef<HTMLElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const copySeqRef = useRef(0);
   const mountedRef = useRef(true);
 
   const [copiedWhich, setCopiedWhich] = useState<"prompt" | "code" | null>(null);
   const [loadingWhich, setLoadingWhich] = useState<"prompt" | "code" | null>(null);
 
+  const t = COPY;
+  const displayTitle = specimen.title;
+
   useLayoutEffect(() => {
     const node = articleRef.current;
     if (!node) return;
     registerFlipNode(specimen.id, node);
-    return () => {
-      registerFlipNode(specimen.id, null);
-    };
+    return () => registerFlipNode(specimen.id, null);
   }, [specimen.id, registerFlipNode]);
 
   useEffect(() => {
@@ -127,7 +98,11 @@ const SpecimenCard = memo(function SpecimenCard({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copySeqRef.current += 1;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -140,7 +115,7 @@ const SpecimenCard = memo(function SpecimenCard({
   const handleQuickCopy = useCallback(
     async (which: "prompt" | "code", e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
-      if (loadingWhich) return;
+      const seq = ++copySeqRef.current;
 
       const cached = getCachedSpecimenDocs(specimen.slug);
       let text = which === "prompt" ? cached?.prompt : cached?.code;
@@ -151,44 +126,56 @@ const SpecimenCard = memo(function SpecimenCard({
           const docs = await loadSpecimenDocs(specimen);
           text = which === "prompt" ? docs?.prompt : docs?.code;
         } finally {
-          if (mountedRef.current) setLoadingWhich(null);
+          if (mountedRef.current && copySeqRef.current === seq) {
+            setLoadingWhich(null);
+          }
         }
       }
 
-      if (!text || !mountedRef.current) return;
+      if (!text || !mountedRef.current || copySeqRef.current !== seq) return;
       const payload = which === "prompt" ? formatPromptForCurrentTheme(text, specimen.slug) : text;
       const copied = await copyTextToClipboard(payload);
-      if (!copied || !mountedRef.current) return;
+      if (!copied || !mountedRef.current || copySeqRef.current !== seq) return;
 
       setCopiedWhich(which);
-      onCopiedNotice(which === "prompt" ? "Copied Prompt" : "Copied Code");
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedWhich(null), 1800);
+      onCopiedNotice(t.copied);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        if (mountedRef.current) setCopiedWhich(null);
+      }, 1600);
     },
-    [loadingWhich, specimen, onCopiedNotice]
+    [specimen, onCopiedNotice, t.copied]
   );
 
   const handleToggleLike = useCallback(() => {
     onToggleLike(specimen.id);
   }, [onToggleLike, specimen.id]);
 
+  const handleMouseEnter = useCallback(() => {
+    if (specimen.autoPlay) onCardEnter(specimen.id);
+  }, [specimen.autoPlay, specimen.id, onCardEnter]);
+
+  const handleMouseLeave = useCallback(() => {
+    if (specimen.autoPlay) onCardLeave(specimen.id);
+  }, [specimen.autoPlay, specimen.id, onCardLeave]);
+
   return (
     <article
       ref={articleRef}
       data-specimen-slug={specimen.slug}
-      onMouseEnter={specimen.autoPlay ? () => onCardEnter(specimen.id) : undefined}
-      onMouseLeave={specimen.autoPlay ? () => onCardLeave(specimen.id) : undefined}
+      onMouseEnter={specimen.autoPlay ? handleMouseEnter : undefined}
+      onMouseLeave={specimen.autoPlay ? handleMouseLeave : undefined}
       className={`specimen-card group flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none ${
-        specimen.featured ? "specimen-card-featured" : ""
-      }`}
+        isDeferred ? "specimen-card-deferred" : ""
+      } ${specimen.featured ? "specimen-card-featured" : ""}`}
     >
       <div
         data-specimen-media
         className="specimen-media-frame relative w-full overflow-hidden rounded-t-card"
       >
         <div
-          className="specimen-stage h-full w-full"
-          style={stageVisible ? undefined : { display: "none" }}
+          className={`specimen-stage h-full w-full ${stageVisible ? "" : "specimen-stage-hidden"}`}
         >
           {shouldMount ? (
             <SpecimenPreview specimen={specimen} playing={isPlaying && stageVisible} interactive />
@@ -198,19 +185,21 @@ const SpecimenCard = memo(function SpecimenCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-3.5 pt-2 pb-2.5">
-        <h2 className="min-w-0 flex-1 truncate pl-0.5 text-[0.875rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink">
-          {specimen.title}
+      <div className="specimen-card-footer flex items-center justify-between gap-2 px-3.5 pt-2 pb-2.5">
+        <h2
+          title={displayTitle}
+          className="min-w-0 flex-1 truncate pl-0.5 text-[0.875rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink"
+        >
+          {displayTitle}
         </h2>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5 [@media(pointer:coarse)]:gap-2">
           {specimen.hasDocs
             ? (["prompt", "code"] as const).map((which) => {
                 const isCopied = copiedWhich === which;
                 const isLoading = loadingWhich === which;
-                const actionTitle = which === "prompt" ? "Copy Prompt" : "Copy Code";
-                const copiedShort = which === "prompt" ? "Prompt" : "Code";
-                const expandedW = which === "prompt" ? "w-[74px]" : "w-[64px]";
+                const shortLabel = which === "prompt" ? t.prompt : t.code;
+                const ariaAction = which === "prompt" ? t.copyPrompt : t.copyCode;
 
                 return (
                   <button
@@ -218,13 +207,13 @@ const SpecimenCard = memo(function SpecimenCard({
                     type="button"
                     data-testid={`card-copy-${which}-${specimen.slug}`}
                     disabled={isLoading}
-                    aria-label={isCopied ? `Copied ${copiedShort}` : `${actionTitle} for ${specimen.title}`}
+                    aria-label={isCopied ? t.copied : ariaAction}
                     onPointerEnter={prefetchDocs}
                     onFocus={prefetchDocs}
                     onClick={(e) => void handleQuickCopy(which, e)}
-                    className={`group/btn relative inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-nav transition-[width,background-color,color,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] enabled:active:scale-[0.93] motion-reduce:transition-none [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:min-w-10 ${
+                    className={`group/btn relative inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-nav transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] enabled:active:scale-[0.93] motion-reduce:transition-none [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2 [@media(pointer:coarse)]:after:content-[''] ${
                       isCopied
-                        ? `${expandedW} gap-1 bg-copied-surface px-2 text-copied`
+                        ? "gap-1 bg-copied-surface px-2 text-copied"
                         : "w-7 bg-transparent text-ink-muted [@media(hover:hover)]:group-hover:text-ink-secondary [@media(hover:hover)]:hover:!bg-control [@media(hover:hover)]:hover:!text-ink group-focus-within:text-ink-secondary"
                     }`}
                   >
@@ -233,7 +222,7 @@ const SpecimenCard = memo(function SpecimenCard({
                         aria-hidden="true"
                         className="pointer-events-none absolute right-1/2 bottom-full z-20 mb-1.5 translate-x-1/2 translate-y-1 rounded-[7px] bg-[#141414] px-2 py-1 text-[10.5px] leading-none font-medium whitespace-nowrap text-[#FAFAFA] opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none [@media(hover:hover)]:group-hover/btn:translate-y-0 [@media(hover:hover)]:group-hover/btn:opacity-100 group-focus-visible/btn:translate-y-0 group-focus-visible/btn:opacity-100 dark:bg-[#262626] dark:text-[#FAFAFA]"
                       >
-                        {actionTitle}
+                        {shortLabel}
                       </span>
                     ) : null}
 
@@ -246,8 +235,8 @@ const SpecimenCard = memo(function SpecimenCard({
                     )}
 
                     {isCopied ? (
-                      <span className="truncate text-[11px] leading-none font-medium">
-                        {copiedShort}
+                      <span className="text-[11px] leading-none font-medium whitespace-nowrap">
+                        {shortLabel}
                       </span>
                     ) : null}
                   </button>
@@ -257,7 +246,7 @@ const SpecimenCard = memo(function SpecimenCard({
 
           <CardLikeButton
             liked={liked}
-            ariaLabel={`Like ${specimen.title}`}
+            ariaLabel={liked ? t.unlike : t.like}
             onToggle={handleToggleLike}
           />
         </div>
@@ -273,8 +262,11 @@ export const SpecimenBench = memo(function SpecimenBench({
   benchRef,
   reducedMotion = false,
   emptyState,
-  isLiked,
-  ...callbacks
+  likedSet,
+  onToggleLike,
+  registerCard,
+  onCardEnter,
+  onCardLeave,
 }: {
   specimens: Specimen[];
   activeAutoPlayId: string | null;
@@ -282,20 +274,19 @@ export const SpecimenBench = memo(function SpecimenBench({
   benchRef?: React.Ref<SpecimenBenchHandle>;
   reducedMotion?: boolean;
   emptyState?: React.ReactNode;
-  isLiked: (id: string) => boolean;
+  likedSet: ReadonlySet<string>;
   onToggleLike: (id: string) => void;
   registerCard: (id: string, node: HTMLElement | null) => void;
   onCardEnter: (id: string) => void;
   onCardLeave: (id: string) => void;
 }) {
   const [liveCopyMsg, setLiveCopyMsg] = useState("");
-  const [mountedIds, setMountedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [stageVisibleIds, setStageVisibleIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [offscreenIds, setOffscreenIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [vis, setVis] = useState<VisibilityState>(INITIAL_VIS);
 
   const lazyNodesRef = useRef(new Map<string, HTMLElement>());
   const flipNodesRef = useRef(new Map<string, HTMLElement>());
   const lazyIoRef = useRef<IntersectionObserver | null>(null);
+  const liveCopyRafRef = useRef(0);
   const pendingFlipRef = useRef<{
     rects: Map<string, { left: number; top: number }>;
     mode: FilterTransitionMode;
@@ -303,30 +294,29 @@ export const SpecimenBench = memo(function SpecimenBench({
   const activeAnimsRef = useRef<Animation[]>([]);
 
   const registerFlipNode = useCallback((id: string, node: HTMLElement | null) => {
-    if (node) {
-      flipNodesRef.current.set(id, node);
-    } else {
-      flipNodesRef.current.delete(id);
-    }
+    if (node) flipNodesRef.current.set(id, node);
+    else flipNodesRef.current.delete(id);
   }, []);
 
   useImperativeHandle(
     benchRef,
     () => ({
       captureBeforeFilter: (mode: FilterTransitionMode = "filter") => {
-        // Clear offscreen flags in the same batched render so top EAGER_MOUNT_COUNT cards
-        // in the next view render mounted & visible synchronously on frame 0 (zero blank flash).
-        setOffscreenIds((prev) => (prev.size === 0 ? prev : new Set()));
+        // Clear observed flags in the same render so top eager cards in the next view render
+        // visibly on frame 0 without waiting for the next IntersectionObserver tick.
+        setVis((prev) =>
+          prev.observed.size === 0 ? prev : { ...prev, observed: new Set() }
+        );
 
-        if (reducedMotion) {
+        if (reducedMotion || (typeof document !== "undefined" && document.hidden)) {
           pendingFlipRef.current = null;
           return;
         }
 
-        const container = scrollContainerRef?.current;
-        const viewTop = container ? container.getBoundingClientRect().top : 0;
-        const viewBottom = container
-          ? container.getBoundingClientRect().bottom
+        const containerRect = scrollContainerRef?.current?.getBoundingClientRect();
+        const viewTop = containerRect ? containerRect.top : 0;
+        const viewBottom = containerRect
+          ? containerRect.bottom
           : typeof window !== "undefined"
             ? window.innerHeight
             : 900;
@@ -345,22 +335,18 @@ export const SpecimenBench = memo(function SpecimenBench({
     [reducedMotion, scrollContainerRef]
   );
 
-  // Viewport-scoped FLIP glide for surviving cards + calm staggered enter for newly revealed cards.
-  // Runs synchronously before paint via Web Animations API (144Hz compositor-only, zero opacity blink).
+  // Viewport-scoped FLIP glide for surviving cards + staggered enter for newly revealed cards.
   useLayoutEffect(() => {
     const snapshot = pendingFlipRef.current;
     if (!snapshot) return;
     pendingFlipRef.current = null;
 
-    for (const anim of activeAnimsRef.current) {
-      anim.cancel();
-    }
+    for (const anim of activeAnimsRef.current) anim.cancel();
     activeAnimsRef.current = [];
 
-    if (reducedMotion || specimens.length === 0) return;
+    if (reducedMotion || specimens.length === 0 || document.hidden) return;
 
-    const container = scrollContainerRef?.current;
-    const containerRect = container?.getBoundingClientRect();
+    const containerRect = scrollContainerRef?.current?.getBoundingClientRect();
     const viewTop = containerRect ? containerRect.top : 0;
     const viewBottom = containerRect
       ? containerRect.bottom
@@ -395,41 +381,34 @@ export const SpecimenBench = memo(function SpecimenBench({
         const dy = prevRect.top - nextRect.top;
         const dist = Math.hypot(dx, dy);
         if (dist > 1.5 && dist < maxGlideDist) {
-          const anim = node.animate(
-            [
-              { transform: `translate(${dx}px, ${dy}px)`, zIndex: 2 },
-              { transform: "translate(0px, 0px)", zIndex: 2 },
-            ],
-            {
-              duration: glideDuration,
-              easing: easeExpo,
-              fill: "none",
-            }
+          nextAnims.push(
+            node.animate(
+              [
+                { transform: `translate(${dx}px, ${dy}px)`, zIndex: 2 },
+                { transform: "translate(0px, 0px)", zIndex: 2 },
+              ],
+              { duration: glideDuration, easing: easeExpo, fill: "none" }
+            )
           );
-          nextAnims.push(anim);
         }
       } else {
         const delay = Math.min(enterIndex * staggerStep, maxStagger);
         enterIndex += 1;
-        const anim = node.animate(
-          [
-            {
-              opacity: 0,
-              transform: `translate(0px, ${enterOffsetY}px) scale(${enterScale})`,
-            },
-            {
-              opacity: 1,
-              transform: "translate(0px, 0px) scale(1)",
-            },
-          ],
-          {
-            duration: enterDuration,
-            delay,
-            easing: easeExpo,
-            fill: "backwards",
-          }
+        nextAnims.push(
+          node.animate(
+            [
+              {
+                opacity: 0,
+                transform: `translate(0px, ${enterOffsetY}px) scale(${enterScale})`,
+              },
+              {
+                opacity: 1,
+                transform: "translate(0px, 0px) scale(1)",
+              },
+            ],
+            { duration: enterDuration, delay, easing: easeExpo, fill: "backwards" }
+          )
         );
-        nextAnims.push(anim);
       }
     }
 
@@ -438,13 +417,13 @@ export const SpecimenBench = memo(function SpecimenBench({
 
   useEffect(() => {
     return () => {
-      for (const anim of activeAnimsRef.current) {
-        anim.cancel();
-      }
+      for (const anim of activeAnimsRef.current) anim.cancel();
       activeAnimsRef.current = [];
+      if (liveCopyRafRef.current) cancelAnimationFrame(liveCopyRafRef.current);
     };
   }, []);
 
+  // Single IntersectionObserver updating one atomic VisibilityState (zero triple-render churn)
   useEffect(() => {
     const root = scrollContainerRef?.current ?? null;
     const io = new IntersectionObserver(
@@ -459,77 +438,47 @@ export const SpecimenBench = memo(function SpecimenBench({
         }
         if (entered.length === 0 && exited.length === 0) return;
 
-        if (entered.length > 0) {
-          setMountedIds((prev) => {
-            let dirty = false;
-            for (const id of entered) {
-              if (!prev.has(id)) {
-                dirty = true;
-                break;
-              }
-            }
-            if (!dirty) return prev;
-            const next = new Set(prev);
-            for (const id of entered) next.add(id);
-            return next;
-          });
-        }
+        setVis((prev) => {
+          let mountedDirty = false;
+          let visDirty = false;
+          let obsDirty = false;
 
-        // Hide far-offscreen `.specimen-stage` subtrees without unmounting React state so
-        // scrolling skips painting dozens of idle SVG/rAF specimens (holds locked 144Hz).
-        setStageVisibleIds((prev) => {
-          let dirty = false;
           for (const id of entered) {
-            if (!prev.has(id)) {
-              dirty = true;
-              break;
-            }
+            if (!prev.mounted.has(id)) mountedDirty = true;
+            if (!prev.visible.has(id)) visDirty = true;
+            if (!prev.observed.has(id)) obsDirty = true;
           }
-          if (!dirty) {
-            for (const id of exited) {
-              if (prev.has(id)) {
-                dirty = true;
-                break;
-              }
-            }
-          }
-          if (!dirty) return prev;
-          const next = new Set(prev);
-          for (const id of entered) next.add(id);
-          for (const id of exited) next.delete(id);
-          return next;
-        });
-
-        setOffscreenIds((prev) => {
-          let dirty = false;
           for (const id of exited) {
-            if (!prev.has(id)) {
-              dirty = true;
-              break;
-            }
+            if (prev.visible.has(id)) visDirty = true;
+            if (!prev.observed.has(id)) obsDirty = true;
           }
-          if (!dirty) {
-            for (const id of entered) {
-              if (prev.has(id)) {
-                dirty = true;
-                break;
-              }
-            }
+          if (!mountedDirty && !visDirty && !obsDirty) return prev;
+
+          const mounted = mountedDirty ? new Set(prev.mounted) : prev.mounted;
+          if (mountedDirty) {
+            for (const id of entered) (mounted as Set<string>).add(id);
           }
-          if (!dirty) return prev;
-          const next = new Set(prev);
-          for (const id of exited) next.add(id);
-          for (const id of entered) next.delete(id);
-          return next;
+
+          const visible = visDirty ? new Set(prev.visible) : prev.visible;
+          if (visDirty) {
+            for (const id of entered) (visible as Set<string>).add(id);
+            for (const id of exited) (visible as Set<string>).delete(id);
+          }
+
+          const observed = obsDirty ? new Set(prev.observed) : prev.observed;
+          if (obsDirty) {
+            for (const id of entered) (observed as Set<string>).add(id);
+            for (const id of exited) (observed as Set<string>).add(id);
+          }
+
+          return { mounted, visible, observed };
         });
       },
-      { root, rootMargin: "550px 0px", threshold: 0 }
+      { root, rootMargin: "480px 0px", threshold: 0 }
     );
 
     lazyIoRef.current = io;
-    lazyNodesRef.current.forEach((node) => {
-      io.observe(node);
-    });
+    lazyNodesRef.current.forEach((node) => io.observe(node));
 
     return () => {
       io.disconnect();
@@ -539,33 +488,31 @@ export const SpecimenBench = memo(function SpecimenBench({
 
   const registerLazyCard = useCallback((id: string, node: HTMLElement | null) => {
     const prev = lazyNodesRef.current.get(id);
-    if (prev && prev !== node) {
-      lazyIoRef.current?.unobserve(prev);
-    }
+    if (prev && prev !== node) lazyIoRef.current?.unobserve(prev);
     if (node) {
       node.dataset.lazyId = id;
       lazyNodesRef.current.set(id, node);
       lazyIoRef.current?.observe(node);
     } else {
       lazyNodesRef.current.delete(id);
-      setStageVisibleIds((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-      setOffscreenIds((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
+      setVis((cur) => {
+        if (!cur.visible.has(id) && !cur.observed.has(id)) return cur;
+        const visible = new Set(cur.visible);
+        const observed = new Set(cur.observed);
+        visible.delete(id);
+        observed.delete(id);
+        return { ...cur, visible, observed };
       });
     }
   }, []);
 
   const handleCopiedNotice = useCallback((msg: string) => {
+    if (liveCopyRafRef.current) cancelAnimationFrame(liveCopyRafRef.current);
     setLiveCopyMsg("");
-    requestAnimationFrame(() => setLiveCopyMsg(msg));
+    liveCopyRafRef.current = requestAnimationFrame(() => {
+      liveCopyRafRef.current = 0;
+      setLiveCopyMsg(msg);
+    });
   }, []);
 
   return (
@@ -583,14 +530,18 @@ export const SpecimenBench = memo(function SpecimenBench({
               <SpecimenCard
                 key={s.id}
                 specimen={s}
+                isDeferred={!isEager}
                 isPlaying={activeAutoPlayId === s.id}
-                shouldMount={isEager || mountedIds.has(s.id)}
-                stageVisible={stageVisibleIds.has(s.id) || (isEager && !offscreenIds.has(s.id))}
-                liked={isLiked(s.id)}
+                shouldMount={isEager || vis.mounted.has(s.id)}
+                stageVisible={vis.visible.has(s.id) || (isEager && !vis.observed.has(s.id))}
+                liked={likedSet.has(s.id)}
+                onToggleLike={onToggleLike}
                 onCopiedNotice={handleCopiedNotice}
+                registerCard={registerCard}
                 registerLazyCard={registerLazyCard}
                 registerFlipNode={registerFlipNode}
-                {...callbacks}
+                onCardEnter={onCardEnter}
+                onCardLeave={onCardLeave}
               />
             );
           })}
