@@ -1,7 +1,16 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import React, { Component, memo, type ComponentType, type ReactNode } from "react";
+import React, {
+  Component,
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useSyncExternalStore,
+  type ComponentType,
+  type LazyExoticComponent,
+  type ReactNode,
+} from "react";
 import {
   SPECIMEN_REGISTRY,
   isRegisteredSlug,
@@ -9,6 +18,27 @@ import {
   type SpecimenComponentProps,
   type SpecimenVisualId,
 } from "@/data/specimens";
+
+const noopSubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
+/** Lazily instantiated per-slug React.lazy cache (avoids creating 65 loaders at module boot). */
+const lazySpecimenCache = new Map<
+  SpecimenVisualId,
+  LazyExoticComponent<ComponentType<SpecimenComponentProps>>
+>();
+
+function getLazySpecimen(slug: SpecimenVisualId) {
+  let cached = lazySpecimenCache.get(slug);
+  if (!cached) {
+    cached = lazy(() =>
+      SPECIMEN_REGISTRY[slug].component().then((Demo) => ({ default: Demo }))
+    );
+    lazySpecimenCache.set(slug, cached);
+  }
+  return cached;
+}
 
 function SpecimenStageFallback() {
   return (
@@ -33,7 +63,7 @@ function SpecimenStageFallback() {
 
 /** Isolates dynamic chunk load / runtime errors per card so one failure never takes down the gallery. */
 class SpecimenErrorBoundary extends Component<
-  { slug: string; children: ReactNode },
+  { slug: SpecimenVisualId; onRetry: (slug: SpecimenVisualId) => void; children: ReactNode },
   { hasError: boolean; retryKey: number }
 > {
   state = { hasError: false, retryKey: 0 };
@@ -42,7 +72,7 @@ class SpecimenErrorBoundary extends Component<
     return { hasError: true };
   }
 
-  componentDidUpdate(prevProps: { slug: string }) {
+  componentDidUpdate(prevProps: { slug: SpecimenVisualId }) {
     if (prevProps.slug !== this.props.slug && this.state.hasError) {
       this.setState({ hasError: false });
     }
@@ -55,7 +85,10 @@ class SpecimenErrorBoundary extends Component<
           <span className="text-[12px] text-ink-muted">Preview unavailable</span>
           <button
             type="button"
-            onClick={() => this.setState((s) => ({ hasError: false, retryKey: s.retryKey + 1 }))}
+            onClick={() => {
+              this.props.onRetry(this.props.slug);
+              this.setState((s) => ({ hasError: false, retryKey: s.retryKey + 1 }));
+            }}
             className="cursor-pointer rounded-full bg-control px-3 py-1 text-[11px] font-medium text-ink-secondary transition-colors duration-150 hover:bg-control-hover hover:text-ink"
           >
             Retry
@@ -67,21 +100,6 @@ class SpecimenErrorBoundary extends Component<
   }
 }
 
-/**
- * One `next/dynamic` wrapper per registry entry. The import lives in
- * `registry.ts`, so each specimen still lands in its own chunk and this file
- * never needs editing when a specimen is added or removed.
- */
-const SPECIMEN_COMPONENTS = Object.fromEntries(
-  (Object.keys(SPECIMEN_REGISTRY) as SpecimenVisualId[]).map((slug) => [
-    slug,
-    dynamic(SPECIMEN_REGISTRY[slug].component, {
-      ssr: false,
-      loading: SpecimenStageFallback,
-    }),
-  ])
-) as Record<SpecimenVisualId, ComponentType<SpecimenComponentProps>>;
-
 export const SpecimenPreview = memo(function SpecimenPreview({
   specimen,
   playing,
@@ -91,11 +109,20 @@ export const SpecimenPreview = memo(function SpecimenPreview({
   playing: boolean;
   interactive?: boolean;
 }) {
+  const isClient = useSyncExternalStore(noopSubscribe, getClientSnapshot, getServerSnapshot);
+  const handleRetry = useCallback((slug: SpecimenVisualId) => {
+    lazySpecimenCache.delete(slug);
+  }, []);
+
   if (!isRegisteredSlug(specimen.slug)) return null;
-  const DynamicSpecimen = SPECIMEN_COMPONENTS[specimen.slug];
+  if (!isClient) return <SpecimenStageFallback />;
+
+  const LazySpecimen = getLazySpecimen(specimen.slug);
   return (
-    <SpecimenErrorBoundary slug={specimen.slug}>
-      <DynamicSpecimen playing={playing} interactive={interactive} />
+    <SpecimenErrorBoundary slug={specimen.slug} onRetry={handleRetry}>
+      <Suspense fallback={<SpecimenStageFallback />}>
+        <LazySpecimen playing={playing} interactive={interactive} />
+      </Suspense>
     </SpecimenErrorBoundary>
   );
 });
