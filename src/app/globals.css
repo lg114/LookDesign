@@ -216,13 +216,6 @@ html.dark {
 }
 
 /* Container-query stage scaling guarantees zero clipping from 320px phones to 200% zoom */
-@container card (max-width: 306px) {
-  [data-specimen-slug="collapsible-sidebar"] .specimen-stage,
-  [data-specimen-slug="disclosure-accordion"] .specimen-stage {
-    transform: scale(0.9);
-  }
-}
-
 @container card (max-width: 278px) {
   .specimen-stage {
     transform: scale(0.88);

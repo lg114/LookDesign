@@ -8,23 +8,16 @@ import { meta as likeBurstMeta } from "@/specimens/like-burst/meta";
 import { meta as stackedCardDeckMeta } from "@/specimens/stacked-card-deck/meta";
 import { meta as variableWeightWaveMeta } from "@/specimens/variable-weight-wave/meta";
 import { meta as accordionSplitDeckMeta } from "@/specimens/accordion-split-deck/meta";
-import { meta as holdLikeMeta } from "@/specimens/hold-like/meta";
-import { meta as disclosureAccordionMeta } from "@/specimens/disclosure-accordion/meta";
-import { meta as textScrambleDecodeMeta } from "@/specimens/text-scramble-decode/meta";
-import { meta as spotlightTextRevealMeta } from "@/specimens/spotlight-text-reveal/meta";
 import { meta as progressPaginationMeta } from "@/specimens/progress-pagination/meta";
 import { meta as liquidPullRefreshMeta } from "@/specimens/liquid-pull-refresh/meta";
 import { meta as dynamicBentoGridMeta } from "@/specimens/dynamic-bento-grid/meta";
-import { meta as collapsibleSidebarMeta } from "@/specimens/collapsible-sidebar/meta";
 import { meta as promptBoxMeta } from "@/specimens/prompt-box/meta";
 import { meta as streamingReplyMeta } from "@/specimens/streaming-reply/meta";
 import { meta as holdToConfirmMeta } from "@/specimens/hold-to-confirm/meta";
 import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
 import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
-import { meta as morphingActionPillMeta } from "@/specimens/morphing-action-pill/meta";
 import { meta as depthFocusRailMeta } from "@/specimens/depth-focus-rail/meta";
 import { meta as viewModeMorphMeta } from "@/specimens/view-mode-morph/meta";
-import { meta as inkHighlightSweepMeta } from "@/specimens/ink-highlight-sweep/meta";
 import { meta as directionalLetterRollMeta } from "@/specimens/directional-letter-roll/meta";
 import { meta as sharedBoundsGridZoomMeta } from "@/specimens/shared-bounds-grid-zoom/meta";
 import { meta as elasticPillSwitchMeta } from "@/specimens/elastic-pill-switch/meta";
@@ -50,7 +43,6 @@ import { meta as drillDownCommandPaletteMeta } from "@/specimens/drill-down-comm
 import { meta as magneticCompareCurtainMeta } from "@/specimens/magnetic-compare-curtain/meta";
 import { meta as inlineDiffMorphMeta } from "@/specimens/inline-diff-morph/meta";
 import { meta as tactileCheckboxMeta } from "@/specimens/tactile-checkbox/meta";
-import { meta as flipLidTrashMeta } from "@/specimens/flip-lid-trash/meta";
 import { meta as copyButtonMeta } from "@/specimens/copy-button/meta";
 import { meta as skeletonRevealMeta } from "@/specimens/skeleton-reveal/meta";
 import { meta as minimapTocRailMeta } from "@/specimens/minimap-toc-rail/meta";
@@ -117,22 +109,6 @@ export const SPECIMEN_REGISTRY = {
     meta: accordionSplitDeckMeta,
     component: () => import("@/specimens/accordion-split-deck/Demo").then((m) => m.Demo),
   },
-  "hold-like": {
-    meta: holdLikeMeta,
-    component: () => import("@/specimens/hold-like/Demo").then((m) => m.Demo),
-  },
-  "disclosure-accordion": {
-    meta: disclosureAccordionMeta,
-    component: () => import("@/specimens/disclosure-accordion/Demo").then((m) => m.Demo),
-  },
-  "text-scramble-decode": {
-    meta: textScrambleDecodeMeta,
-    component: () => import("@/specimens/text-scramble-decode/Demo").then((m) => m.Demo),
-  },
-  "spotlight-text-reveal": {
-    meta: spotlightTextRevealMeta,
-    component: () => import("@/specimens/spotlight-text-reveal/Demo").then((m) => m.Demo),
-  },
   "progress-pagination": {
     meta: progressPaginationMeta,
     component: () => import("@/specimens/progress-pagination/Demo").then((m) => m.Demo),
@@ -144,10 +120,6 @@ export const SPECIMEN_REGISTRY = {
   "dynamic-bento-grid": {
     meta: dynamicBentoGridMeta,
     component: () => import("@/specimens/dynamic-bento-grid/Demo").then((m) => m.Demo),
-  },
-  "collapsible-sidebar": {
-    meta: collapsibleSidebarMeta,
-    component: () => import("@/specimens/collapsible-sidebar/Demo").then((m) => m.Demo),
   },
   "prompt-box": {
     meta: promptBoxMeta,
@@ -169,10 +141,6 @@ export const SPECIMEN_REGISTRY = {
     meta: wordRollMeta,
     component: () => import("@/specimens/word-roll/Demo").then((m) => m.Demo),
   },
-  "morphing-action-pill": {
-    meta: morphingActionPillMeta,
-    component: () => import("@/specimens/morphing-action-pill/Demo").then((m) => m.Demo),
-  },
   "depth-focus-rail": {
     meta: depthFocusRailMeta,
     component: () => import("@/specimens/depth-focus-rail/Demo").then((m) => m.Demo),
@@ -180,10 +148,6 @@ export const SPECIMEN_REGISTRY = {
   "view-mode-morph": {
     meta: viewModeMorphMeta,
     component: () => import("@/specimens/view-mode-morph/Demo").then((m) => m.Demo),
-  },
-  "ink-highlight-sweep": {
-    meta: inkHighlightSweepMeta,
-    component: () => import("@/specimens/ink-highlight-sweep/Demo").then((m) => m.Demo),
   },
   "directional-letter-roll": {
     meta: directionalLetterRollMeta,
@@ -284,10 +248,6 @@ export const SPECIMEN_REGISTRY = {
   "tactile-checkbox": {
     meta: tactileCheckboxMeta,
     component: () => import("@/specimens/tactile-checkbox/Demo").then((m) => m.Demo),
-  },
-  "flip-lid-trash": {
-    meta: flipLidTrashMeta,
-    component: () => import("@/specimens/flip-lid-trash/Demo").then((m) => m.Demo),
   },
   "copy-button": {
     meta: copyButtonMeta,
