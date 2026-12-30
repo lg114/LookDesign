@@ -436,7 +436,7 @@ export function AnchoredToolbarPopover({
         onClick={(e) => { if (!disabled) e.stopPropagation(); }}
         onPointerDown={(e) => { if (!disabled) e.stopPropagation(); }}
         style={{ top: `${PANEL_TOP_OFFSET}px`, left: 0, opacity: 0, pointerEvents: isOpen ? "auto" : "none" }}
-        className="absolute z-30 overflow-hidden rounded-[15px] bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)] dark:bg-[#1C1C1C] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.55)] dark:ring-0"
+        className="absolute z-30 overflow-hidden rounded-[15px] bg-[#FFFFFF] ring-1 ring-black/[0.06] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.08)] dark:bg-[#1C1C1C] dark:shadow-none dark:ring-0"
       >
         <div ref={(el) => { dom.current.content = el; }} className="w-full p-[10px]">
           <div

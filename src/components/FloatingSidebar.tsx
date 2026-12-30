@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   Hash,
@@ -89,7 +89,7 @@ interface SidebarBodyProps {
   onThemeChange: (nextIsLight: boolean) => void;
 }
 
-function SidebarBody({
+const SidebarBody = memo(function SidebarBody({
   variant,
   isOpen,
   closeOnSelect,
@@ -462,9 +462,9 @@ function SidebarBody({
       </div>
     </div>
   );
-}
+});
 
-export function FloatingSidebar(props: FloatingSidebarProps) {
+export const FloatingSidebar = memo(function FloatingSidebar(props: FloatingSidebarProps) {
   const {
     collapsed,
     mobileOpen,
@@ -545,22 +545,29 @@ export function FloatingSidebar(props: FloatingSidebarProps) {
       };
     }
 
+    let focusRaf = 0;
     const wasOpen = prevMobileOpenRef.current;
     prevMobileOpenRef.current = false;
     if (wasOpen) {
       const target = returnFocusElRef.current ?? menuTriggerRef?.current ?? null;
       returnFocusElRef.current = null;
-      requestAnimationFrame(() => {
+      focusRaf = requestAnimationFrame(() => {
+        focusRaf = 0;
         if (target && target.isConnected) target.focus();
       });
     }
     if (tier !== "mobile" || prefersReducedMotion()) {
       setDrawerPhase("closed");
-      return;
+      return () => {
+        if (focusRaf) cancelAnimationFrame(focusRaf);
+      };
     }
     setDrawerPhase((p) => (p === "closed" ? "closed" : "closing"));
     const timer = window.setTimeout(() => setDrawerPhase("closed"), DRAWER_EXIT_MS);
-    return () => window.clearTimeout(timer);
+    return () => {
+      if (focusRaf) cancelAnimationFrame(focusRaf);
+      window.clearTimeout(timer);
+    };
   }, [isMobileDrawerActive, tier, menuTriggerRef]);
 
   // Tablet (768–1023px) backdrop scrim smoothly fades behind the in-place expanding 58px -> 216px island
@@ -860,4 +867,4 @@ export function FloatingSidebar(props: FloatingSidebarProps) {
       ) : null}
     </>
   );
-}
+});

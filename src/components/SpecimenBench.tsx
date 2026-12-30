@@ -286,6 +286,8 @@ export const SpecimenBench = memo(function SpecimenBench({
   const lazyNodesRef = useRef(new Map<string, HTMLElement>());
   const flipNodesRef = useRef(new Map<string, HTMLElement>());
   const lazyIoRef = useRef<IntersectionObserver | null>(null);
+  const pendingDeletesRef = useRef(new Set<string>());
+  const deleteFlushScheduledRef = useRef(false);
   const liveCopyRafRef = useRef(0);
   const pendingFlipRef = useRef<{
     rects: Map<string, { left: number; top: number }>;
@@ -364,7 +366,9 @@ export const SpecimenBench = memo(function SpecimenBench({
     const maxStagger = isSearch ? 50 : 108;
     const easeExpo = "cubic-bezier(0.22, 1, 0.36, 1)";
 
-    const nextAnims: Animation[] = [];
+    // Pass 1 (DOM reads only): measure all surviving & newly revealed visible cards
+    const glideJobs: Array<{ node: HTMLElement; dx: number; dy: number }> = [];
+    const enterJobs: Array<{ node: HTMLElement; delay: number }> = [];
     let enterIndex = 0;
 
     for (const s of specimens) {
@@ -381,35 +385,44 @@ export const SpecimenBench = memo(function SpecimenBench({
         const dy = prevRect.top - nextRect.top;
         const dist = Math.hypot(dx, dy);
         if (dist > 1.5 && dist < maxGlideDist) {
-          nextAnims.push(
-            node.animate(
-              [
-                { transform: `translate(${dx}px, ${dy}px)`, zIndex: 2 },
-                { transform: "translate(0px, 0px)", zIndex: 2 },
-              ],
-              { duration: glideDuration, easing: easeExpo, fill: "none" }
-            )
-          );
+          glideJobs.push({ node, dx, dy });
         }
       } else {
         const delay = Math.min(enterIndex * staggerStep, maxStagger);
         enterIndex += 1;
-        nextAnims.push(
-          node.animate(
-            [
-              {
-                opacity: 0,
-                transform: `translate(0px, ${enterOffsetY}px) scale(${enterScale})`,
-              },
-              {
-                opacity: 1,
-                transform: "translate(0px, 0px) scale(1)",
-              },
-            ],
-            { duration: enterDuration, delay, easing: easeExpo, fill: "backwards" }
-          )
-        );
+        enterJobs.push({ node, delay });
       }
+    }
+
+    // Pass 2 (DOM writes only): start Web Animations with zero interleaved layout reads
+    const nextAnims: Animation[] = [];
+    for (const { node, dx, dy } of glideJobs) {
+      nextAnims.push(
+        node.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px)`, zIndex: 2 },
+            { transform: "translate(0px, 0px)", zIndex: 2 },
+          ],
+          { duration: glideDuration, easing: easeExpo, fill: "none" }
+        )
+      );
+    }
+    for (const { node, delay } of enterJobs) {
+      nextAnims.push(
+        node.animate(
+          [
+            {
+              opacity: 0,
+              transform: `translate(0px, ${enterOffsetY}px) scale(${enterScale})`,
+            },
+            {
+              opacity: 1,
+              transform: "translate(0px, 0px) scale(1)",
+            },
+          ],
+          { duration: enterDuration, delay, easing: easeExpo, fill: "backwards" }
+        )
+      );
     }
 
     activeAnimsRef.current = nextAnims;
@@ -490,19 +503,41 @@ export const SpecimenBench = memo(function SpecimenBench({
     const prev = lazyNodesRef.current.get(id);
     if (prev && prev !== node) lazyIoRef.current?.unobserve(prev);
     if (node) {
+      pendingDeletesRef.current.delete(id);
       node.dataset.lazyId = id;
       lazyNodesRef.current.set(id, node);
       lazyIoRef.current?.observe(node);
     } else {
       lazyNodesRef.current.delete(id);
-      setVis((cur) => {
-        if (!cur.visible.has(id) && !cur.observed.has(id)) return cur;
-        const visible = new Set(cur.visible);
-        const observed = new Set(cur.observed);
-        visible.delete(id);
-        observed.delete(id);
-        return { ...cur, visible, observed };
-      });
+      pendingDeletesRef.current.add(id);
+      // Batch mass card unmounts during filter switches into a single Set clone instead of O(N) clones
+      if (!deleteFlushScheduledRef.current) {
+        deleteFlushScheduledRef.current = true;
+        queueMicrotask(() => {
+          deleteFlushScheduledRef.current = false;
+          const stale = pendingDeletesRef.current;
+          if (stale.size === 0) return;
+          const ids = Array.from(stale);
+          stale.clear();
+          setVis((cur) => {
+            let dirty = false;
+            for (const removedId of ids) {
+              if (cur.visible.has(removedId) || cur.observed.has(removedId)) {
+                dirty = true;
+                break;
+              }
+            }
+            if (!dirty) return cur;
+            const visible = new Set(cur.visible);
+            const observed = new Set(cur.observed);
+            for (const removedId of ids) {
+              visible.delete(removedId);
+              observed.delete(removedId);
+            }
+            return { ...cur, visible, observed };
+          });
+        });
+      }
     }
   }, []);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 const LIKES_KEY = "lookdesign_likes_v1";
 const MAX_LIKES = 256;
@@ -26,13 +26,16 @@ function parseIdSet(raw: string | null): Set<string> {
 export function useLikes() {
   const [likedSet, setLikedSet] = useState<ReadonlySet<string>>(() => new Set());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       const initial = parseIdSet(window.localStorage.getItem(LIKES_KEY));
       if (initial.size > 0) setLikedSet(initial);
     } catch {
       // Ignore restricted storage environments
     }
+  }, []);
+
+  useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === LIKES_KEY) setLikedSet(parseIdSet(e.newValue));
     };
@@ -42,13 +45,12 @@ export function useLikes() {
 
   const toggleLike = useCallback((specimenId: string) => {
     setLikedSet((prev) => {
-      const next = new Set(prev);
-      if (next.has(specimenId)) {
+      let next: Set<string>;
+      if (prev.has(specimenId)) {
+        next = new Set(prev);
         next.delete(specimenId);
       } else {
-        const ordered = [specimenId, ...prev].slice(0, MAX_LIKES);
-        next.clear();
-        for (const id of ordered) next.add(id);
+        next = new Set([specimenId, ...prev].slice(0, MAX_LIKES));
       }
       try {
         window.localStorage.setItem(LIKES_KEY, JSON.stringify([...next]));

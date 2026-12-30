@@ -253,14 +253,20 @@ export function PasswordRollInput({
     };
   }, []);
 
+  const eyeRectRef = useRef<DOMRect | null>(null);
   const chars = Array.from(value);
 
   return (
     <div
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch" && domRef.current.eyeBtn) {
+          eyeRectRef.current = domRef.current.eyeBtn.getBoundingClientRect();
+        }
+      }}
       onPointerMove={(e) => {
         const st = stateRef.current, eyeEl = domRef.current.eyeBtn;
         if (st.disabled || st.reduced || e.pointerType === "touch" || st.mode === "hidden" || !eyeEl) return;
-        const rect = eyeEl.getBoundingClientRect();
+        const rect = eyeRectRef.current ?? (eyeRectRef.current = eyeEl.getBoundingClientRect());
         const dx = e.clientX - (rect.left + rect.width / 2), dy = e.clientY - (rect.top + rect.height / 2);
         const dist = Math.hypot(dx, dy) || 1;
         const strength = dist < 18 ? 0 : clamp((dist - 18) / 80, 0, 1);
@@ -268,7 +274,8 @@ export function PasswordRollInput({
         animRef.current.targetPupilY = clamp((dy / dist) * 0.65 * strength, -0.65, 0.65);
         kickLoop();
       }}
-      onPointerLeave={() => { animRef.current.targetPupilX = 0; animRef.current.targetPupilY = 0; kickLoop(); }}
+      onPointerLeave={() => { eyeRectRef.current = null; animRef.current.targetPupilX = 0; animRef.current.targetPupilY = 0; kickLoop(); }}
+      onWheel={() => { eyeRectRef.current = null; }}
       onClick={() => { if (!disabled) domRef.current.input?.focus(); }}
       className={`relative flex h-[48px] w-[264px] max-w-full items-center overflow-hidden rounded-[14px] pl-[16px] pr-[8px] transition-colors duration-150 select-none ${
         focused || mode !== "hidden" ? "bg-[#EBEBEB] dark:bg-[#222222]" : "bg-[#F3F3F3] dark:bg-[#1B1B1B]"

@@ -200,18 +200,33 @@ export function useGalleryFilters({
     (filters.tag ? 1 : 0) +
     (normalizedQuery ? 1 : 0);
 
-  return {
-    section: filters.section,
-    tag: filters.tag,
-    query: filters.query,
-    normalizedQuery,
-    hasAnyFilter: activeFilterCount > 0,
-    activeFilterCount,
-    counts,
-    filteredSpecimens,
-    selectSection,
-    toggleTag,
-    setQuery,
-    resetAll,
-  };
+  return useMemo(
+    () => ({
+      section: filters.section,
+      tag: filters.tag,
+      query: filters.query,
+      normalizedQuery,
+      hasAnyFilter: activeFilterCount > 0,
+      activeFilterCount,
+      counts,
+      filteredSpecimens,
+      selectSection,
+      toggleTag,
+      setQuery,
+      resetAll,
+    }),
+    [
+      filters.section,
+      filters.tag,
+      filters.query,
+      normalizedQuery,
+      activeFilterCount,
+      counts,
+      filteredSpecimens,
+      selectSection,
+      toggleTag,
+      setQuery,
+      resetAll,
+    ]
+  );
 }

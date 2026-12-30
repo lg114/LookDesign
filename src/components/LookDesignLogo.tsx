@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { memo, useEffect, useRef } from "react";
 import { prefersReducedMotion } from "@/lib/motion";
 
-export function LookDesignLogo({
+export const LookDesignLogo = memo(function LookDesignLogo({
   interactive = true,
   blinkTrigger = 0,
   compact = false,
@@ -124,4 +124,4 @@ export function LookDesignLogo({
       {showWordmark ? <span className={wordmarkClass}>kDesign</span> : null}
     </span>
   );
-}
+});

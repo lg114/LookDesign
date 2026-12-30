@@ -13,6 +13,8 @@ export default function nextConfig(phase: string): NextConfig {
     reactStrictMode: true,
     poweredByHeader: false,
     devIndicators: { position: "bottom-right" },
+    images: { formats: ["image/avif", "image/webp"] },
+    experimental: { optimizePackageImports: ["lucide-react"] },
     // Isolate dev artifacts from production builds so `next build` never corrupts `next dev`.
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
     async headers() {

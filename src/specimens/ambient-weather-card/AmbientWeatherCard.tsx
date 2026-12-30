@@ -608,6 +608,7 @@ export function AmbientWeatherCard({
     [weather]
   );
 
+  const cardRectRef = useRef<DOMRect | null>(null);
   const probeCls = "pointer-events-none invisible absolute text-[38px] leading-none font-semibold tracking-[-0.03em] tabular-nums";
 
   return (
@@ -615,14 +616,18 @@ export function AmbientWeatherCard({
       ref={(el) => { dom.current.card = el; }}
       role="region"
       aria-label={`Weather atmosphere card showing ${displayLabel}, ${displayTemp} degrees`}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") cardRectRef.current = e.currentTarget.getBoundingClientRect();
+      }}
       onPointerMove={(e) => {
         if (disabled || rt.current.reduced || e.pointerType === "touch") return;
-        const rect = e.currentTarget.getBoundingClientRect();
+        const rect = cardRectRef.current ?? (cardRectRef.current = e.currentTarget.getBoundingClientRect());
         if (rect.width <= 0 || rect.height <= 0) return;
         animRef.current.parX.t = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
         animRef.current.parY.t = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
       }}
-      onPointerLeave={() => { animRef.current.parX.t = animRef.current.parY.t = 0; }}
+      onPointerLeave={() => { cardRectRef.current = null; animRef.current.parX.t = animRef.current.parY.t = 0; }}
+      onWheel={() => { cardRectRef.current = null; }}
       className={`relative flex h-[178px] w-[266px] max-w-full flex-col justify-between overflow-hidden rounded-[20px] bg-[#2E7AD1] p-[14px] select-none dark:bg-[#231E19] ${className}`}
     >
       <span ref={(el) => { dom.current.measureDigit = el; }} aria-hidden="true" className={probeCls}>8</span>

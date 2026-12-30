@@ -451,7 +451,7 @@ export const OpticalSpecLoupe = forwardRef<OpticalSpecLoupeHandle, OpticalSpecLo
           <div
             ref={(el) => { dom.current.hudPill = el; }}
             style={{ transform: "translate(-50%, 7px)" }}
-            className="pointer-events-none absolute top-full left-1/2 flex h-[20px] items-center rounded-full bg-[#141414] px-2 font-mono text-[9.5px] leading-none font-medium whitespace-nowrap text-[#FAFAFA] tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:bg-[#262626] dark:text-[#F5F5F5] dark:ring-1 dark:ring-white/[0.12] dark:shadow-none"
+            className="pointer-events-none absolute top-full left-1/2 flex h-[20px] items-center rounded-full bg-[#141414] px-2 font-mono text-[9.5px] leading-none font-medium whitespace-nowrap text-[#FAFAFA] tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:bg-[#262626] dark:text-[#F5F5F5] dark:ring-0 dark:shadow-none"
           >
             <span ref={(el) => { dom.current.hudText = el; }}>1.7×</span>
           </div>

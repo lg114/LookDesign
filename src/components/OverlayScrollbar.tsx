@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clamp, prefersReducedMotion } from "@/lib/motion";
 
-export function OverlayScrollbar({
+export const OverlayScrollbar = memo(function OverlayScrollbar({
   scrollRef,
   insetY = 6,
 }: {
@@ -228,4 +228,4 @@ export function OverlayScrollbar({
       />
     </div>
   );
-}
+});

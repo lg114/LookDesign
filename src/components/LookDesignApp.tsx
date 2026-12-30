@@ -52,6 +52,7 @@ export function LookDesignApp() {
     likedSet,
     onBeforeTransition: handleBeforeFilter,
   });
+  const { selectSection, toggleTag, resetAll, setQuery } = filters;
 
   const autoPlayIds = useMemo(
     () => filters.filteredSpecimens.filter((s) => s.autoPlay).map((s) => s.id),
@@ -80,23 +81,23 @@ export function LookDesignApp() {
   const handleSelectSection = useCallback(
     (next: SidebarSection) => {
       setBlinkTrigger((n) => n + 1);
-      if (!filters.selectSection(next)) scrollFeedTopSmooth();
+      if (!selectSection(next)) scrollFeedTopSmooth();
     },
-    [filters, scrollFeedTopSmooth]
+    [selectSection, scrollFeedTopSmooth]
   );
 
   const handleToggleTag = useCallback(
     (tag: string) => {
       setBlinkTrigger((n) => n + 1);
-      filters.toggleTag(tag);
+      toggleTag(tag);
     },
-    [filters]
+    [toggleTag]
   );
 
   const handleResetAll = useCallback(() => {
     setBlinkTrigger((n) => n + 1);
-    if (!filters.resetAll()) scrollFeedTopSmooth();
-  }, [filters, scrollFeedTopSmooth]);
+    if (!resetAll()) scrollFeedTopSmooth();
+  }, [resetAll, scrollFeedTopSmooth]);
 
   const handleToggleLike = useCallback(
     (id: string) => {
@@ -231,7 +232,7 @@ export function LookDesignApp() {
           menuTriggerRef={menuTriggerRef}
           onSelectSection={handleSelectSection}
           onToggleTag={handleToggleTag}
-          onSearchChange={filters.setQuery}
+          onSearchChange={setQuery}
           onResetAll={handleResetAll}
           onToggleCollapsed={toggleSidebarCollapsed}
           onOpenMobile={openMobile}

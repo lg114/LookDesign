@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useId, useRef, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
@@ -42,32 +42,37 @@ const TRACKS = [
   },
 ] as const;
 
-const ALBUM_ART = (
-  <svg
-    viewBox="0 0 228 192"
-    fill="none"
-    aria-hidden="true"
-    className="h-full w-full [--art-hill-1:#C3CFDE] [--art-hill-2:#B2C0D2] [--art-orb-0:rgba(255,255,255,0.75)] [--art-orb-1:rgba(255,255,255,0.28)] [--art-orb-2:rgba(215,226,238,0)] [--art-sky-0:#D7E2EE] [--art-sky-1:#E3E9F0] [--art-sky-2:#EEF1F5] [--art-sun:rgba(255,255,255,0.88)] dark:[--art-hill-1:#212632] dark:[--art-hill-2:#181C24] dark:[--art-orb-0:rgba(148,163,184,0.32)] dark:[--art-orb-1:rgba(100,116,139,0.1)] dark:[--art-orb-2:rgba(29,34,48,0)] dark:[--art-sky-0:#1D2230] dark:[--art-sky-1:#191D26] dark:[--art-sky-2:#14161C] dark:[--art-sun:rgba(203,213,225,0.18)]"
-  >
-    <defs>
-      <linearGradient id="sdbs-sky" x1="0" y1="0" x2="228" y2="192" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" style={{ stopColor: "var(--art-sky-0)" }} />
-        <stop offset="55%" style={{ stopColor: "var(--art-sky-1)" }} />
-        <stop offset="100%" style={{ stopColor: "var(--art-sky-2)" }} />
-      </linearGradient>
-      <radialGradient id="sdbs-orb" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(152 54) scale(56)">
-        <stop offset="0%" style={{ stopColor: "var(--art-orb-0)" }} />
-        <stop offset="55%" style={{ stopColor: "var(--art-orb-1)" }} />
-        <stop offset="100%" style={{ stopColor: "var(--art-orb-2)" }} />
-      </radialGradient>
-    </defs>
-    <rect width="228" height="192" fill="url(#sdbs-sky)" />
-    <circle cx="152" cy="54" r="56" fill="url(#sdbs-orb)" />
-    <circle cx="152" cy="54" r="17" style={{ fill: "var(--art-sun)" }} />
-    <path d="M-12 122 C44 96, 108 106, 162 84 C192 72, 214 78, 240 88 L240 192 L-12 192 Z" style={{ fill: "var(--art-hill-1)" }} />
-    <path d="M-12 142 C58 118, 126 138, 240 112 L240 192 L-12 192 Z" style={{ fill: "var(--art-hill-2)" }} />
-  </svg>
-);
+const AlbumArt = memo(function AlbumArt() {
+  const uid = useId().replace(/:/g, "");
+  const skyId = `${uid}-sky`;
+  const orbId = `${uid}-orb`;
+  return (
+    <svg
+      viewBox="0 0 228 192"
+      fill="none"
+      aria-hidden="true"
+      className="h-full w-full [--art-hill-1:#C3CFDE] [--art-hill-2:#B2C0D2] [--art-orb-0:rgba(255,255,255,0.75)] [--art-orb-1:rgba(255,255,255,0.28)] [--art-orb-2:rgba(215,226,238,0)] [--art-sky-0:#D7E2EE] [--art-sky-1:#E3E9F0] [--art-sky-2:#EEF1F5] [--art-sun:rgba(255,255,255,0.88)] dark:[--art-hill-1:#212632] dark:[--art-hill-2:#181C24] dark:[--art-orb-0:rgba(148,163,184,0.32)] dark:[--art-orb-1:rgba(100,116,139,0.1)] dark:[--art-orb-2:rgba(29,34,48,0)] dark:[--art-sky-0:#1D2230] dark:[--art-sky-1:#191D26] dark:[--art-sky-2:#14161C] dark:[--art-sun:rgba(203,213,225,0.18)]"
+    >
+      <defs>
+        <linearGradient id={skyId} x1="0" y1="0" x2="228" y2="192" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" style={{ stopColor: "var(--art-sky-0)" }} />
+          <stop offset="55%" style={{ stopColor: "var(--art-sky-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--art-sky-2)" }} />
+        </linearGradient>
+        <radialGradient id={orbId} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(152 54) scale(56)">
+          <stop offset="0%" style={{ stopColor: "var(--art-orb-0)" }} />
+          <stop offset="55%" style={{ stopColor: "var(--art-orb-1)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--art-orb-2)" }} />
+        </radialGradient>
+      </defs>
+      <rect width="228" height="192" fill={`url(#${skyId})`} />
+      <circle cx="152" cy="54" r="56" fill={`url(#${orbId})`} />
+      <circle cx="152" cy="54" r="17" style={{ fill: "var(--art-sun)" }} />
+      <path d="M-12 122 C44 96, 108 106, 162 84 C192 72, 214 78, 240 88 L240 192 L-12 192 Z" style={{ fill: "var(--art-hill-1)" }} />
+      <path d="M-12 142 C58 118, 126 138, 240 112 L240 192 L-12 192 Z" style={{ fill: "var(--art-hill-2)" }} />
+    </svg>
+  );
+});
 
 export function Demo({ interactive = false, playing = false }: SpecimenComponentProps) {
   const { userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
@@ -124,7 +129,7 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         showIndicators={false}
         ariaLabel="Now playing music player with snap-detent bottom sheet"
         sheetLabel="Now playing sheet"
-        backdrop={ALBUM_ART}
+        backdrop={<AlbumArt />}
         onDetentChange={(next) => {
           stopAutoDemo();
           setDetent(next);

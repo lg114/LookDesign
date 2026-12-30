@@ -561,7 +561,7 @@ export const FanningFolderPeek = forwardRef<FanningFolderPeekHandle, FanningFold
               }}
               className={`absolute top-[6px] left-[12px] flex h-[98px] w-[132px] cursor-pointer flex-col justify-between rounded-[13px] p-[12px] text-left transition-shadow duration-200 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 dark:focus-visible:outline-white/45 ${
                 isPulled
-                  ? "bg-[#FFFFFF] ring-1 ring-black/[0.08] shadow-[0_18px_38px_-10px_rgba(0,0,0,0.16),0_2px_6px_rgba(0,0,0,0.04)] dark:bg-[#2E2E2E] dark:ring-0 dark:shadow-[0_20px_42px_-12px_rgba(0,0,0,0.65)]"
+                  ? "bg-[#FFFFFF] ring-1 ring-black/[0.08] shadow-[0_18px_38px_-10px_rgba(0,0,0,0.16),0_2px_6px_rgba(0,0,0,0.04)] dark:bg-[#2E2E2E] dark:ring-0 dark:shadow-none"
                   : i === 1
                     ? "bg-[#FFFFFF] ring-1 ring-black/[0.08] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.09)] dark:bg-[#323232] dark:ring-0 dark:shadow-none"
                     : "bg-[#FAFAFA] ring-1 ring-black/[0.07] shadow-[0_3px_10px_-4px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2C] dark:ring-0 dark:shadow-none"
