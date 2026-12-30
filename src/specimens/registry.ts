@@ -65,6 +65,7 @@ import { meta as radialBloomMenuMeta } from "@/specimens/radial-bloom-menu/meta"
 import { meta as histogramRangeSliderMeta } from "@/specimens/histogram-range-slider/meta";
 import { meta as confettiButtonMeta } from "@/specimens/confetti-button/meta";
 import { meta as agentThinkingReplyMeta } from "@/specimens/agent-thinking-reply/meta";
+import { meta as gooMorphMenuMeta } from "@/specimens/goo-morph-menu/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -336,6 +337,10 @@ export const SPECIMEN_REGISTRY = {
   "agent-thinking-reply": {
     meta: agentThinkingReplyMeta,
     component: () => import("@/specimens/agent-thinking-reply/Demo").then((m) => m.Demo),
+  },
+  "goo-morph-menu": {
+    meta: gooMorphMenuMeta,
+    component: () => import("@/specimens/goo-morph-menu/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
