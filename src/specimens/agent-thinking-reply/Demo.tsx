@@ -4,22 +4,23 @@ import React, { useEffect, useRef } from "react";
 import { useAutoDemo } from "@/hooks/usePrefersReducedMotion";
 import type { SpecimenComponentProps } from "@/data/specimens";
 import {
-  StagedStatusPill,
-  type StagedStatusPillHandle,
-} from "./StagedStatusPill";
+  AgentThinkingReply,
+  type AgentThinkingReplyHandle,
+} from "./AgentThinkingReply";
 
 export function Demo({ interactive = false, playing = false }: SpecimenComponentProps) {
   const { userTookControl, runAutoDemo, stopAutoDemo } = useAutoDemo(playing, interactive);
-  const pillRef = useRef<StagedStatusPillHandle | null>(null);
+  const agentRef = useRef<AgentThinkingReplyHandle | null>(null);
 
   useEffect(() => {
-    const handle = pillRef.current;
+    const handle = agentRef.current;
     if (!runAutoDemo) {
       if (!userTookControl) handle?.reset();
       return;
     }
 
     let cancelled = false;
+    let firstCycle = true;
     const timers: number[] = [];
     const at = (fn: () => void, ms: number) => {
       timers.push(
@@ -35,14 +36,14 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
         at(runCycle, 900);
         return;
       }
-      // 1) Full success pass: Connecting -> Analyzing -> Generating -> emerald Ready
-      at(() => pillRef.current?.startRun(), 260);
-      // 2) Brief error-shake & retry showcase: Connecting -> Analyzing -> Failed (shake) -> retry to Ready
-      at(() => pillRef.current?.startRun({ failAtStage: 2 }), 5150);
-      at(runCycle, 8850);
+      const advance = !firstCycle;
+      firstCycle = false;
+      // 2.25s Newton thinking -> ~0.75s blur-to-sharp word stream -> 2.6s reading rest -> next cycle
+      agentRef.current?.startCycle(advance);
+      at(runCycle, 5950);
     };
 
-    runCycle();
+    at(runCycle, 260);
     return () => {
       cancelled = true;
       for (const id of timers) window.clearTimeout(id);
@@ -52,18 +53,18 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
   return (
     <div
       onPointerDownCapture={(e) => {
-        if ((e.target as HTMLElement | null)?.closest("[data-status-interactive]")) {
+        if ((e.target as HTMLElement | null)?.closest("[data-agent-interactive]")) {
           stopAutoDemo();
         }
       }}
       onFocusCapture={(e) => {
-        if ((e.target as HTMLElement | null)?.closest("[data-status-interactive]")) {
+        if ((e.target as HTMLElement | null)?.closest("[data-agent-interactive]")) {
           stopAutoDemo();
         }
       }}
       className="relative flex h-full w-full items-center justify-center overflow-hidden px-4 select-none"
     >
-      <StagedStatusPill ref={pillRef} autoRun={false} disabled={!interactive} />
+      <AgentThinkingReply ref={agentRef} autoRun={false} disabled={!interactive} />
     </div>
   );
 }

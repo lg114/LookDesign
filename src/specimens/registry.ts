@@ -64,7 +64,7 @@ import { meta as fanningFolderPeekMeta } from "@/specimens/fanning-folder-peek/m
 import { meta as radialBloomMenuMeta } from "@/specimens/radial-bloom-menu/meta";
 import { meta as histogramRangeSliderMeta } from "@/specimens/histogram-range-slider/meta";
 import { meta as confettiButtonMeta } from "@/specimens/confetti-button/meta";
-import { meta as stagedStatusPillMeta } from "@/specimens/staged-status-pill/meta";
+import { meta as agentThinkingReplyMeta } from "@/specimens/agent-thinking-reply/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -333,9 +333,9 @@ export const SPECIMEN_REGISTRY = {
     meta: confettiButtonMeta,
     component: () => import("@/specimens/confetti-button/Demo").then((m) => m.Demo),
   },
-  "staged-status-pill": {
-    meta: stagedStatusPillMeta,
-    component: () => import("@/specimens/staged-status-pill/Demo").then((m) => m.Demo),
+  "agent-thinking-reply": {
+    meta: agentThinkingReplyMeta,
+    component: () => import("@/specimens/agent-thinking-reply/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
