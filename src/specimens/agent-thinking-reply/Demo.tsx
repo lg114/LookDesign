@@ -38,9 +38,9 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       }
       const advance = !firstCycle;
       firstCycle = false;
-      // 2.25s Newton thinking -> ~0.75s blur-to-sharp word stream -> 2.6s reading rest -> next cycle
+      // 2.2s silent Newton thinking -> ~0.45s single-line word stream -> 2.7s calm rest -> next cycle
       agentRef.current?.startCycle(advance);
-      at(runCycle, 5950);
+      at(runCycle, 5400);
     };
 
     at(runCycle, 260);

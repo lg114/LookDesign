@@ -4,16 +4,12 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayo
 
 export type AgentThinkingPhase = "thinking" | "replying" | "done";
 
-export interface AgentReplyPreset {
-  thoughtLabel: string;
-  reply: string;
-}
-
 export interface AgentThinkingReplyProps {
-  presets?: readonly AgentReplyPreset[];
-  /** Duration of the Newton momentum thinking phase before streaming reply (default 2250ms). */
+  /** Concise single-line Agent replies rotated across cycles. */
+  replies?: readonly string[];
+  /** Duration of the silent Newton momentum thinking phase before replying (default 2200ms). */
   thinkDurationMs?: number;
-  /** Automatically begin thinking and streaming reply on mount (default true). */
+  /** Automatically start thinking and reveal reply on mount (default true). */
   autoRun?: boolean;
   disabled?: boolean;
   onReplyComplete?: (reply: string) => void;
@@ -29,24 +25,15 @@ export interface AgentThinkingReplyHandle {
 interface Spring1D { p: number; v: number; t: number; }
 type SwingPhase = "left" | "pulse_lr" | "right" | "pulse_rl";
 
-const DEFAULT_PRESETS: readonly AgentReplyPreset[] = [
-  {
-    thoughtLabel: "Thought for 2s",
-    reply: "Motion carries physical weight, transferring focus cleanly without breaking reading rhythm.",
-  },
-  {
-    thoughtLabel: "Thought for 2s",
-    reply: "Keep surrounding surfaces quiet so every live transition reads at a single glance.",
-  },
-  {
-    thoughtLabel: "Thought for 2s",
-    reply: "Tighten spacing until each impact feels direct, grounded, and unmistakably deliberate.",
-  },
+const DEFAULT_REPLIES: readonly string[] = [
+  "Done. 3 tokens updated.",
+  "Build passed. Zero warnings.",
+  "Synced layout and focus ring.",
 ];
 
-// Clean 5-dot stringless Newton impulse geometry (viewBox -30 -13 60 26)
+// Pure 5-circle stringless Newton impulse geometry (viewBox -30 -13 60 26)
 const N = 5;
-const R = 3.0;
+const R = 3.0; // 6px diameter — preserved cleanly when 5 circles merge into 1 settled bullet dot
 const PITCH = 7.4;
 const BASE_Y = 2.4;
 const X_REST = Array.from({ length: N }, (_, i) => (i - 2) * PITCH);
@@ -57,18 +44,17 @@ const SWING_DUR = 0.50;
 const PULSE_DUR = 0.098; // ~98ms readable momentum wave across the 3 stationary middle dots
 const REST_OPACITY = 0.28;
 
-const WORD_STAGGER = 0.044;
-const WORD_FADE = 0.21;
+const WORD_STAGGER = 0.052;
+const WORD_FADE = 0.22;
 
 const ICON_W_THINK = 58;
-const ICON_W_SPARK = 15;
+const ICON_W_DOT = 8;
 
 const mkCfg = (k: number, z: number) => ({ k, d: 2 * Math.sqrt(k) * z });
 const SP = {
   converge: mkCfg(340, 0.80),
-  spark: mkCfg(420, 0.74),
-  layout: mkCfg(310, 0.84),
-  replyH: mkCfg(300, 0.86),
+  fuse: mkCfg(460, 0.64),
+  slotW: mkCfg(310, 0.84),
   squash: mkCfg(680, 0.62),
   kiss: mkCfg(520, 0.74),
 };
@@ -86,8 +72,8 @@ function stepSpring(s: Spring1D, cfg: { k: number; d: number }, dt: number, eps:
 export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThinkingReplyProps>(
   function AgentThinkingReply(
     {
-      presets = DEFAULT_PRESETS,
-      thinkDurationMs = 2250,
+      replies = DEFAULT_REPLIES,
+      thinkDurationMs = 2200,
       autoRun = true,
       disabled = false,
       onReplyComplete,
@@ -95,28 +81,25 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
     },
     ref
   ) {
-    const safePresets = presets.length > 0 ? presets : DEFAULT_PRESETS;
+    const safeReplies = replies.length > 0 ? replies : DEFAULT_REPLIES;
 
     const [phase, setPhase] = useState<AgentThinkingPhase>("thinking");
-    const [presetIdx, setPresetIdx] = useState(0);
+    const [replyIdx, setReplyIdx] = useState(0);
 
-    const activePreset = safePresets[presetIdx % safePresets.length];
-    const words = activePreset.reply.split(" ");
+    const activeReply = safeReplies[replyIdx % safeReplies.length];
+    const words = activeReply.split(" ");
 
-    const headerRowRef = useRef<HTMLDivElement | null>(null);
     const iconSlotRef = useRef<HTMLSpanElement | null>(null);
     const dotRefs = useRef<(SVGCircleElement | null)[]>([]);
-    const sparkRef = useRef<SVGPathElement | null>(null);
-    const thoughtLabelRef = useRef<HTMLSpanElement | null>(null);
-    const replyClipRef = useRef<HTMLDivElement | null>(null);
-    const replyInnerRef = useRef<HTMLParagraphElement | null>(null);
+    const replyClipRef = useRef<HTMLSpanElement | null>(null);
+    const replyInnerRef = useRef<HTMLSpanElement | null>(null);
     const wordRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
     const sp = useRef({
       converge: { p: 0, v: 0, t: 0 } as Spring1D,
-      spark: { p: 0, v: 0, t: 0 } as Spring1D,
-      docked: { p: 0, v: 0, t: 0 } as Spring1D, // 0 = centered Newton loader, 1 = left-docked spark + reply
-      replyH: { p: 0, v: 0, t: 0 } as Spring1D,
+      fuse: { p: 0, v: 0, t: 0 } as Spring1D, // Subtle scale pulse on center dot when absorbing the 4 outer dots
+      iconW: { p: ICON_W_THINK, v: 0, t: ICON_W_THINK } as Spring1D,
+      replyW: { p: 0, v: 0, t: 0 } as Spring1D,
       squash: Array.from({ length: N }, (): Spring1D => ({ p: 0, v: 0, t: 0 })),
       rebound: [
         { p: 0, v: 0, t: 0 } as Spring1D,
@@ -126,19 +109,19 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
 
     const rt = useRef({
       phase: "thinking" as AgentThinkingPhase,
-      presetIdx: 0,
+      replyIdx: 0,
       engineActive: false,
       pendingAdvance: false,
+      fusedPopped: false,
       reduced: false,
       swingPhase: "left" as SwingPhase,
       swingTime: SWING_DUR * 0.56, // Calm resting pose: left dot poised mid-arc
       streamTime: 0,
       wordCount: words.length,
-      headerRowW: 252,
-      replyMeasuredH: 54,
+      replyMeasuredW: 168,
       thinkTimer: null as number | null,
       thinkDurationMs,
-      presets: safePresets,
+      replies: safeReplies,
       disabled,
       onReplyComplete,
       wake: () => {},
@@ -146,11 +129,11 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
 
     useLayoutEffect(() => {
       rt.current.thinkDurationMs = thinkDurationMs;
-      rt.current.presets = safePresets;
+      rt.current.replies = safeReplies;
       rt.current.disabled = disabled;
       rt.current.onReplyComplete = onReplyComplete;
       rt.current.wordCount = words.length;
-    }, [thinkDurationMs, safePresets, disabled, onReplyComplete, words.length]);
+    }, [thinkDurationMs, safeReplies, disabled, onReplyComplete, words.length]);
 
     const clearThinkTimer = useCallback(() => {
       if (rt.current.thinkTimer !== null) {
@@ -159,22 +142,17 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
       }
     }, []);
 
-    const measureGeometry = useCallback(() => {
-      const row = headerRowRef.current;
-      if (row && row.clientWidth > 0) {
-        rt.current.headerRowW = row.clientWidth;
-      }
+    const measureReplyWidth = useCallback(() => {
       const inner = replyInnerRef.current;
-      if (inner) {
-        const h = Math.ceil(inner.offsetHeight) + 2;
-        if (h > 10) {
-          rt.current.replyMeasuredH = h;
-          if (rt.current.phase !== "thinking") {
-            sp.current.replyH.t = h;
-            if (rt.current.reduced) {
-              sp.current.replyH.p = h;
-              sp.current.replyH.v = 0;
-            }
+      if (!inner) return;
+      const w = Math.ceil(inner.offsetWidth) + 2;
+      if (w > 12) {
+        rt.current.replyMeasuredW = w;
+        if (rt.current.phase !== "thinking") {
+          sp.current.replyW.t = w;
+          if (rt.current.reduced) {
+            sp.current.replyW.p = w;
+            sp.current.replyW.v = 0;
           }
         }
       }
@@ -184,9 +162,8 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
       const s = sp.current;
       const r = rt.current;
       const conv = clamp(s.converge.p, 0, 1);
-      const dock = clamp(s.docked.p, 0, 1);
 
-      // 1) Pure 5-dot stringless Newton impulse kinematics (with physical contact kiss)
+      // 1) Pure 5-circle stringless Newton impulse kinematics (with physical edge-kiss on strike)
       const xs = [X_REST[0], X_REST[1], X_REST[2], X_REST[3], X_REST[4]];
       const ys = [BASE_Y, BASE_Y, BASE_Y, BASE_Y, BASE_Y];
       const glows = [0, 0, 0, 0, 0];
@@ -226,19 +203,24 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
       xs[0] += s.rebound[0].p;
       xs[4] += s.rebound[1].p;
 
-      const dotVis = clamp(1 - Math.max(0, conv - 0.50) / 0.34, 0, 1);
+      // 5 -> 1 object permanence: outer 4 circles collapse into center dot (i=2) and vanish on arrival;
+      // center dot absorbs their mass with a crisp micro-pulse and settles cleanly as a 6px Swiss bullet.
+      const outerVis = clamp(1 - Math.max(0, conv - 0.62) / 0.30, 0, 1);
+      const fuseBoost = clamp(s.fuse.p, -0.15, 0.28);
+
       for (let i = 0; i < N; i++) {
         const el = dotRefs.current[i];
         if (!el) continue;
+        const isCenter = i === 2;
         const x = lerp(xs[i], 0, conv);
         const y = lerp(ys[i], 0, conv);
         const sq = clamp(s.squash[i].p, -0.2, 0.2) * (1 - conv);
         const ps = pulseScales[i] * (1 - conv);
-        const shrink = lerp(1, 0.62, conv);
+        const shrink = isCenter ? 1 + fuseBoost : lerp(1, 0.72, conv);
         const sx = (1 - sq + ps) * shrink;
         const sy = (1 + sq * 0.85 + ps) * shrink;
         const baseOp = REST_OPACITY + glows[i] * (1 - REST_OPACITY);
-        const op = lerp(baseOp, 1, conv * 0.6) * dotVis;
+        const op = isCenter ? lerp(baseOp, 1, conv) : lerp(baseOp, 0.9, conv * 0.5) * outerVis;
 
         el.setAttribute(
           "transform",
@@ -247,51 +229,29 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
         el.setAttribute("opacity", op.toFixed(3));
       }
 
-      // 2) Settled 4-point geometric AI spark emerging cleanly from the fused dots
-      const spark = sparkRef.current;
-      if (spark) {
-        const sv = Math.max(0, s.spark.p);
-        const sScale = 0.42 + 0.58 * sv;
-        const sRot = -24 * (1 - clamp(sv, 0, 1));
-        spark.setAttribute("transform", `rotate(${sRot.toFixed(2)}) scale(${sScale.toFixed(3)})`);
-        spark.setAttribute("opacity", clamp(sv * 1.5, 0, 1).toFixed(3));
-      }
-
-      // 3) Seamless horizontal glide: centered 58px Newton loader -> left-docked 15px AI spark
+      // 2) Single-axis symmetrical expansion: 58px loader -> 8px bullet dot as single-line reply unfolds
       const slot = iconSlotRef.current;
       if (slot) {
-        const w = lerp(ICON_W_THINK, ICON_W_SPARK, dock);
-        const centerShift = Math.max(0, (r.headerRowW - ICON_W_THINK) / 2);
-        const tx = centerShift * (1 - dock);
-        slot.style.width = `${w.toFixed(2)}px`;
-        slot.style.transform = `translate(${tx.toFixed(2)}px, 0px)`;
+        slot.style.width = `${Math.max(ICON_W_DOT, s.iconW.p).toFixed(2)}px`;
       }
 
-      // 4) Quiet "Thought for 2s" label appears cleanly beside the left-docked spark (zero text during thinking)
-      const thoughtEl = thoughtLabelRef.current;
-      if (thoughtEl) {
-        const labelProg = clamp((dock - 0.36) / 0.64, 0, 1);
-        thoughtEl.style.opacity = labelProg.toFixed(3);
-        thoughtEl.style.transform = `translate(${((1 - labelProg) * 7).toFixed(2)}px, 0px)`;
-      }
-
-      // 5) Reply container height spring + blur-to-sharp word streaming
       const clip = replyClipRef.current;
       if (clip) {
-        const h = Math.max(0, s.replyH.p);
-        clip.style.height = `${h.toFixed(2)}px`;
-        clip.style.opacity = clamp(h / Math.max(24, r.replyMeasuredH * 0.65), 0, 1).toFixed(3);
+        const w = Math.max(0, s.replyW.p);
+        clip.style.width = `${w.toFixed(2)}px`;
+        clip.style.opacity = clamp(w / Math.max(36, r.replyMeasuredW * 0.52), 0, 1).toFixed(3);
       }
 
+      // 3) Blur-to-sharp single-line word streaming directly out of the settled 6px dot
       const wRefs = wordRefs.current;
       const showingReply = r.phase !== "thinking";
       for (let i = 0; i < r.wordCount; i++) {
         const wEl = wRefs[i];
         if (!wEl) continue;
         if (!showingReply) {
-          if (s.replyH.p < 1) {
+          if (s.replyW.p < 1.5) {
             wEl.style.opacity = "0";
-            wEl.style.transform = "translate(0px, 4px)";
+            wEl.style.transform = "translate(5px, 0px)";
             wEl.style.filter = "none";
           }
           continue;
@@ -305,8 +265,8 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
         const wp = clamp((r.streamTime - i * WORD_STAGGER) / WORD_FADE, 0, 1);
         const eased = 1 - Math.pow(1 - wp, 3);
         wEl.style.opacity = eased.toFixed(3);
-        wEl.style.transform = `translate(0px, ${((1 - eased) * 4.5).toFixed(2)}px)`;
-        wEl.style.filter = wp > 0.01 && wp < 0.96 ? `blur(${((1 - eased) * 2.2).toFixed(2)}px)` : "none";
+        wEl.style.transform = `translate(${((1 - eased) * 5).toFixed(2)}px, 0px)`;
+        wEl.style.filter = wp > 0.01 && wp < 0.96 ? `blur(${((1 - eased) * 2.1).toFixed(2)}px)` : "none";
       }
     }, []);
 
@@ -316,32 +276,34 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
       const s = sp.current;
       if (r.pendingAdvance) {
         r.pendingAdvance = false;
-        r.presetIdx = (r.presetIdx + 1) % r.presets.length;
-        setPresetIdx(r.presetIdx);
+        r.replyIdx = (r.replyIdx + 1) % r.replies.length;
+        setReplyIdx(r.replyIdx);
       }
       r.phase = "replying";
+      r.fusedPopped = false;
       r.streamTime = 0;
       setPhase("replying");
-      measureGeometry();
+      measureReplyWidth();
 
       s.converge.t = 1;
-      s.docked.t = 1;
-      s.replyH.t = r.replyMeasuredH;
+      s.iconW.t = ICON_W_DOT;
+      s.replyW.t = r.replyMeasuredW;
 
       if (r.reduced) {
         r.phase = "done";
         r.engineActive = false;
+        r.fusedPopped = true;
         setPhase("done");
         s.converge.p = s.converge.t = 1; s.converge.v = 0;
-        s.spark.p = s.spark.t = 1; s.spark.v = 0;
-        s.docked.p = s.docked.t = 1; s.docked.v = 0;
-        s.replyH.p = s.replyH.t = r.replyMeasuredH; s.replyH.v = 0;
+        s.fuse.p = s.fuse.t = 0; s.fuse.v = 0;
+        s.iconW.p = s.iconW.t = ICON_W_DOT; s.iconW.v = 0;
+        s.replyW.p = s.replyW.t = r.replyMeasuredW; s.replyW.v = 0;
         applyFrame();
-        r.onReplyComplete?.(r.presets[r.presetIdx % r.presets.length].reply);
+        r.onReplyComplete?.(r.replies[r.replyIdx % r.replies.length]);
       } else {
         r.wake();
       }
-    }, [applyFrame, clearThinkTimer, measureGeometry]);
+    }, [applyFrame, clearThinkTimer, measureReplyWidth]);
 
     const startCycle = useCallback(
       (advancePreset = false) => {
@@ -355,21 +317,21 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
 
         r.phase = "thinking";
         r.engineActive = true;
+        r.fusedPopped = false;
         r.streamTime = 0;
         r.swingPhase = "left";
         r.swingTime = SWING_DUR * 0.22;
         setPhase("thinking");
 
         s.converge.t = 0;
-        s.spark.t = 0;
-        s.docked.t = 0;
-        s.replyH.t = 0;
+        s.iconW.t = ICON_W_THINK;
+        s.replyW.t = 0;
 
         if (r.reduced) {
           s.converge.p = s.converge.v = 0;
-          s.spark.p = s.spark.v = 0;
-          s.docked.p = s.docked.v = 0;
-          s.replyH.p = s.replyH.v = 0;
+          s.fuse.p = s.fuse.v = 0;
+          s.iconW.p = ICON_W_THINK; s.iconW.v = 0;
+          s.replyW.p = s.replyW.v = 0;
           applyFrame();
         } else {
           r.wake();
@@ -391,15 +353,16 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
       r.phase = "thinking";
       r.engineActive = false;
       r.pendingAdvance = false;
+      r.fusedPopped = false;
       r.streamTime = 0;
       r.swingPhase = "left";
       r.swingTime = SWING_DUR * 0.56;
       setPhase("thinking");
 
       s.converge.p = s.converge.t = s.converge.v = 0;
-      s.spark.p = s.spark.t = s.spark.v = 0;
-      s.docked.p = s.docked.t = s.docked.v = 0;
-      s.replyH.p = s.replyH.t = s.replyH.v = 0;
+      s.fuse.p = s.fuse.t = s.fuse.v = 0;
+      s.iconW.p = s.iconW.t = ICON_W_THINK; s.iconW.v = 0;
+      s.replyW.p = s.replyW.t = s.replyW.v = 0;
       for (let i = 0; i < N; i++) { s.squash[i].p = s.squash[i].v = 0; }
       s.rebound[0].p = s.rebound[0].v = 0;
       s.rebound[1].p = s.rebound[1].v = 0;
@@ -417,23 +380,22 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
     );
 
     useLayoutEffect(() => {
-      measureGeometry();
+      measureReplyWidth();
       applyFrame();
-    }, [applyFrame, measureGeometry, presetIdx, phase]);
+    }, [applyFrame, measureReplyWidth, replyIdx, phase]);
 
     useEffect(() => {
       const inner = replyInnerRef.current;
-      const row = headerRowRef.current;
+      if (!inner) return;
       const ro = new ResizeObserver(() => {
-        measureGeometry();
+        measureReplyWidth();
         applyFrame();
       });
-      if (inner) ro.observe(inner);
-      if (row) ro.observe(row);
+      ro.observe(inner);
       let alive = true;
       document.fonts?.ready.then(() => {
         if (alive) {
-          measureGeometry();
+          measureReplyWidth();
           applyFrame();
         }
       });
@@ -441,7 +403,7 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
         alive = false;
         ro.disconnect();
       };
-    }, [applyFrame, measureGeometry]);
+    }, [applyFrame, measureReplyWidth]);
 
     useEffect(() => {
       const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -511,6 +473,12 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
           }
         }
 
+        // Single physical absorption pulse when the 4 outer circles arrive at the center dot
+        if (r.phase !== "thinking" && !r.fusedPopped && s.converge.p > 0.64) {
+          r.fusedPopped = true;
+          s.fuse.v += 5.8;
+        }
+
         let streaming = false;
         if (r.phase === "replying" && !document.hidden) {
           r.streamTime += dt;
@@ -519,19 +487,17 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
             r.phase = "done";
             r.engineActive = false;
             setPhase("done");
-            r.onReplyComplete?.(r.presets[r.presetIdx % r.presets.length].reply);
+            r.onReplyComplete?.(r.replies[r.replyIdx % r.replies.length]);
           } else {
             streaming = true;
           }
         }
 
-        s.spark.t = r.phase !== "thinking" && s.converge.p > 0.52 ? 1 : 0;
-
         let moving = liveThinking || streaming;
         if (stepSpring(s.converge, SP.converge, dt, 0.002, 0.01)) moving = true;
-        if (stepSpring(s.spark, SP.spark, dt, 0.002, 0.01)) moving = true;
-        if (stepSpring(s.docked, SP.layout, dt, 0.002, 0.01)) moving = true;
-        if (stepSpring(s.replyH, SP.replyH, dt, 0.1, 0.5)) moving = true;
+        if (stepSpring(s.fuse, SP.fuse, dt, 0.001, 0.01)) moving = true;
+        if (stepSpring(s.iconW, SP.slotW, dt, 0.08, 0.4)) moving = true;
+        if (stepSpring(s.replyW, SP.slotW, dt, 0.1, 0.5)) moving = true;
         for (let i = 0; i < N; i++) {
           if (stepSpring(s.squash[i], SP.squash, dt, 0.001, 0.01)) moving = true;
         }
@@ -573,12 +539,10 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
       }
     };
 
-    const isFinished = phase === "done";
-
     return (
       <div
         data-testid="agent-thinking-reply"
-        className={`relative w-[264px] max-w-full select-none ${className}`}
+        className={`relative inline-flex max-w-full items-center justify-center select-none ${className}`}
       >
         <button
           type="button"
@@ -587,72 +551,43 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
           aria-label={
             phase === "thinking"
               ? "Agent is thinking. Click to reveal reply"
-              : `${activePreset.thoughtLabel}. ${activePreset.reply} Click to replay`
+              : `${activeReply} Click to replay`
           }
           onClick={handleTriggerClick}
-          className="group/agent block w-full cursor-pointer rounded-[12px] px-[6px] py-[4px] text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/35 disabled:cursor-default dark:focus-visible:outline-white/45"
+          className="inline-flex h-[32px] max-w-full cursor-pointer items-center justify-center rounded-[10px] px-[6px] outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-black/35 disabled:cursor-default dark:focus-visible:outline-white/45"
         >
-          {/* Header row: centered 5-dot Newton loader (silent) -> left-docked AI spark + "Thought for 2s" */}
-          <div ref={headerRowRef} className="flex h-[26px] items-center gap-[8px]">
-            <span
-              ref={iconSlotRef}
-              aria-hidden="true"
-              className="relative flex h-[26px] shrink-0 items-center justify-center overflow-visible"
+          {/* 5 circles physically merging into 1 calm 6px Swiss bullet dot */}
+          <span
+            ref={iconSlotRef}
+            aria-hidden="true"
+            className="relative flex h-[26px] shrink-0 items-center justify-center overflow-visible"
+          >
+            <svg
+              viewBox="-30 -13 60 26"
+              width="60"
+              height="26"
+              className="shrink-0 overflow-visible"
             >
-              <svg
-                viewBox="-30 -13 60 26"
-                width="60"
-                height="26"
-                className="shrink-0 overflow-visible"
-              >
-                {X_REST.map((_, i) => (
-                  <circle
-                    key={i}
-                    ref={(el) => { dotRefs.current[i] = el; }}
-                    r={R}
-                    className="fill-[#141414] dark:fill-[#F2F2F2]"
-                  />
-                ))}
-                <path
-                  ref={sparkRef}
-                  d="M0 -6.4 C0.65 -2.2 2.2 -0.65 6.4 0 C2.2 0.65 0.65 2.2 0 6.4 C-0.65 2.2 -2.2 0.65 -6.4 0 C-2.2 -0.65 -0.65 -2.2 0 -6.4 Z"
-                  opacity="0"
+              {X_REST.map((_, i) => (
+                <circle
+                  key={i}
+                  ref={(el) => { dotRefs.current[i] = el; }}
+                  r={R}
                   className="fill-[#141414] dark:fill-[#F2F2F2]"
                 />
-              </svg>
-            </span>
+              ))}
+            </svg>
+          </span>
 
+          {/* Single-line crisp Agent reply expanding horizontally right out of the merged dot */}
+          <span ref={replyClipRef} className="inline-flex h-[26px] items-center overflow-hidden">
             <span
-              ref={thoughtLabelRef}
-              className="min-w-0 flex-1 truncate text-[12px] leading-none font-medium tracking-[-0.01em] text-[#787878] opacity-0 dark:text-[#7A7A7A]"
-            >
-              {activePreset.thoughtLabel}
-            </span>
-
-            <span
-              aria-hidden="true"
-              className={`shrink-0 text-[#8A8A8A] transition-opacity duration-150 dark:text-[#737373] ${
-                isFinished
-                  ? "opacity-0 [@media(hover:hover)]:group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100"
-                  : "opacity-0"
-              }`}
-            >
-              <svg width="11.5" height="11.5" viewBox="0 0 14 14" fill="none">
-                <path d="M3 7A4 4 0 1 1 4.4 10" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
-                <path d="M2.6 4.2V7.2H5.6" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-          </div>
-
-          {/* Spring-expanding streamed Agent reply */}
-          <div ref={replyClipRef} className="overflow-hidden">
-            <p
               ref={replyInnerRef}
-              className="pt-[8px] text-[13.5px] leading-[1.52] font-normal tracking-[-0.012em] text-[#1D1D1D] dark:text-[#E6E6E6]"
+              className="inline-flex w-max items-center pl-[10px] text-[13.5px] leading-none font-normal tracking-[-0.014em] whitespace-nowrap text-[#191919] dark:text-[#EBEBEB]"
             >
               {words.map((word, i) => (
                 <span
-                  key={`${presetIdx}-${i}`}
+                  key={`${replyIdx}-${i}`}
                   ref={(el) => { wordRefs.current[i] = el; }}
                   className="inline-block opacity-0"
                 >
@@ -660,12 +595,12 @@ export const AgentThinkingReply = forwardRef<AgentThinkingReplyHandle, AgentThin
                   {i < words.length - 1 ? "\u00A0" : ""}
                 </span>
               ))}
-            </p>
-          </div>
+            </span>
+          </span>
         </button>
 
         <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-          {phase === "thinking" ? "Thinking" : activePreset.reply}
+          {phase === "thinking" ? "Thinking" : activeReply}
         </span>
       </div>
     );
