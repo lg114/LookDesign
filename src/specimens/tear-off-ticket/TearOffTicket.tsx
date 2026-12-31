@@ -34,6 +34,7 @@ export function TearOffTicket({
   onCheckIn, allowReset = true, disabled = false, ref, className = "",
 }: TearOffTicketProps) {
   const [torn, setTorn] = useState(false);
+  const [hintDir, setHintDir] = useState<TearDir>("down");
   const [reducedMotion, setReducedMotion] = useState(false);
   const [stageScale, setStageScale] = useState(1);
   const [liveStatus, setLiveStatus] = useState("");
@@ -47,7 +48,17 @@ export function TearOffTicket({
   const rt = useRef({
     mode: "intact" as TicketMode, tearDir: "down" as TearDir, torn: false, snappedTeeth: 0,
     reduced: false, onCheckIn, suppressClick: false, timers: [] as number[], wake: () => {},
-    drag: { tracking: false, dragging: false, pointerId: -1, startX: 0, startY: 0, lastY: 0, lastTs: 0, velP: 0 },
+    drag: {
+      tracking: false,
+      dragging: false,
+      pointerId: -1,
+      startX: 0,
+      startY: 0,
+      lastY: 0,
+      lastTs: 0,
+      velP: 0,
+      pressDir: "down" as TearDir,
+    },
     p: {
       mainX: 0, mainVx: 0, mainTargetX: 0, mainY: 0, mainVy: 0, mainTargetY: 0,
       mainRot: 0, mainVRot: 0, mainTargetRot: 0, peel: 0, peelVel: 0, peelTarget: 0,
@@ -171,23 +182,25 @@ export function TearOffTicket({
     if (!allowReset) return;
     clearTimers();
     const r = rt.current;
-    r.torn = false; r.snappedTeeth = 0; r.tearDir = "down"; setTorn(false);
+    const prevDir = r.tearDir;
+    r.torn = false; r.snappedTeeth = 0; setTorn(false); setHintDir("down");
     if (announce) setLiveStatus("Ticket reset");
     if (r.reduced) {
+      r.tearDir = "down";
       snapState(false);
       if (focusStub) requestAnimationFrame(() => dom.current.stub?.focus());
       return;
     }
     r.mode = "intact";
     Object.assign(r.p, { mainTargetX: 0, mainTargetY: 0, mainTargetRot: 0, peel: 0.28, peelVel: 0, peelTarget: 0 });
-    syncPeelToStub(0.28, "down"); paintTicket(); r.wake();
+    syncPeelToStub(0.28, prevDir); paintTicket(); r.wake();
     if (focusStub) requestAnimationFrame(() => dom.current.stub?.focus());
   }, [allowReset, clearTimers, paintTicket, snapState, syncPeelToStub]);
 
   const playAutoTear = useCallback((dir: TearDir = "down", focusReset = false, announce = true) => {
     const r = rt.current;
     if (r.torn) return;
-    clearTimers(); r.tearDir = dir; r.snappedTeeth = 0;
+    clearTimers(); r.tearDir = dir; r.snappedTeeth = 0; setHintDir(dir);
     if (r.reduced) { triggerRip(3.4, focusReset, announce); return; }
     r.mode = "peeling"; r.p.peelTarget = 0.96; r.p.peelVel = 1.6; r.wake();
     r.timers.push(window.setTimeout(() => { if (!r.torn && r.mode === "peeling") triggerRip(3.8, focusReset, announce); }, 390));
@@ -313,7 +326,7 @@ export function TearOffTicket({
           <button
             ref={(el) => { dom.current.stub = el; }}
             type="button"
-            aria-label="Pull down or click to tear ticket stub and check in"
+            aria-label="Pull down or up, or click to tear ticket stub and check in"
             disabled={disabled || torn}
             tabIndex={!disabled && !torn ? 0 : -1}
             onPointerDown={(e) => {
@@ -321,15 +334,41 @@ export function TearOffTicket({
               if (disabled || r.torn || (e.pointerType === "mouse" && e.button !== 0)) return;
               e.stopPropagation(); clearTimers();
               try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+              const rect = e.currentTarget.getBoundingClientRect();
+              const pressDir: TearDir = e.clientY > rect.top + rect.height * 0.5 ? "up" : "down";
+              setHintDir(pressDir);
               r.snappedTeeth = 0;
-              r.drag = { tracking: true, dragging: false, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastY: e.clientY, lastTs: performance.now(), velP: 0 };
+              r.drag = { tracking: true, dragging: false, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastY: e.clientY, lastTs: performance.now(), velP: 0, pressDir };
             }}
             onPointerMove={(e) => {
               const r = rt.current, d = r.drag;
-              if (!d.tracking || d.pointerId !== e.pointerId || r.torn) return;
+              if (!d.tracking || d.pointerId !== e.pointerId || r.torn) {
+                if (!disabled && !r.torn && !d.tracking && e.pointerType === "mouse") {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const nextDir: TearDir = e.clientY > rect.top + rect.height * 0.5 ? "up" : "down";
+                  setHintDir((prev) => (prev === nextDir ? prev : nextDir));
+                }
+                return;
+              }
               const rawDy = e.clientY - d.startY, rawDx = Math.max(0, e.clientX - d.startX);
-              if (!d.dragging && (Math.abs(rawDy) > 5 || rawDx > 8)) { d.dragging = true; r.tearDir = rawDy < -4 ? "up" : "down"; r.mode = "peeling"; }
+              if (!d.dragging && (Math.abs(rawDy) > 4 || rawDx > 7)) {
+                d.dragging = true;
+                const initDir: TearDir = Math.abs(rawDy) >= 2 ? (rawDy < 0 ? "up" : "down") : d.pressDir;
+                r.tearDir = initDir;
+                setHintDir(initDir);
+                r.mode = "peeling";
+              }
               if (!d.dragging) return;
+              // Allow seamless flip between down/up before deep unzipping so initial hand wobble never blocks upward tear
+              if (r.p.peel < 0.22 && Math.abs(rawDy) > 5) {
+                const wantDir: TearDir = rawDy < 0 ? "up" : "down";
+                if (wantDir !== r.tearDir) {
+                  r.tearDir = wantDir;
+                  r.snappedTeeth = 0;
+                  d.velP = 0;
+                  setHintDir(wantDir);
+                }
+              }
               const signedTravel = r.tearDir === "down" ? Math.max(0, rawDy) : Math.max(0, -rawDy);
               const progress = clamp((signedTravel + rawDx * 0.35) / TEAR_DISTANCE, 0, 1.04);
               const now = performance.now();
@@ -345,14 +384,28 @@ export function TearOffTicket({
               }
               r.wake();
             }}
+            onPointerLeave={() => {
+              if (!rt.current.drag.tracking && !rt.current.torn) setHintDir("down");
+            }}
             onPointerUp={(e) => finishDrag(e, false)}
             onPointerCancel={(e) => finishDrag(e, true)}
-            onClick={(e) => { if (!disabled && !rt.current.torn && !rt.current.suppressClick) { e.stopPropagation(); playAutoTear("down", e.detail === 0); } }}
+            onClick={(e) => {
+              if (!disabled && !rt.current.torn && !rt.current.suppressClick) {
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const clickDir: TearDir = e.detail > 0 && e.clientY > rect.top + rect.height * 0.5 ? "up" : "down";
+                playAutoTear(clickDir, e.detail === 0);
+              }
+            }}
             className={`absolute top-0 left-0 z-20 flex h-[114px] w-[74px] flex-col items-center justify-center gap-1.5 rounded-l-[4px] rounded-r-[14px] bg-[#E7E7E7] text-[#525252] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/35 dark:bg-[#292929] dark:text-[#B8B8B8] dark:focus-visible:outline-white/45 ${!disabled && !torn ? "cursor-grab [@media(hover:hover)]:hover:bg-[#DCDCDC] [@media(hover:hover)]:hover:text-[#141414] active:cursor-grabbing dark:[@media(hover:hover)]:hover:bg-[#313131] dark:[@media(hover:hover)]:hover:text-[#FAFAFA]" : "pointer-events-none"}`}
             style={{ touchAction: "none", maskImage: STUB_NOTCH, WebkitMaskImage: STUB_NOTCH, maskComposite: "intersect", WebkitMaskComposite: "source-in" }}
           >
             <span className="text-[11px] leading-none font-medium tracking-[0.02em]">{tearLabel}</span>
-            <ArrowDown className="h-[14px] w-[14px]" strokeWidth={2} aria-hidden="true" />
+            <ArrowDown
+              className={`h-[14px] w-[14px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${hintDir === "up" ? "rotate-180" : "rotate-0"}`}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
           </button>
         </div>
       </div>

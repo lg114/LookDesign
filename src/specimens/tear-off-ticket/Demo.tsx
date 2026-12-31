@@ -31,8 +31,10 @@ export function Demo({ interactive = false, playing = false }: SpecimenComponent
       }, delayMs);
     };
 
+    let cycleIdx = 0;
     const runCycle = () => {
-      handle?.tear("down");
+      handle?.tear(cycleIdx % 2 === 0 ? "down" : "up");
+      cycleIdx += 1;
       schedule(2350, () => {
         handle?.reset();
         schedule(1150, runCycle);
