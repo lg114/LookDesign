@@ -34,8 +34,6 @@ import { meta as elasticVolumeSliderMeta } from "@/specimens/elastic-volume-slid
 import { meta as drillDownCommandPaletteMeta } from "@/specimens/drill-down-command-palette/meta";
 import { meta as magneticCompareCurtainMeta } from "@/specimens/magnetic-compare-curtain/meta";
 import { meta as inlineDiffMorphMeta } from "@/specimens/inline-diff-morph/meta";
-import { meta as tactileCheckboxMeta } from "@/specimens/tactile-checkbox/meta";
-import { meta as copyButtonMeta } from "@/specimens/copy-button/meta";
 import { meta as skeletonRevealMeta } from "@/specimens/skeleton-reveal/meta";
 import { meta as minimapTocRailMeta } from "@/specimens/minimap-toc-rail/meta";
 import { meta as tagChipInputMeta } from "@/specimens/tag-chip-input/meta";
@@ -205,14 +203,6 @@ export const SPECIMEN_REGISTRY = {
   "inline-diff-morph": {
     meta: inlineDiffMorphMeta,
     component: () => import("@/specimens/inline-diff-morph/Demo").then((m) => m.Demo),
-  },
-  "tactile-checkbox": {
-    meta: tactileCheckboxMeta,
-    component: () => import("@/specimens/tactile-checkbox/Demo").then((m) => m.Demo),
-  },
-  "copy-button": {
-    meta: copyButtonMeta,
-    component: () => import("@/specimens/copy-button/Demo").then((m) => m.Demo),
   },
   "skeleton-reveal": {
     meta: skeletonRevealMeta,
