@@ -15,6 +15,15 @@ import { OverlayScrollbar } from "@/components/OverlayScrollbar";
 import { FloatingSidebar } from "@/components/FloatingSidebar";
 import { ThemeEclipseToggle } from "@/specimens/theme-eclipse-toggle/ThemeEclipseToggle";
 
+const MOBILE_SECTIONS: readonly SidebarSection[] = [
+  "all",
+  "motion",
+  "component",
+  "layout",
+  "typography",
+  "liked",
+];
+
 export function LookDesignApp() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [blinkTrigger, setBlinkTrigger] = useState(0);
@@ -22,6 +31,7 @@ export function LookDesignApp() {
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<SpecimenBenchHandle | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobilePillRefs = useRef<Partial<Record<SidebarSection, HTMLButtonElement | null>>>({});
 
   const { likedSet, toggleLike } = useLikes();
   const reducedMotion = usePrefersReducedMotion();
@@ -74,6 +84,18 @@ export function LookDesignApp() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  // Keep active mobile category pill scrolled comfortably into view
+  useEffect(() => {
+    const el = mobilePillRefs.current[filters.section];
+    if (el && el.offsetParent !== null) {
+      el.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        inline: "nearest",
+        block: "nearest",
+      });
+    }
+  }, [filters.section, reducedMotion]);
 
   const openMobile = useCallback(() => setMobileDrawerOpen(true), []);
   const closeMobile = useCallback(() => setMobileDrawerOpen(false), []);
@@ -151,46 +173,94 @@ export function LookDesignApp() {
         {t.skip}
       </a>
 
-      {/* Mobile Compact Top Bar (< 768px; >= 768px uses docked icon rail / full island) */}
-      <header
+      {/* Mobile Compact Top Bar + Single-Row Scrollable Category Rail (< 768px) */}
+      <div
         inert={mobileDrawerOpen || undefined}
-        className="relative z-20 flex min-h-14 shrink-0 items-center justify-between gap-2 bg-canvas px-3 pt-[env(safe-area-inset-top)] sm:px-5 md:hidden"
+        className="relative z-20 shrink-0 bg-canvas md:hidden"
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            ref={menuTriggerRef}
-            type="button"
-            data-testid="mobile-menu-trigger"
-            onClick={openMobile}
-            aria-label={t.menu}
-            aria-expanded={mobileDrawerOpen}
-            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[11px] bg-card text-ink-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.94] [@media(hover:hover)]:hover:bg-card-hover [@media(hover:hover)]:hover:text-ink"
-          >
-            <Menu className="h-[17px] w-[17px]" strokeWidth={1.85} aria-hidden="true" />
-          </button>
+        <header className="flex min-h-13 items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              ref={menuTriggerRef}
+              type="button"
+              data-testid="mobile-menu-trigger"
+              onClick={openMobile}
+              aria-label={t.menu}
+              aria-expanded={mobileDrawerOpen}
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[11px] bg-card text-ink-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.94] [@media(hover:hover)]:hover:bg-card-hover [@media(hover:hover)]:hover:text-ink"
+            >
+              <Menu className="h-[17px] w-[17px]" strokeWidth={1.85} aria-hidden="true" />
+            </button>
 
-          <button
-            type="button"
-            onClick={handleResetAll}
-            aria-label="LookDesign"
-            className="inline-flex shrink-0 cursor-pointer items-center rounded-nav py-1"
-          >
-            <LookDesignLogo interactive={false} blinkTrigger={blinkTrigger} />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={handleResetAll}
+              aria-label="LookDesign"
+              className="inline-flex shrink-0 cursor-pointer items-center rounded-nav py-1"
+            >
+              <LookDesignLogo interactive={false} blinkTrigger={blinkTrigger} />
+            </button>
+          </div>
 
-        <div className="flex shrink-0 items-center">
-          <ThemeEclipseToggle
-            size="sm"
-            variant="subtle"
-            viewTransition
-            isLight={theme === "light"}
-            onChange={setTheme}
-            data-testid="mobile-header-theme-toggle"
-            title={theme === "dark" ? t.toLight : t.toDark}
+          <div className="flex shrink-0 items-center">
+            <ThemeEclipseToggle
+              size="sm"
+              variant="subtle"
+              viewTransition
+              isLight={theme === "light"}
+              onChange={setTheme}
+              data-testid="mobile-header-theme-toggle"
+              title={theme === "dark" ? t.toLight : t.toDark}
+            />
+          </div>
+        </header>
+
+        <nav aria-label={t.categories} className="relative">
+          <div className="overlay-scroll-native flex h-9 items-center gap-1.5 overflow-x-auto px-3 pr-7 pb-1.5 scroll-px-3 select-none sm:px-5 sm:pr-8">
+            {MOBILE_SECTIONS.map((id) => {
+              const selected = filters.section === id;
+              const count = filters.counts[id];
+              return (
+                <button
+                  key={id}
+                  ref={(el) => {
+                    mobilePillRefs.current[id] = el;
+                  }}
+                  type="button"
+                  data-testid={`mobile-rail-filter-${id}`}
+                  aria-pressed={selected}
+                  onClick={() => handleSelectSection(id)}
+                  className={`inline-flex h-[30px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] leading-none font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-[0.96] ${
+                    selected
+                      ? "bg-[#141414] text-[#FFFFFF] dark:bg-[#FAFAFA] dark:text-[#0A0A0A]"
+                      : "bg-control text-ink-secondary [@media(hover:hover)]:hover:bg-control-hover [@media(hover:hover)]:hover:text-ink"
+                  }`}
+                >
+                  <span>{t.sections[id]}</span>
+                  {count > 0 ? (
+                    <span
+                      className={`text-[10.5px] font-normal tabular-nums ${
+                        selected ? "opacity-65" : "text-ink-muted"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-7"
+            style={{
+              background:
+                "linear-gradient(to left, var(--surface-canvas) 0%, color-mix(in srgb, var(--surface-canvas) 75%, transparent) 45%, transparent 100%)",
+            }}
           />
-        </div>
-      </header>
+        </nav>
+      </div>
 
       {/* Docked Floating-Rounded Island:
           - md (768–1023px): reserves exact 58px+16px slot while island expands 58px <-> 216px in place
@@ -244,7 +314,9 @@ export function LookDesignApp() {
                 role="region"
                 aria-label={t.activeFilters}
                 data-testid="active-filter-bar"
-                className="bench-filter-bar-enter mb-3 flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-0.5 select-none md:mb-3.5 lg:mb-4"
+                className={`bench-filter-bar-enter mb-3 min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-0.5 select-none md:mb-3.5 md:flex lg:mb-4 ${
+                  filters.tag || filters.normalizedQuery ? "flex" : "hidden"
+                }`}
               >
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                   <span className="mr-1 text-[12px] leading-none font-medium tabular-nums text-ink-muted">
@@ -256,7 +328,7 @@ export function LookDesignApp() {
                       type="button"
                       onClick={() => handleSelectSection("all")}
                       aria-label={t.removeFilter(t.sections[filters.section])}
-                      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] leading-none font-medium text-ink-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.96] [@media(hover:hover)]:hover:bg-control-hover [@media(hover:hover)]:hover:text-ink [@media(pointer:coarse)]:min-h-8"
+                      className="hidden h-7 cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] leading-none font-medium text-ink-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.96] md:inline-flex [@media(hover:hover)]:hover:bg-control-hover [@media(hover:hover)]:hover:text-ink"
                     >
                       <span>{t.sections[filters.section]}</span>
                       <X className="h-3 w-3 shrink-0 text-ink-muted" strokeWidth={2.1} aria-hidden="true" />
