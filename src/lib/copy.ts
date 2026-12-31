@@ -51,7 +51,8 @@ export const COPY = {
   noTag: (t: string) => `None in #${t}`,
   countStatus: (n: number) => (n === 1 ? "1 demo" : `${n} demos`),
   clearTag: (t: string) => `Clear #${t}`,
-  moreFilters: (extra: number) => `+${extra}`,
+  removeFilter: (label: string) => `Remove ${label}`,
+  activeFilters: "Active filters",
 } as const;
 
 export function getTagLabel(tag: string): string {

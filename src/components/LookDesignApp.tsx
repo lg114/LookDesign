@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Menu } from "lucide-react";
+import { ArrowLeft, Menu, X } from "lucide-react";
 import { SPECIMENS } from "@/data/specimens";
 import { COPY, getTagLabel, type SidebarSection } from "@/lib/copy";
 import { useAppPreferences } from "@/hooks/useAppPreferences";
@@ -142,13 +142,6 @@ export function LookDesignApp() {
     [emptyMessage, filters.hasAnyFilter, handleResetAll, t.reset]
   );
 
-  const primaryFilterLabel = filters.normalizedQuery
-    ? `“${filters.query.trim()}”`
-    : filters.tag
-      ? `#${getTagLabel(filters.tag)}`
-      : t.sections[filters.section];
-  const extraFilters = Math.max(0, filters.activeFilterCount - 1);
-
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-canvas text-ink md:flex-row">
       <a
@@ -186,24 +179,7 @@ export function LookDesignApp() {
           </button>
         </div>
 
-        <div className="flex min-w-0 items-center gap-1.5">
-          {filters.hasAnyFilter ? (
-            <button
-              type="button"
-              onClick={handleResetAll}
-              aria-label={t.reset}
-              className="inline-flex h-7 max-w-[36dvw] min-w-0 cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] font-medium text-ink-secondary transition-colors duration-150 hover:bg-control-hover hover:text-ink"
-            >
-              <span className="min-w-0 truncate">{primaryFilterLabel}</span>
-              {extraFilters > 0 ? (
-                <span className="shrink-0 text-[10.5px] tabular-nums text-ink-muted">
-                  {t.moreFilters(extraFilters)}
-                </span>
-              ) : null}
-              <span className="shrink-0 text-ink-muted" aria-hidden="true">×</span>
-            </button>
-          ) : null}
-
+        <div className="flex shrink-0 items-center">
           <ThemeEclipseToggle
             size="sm"
             variant="subtle"
@@ -262,6 +238,67 @@ export function LookDesignApp() {
             <p role="status" aria-live="polite" className="sr-only">
               {t.countStatus(filters.filteredSpecimens.length)}
             </p>
+
+            {filters.hasAnyFilter ? (
+              <div
+                role="region"
+                aria-label={t.activeFilters}
+                data-testid="active-filter-bar"
+                className="bench-filter-bar-enter mb-3 flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-0.5 select-none md:mb-3.5 lg:mb-4"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[12px] leading-none font-medium tabular-nums text-ink-muted">
+                    {t.countStatus(filters.filteredSpecimens.length)}
+                  </span>
+
+                  {filters.section !== "all" ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSection("all")}
+                      aria-label={t.removeFilter(t.sections[filters.section])}
+                      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] leading-none font-medium text-ink-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.96] [@media(hover:hover)]:hover:bg-control-hover [@media(hover:hover)]:hover:text-ink [@media(pointer:coarse)]:min-h-8"
+                    >
+                      <span>{t.sections[filters.section]}</span>
+                      <X className="h-3 w-3 shrink-0 text-ink-muted" strokeWidth={2.1} aria-hidden="true" />
+                    </button>
+                  ) : null}
+
+                  {filters.tag ? (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTag(filters.tag!)}
+                      aria-label={t.clearTag(getTagLabel(filters.tag))}
+                      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] leading-none font-medium text-ink-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.96] [@media(hover:hover)]:hover:bg-control-hover [@media(hover:hover)]:hover:text-ink [@media(pointer:coarse)]:min-h-8"
+                    >
+                      <span>#{getTagLabel(filters.tag)}</span>
+                      <X className="h-3 w-3 shrink-0 text-ink-muted" strokeWidth={2.1} aria-hidden="true" />
+                    </button>
+                  ) : null}
+
+                  {filters.normalizedQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setQuery("")}
+                      aria-label={t.removeFilter(filters.query.trim())}
+                      className="inline-flex h-7 max-w-[200px] min-w-0 cursor-pointer items-center gap-1 rounded-full bg-control px-2.5 text-[11.5px] leading-none font-medium text-ink-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.96] [@media(hover:hover)]:hover:bg-control-hover [@media(hover:hover)]:hover:text-ink [@media(pointer:coarse)]:min-h-8"
+                    >
+                      <span className="min-w-0 truncate">“{filters.query.trim()}”</span>
+                      <X className="h-3 w-3 shrink-0 text-ink-muted" strokeWidth={2.1} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+
+                {filters.activeFilterCount >= 2 ? (
+                  <button
+                    type="button"
+                    onClick={handleResetAll}
+                    className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-2 text-[11.5px] leading-none font-medium text-ink-muted transition-colors duration-150 [@media(hover:hover)]:hover:text-ink [@media(pointer:coarse)]:min-h-8"
+                  >
+                    {t.reset}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
             <SpecimenBench
               benchRef={benchRef}

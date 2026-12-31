@@ -287,6 +287,21 @@ html.dark {
   animation: bench-empty-enter 240ms var(--ease-out-expo) both;
 }
 
+@keyframes bench-filter-bar-enter {
+  from {
+    opacity: 0;
+    transform: translate(0, -4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+.bench-filter-bar-enter {
+  animation: bench-filter-bar-enter 200ms var(--ease-out-expo) both;
+}
+
 @keyframes stage-fallback-reveal {
   from {
     opacity: 0;
@@ -320,7 +335,8 @@ html.dark {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bench-empty-enter {
+  .bench-empty-enter,
+  .bench-filter-bar-enter {
     animation: none !important;
   }
 
