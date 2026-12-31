@@ -185,15 +185,15 @@ const SpecimenCard = memo(function SpecimenCard({
         </div>
       </div>
 
-      <div className="specimen-card-footer flex items-center justify-between gap-2 px-3.5 pt-2 pb-2.5">
+      <div className="specimen-card-footer flex items-center justify-between gap-2 px-4 pt-2 pb-3">
         <h2
           title={displayTitle}
-          className="min-w-0 flex-1 truncate pl-0.5 text-[0.875rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink"
+          className="min-w-0 flex-1 truncate text-[0.875rem] leading-[1.3] font-medium tracking-[-0.015em] text-ink"
         >
           {displayTitle}
         </h2>
 
-        <div className="flex shrink-0 items-center gap-0.5 [@media(pointer:coarse)]:gap-2">
+        <div className="-mr-1.5 flex shrink-0 items-center gap-1 [@media(pointer:coarse)]:mr-0 [@media(pointer:coarse)]:gap-2">
           {specimen.hasDocs
             ? (["prompt", "code"] as const).map((which) => {
                 const isCopied = copiedWhich === which;

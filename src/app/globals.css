@@ -191,12 +191,13 @@ html.dark {
 /* Strictly below-the-fold cards offload off-screen layout & paint via content-visibility: auto */
 .specimen-card-deferred {
   content-visibility: auto;
-  contain-intrinsic-size: auto none auto 308px;
+  contain-intrinsic-size: auto none auto 288px;
 }
 
 .specimen-media-frame {
   container: card / inline-size;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 11;
+  min-height: 212px;
 }
 
 .specimen-stage {
@@ -248,7 +249,7 @@ html.dark {
 @container bench (min-width: 880px) {
   .specimen-bento {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
+    gap: 16px;
   }
 
   .specimen-card-featured .specimen-media-frame {
@@ -261,13 +262,18 @@ html.dark {
 @container bench (min-width: 1180px) {
   .specimen-bento {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px;
   }
 }
 
 @container bench (min-width: 1520px) {
   .specimen-bento {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Lock desktop card gap strictly to the 20px outer/sidebar spacing step */
+@media (min-width: 1024px) {
+  .specimen-bento {
     gap: 20px;
   }
 }
