@@ -65,6 +65,7 @@ import { meta as histogramRangeSliderMeta } from "@/specimens/histogram-range-sl
 import { meta as confettiButtonMeta } from "@/specimens/confetti-button/meta";
 import { meta as agentThinkingReplyMeta } from "@/specimens/agent-thinking-reply/meta";
 import { meta as gooMorphMenuMeta } from "@/specimens/goo-morph-menu/meta";
+import { meta as peelBackCornerCardMeta } from "@/specimens/peel-back-corner-card/meta";
 
 interface SpecimenEntry {
   meta: Specimen;
@@ -336,6 +337,10 @@ export const SPECIMEN_REGISTRY = {
   "goo-morph-menu": {
     meta: gooMorphMenuMeta,
     component: () => import("@/specimens/goo-morph-menu/Demo").then((m) => m.Demo),
+  },
+  "peel-back-corner-card": {
+    meta: peelBackCornerCardMeta,
+    component: () => import("@/specimens/peel-back-corner-card/Demo").then((m) => m.Demo),
   },
 } satisfies Record<string, SpecimenEntry>;
 
