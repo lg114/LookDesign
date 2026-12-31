@@ -5,17 +5,13 @@ import { meta as tactileRatchetStepperMeta } from "@/specimens/tactile-ratchet-s
 import { meta as themeEclipseToggleMeta } from "@/specimens/theme-eclipse-toggle/meta";
 import { meta as springTabPillMeta } from "@/specimens/spring-tab-pill/meta";
 import { meta as likeBurstMeta } from "@/specimens/like-burst/meta";
-import { meta as stackedCardDeckMeta } from "@/specimens/stacked-card-deck/meta";
-import { meta as accordionSplitDeckMeta } from "@/specimens/accordion-split-deck/meta";
 import { meta as progressPaginationMeta } from "@/specimens/progress-pagination/meta";
 import { meta as liquidPullRefreshMeta } from "@/specimens/liquid-pull-refresh/meta";
-import { meta as dynamicBentoGridMeta } from "@/specimens/dynamic-bento-grid/meta";
 import { meta as promptBoxMeta } from "@/specimens/prompt-box/meta";
 import { meta as streamingReplyMeta } from "@/specimens/streaming-reply/meta";
 import { meta as holdToConfirmMeta } from "@/specimens/hold-to-confirm/meta";
 import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
 import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
-import { meta as depthFocusRailMeta } from "@/specimens/depth-focus-rail/meta";
 import { meta as viewModeMorphMeta } from "@/specimens/view-mode-morph/meta";
 import { meta as sharedBoundsGridZoomMeta } from "@/specimens/shared-bounds-grid-zoom/meta";
 import { meta as elasticPillSwitchMeta } from "@/specimens/elastic-pill-switch/meta";
@@ -94,14 +90,6 @@ export const SPECIMEN_REGISTRY = {
     meta: likeBurstMeta,
     component: () => import("@/specimens/like-burst/Demo").then((m) => m.Demo),
   },
-  "stacked-card-deck": {
-    meta: stackedCardDeckMeta,
-    component: () => import("@/specimens/stacked-card-deck/Demo").then((m) => m.Demo),
-  },
-  "accordion-split-deck": {
-    meta: accordionSplitDeckMeta,
-    component: () => import("@/specimens/accordion-split-deck/Demo").then((m) => m.Demo),
-  },
   "progress-pagination": {
     meta: progressPaginationMeta,
     component: () => import("@/specimens/progress-pagination/Demo").then((m) => m.Demo),
@@ -109,10 +97,6 @@ export const SPECIMEN_REGISTRY = {
   "liquid-pull-refresh": {
     meta: liquidPullRefreshMeta,
     component: () => import("@/specimens/liquid-pull-refresh/Demo").then((m) => m.Demo),
-  },
-  "dynamic-bento-grid": {
-    meta: dynamicBentoGridMeta,
-    component: () => import("@/specimens/dynamic-bento-grid/Demo").then((m) => m.Demo),
   },
   "prompt-box": {
     meta: promptBoxMeta,
@@ -133,10 +117,6 @@ export const SPECIMEN_REGISTRY = {
   "word-roll": {
     meta: wordRollMeta,
     component: () => import("@/specimens/word-roll/Demo").then((m) => m.Demo),
-  },
-  "depth-focus-rail": {
-    meta: depthFocusRailMeta,
-    component: () => import("@/specimens/depth-focus-rail/Demo").then((m) => m.Demo),
   },
   "view-mode-morph": {
     meta: viewModeMorphMeta,
