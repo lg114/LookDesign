@@ -251,7 +251,7 @@ export function LookDesignApp() {
           tabIndex={0}
           role="region"
           aria-label={t.gallery}
-          className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+          className="overlay-scroll-native h-full overflow-y-auto overscroll-contain scroll-pt-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus md:scroll-pt-4 lg:scroll-pt-5"
         >
           <main
             id="specimen-bench-main"
@@ -278,6 +278,16 @@ export function LookDesignApp() {
             />
           </main>
         </div>
+
+        {/* Top edge fade matching sidebar top margin (8px mobile / 16px tablet / 20px desktop) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-2 md:h-4 lg:h-5"
+          style={{
+            background:
+              "linear-gradient(to bottom, var(--surface-canvas) 0%, color-mix(in srgb, var(--surface-canvas) 78%, transparent) 40%, color-mix(in srgb, var(--surface-canvas) 26%, transparent) 76%, transparent 100%)",
+          }}
+        />
 
         <OverlayScrollbar scrollRef={feedScrollRef} insetY={8} />
       </div>
