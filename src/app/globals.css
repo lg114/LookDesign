@@ -228,7 +228,8 @@ html.dark {
   }
 }
 
-@media (min-width: 580px) {
+/* Container-driven column tracks keep every card >= 280px (1:1 scale) regardless of sidebar state */
+@container bench (min-width: 576px) {
   .specimen-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -244,7 +245,7 @@ html.dark {
   }
 }
 
-@media (min-width: 960px) {
+@container bench (min-width: 880px) {
   .specimen-bento {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
@@ -257,14 +258,14 @@ html.dark {
   }
 }
 
-@media (min-width: 1440px) {
+@container bench (min-width: 1180px) {
   .specimen-bento {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
   }
 }
 
-@media (min-width: 1920px) {
+@container bench (min-width: 1520px) {
   .specimen-bento {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 20px;
