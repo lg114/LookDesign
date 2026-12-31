@@ -6,7 +6,6 @@ import { meta as themeEclipseToggleMeta } from "@/specimens/theme-eclipse-toggle
 import { meta as springTabPillMeta } from "@/specimens/spring-tab-pill/meta";
 import { meta as likeBurstMeta } from "@/specimens/like-burst/meta";
 import { meta as stackedCardDeckMeta } from "@/specimens/stacked-card-deck/meta";
-import { meta as variableWeightWaveMeta } from "@/specimens/variable-weight-wave/meta";
 import { meta as accordionSplitDeckMeta } from "@/specimens/accordion-split-deck/meta";
 import { meta as progressPaginationMeta } from "@/specimens/progress-pagination/meta";
 import { meta as liquidPullRefreshMeta } from "@/specimens/liquid-pull-refresh/meta";
@@ -18,7 +17,6 @@ import { meta as otpInputMeta } from "@/specimens/otp-input/meta";
 import { meta as wordRollMeta } from "@/specimens/word-roll/meta";
 import { meta as depthFocusRailMeta } from "@/specimens/depth-focus-rail/meta";
 import { meta as viewModeMorphMeta } from "@/specimens/view-mode-morph/meta";
-import { meta as directionalLetterRollMeta } from "@/specimens/directional-letter-roll/meta";
 import { meta as sharedBoundsGridZoomMeta } from "@/specimens/shared-bounds-grid-zoom/meta";
 import { meta as elasticPillSwitchMeta } from "@/specimens/elastic-pill-switch/meta";
 import { meta as tearOffTicketMeta } from "@/specimens/tear-off-ticket/meta";
@@ -34,8 +32,6 @@ import { meta as magneticSplitPaneMeta } from "@/specimens/magnetic-split-pane/m
 import { meta as numberFlowOdometerMeta } from "@/specimens/number-flow-odometer/meta";
 import { meta as fluidTextUnfoldMeta } from "@/specimens/fluid-text-unfold/meta";
 import { meta as adaptiveMediaGridMeta } from "@/specimens/adaptive-media-grid/meta";
-import { meta as redactedInkRevealMeta } from "@/specimens/redacted-ink-reveal/meta";
-import { meta as ambientWeatherCardMeta } from "@/specimens/ambient-weather-card/meta";
 import { meta as passwordRollInputMeta } from "@/specimens/password-roll-input/meta";
 import { meta as anchoredToolbarPopoverMeta } from "@/specimens/anchored-toolbar-popover/meta";
 import { meta as elasticVolumeSliderMeta } from "@/specimens/elastic-volume-slider/meta";
@@ -102,10 +98,6 @@ export const SPECIMEN_REGISTRY = {
     meta: stackedCardDeckMeta,
     component: () => import("@/specimens/stacked-card-deck/Demo").then((m) => m.Demo),
   },
-  "variable-weight-wave": {
-    meta: variableWeightWaveMeta,
-    component: () => import("@/specimens/variable-weight-wave/Demo").then((m) => m.Demo),
-  },
   "accordion-split-deck": {
     meta: accordionSplitDeckMeta,
     component: () => import("@/specimens/accordion-split-deck/Demo").then((m) => m.Demo),
@@ -149,10 +141,6 @@ export const SPECIMEN_REGISTRY = {
   "view-mode-morph": {
     meta: viewModeMorphMeta,
     component: () => import("@/specimens/view-mode-morph/Demo").then((m) => m.Demo),
-  },
-  "directional-letter-roll": {
-    meta: directionalLetterRollMeta,
-    component: () => import("@/specimens/directional-letter-roll/Demo").then((m) => m.Demo),
   },
   "shared-bounds-grid-zoom": {
     meta: sharedBoundsGridZoomMeta,
@@ -213,14 +201,6 @@ export const SPECIMEN_REGISTRY = {
   "adaptive-media-grid": {
     meta: adaptiveMediaGridMeta,
     component: () => import("@/specimens/adaptive-media-grid/Demo").then((m) => m.Demo),
-  },
-  "redacted-ink-reveal": {
-    meta: redactedInkRevealMeta,
-    component: () => import("@/specimens/redacted-ink-reveal/Demo").then((m) => m.Demo),
-  },
-  "ambient-weather-card": {
-    meta: ambientWeatherCardMeta,
-    component: () => import("@/specimens/ambient-weather-card/Demo").then((m) => m.Demo),
   },
   "password-roll-input": {
     meta: passwordRollInputMeta,

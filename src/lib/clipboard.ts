@@ -6,8 +6,6 @@ const LIGHT_PROMPT_OVERRIDE = [
 ].join("\n");
 
 const LIGHT_PROMPT_SPECIAL: Readonly<Partial<Record<string, string>>> = {
-  "ambient-weather-card":
-    "  - Specimen-specific Light Mode sky: keep white typography and luminous particles over crisp daytime sky backdrops (Clear #2E7AD1, Cloudy #566F8A, Rain #405670, Snow #4E6C8C, Fog #5E6C7A, Storm #2E3852) with sunlit light clouds and frosted controls (`bg-black/20`, active pill `bg-white/[0.24]`).",
   "theme-eclipse-toggle":
     "  - Specimen-specific Light Mode preview: rest in the light state (sun icon on soft #EFEFEF circular button over #FFFFFF stage) and launch a #141414 dark eclipse wave outward on toggle.",
 };
