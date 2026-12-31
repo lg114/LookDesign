@@ -8,6 +8,5 @@ export const meta: Specimen = {
   tags: ["prompt", "chat", "ai-input", "textarea", "composer"],
   categories: ["component"],
   autoPlay: true,
-  featured: true,
   hasDocs: true,
 };

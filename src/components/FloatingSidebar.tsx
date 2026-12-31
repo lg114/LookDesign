@@ -115,7 +115,31 @@ const SidebarBody = memo(function SidebarBody({
   const t = COPY;
   const navBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const themeSlotRef = useRef<HTMLSpanElement | null>(null);
+  const midScrollRef = useRef<HTMLDivElement | null>(null);
+  const [scrollFade, setScrollFade] = useState<{ top: boolean; bottom: boolean }>({
+    top: false,
+    bottom: false,
+  });
   const activeIndex = Math.max(0, NAV_ITEMS.findIndex((item) => item.id === section));
+
+  useEffect(() => {
+    const el = midScrollRef.current;
+    if (!el) return;
+    const sync = () => {
+      const top = el.scrollTop > 2;
+      const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+      setScrollFade((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    el.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", sync);
+    };
+  }, [isOpen, activeTag]);
 
   const labelRevealStyle: React.CSSProperties = {
     opacity: isOpen ? 1 : 0,
@@ -304,9 +328,13 @@ const SidebarBody = memo(function SidebarBody({
         </div>
       </div>
 
-      {/* Scrollable middle nav + sliding active pill + tags */}
-      <div className="overlay-scroll-native flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-        <nav id={navId} aria-label={t.categories} className="relative flex flex-col gap-[2px]">
+      {/* Scrollable middle nav + sliding active pill + tags (with dynamic short-viewport edge fades) */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={midScrollRef}
+          className="overlay-scroll-native flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-2"
+        >
+          <nav id={navId} aria-label={t.categories} className="relative flex flex-col gap-[2px]">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-[34px] rounded-[10px] bg-control-hover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
@@ -370,10 +398,9 @@ const SidebarBody = memo(function SidebarBody({
           })}
         </nav>
 
-        {/* Collapsed active-tag cue */}
+        {/* Collapsed active-tag cue (grouped with pure space, no divider line) */}
         {!isDrawer && !isOpen && activeTag ? (
-          <div className="mt-2.5 flex flex-col items-center">
-            <div className="mb-2.5 h-px w-full bg-black/[0.06] dark:bg-white/[0.06]" />
+          <div className="mt-4 flex flex-col items-center">
             <button
               type="button"
               data-testid="sidebar-collapsed-tag-clear"
@@ -391,16 +418,15 @@ const SidebarBody = memo(function SidebarBody({
           </div>
         ) : null}
 
-        {/* Tag chips */}
+        {/* Tag chips (20px pure spacing separates categories from tags, zero divider lines) */}
         <div
           aria-hidden={!isOpen}
-          className="w-[194px] shrink-0 motion-reduce:!transition-none"
+          className="mt-5 w-[194px] shrink-0 motion-reduce:!transition-none [@media(max-height:520px)]:mt-3.5"
           style={{
             ...labelRevealStyle,
             pointerEvents: isOpen ? "auto" : "none",
           }}
         >
-          <div className="my-3 h-px bg-black/[0.06] dark:bg-white/[0.06] [@media(max-height:520px)]:my-2" />
           <div className="flex flex-wrap gap-1.5 px-1 pb-2" role="group" aria-label={t.tags}>
             {QUICK_TAGS.map((tag) => {
               const selected = activeTag === tag;
@@ -427,6 +453,26 @@ const SidebarBody = memo(function SidebarBody({
             })}
           </div>
         </div>
+        </div>
+
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-4 transition-opacity duration-150 motion-reduce:transition-none ${
+            scrollFade.top ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            background: "linear-gradient(to bottom, var(--surface-card) 0%, transparent 100%)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 h-5 transition-opacity duration-150 motion-reduce:transition-none ${
+            scrollFade.bottom ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            background: "linear-gradient(to top, var(--surface-card) 0%, transparent 100%)",
+          }}
+        />
       </div>
 
       {/* Bottom footer: Theme toggle */}

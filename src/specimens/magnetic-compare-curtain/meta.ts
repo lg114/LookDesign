@@ -8,6 +8,5 @@ export const meta: Specimen = {
   tags: ["before-after", "compare", "split-slider", "image", "drag"],
   categories: ["layout"],
   autoPlay: true,
-  featured: true,
   hasDocs: true,
 };

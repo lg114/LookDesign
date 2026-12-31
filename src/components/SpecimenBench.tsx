@@ -168,7 +168,7 @@ const SpecimenCard = memo(function SpecimenCard({
       onMouseLeave={specimen.autoPlay ? handleMouseLeave : undefined}
       className={`specimen-card group flex flex-col overflow-hidden rounded-card bg-card transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-card-hover motion-reduce:transition-none ${
         isDeferred ? "specimen-card-deferred" : ""
-      } ${specimen.featured ? "specimen-card-featured" : ""}`}
+      }`}
     >
       <div
         data-specimen-media
